@@ -2,8 +2,9 @@
 // box / band / pin caret plus a note row with one Got it button. Behaviour and rules:
 // docs/agents/classroom-behaviours.md, "Teacher Code Highlights".
 import { ChangeSet, StateEffect, StateField } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
+import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { decodeFileKey } from './fileKeys'
+import { noteRowDOM, noteRowsExtension } from './noteRows'
 
 export const PIN_NOTE_MAX = 80
 export const PIN_PRESETS = [
@@ -73,11 +74,6 @@ class PinWidget extends WidgetType {
   }
 }
 
-/** Left margin (px) putting the pill under the arrow, inside the visible editor width. */
-export function noteMarginLeft(arrowX, pillWidth, visibleWidth) {
-  return Math.max(0, Math.min(arrowX - 24, visibleWidth - pillWidth - 8))
-}
-
 class NoteRowWidget extends WidgetType {
   constructor(item) {
     super()
@@ -89,32 +85,14 @@ class NoteRowWidget extends WidgetType {
   }
   toDOM(view) {
     const { id, emoji, note, from, to } = this.item
-    const row = document.createElement('div')
-    row.className = 'cm-teacherNote'
-    row.setAttribute('role', 'note')
-    Object.assign(row.dataset, { from, to })
-    const pill = document.createElement('span')
-    pill.className = 'cm-teacherNotePill'
-    const mark = document.createElement('span')
-    mark.textContent = emoji || (isPin(this.item) ? '📌' : '★')
-    mark.setAttribute('aria-hidden', 'true')
-    const text = document.createElement('span')
-    text.className = 'cm-teacherNoteText'
-    text.textContent = note || ''
+    const mark = emoji || (isPin(this.item) ? '📌' : '★')
+    const { row, pill } = noteRowDOM(view, 'cm-teacherNote', mark, note, { from, to })
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'cm-teacherNoteGotIt'
     button.dataset.highlightId = id
     button.textContent = view.state.readOnly ? 'Remove' : 'Got it ✓'
-    pill.append(mark, text, button)
-    row.append(pill)
-    // A press on the words or the row's empty space keeps the caret and focus in the code, so
-    // typing goes on working (the button's own press is CodeEditor's).
-    row.addEventListener('mousedown', (event) => {
-      if (event.target.closest('.cm-teacherNoteGotIt')) return
-      event.preventDefault()
-      view.focus()
-    })
+    pill.append(button)
     return row
   }
   // Only a mouse press or click on the button reaches the editor's handlers (CodeEditor's
@@ -125,53 +103,6 @@ class NoteRowWidget extends WidgetType {
     return !(onButton && (event.type === 'mousedown' || event.type === 'click'))
   }
 }
-
-// Points each note's arrow at its words (the middle of a one-row highlight, else its start) and
-// keeps the pill inside the visible editor. Re-measured whenever the code, the notes, the
-// editor's size or the scrolled viewport change.
-function measureNotes(view) {
-  view.requestMeasure({
-    key: measureNotes,
-    read: () => {
-      const scroller = view.scrollDOM.getBoundingClientRect()
-      return [...view.contentDOM.querySelectorAll('.cm-teacherNote')].map((row) => {
-        const box = row.getBoundingClientRect()
-        const max = view.state.doc.length
-        const start = view.coordsAtPos(Math.min(+row.dataset.from, max), 1)
-        const end = view.coordsAtPos(Math.min(+row.dataset.to, max), -1)
-        if (!start || !box.width) return { row, x: null }
-        const sameRow = end && Math.abs(end.top - start.top) < 2
-        const pin = row.dataset.from === row.dataset.to
-        const x =
-          (pin ? start.left : sameRow ? (start.left + end.right) / 2 : start.left + 6) - box.left
-        const visible = scroller.left + view.scrollDOM.clientWidth - box.left
-        const pillWidth = row.firstChild.offsetWidth
-        const margin = noteMarginLeft(x, pillWidth, visible)
-        // The arrow stays on the pill's top edge, clear of its rounded corners.
-        return { row, margin, x: Math.max(margin + 12, Math.min(x, margin + pillWidth - 12)) }
-      })
-    },
-    write: (notes) => {
-      for (const { row, x, margin } of notes) {
-        if (x == null) continue
-        row.style.setProperty('--note-arrow', `${x}px`)
-        row.firstChild.style.marginLeft = `${margin}px`
-      }
-    },
-  })
-}
-
-const noteMeasurer = ViewPlugin.define((view) => {
-  measureNotes(view)
-  return {
-    update(update) {
-      const notesChanged =
-        update.startState.field(teacherHighlightsField, false) !==
-        update.state.field(teacherHighlightsField, false)
-      if (notesChanged || update.geometryChanged || update.viewportChanged) measureNotes(view)
-    },
-  }
-})
 
 function buildDecorations(doc, items) {
   const ranges = []
@@ -191,8 +122,9 @@ function buildDecorations(doc, items) {
         ranges.push(Decoration.line({ class: 'cm-teacherHighlightBand' }).range(doc.line(n).from))
       }
     }
+    // Side 2: after a line hint's row (side 1) on the same line.
     ranges.push(
-      Decoration.widget({ widget: new NoteRowWidget(h), block: true, side: 1 }).range(last.to)
+      Decoration.widget({ widget: new NoteRowWidget(h), block: true, side: 2 }).range(last.to)
     )
   }
   return Decoration.set(ranges, true)
@@ -217,39 +149,7 @@ const teacherHighlightsTheme = EditorView.baseTheme({
     verticalAlign: 'text-bottom',
   },
   '.cm-teacherPinPending': { borderLeft: '3px solid #6222CC', boxShadow: '0 0 0 2px #ede9fe' },
-  '.cm-teacherNote': {
-    position: 'relative',
-    padding: '7px 0 3px',
-    fontFamily: 'var(--font-body)',
-    fontSize: '0.82em',
-    lineHeight: 1.4,
-    cursor: 'default',
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      top: '2px',
-      left: 'var(--note-arrow, 18px)',
-      width: '8px',
-      height: '8px',
-      background: '#dbeafe',
-      borderLeft: `1px solid ${blue}`,
-      borderTop: `1px solid ${blue}`,
-      transform: 'translateX(-4px) rotate(45deg)',
-    },
-  },
-  '.cm-teacherNotePill': {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    maxWidth: 'calc(100% - 8px)',
-    padding: '2px 3px 2px 8px',
-    border: `1px solid ${blue}`,
-    borderRadius: '8px',
-    background: '#dbeafe',
-    color: '#1e3a8a',
-    fontWeight: 700,
-    whiteSpace: 'normal',
-  },
+  '.cm-teacherNote': { '--note-bg': '#dbeafe', '--note-line': blue, '--note-ink': '#1e3a8a' },
   '.cm-teacherNoteText:empty': { display: 'none' },
   '.cm-teacherNoteGotIt': {
     flexShrink: 0,
@@ -337,7 +237,7 @@ export const teacherHighlightsField = StateField.define({
   provide: (field) => [
     EditorView.decorations.from(field, (value) => value.decorations),
     teacherHighlightsTheme,
-    noteMeasurer,
+    noteRowsExtension,
   ],
 })
 

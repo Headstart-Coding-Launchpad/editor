@@ -2,7 +2,7 @@
 // The calmer guided code editor (feature/calmer-guided-editor, sketch OK'd by Ryan 25 Nov): the
 // Fun moment is "the editor only ever does what it looks like it does". Tap a blank, it is
 // selected whole, type, done; the caret never rests on locked text; Enter in a slot goes to the
-// next slot; a shaky click never scrubs; hints are chips inside their row. The audit task from
+// next slot; a shaky click never scrubs; hints are rows under their line (hint rows, 30 Nov). The audit task from
 // .claude/scratch/design-review/2026-11-25-guided-editor/probe.mjs, driven through jsdom.
 // Real layout (gutter alignment, a real wobbly mouse click) is checked by that probe in a browser.
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -214,25 +214,22 @@ describe('calmer guided editor: the Fun moment', () => {
   })
 })
 
-describe('calmer guided editor: slots and hint chips', () => {
-  it('4. a hint is a chip inside its own row, never a block between lines', () => {
+describe('calmer guided editor: slots and hint rows', () => {
+  it('4. a hint is a row under its line, nothing inline on the line', () => {
     const { view } = makeView()
-    expect(view.dom.querySelector('.cm-lineHintNote')).toBeNull()
     const rows = [...view.dom.querySelectorAll('.cm-line')]
-    const chip = rows[SLOT1 - 1].querySelector('.cm-lineHintChip')
-    expect(chip.textContent).toBe('Hint: Do: set the ship colour')
-    expect(rows[IF - 1].querySelector('.cm-lineHintChip').textContent).toBe(
-      'Hint: Do an if: check the fuel'
-    )
+    expect(view.dom.querySelector('.cm-line [role="note"]')).toBeNull()
+    expect(rows[SLOT1 - 1].nextElementSibling.textContent).toBe('💡Do: set the ship colour')
+    expect(rows[IF - 1].nextElementSibling.textContent).toBe('💡Do an if: check the fuel')
     expect(rows).toHaveLength(view.state.doc.lines)
   })
 
-  it('4. an empty slot reads "your line goes here"; tapping its chip focuses the slot', () => {
+  it('4. an empty slot reads "your line goes here"; tapping its hint focuses the slot', () => {
     const { view } = makeView()
     const row = [...view.dom.querySelectorAll('.cm-line')][SLOT2 - 1]
     expect(row.textContent).toContain('your line goes here')
-    const chip = row.querySelector('.cm-lineHintChip')
-    chip.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
+    const hint = row.nextElementSibling
+    hint.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
     expect(lineOf(view)).toBe(SLOT2)
   })
 })

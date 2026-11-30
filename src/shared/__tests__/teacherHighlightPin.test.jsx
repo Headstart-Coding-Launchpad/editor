@@ -4,7 +4,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EditorView } from '@codemirror/view'
 import { CodeEditor } from '../CodeEditor'
-import { mapThroughText, noteMarginLeft } from '../teacherHighlightsEditor'
+import { mapThroughText } from '../teacherHighlightsEditor'
+import { noteMarginLeft } from '../noteRows'
 
 const code = 'def cheer(player):\n    print("Well done " + player + "!")\n\n    return 10\n'
 const pinAt = code.indexOf('\n\n') + 1 // the blank line 3

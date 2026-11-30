@@ -15,6 +15,7 @@
 // Raised 27 Nov 13:22 (Ryan: "ok rachet sprites") for Scratch sprites surviving a peer view (+96: 213886 -> 213982, with the code-review fixes).
 // Raised 28 Nov 13:09 (Ryan: "Yes merge arcade") for Arcade emoji sprites and the Python preload (+34: 213982 -> 214016).
 // Raised 28 Nov 16:17 (Ryan: "Yes merge caddy", the carry ask) for Arcade drawings following to the next task (+96: 214016 -> 214112).
+// Raised 30 Nov 10:35 (Ryan: "yes merge hint rows") for line hints as rows under their line (+22: 214112 -> 214134).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

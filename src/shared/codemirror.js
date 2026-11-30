@@ -9,7 +9,13 @@ import {
   highlightActiveLineGutter,
   drawSelection,
 } from '@codemirror/view'
-import { defaultKeymap, indentWithTab, history, historyKeymap } from '@codemirror/commands'
+import {
+  defaultKeymap,
+  indentWithTab,
+  history,
+  historyKeymap,
+  invertedEffects,
+} from '@codemirror/commands'
 import {
   bracketMatching,
   syntaxHighlighting,
@@ -24,6 +30,7 @@ import { python } from '@codemirror/lang-python'
 import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
 import { javascript } from '@codemirror/lang-javascript'
+import { noteRowDOM, noteRowsExtension } from './noteRows'
 
 // ─── Headstart brand theme ───────────────────────────────────────────────────
 
@@ -163,17 +170,22 @@ export function createBaseExtensions(
 }
 
 // ─── Line hints ──────────────────────────────────────────────────────────────
-// Author hints attached to lines of starter code (see ./lineHints.js for the authoring syntax
-// and anchoring). Each hinted line gets the hint as a small chip at its end, inside the row (so
-// the gutter numbers stay level with the code; calmer guided editor, 25 Nov). A tap on the chip
-// puts the caret on its line and shows the full hint. It is not part of the document, so hints never
-// reach the student's code, the clipboard or the undo history. A hint follows its line through
-// edits and disappears when the line itself is deleted (its text and a line break removed);
-// clearing the line's text keeps it, so the student can rewrite the line with the hint in view.
-//
-// Dispatch `setLineHints.of([{ line, text }])` (1-based lines, already anchored — see
-// chooseLineHints) to replace the hints; `[]` or null clears them.
+// Author hints attached to lines of starter code (./lineHints.js: authoring syntax, anchoring),
+// each a row under its line shaped like the tutor's note (./noteRows.js), so the caret is drawn
+// where the letters go (30 Nov); a tap on it puts the caret on its line. Not in the document, a
+// hint follows its line through edits and goes with it when the line is deleted (back on Undo);
+// clearing the line's text keeps it. `setLineHints.of([{ line, text }])` (1-based, anchored: see
+// chooseLineHints) replaces the hints; `[]` or null clears them.
 export const setLineHints = StateEffect.define()
+// Counts setLineHints: Undo puts a deleted line's hint back only while its set still shows.
+const hintSets = StateField.define({
+  create: () => 0,
+  update: (sets, tr) => sets + tr.effects.filter((effect) => effect.is(setLineHints)).length,
+})
+// `{ sets, hints }`, from Undo only; assoc 1: a line start stays after text put back before it.
+const restoreLineHints = StateEffect.define({
+  map: (v, ch) => ({ ...v, hints: v.hints.map((h) => ({ ...h, pos: ch.mapPos(h.pos, 1) })) }),
+})
 
 // Whether a change removed the whole line [from, to] together with a line break next to it
 // (also used by the #@peek band, ./peekBandEditor.js).
@@ -185,25 +197,33 @@ export function lineRemoved(changes, from, to) {
   return removed
 }
 
-// Holds the hints as `[{ pos, text }]`, `pos` the start of the hinted line.
+// The hints whose lines a transaction deletes.
+function removedHints(transaction, hints) {
+  if (!transaction.docChanged) return []
+  return hints.filter((hint) => {
+    const line = transaction.startState.doc.lineAt(hint.pos)
+    return lineRemoved(transaction.changes, line.from, line.to)
+  })
+}
+
+// The hints as `[{ pos, text }]`, `pos` its line's start (so it stays with its line, typed in).
 export const lineHintsField = StateField.define({
   create() {
     return []
   },
-  update(hints, transaction) {
-    let next = hints
-    if (transaction.docChanged && hints.length > 0) {
-      next = []
-      for (const hint of hints) {
-        const line = transaction.startState.doc.lineAt(hint.pos)
-        if (lineRemoved(transaction.changes, line.from, line.to)) continue
-        const mapped = transaction.changes.mapPos(line.from, 1)
-        next.push({ pos: transaction.state.doc.lineAt(mapped).from, text: hint.text })
-      }
-    }
-    for (const effect of transaction.effects) {
+  update(hints, tr) {
+    const { doc } = tr.state
+    const atLine = (pos, text) => ({ pos: doc.lineAt(pos).from, text })
+    const removed = removedHints(tr, hints)
+    let next = !tr.docChanged
+      ? hints
+      : hints
+          .filter((h) => !removed.includes(h))
+          .map((h) => atLine(tr.changes.mapPos(h.pos, 1), h.text))
+    for (const effect of tr.effects) {
+      if (effect.is(restoreLineHints) && effect.value.sets === tr.startState.field(hintSets))
+        next = next.concat(effect.value.hints.map((h) => atLine(h.pos, h.text)))
       if (!effect.is(setLineHints)) continue
-      const { doc } = transaction.state
       next = (effect.value ?? [])
         .filter(
           (hint) =>
@@ -213,33 +233,36 @@ export const lineHintsField = StateField.define({
             typeof hint.text === 'string' &&
             hint.text
         )
-        .map((hint) => ({ pos: doc.line(hint.line).from, text: hint.text }))
+        .map((hint) => atLine(doc.line(hint.line).from, hint.text))
     }
     return next
   },
 })
 
-// The hints grouped by line: `[{ line, texts }]` in document order.
+// Undo of a line's deletion brings its hint back (the positions are the line's, before it went).
+const lineHintsUndo = invertedEffects.of((tr) => {
+  const hints = removedHints(tr, tr.startState.field(lineHintsField))
+  return hints.length ? [restoreLineHints.of({ sets: tr.state.field(hintSets), hints })] : []
+})
+
+// The hints grouped by line: `[{ line, text }]` in document order, a line's texts joined.
 function hintsByLine(state) {
   const byLine = new Map()
   for (const hint of state.field(lineHintsField)) {
     const line = state.doc.lineAt(hint.pos)
-    if (!byLine.has(line.from)) byLine.set(line.from, { line, texts: [] })
-    byLine.get(line.from).texts.push(hint.text)
+    const before = byLine.get(line.from)?.text
+    byLine.set(line.from, { line, text: before ? `${before} · ${hint.text}` : hint.text })
   }
   return [...byLine.values()].sort((a, b) => a.line.from - b.line.from)
 }
 
-// What a state's hints show as `[{ line, text }]` (texts joined per line).
+// What a state's hints show as `[{ line, text }]`.
 export function getLineHints(state) {
   if (!state.field(lineHintsField, false)) return []
-  return hintsByLine(state).map(({ line, texts }) => ({
-    line: line.number,
-    text: texts.join(' · '),
-  }))
+  return hintsByLine(state).map(({ line, text }) => ({ line: line.number, text }))
 }
 
-class LineHintChipWidget extends WidgetType {
+class LineHintRowWidget extends WidgetType {
   constructor(text) {
     super()
     this.text = text
@@ -247,67 +270,33 @@ class LineHintChipWidget extends WidgetType {
   eq(other) {
     return other.text === this.text
   }
-  toDOM() {
-    const chip = document.createElement('span')
-    chip.className = 'cm-lineHintChip'
-    chip.textContent = chip.title = `Hint: ${this.text}`
-    chip.setAttribute('role', 'note')
-    return chip
-  }
-  ignoreEvent() {
-    return false
+  toDOM(view) {
+    // A tap puts the caret at its line's end (a values line then selects its value).
+    const onPress = () => {
+      const anchor = view.state.doc.lineAt(view.posAtDOM(row)).to
+      view.dispatch({ selection: { anchor }, userEvent: 'select.pointer' })
+    }
+    const { row } = noteRowDOM(view, 'cm-lineHintRow', '💡', this.text, { onPress })
+    row.setAttribute('aria-label', `Hint: ${this.text}`)
+    return row
   }
 }
 
-const lineHintDecorations = EditorView.decorations.compute([lineHintsField], (state) =>
-  Decoration.set(
-    hintsByLine(state).map(({ line, texts }) =>
-      Decoration.widget({ widget: new LineHintChipWidget(texts.join(' · ')), side: 2 }).range(
-        line.to
-      )
-    )
-  )
+// Side 1: before a tutor note's row (side 2) on the same line.
+const hintRow = (text) =>
+  Decoration.widget({ widget: new LineHintRowWidget(text), block: true, side: 1 })
+const hintDecorations = EditorView.decorations.compute([lineHintsField], (state) =>
+  Decoration.set(hintsByLine(state).map(({ line, text }) => hintRow(text).range(line.to)))
 )
 
-// A tap on a chip: the caret to its line's end (a values line then selects its value), full text.
-const lineHintChipClick = EditorView.domEventHandlers({
-  mousedown(event, view) {
-    const chip = event.target.closest?.('.cm-lineHintChip')
-    if (!chip) return false
-    event.preventDefault()
-    chip.classList.toggle('cm-lineHintChip-open')
-    const anchor = view.state.doc.lineAt(view.posAtDOM(chip)).to
-    view.dispatch({ selection: { anchor }, userEvent: 'select.pointer' })
-    view.focus()
-    return true
-  },
-})
-
-const lineHintTheme = EditorView.baseTheme({
-  '.cm-lineHintChip': {
-    display: 'inline-block',
-    textIndent: 0,
-    marginLeft: '1em',
-    padding: '0 8px',
-    lineHeight: '1.35',
-    verticalAlign: 'text-bottom',
-    background: '#fff7e0',
-    border: '1px solid #f5c542',
-    borderRadius: '999px',
-    color: '#7a5b00',
-    fontFamily: 'var(--font-body, sans-serif)',
-    fontSize: '0.78em',
-    maxWidth: '36ch',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    cursor: 'pointer',
-    userSelect: 'none',
-  },
-  '.cm-lineHintChip.cm-lineHintChip-open': { maxWidth: 'none', whiteSpace: 'normal' },
+const hintTheme = EditorView.baseTheme({
+  '.cm-lineHintRow': { '--note-bg': '#fff7e0', '--note-line': '#f5c542', '--note-ink': '#7a5b00' },
+  // Two classes each, to win over the shared row theme whatever order the editor mounts them in.
+  '.cm-noteRow.cm-lineHintRow, .cm-lineHintRow *': { cursor: 'pointer', userSelect: 'none' },
+  '.cm-lineHintRow .cm-notePill': { fontWeight: 600 },
 })
 
 // The line-hint extension: add it to an editor, then dispatch setLineHints.
 export function lineHintsExtension() {
-  return [lineHintsField, lineHintDecorations, lineHintChipClick, lineHintTheme]
+  return [hintSets, lineHintsField, lineHintsUndo, hintDecorations, hintTheme, noteRowsExtension]
 }
