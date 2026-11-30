@@ -170,28 +170,21 @@ export function createBaseExtensions(
 }
 
 // ─── Line hints ──────────────────────────────────────────────────────────────
-// Author hints attached to lines of starter code (see ./lineHints.js for the authoring syntax
-// and anchoring). Each hinted line gets a row under it, shaped like the tutor's note
-// (./noteRows.js); nothing sits inline, so the caret is drawn where the letters go (30 Nov). A tap
-// on the row puts the caret on its line. Hints are never part of the document. A hint follows its
-// line through edits and goes when the line itself is deleted (its text and a line break), coming
-// back if that is undone; clearing the line's text keeps it.
-// Dispatch `setLineHints.of([{ line, text }])` (1-based lines, already anchored — see
-// chooseLineHints) to replace the hints; `[]` or null clears them.
+// Author hints attached to lines of starter code (./lineHints.js: authoring syntax, anchoring),
+// each a row under its line shaped like the tutor's note (./noteRows.js), so the caret is drawn
+// where the letters go (30 Nov); a tap on it puts the caret on its line. Not in the document, a
+// hint follows its line through edits and goes with it when the line is deleted (back on Undo);
+// clearing the line's text keeps it. `setLineHints.of([{ line, text }])` (1-based, anchored: see
+// chooseLineHints) replaces the hints; `[]` or null clears them.
 export const setLineHints = StateEffect.define()
-// Counts the setLineHints, so Undo puts back a deleted line's hint only while the hints set when
-// it went still show (not once cleared or replaced).
+// Counts setLineHints: Undo puts a deleted line's hint back only while its set still shows.
 const hintSets = StateField.define({
   create: () => 0,
   update: (sets, tr) => sets + tr.effects.filter((effect) => effect.is(setLineHints)).length,
 })
-// Puts back hints a deleted line took with it (`{ sets, hints: [{ pos, text }] }`); only Undo
-// sends it. Assoc 1: a line start stays after text put back in front of it (a joined deletion).
+// `{ sets, hints }`, from Undo only; assoc 1: a line start stays after text put back before it.
 const restoreLineHints = StateEffect.define({
-  map: ({ sets, hints }, mapping) => ({
-    sets,
-    hints: hints.map(({ pos, text }) => ({ pos: mapping.mapPos(pos, 1), text })),
-  }),
+  map: (v, ch) => ({ ...v, hints: v.hints.map((h) => ({ ...h, pos: ch.mapPos(h.pos, 1) })) }),
 })
 
 // Whether a change removed the whole line [from, to] together with a line break next to it
@@ -213,31 +206,23 @@ function removedHints(transaction, hints) {
   })
 }
 
-// Holds the hints as `[{ pos, text }]`, `pos` the start of the hinted line.
+// The hints as `[{ pos, text }]`, `pos` its line's start (so it stays with its line, typed in).
 export const lineHintsField = StateField.define({
   create() {
     return []
   },
-  update(hints, transaction) {
-    const { doc } = transaction.state
-    const removed = removedHints(transaction, hints)
-    // Kept at their line's start: a hint stays with its line wherever in it the student types.
-    let next = !transaction.docChanged
+  update(hints, tr) {
+    const { doc } = tr.state
+    const atLine = (pos, text) => ({ pos: doc.lineAt(pos).from, text })
+    const removed = removedHints(tr, hints)
+    let next = !tr.docChanged
       ? hints
       : hints
-          .filter((hint) => !removed.includes(hint))
-          .map(({ pos, text }) => ({
-            pos: doc.lineAt(transaction.changes.mapPos(pos, 1)).from,
-            text,
-          }))
-    for (const effect of transaction.effects) {
-      if (
-        effect.is(restoreLineHints) &&
-        effect.value.sets === transaction.startState.field(hintSets)
-      )
-        next = next.concat(
-          effect.value.hints.map(({ pos, text }) => ({ pos: doc.lineAt(pos).from, text }))
-        )
+          .filter((h) => !removed.includes(h))
+          .map((h) => atLine(tr.changes.mapPos(h.pos, 1), h.text))
+    for (const effect of tr.effects) {
+      if (effect.is(restoreLineHints) && effect.value.sets === tr.startState.field(hintSets))
+        next = next.concat(effect.value.hints.map((h) => atLine(h.pos, h.text)))
       if (!effect.is(setLineHints)) continue
       next = (effect.value ?? [])
         .filter(
@@ -248,38 +233,33 @@ export const lineHintsField = StateField.define({
             typeof hint.text === 'string' &&
             hint.text
         )
-        .map((hint) => ({ pos: doc.line(hint.line).from, text: hint.text }))
+        .map((hint) => atLine(doc.line(hint.line).from, hint.text))
     }
     return next
   },
 })
 
 // Undo of a line's deletion brings its hint back (the positions are the line's, before it went).
-const lineHintsUndo = invertedEffects.of((transaction) => {
-  const hints = removedHints(transaction, transaction.startState.field(lineHintsField))
-  return hints.length
-    ? [restoreLineHints.of({ sets: transaction.state.field(hintSets), hints })]
-    : []
+const lineHintsUndo = invertedEffects.of((tr) => {
+  const hints = removedHints(tr, tr.startState.field(lineHintsField))
+  return hints.length ? [restoreLineHints.of({ sets: tr.state.field(hintSets), hints })] : []
 })
 
-// The hints grouped by line: `[{ line, texts }]` in document order.
+// The hints grouped by line: `[{ line, text }]` in document order, a line's texts joined.
 function hintsByLine(state) {
   const byLine = new Map()
   for (const hint of state.field(lineHintsField)) {
     const line = state.doc.lineAt(hint.pos)
-    if (!byLine.has(line.from)) byLine.set(line.from, { line, texts: [] })
-    byLine.get(line.from).texts.push(hint.text)
+    const before = byLine.get(line.from)?.text
+    byLine.set(line.from, { line, text: before ? `${before} · ${hint.text}` : hint.text })
   }
   return [...byLine.values()].sort((a, b) => a.line.from - b.line.from)
 }
 
-// What a state's hints show as `[{ line, text }]` (texts joined per line).
+// What a state's hints show as `[{ line, text }]`.
 export function getLineHints(state) {
   if (!state.field(lineHintsField, false)) return []
-  return hintsByLine(state).map(({ line, texts }) => ({
-    line: line.number,
-    text: texts.join(' · '),
-  }))
+  return hintsByLine(state).map(({ line, text }) => ({ line: line.number, text }))
 }
 
 class LineHintRowWidget extends WidgetType {
@@ -300,34 +280,23 @@ class LineHintRowWidget extends WidgetType {
     row.setAttribute('aria-label', `Hint: ${this.text}`)
     return row
   }
-  ignoreEvent() {
-    return true
-  }
 }
 
 // Side 1: before a tutor note's row (side 2) on the same line.
 const hintRow = (text) =>
   Decoration.widget({ widget: new LineHintRowWidget(text), block: true, side: 1 })
-const lineHintDecorations = EditorView.decorations.compute([lineHintsField], (state) =>
-  Decoration.set(
-    hintsByLine(state).map(({ line, texts }) => hintRow(texts.join(' · ')).range(line.to))
-  )
+const hintDecorations = EditorView.decorations.compute([lineHintsField], (state) =>
+  Decoration.set(hintsByLine(state).map(({ line, text }) => hintRow(text).range(line.to)))
 )
 
-const lineHintTheme = EditorView.baseTheme({
+const hintTheme = EditorView.baseTheme({
   '.cm-lineHintRow': { '--note-bg': '#fff7e0', '--note-line': '#f5c542', '--note-ink': '#7a5b00' },
-  '.cm-lineHintRow, .cm-lineHintRow *': { cursor: 'pointer', userSelect: 'none' },
-  '.cm-lineHintRowPill': { fontWeight: 600 },
+  // Two classes each, to win over the shared row theme whatever order the editor mounts them in.
+  '.cm-noteRow.cm-lineHintRow, .cm-lineHintRow *': { cursor: 'pointer', userSelect: 'none' },
+  '.cm-lineHintRow .cm-notePill': { fontWeight: 600 },
 })
 
 // The line-hint extension: add it to an editor, then dispatch setLineHints.
 export function lineHintsExtension() {
-  return [
-    hintSets,
-    lineHintsField,
-    lineHintsUndo,
-    lineHintDecorations,
-    lineHintTheme,
-    noteRowsExtension,
-  ]
+  return [hintSets, lineHintsField, lineHintsUndo, hintDecorations, hintTheme, noteRowsExtension]
 }

@@ -42,13 +42,14 @@ function target(view, row) {
 }
 
 // Points each row's arrow at its words (a spot: there; the middle of a one-row range; else its
-// start) and keeps the pill inside the visible editor, wrapping it when it would not fit.
+// start) and keeps the pill in the visible editor, wrapped to fit: its width counts from the left
+// edge once that is scrolled past, so a scroll sideways does not rewrap a pill at a line's start.
 function measureRows(view) {
+  const { scrollDOM } = view
   view.requestMeasure({
     key: measureRows,
-    read: () => {
-      const scroller = view.scrollDOM.getBoundingClientRect()
-      return [...view.contentDOM.querySelectorAll('.cm-noteRow')].map((row) => {
+    read: () =>
+      [...view.contentDOM.querySelectorAll('.cm-noteRow')].map((row) => {
         const box = row.getBoundingClientRect()
         const max = view.state.doc.length
         const [from, to] = target(view, row)
@@ -59,34 +60,39 @@ function measureRows(view) {
         const x =
           (from === to ? start.left : sameRow ? (start.left + end.right) / 2 : start.left + 6) -
           box.left
-        const visible = scroller.left + view.scrollDOM.clientWidth - box.left
+        const visible = scrollDOM.getBoundingClientRect().left + scrollDOM.clientWidth - box.left
         const pillWidth = row.firstChild.offsetWidth
-        const margin = noteMarginLeft(x, pillWidth, visible)
+        const margin = Math.round(noteMarginLeft(x, pillWidth, visible))
         // The arrow stays on the pill's top edge, clear of its rounded corners.
-        const arrow = Math.max(margin + 12, Math.min(x, margin + pillWidth - 12))
-        return { row, margin, x: arrow, width: Math.max(80, visible - margin - 8) }
-      })
-    },
+        const arrow = Math.round(Math.max(margin + 12, Math.min(x, margin + pillWidth - 12)))
+        const width = Math.round(Math.max(80, visible - Math.max(margin, scrollDOM.scrollLeft) - 8))
+        return { row, margin, x: arrow, width }
+      }),
     write: (rows) => {
+      let rewrapped = false
       for (const { row, x, margin, width } of rows) {
         if (x == null) continue
+        rewrapped ||= row.firstChild.style.maxWidth !== `${width}px`
         row.style.setProperty('--note-arrow', `${x}px`)
         Object.assign(row.firstChild.style, { marginLeft: `${margin}px`, maxWidth: `${width}px` })
       }
+      // A pill that wraps differently changes its row's height, which the editor misses in a short
+      // document (CM 6.43): have it measure its line heights again (gutter numbers, clicks).
+      if (!rewrapped) return
+      view.viewState.mustMeasureContent = true
+      measureRows(view)
     },
   })
 }
 
-const rowMeasurer = ViewPlugin.define((view) => {
-  measureRows(view)
-  return {
-    update(update) {
-      const effects = update.transactions.some((tr) => tr.effects.length > 0)
-      if (effects || update.docChanged || update.geometryChanged || update.viewportChanged)
-        measureRows(view)
-    },
-  }
-})
+// Measured after every update, and on a scroll (sideways, it moves the visible part of a line).
+const rowMeasurer = ViewPlugin.define(
+  (view) => {
+    measureRows(view)
+    return { update: (update) => measureRows(update.view) }
+  },
+  { eventObservers: { scroll: (event, view) => measureRows(view) } }
+)
 
 const rowTheme = EditorView.baseTheme({
   '.cm-noteRow': {
