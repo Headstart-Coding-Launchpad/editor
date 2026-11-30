@@ -953,6 +953,7 @@ await yargs(hideBin(process.argv))
               ),
             store: lessonCheckStore(),
             write: argv.write,
+            skipped: [!argv.run && '--no-run', !argv.assets && '--no-assets'].filter(Boolean),
             includeDrafts: argv.drafts,
             only: argv.only
               ? argv.only

@@ -112,7 +112,7 @@ describe('plain tutor words for every failure the checker emits', () => {
       [{ name: 'complete blocks pass', detail: 'the complete blocks fail' }, /marked wrong/],
       [{ name: 'starter does not pass', detail: 'blocks are not valid JSON (x)' }, /broken/],
       [{ name: 'starter passes (run and read)' }, /should pass when run/],
-      [{ name: 'something new', detail: 'odd' }, /A check failed: odd/],
+      [{ name: 'something new', detail: 'odd' }, /^A check failed\. /],
     ]
     for (const [check, words] of cases) expect(plainFailure(check).reason).toMatch(words)
   })
@@ -139,6 +139,30 @@ describe('plain tutor words for every failure the checker emits', () => {
     )
     const asks = { ...printTask(1), codeStages: [{ role: 'complete', code: 'input()\n' }] }
     expect(plainUnchecked(judged(lesson, asks, {})).reason).toMatch(/type something/)
+  })
+
+  it('never shows tutors raw technical text', () => {
+    const made = (why) => ({ reason: `the run could not be made: ${why}` })
+    expect(plainUnchecked(made('the run did not finish within 60 seconds')).reason).toBe(
+      'the code was still running after a minute'
+    )
+    expect(plainUnchecked(made('the turtle was still drawing after 2 minutes')).reason).toBe(
+      'the turtle was still drawing after 2 minutes'
+    )
+    expect(
+      plainUnchecked(made('the run asked input() question 2, but 1 answer(s) were given')).reason
+    ).toMatch(/type something/)
+    // Anything new gets plain words, never the raw text.
+    const odd = plainUnchecked(
+      made('locator.click: Target page, context or browser has been closed')
+    )
+    expect(odd.reason).toBe('the checker could not try it')
+    expect(plainUnchecked({ reason: 'TypeError: x is undefined' }).reason).toBe(
+      'the checker could not try it'
+    )
+    expect(
+      plainFailure({ name: 'something new', detail: 'Traceback (most recent call last)' })
+    ).toEqual({ reason: 'A check failed. Preview the task to see what goes wrong.' })
   })
 })
 
@@ -224,6 +248,42 @@ describe('buildLessonCheckRecord', () => {
     ])
   })
 
+  it('keeps what the child sees when a task has a broken picture and a failed check', () => {
+    const lesson = lessonOf([printTask(1)])
+    const assets = {
+      status: 'fail',
+      checked: 1,
+      broken: [{ url: 'https://x.test/a.png', where: ['task 1 instructions'], status: 404 }],
+      notChecked: [],
+    }
+    const task = judged(lesson, printTask(1), {
+      starter: done('failed'),
+      complete: done('failed', { hintShown: 'Use a for loop to count.' }),
+    })
+    const record = buildLessonCheckRecord(lesson, report(lesson, [task], assets))
+    expect(record.failed).toEqual([
+      expect.objectContaining({
+        taskId: 1,
+        childSees: 'Use a for loop to count.',
+        reason: expect.stringMatching(/marked wrong.*picture or file in this task does not load/),
+      }),
+    ])
+  })
+
+  it('never counts a task listed as failed among the passed ones', () => {
+    const lesson = lessonOf([printTask(1), printTask(2)])
+    const assets = {
+      status: 'fail',
+      checked: 1,
+      broken: [{ url: 'https://x.test/a.png', where: ['task 2 instructions'], status: 404 }],
+      notChecked: [],
+    }
+    const tasks = lesson.tasks.map((t) => judged(lesson, t, passing))
+    const record = buildLessonCheckRecord(lesson, report(lesson, tasks, assets))
+    expect(record.failed.map((f) => f.taskId)).toEqual([2])
+    expect(record.passedCount).toBe(1)
+  })
+
   it('records a partly checked lesson as passed with tasks to try', () => {
     const lesson = lessonOf([printTask(1), printTask(2)])
     const notRun = { status: 'not_checked', reason: 'not run (--no-run)' }
@@ -300,5 +360,91 @@ describe('checkAllLessons', () => {
     expect(store.set).toHaveBeenCalledWith('b', expect.any(Object))
     expect(store.listIds).not.toHaveBeenCalled()
     expect(out.removed).toEqual([])
+  })
+
+  it('a broken run (site down, no Run button) is an error and keeps the old record', async () => {
+    const lesson = lessonOf([printTask(1), printTask(2)], { id: 'a' })
+    const broke = {
+      status: 'not_checked',
+      reason: 'the run could not be made: could not find the Run button',
+    }
+    const brokenRuns = async (l) =>
+      report(l, [
+        judged(l, l.tasks[0], passing),
+        judged(l, l.tasks[1], { starter: broke, complete: broke }),
+      ])
+    const store = makeStore(['a'])
+    const out = await checkAllLessons({
+      lessons: [lesson],
+      runReady: brokenRuns,
+      store,
+      write: true,
+    })
+    expect(store.set).not.toHaveBeenCalled()
+    expect(out.checked).toEqual([])
+    expect(out.errors).toEqual([
+      {
+        lessonId: 'a',
+        error: expect.stringMatching(/^the check could not finish: could not find the Run button/),
+      },
+    ])
+    // A run the lesson itself stops (a loop that never ends) is a real result, written as usual.
+    const slow = {
+      status: 'not_checked',
+      reason: 'the run could not be made: the run did not finish within 60 seconds',
+    }
+    const slowRuns = async (l) =>
+      report(l, [
+        judged(l, l.tasks[0], passing),
+        judged(l, l.tasks[1], { starter: slow, complete: slow }),
+      ])
+    const out2 = await checkAllLessons({
+      lessons: [lesson],
+      runReady: slowRuns,
+      store,
+      write: true,
+    })
+    expect(out2.errors).toEqual([])
+    expect(store.set).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ result: 'not_fully_checked' })
+    )
+  })
+
+  it('a network failure fetching pictures is an error, never a red "picture does not load"', async () => {
+    const lesson = lessonOf([printTask(1)], { id: 'a' })
+    const offline = {
+      status: 'fail',
+      checked: 1,
+      broken: [
+        { url: 'https://x.test/a.png', where: ['task 1 instructions'], error: 'fetch failed' },
+      ],
+      notChecked: [],
+    }
+    const store = makeStore(['a'])
+    const out = await checkAllLessons({
+      lessons: [lesson],
+      runReady: async (l) => report(l, [judged(l, l.tasks[0], passing)], offline),
+      store,
+      write: true,
+    })
+    expect(store.set).not.toHaveBeenCalled()
+    expect(out.errors).toEqual([
+      { lessonId: 'a', error: expect.stringMatching(/could not reach https:\/\/x\.test\/a\.png/) },
+    ])
+  })
+
+  it('refuses --write with --no-run or --no-assets', async () => {
+    const store = makeStore()
+    for (const skipped of [['--no-run'], ['--no-assets']]) {
+      await expect(
+        checkAllLessons({ lessons, runReady, store, write: true, skipped })
+      ).rejects.toThrow(/--write cannot be used with --no-/)
+    }
+    expect(store.set).not.toHaveBeenCalled()
+    // A dry run may skip them.
+    await expect(
+      checkAllLessons({ lessons, runReady, store, skipped: ['--no-run'] })
+    ).resolves.toMatchObject({ dryRun: true })
   })
 })

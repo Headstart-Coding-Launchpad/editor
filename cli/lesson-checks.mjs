@@ -80,11 +80,20 @@ export function plainFailure(check, task = {}) {
       'The finished answer is marked wrong, so a child who gets it right still cannot pass.'
     )
   }
-  return { reason: `A check failed: ${detail || name}.` }
+  // Never the raw detail: it can be a traceback or a checker message.
+  return { reason: 'A check failed. Preview the task to see what goes wrong.' }
 }
 
+// Why a planned run was not made, when the lesson itself caused it (a real result to keep).
+const LESSON_STOPPED_RUN = /did not finish within|still drawing|asked input\(\) question/
+
 function plainReason(reason) {
-  const r = String(reason ?? '')
+  const r = String(reason ?? '').replace(/^the run could not be made: /, '')
+  if (/did not finish within/.test(r)) return 'the code was still running after a minute'
+  if (/still drawing/.test(r)) return 'the turtle was still drawing after 2 minutes'
+  if (/asked input\(\) question/.test(r)) {
+    return 'the code asks the child to type something, which the checker cannot guess'
+  }
   const carried = r.match(/carried from task (\S+), which has no complete code/)
   if (carried) return `the starting code comes from task ${carried[1]}, which has no finished code`
   if (/tasks are not run by lessons ready yet|frozen module/.test(r)) {
@@ -108,10 +117,10 @@ function plainReason(reason) {
   }
   if (/does not assemble/.test(r)) return 'the model arrangement does not fit together'
   if (/no completion check/.test(r)) return 'it has no completion check'
-  if (/not run|did not finish|no check result appeared/.test(r)) {
+  if (/not run|did not finish|no check result appeared|no run finished/.test(r)) {
     return "the checker's run did not finish"
   }
-  return r
+  return 'the checker could not try it'
 }
 
 /** Why a task was not checked, in tutor words, and whether it is a kind the checker skips. */
@@ -184,9 +193,11 @@ export function buildLessonCheckRecord(lesson, report, { fingerprint, now = Date
       const plain = task.checks.filter((c) => c.status === FAIL).map((c) => plainFailure(c, task))
       const reason = [...new Set(plain.map((p) => p.reason))].join(' ')
       const childSees = plain.find((p) => p.childSees)?.childSees
-      const existing = failed.find((f) => String(f.taskId) === String(task.id))
-      if (existing) existing.reason = `${reason} ${existing.reason}`
-      else failed.push({ ...ref(task.id), reason, ...(childSees ? { childSees } : {}) })
+      // A broken picture in the task may already list it: add to that entry.
+      let entry = failed.find((f) => String(f.taskId) === String(task.id))
+      if (entry) entry.reason = `${reason} ${entry.reason}`
+      else failed.push((entry = { ...ref(task.id), reason }))
+      if (childSees) entry.childSees = childSees
     } else if (task.status === NOT_CHECKED) {
       unchecked.push({ ...ref(task.id), ...plainUnchecked(task) })
     }
@@ -201,6 +212,11 @@ export function buildLessonCheckRecord(lesson, report, { fingerprint, now = Date
     })
   }
   failed.sort((a, b) => (a.taskNumber ?? 0) - (b.taskNumber ?? 0))
+  // A task listed as failed (a broken picture in a task whose runs passed) is not a pass.
+  const failedIds = new Set(failed.map((f) => String(f.taskId)))
+  const passedCount = report.tasks.filter(
+    (t) => t.status === 'pass' && !failedIds.has(String(t.id))
+  ).length
 
   return {
     lessonId: lesson.id,
@@ -209,7 +225,7 @@ export function buildLessonCheckRecord(lesson, report, { fingerprint, now = Date
     fingerprint: fingerprint ?? lessonFingerprint(lesson),
     lessonVersion: lesson.version ?? null,
     taskCount: report.summary.tasks,
-    passedCount: report.summary.passed,
+    passedCount,
     failed,
     unchecked,
     checker: CHECKER,
@@ -217,21 +233,50 @@ export function buildLessonCheckRecord(lesson, report, { fingerprint, now = Date
 }
 
 /**
+ * What stopped the checker itself in this report (the site down, no Run button, no network):
+ * then the report says nothing about the lesson, so no record is written. A run the lesson
+ * stopped (a loop that never ends) is a real result and not listed.
+ */
+export function checkerTrouble(report) {
+  const trouble = []
+  for (const task of report.tasks ?? []) {
+    for (const c of task.checks ?? []) {
+      if (c.status !== NOT_CHECKED) continue
+      const r = String(c.reason ?? '')
+      const made = r.match(/^the run could not be made: (.*)$/)
+      if (made && !LESSON_STOPPED_RUN.test(r)) trouble.push(made[1])
+      else if (r === 'not run') trouble.push('a planned run was not made')
+    }
+  }
+  // A fetch that threw (no HTTP status) is the network, not a missing picture.
+  for (const b of report.steps?.assets?.broken ?? []) {
+    if (b.status == null) trouble.push(`could not reach ${b.url}${b.error ? ` (${b.error})` : ''}`)
+  }
+  return [...new Set(trouble)]
+}
+
+/**
  * Checks every lesson (drafts only with `includeDrafts`; `only`: these ids, and then no
  * removals). `lessons`: [{ id, ...decoded lesson }] as stored. `runReady(lesson)` returns the
  * `lessons ready` report. `store`: { listIds(), set(id, record), remove(id) }. Writes nothing
- * unless `write`.
+ * unless `write`. `skipped`: the steps left out (--no-run, --no-assets); a record written then
+ * would say less than the lesson is, so `write` refuses them. A lesson the checker could not
+ * finish (see checkerTrouble) is an error and keeps its old record.
  */
 export async function checkAllLessons({
   lessons,
   runReady,
   store,
   write = false,
+  skipped = [],
   includeDrafts = false,
   only = null,
   now = () => Date.now(),
   log = () => {},
 }) {
+  if (write && skipped.length) {
+    throw new Error(`--write cannot be used with ${skipped.join(' or ')}: run every step`)
+  }
   const wanted = only ? new Set(only.map(String)) : null
   const out = { dryRun: !write, checked: [], skippedDrafts: [], errors: [], removed: [] }
   for (const lesson of lessons) {
@@ -243,6 +288,14 @@ export async function checkAllLessons({
     log(`Checking ${lesson.id}`)
     try {
       const report = await runReady(lesson)
+      const trouble = checkerTrouble(report)
+      if (trouble.length) {
+        out.errors.push({
+          lessonId: lesson.id,
+          error: `the check could not finish: ${trouble.slice(0, 3).join('; ')}${trouble.length > 3 ? ` (and ${trouble.length - 3} more)` : ''}`,
+        })
+        continue
+      }
       const record = buildLessonCheckRecord(lesson, report, {
         fingerprint: lessonFingerprint(lesson),
         now: now(),
