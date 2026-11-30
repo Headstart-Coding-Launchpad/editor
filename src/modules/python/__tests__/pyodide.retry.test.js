@@ -134,13 +134,25 @@ describe('one silent retry after a Python load error (R4)', () => {
     expect(health.isPythonStuck()).toBe(false)
   })
 
-  it('a retry worker that errors is a dead worker, as before', async () => {
+  it('a retry worker that errors is the second failure: no stuck flag, Run can retry', async () => {
     const loading = py.initPyodide()
-    const failed = expect(loading).rejects.toThrow(health.PYTHON_ASLEEP_MESSAGE)
+    const failed = expect(loading).rejects.toThrow('Python could not load')
     FakeWorker.all[0].say(blip)
     await wait()
     FakeWorker.all[1].die()
     await failed
-    expect(health.getPythonHealthLevel()).toBe('stuck')
+    expect(FakeWorker.all[1].terminated).toBe(true)
+    expect(health.isPythonStuck()).toBe(false)
+  })
+
+  it('giving up after the slow timer clears "taking a while"', async () => {
+    py.initPyodide().catch(() => {})
+    await vi.advanceTimersByTimeAsync(py.PYTHON_READY_TIMEOUT_MS - 10 * 1000)
+    FakeWorker.all[0].say(blip)
+    await vi.advanceTimersByTimeAsync(15 * 1000)
+    expect(health.getPythonHealthLevel()).toBe('slow')
+    FakeWorker.all[1].say(blip)
+    expect(FakeWorker.all[1].terminated).toBe(true)
+    expect(health.getPythonHealthLevel()).toBe('ok')
   })
 })

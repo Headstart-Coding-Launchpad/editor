@@ -143,7 +143,10 @@ function spawnWorker() {
   // Only the current worker, and only before it got ready: a terminated older one is already
   // replaced, and an uncaught error in a loaded worker is not a dead worker file.
   w.onerror = () => {
-    if (_worker === w && _readyWorker !== w) dropDeadWorker(w)
+    if (_worker !== w || _readyWorker === w) return
+    // On the retry (the network still down) it is the second failure, not a dead worker file.
+    if (_loadRetried) failLoad('Python could not load')
+    else dropDeadWorker(w)
   }
   w.postMessage({ type: 'init' })
   return w
@@ -160,6 +163,19 @@ function retryLoad() {
     _retryTimer = null
     _worker = spawnWorker()
   }, PYTHON_RETRY_DELAY_MS)
+}
+
+// Both attempts failed: no worker is left, and a later Run or load starts again.
+function failLoad(msg) {
+  clearReadyTimers()
+  _worker.terminate()
+  _worker = null
+  // Nothing is loading any more, so "taking a while" goes; a stuck flag stays.
+  if (getPythonHealthLevel() === 'slow') setPythonStuck(false)
+  _loadReject?.(new Error(msg))
+  _loadResolve = null
+  _loadReject = null
+  _loadingPromise = null
 }
 
 function clearReadyTimers() {
@@ -217,16 +233,8 @@ function handleWorkerMessage({ data }) {
       break
 
     case 'load_error':
-      if (!_loadRetried) {
-        retryLoad()
-        break
-      }
-      clearReadyTimers()
-      _loadReject?.(new Error(data.msg))
-      _loadResolve = null
-      _loadReject = null
-      _loadingPromise = null
-      _worker = null // worker is unusable; force re-creation on next initPyodide
+      if (_loadRetried) failLoad(data.msg)
+      else retryLoad()
       break
 
     case 'output':
