@@ -1041,7 +1041,7 @@ Package W3-a (Ryan, 2026-10-14). A task can start from the student's own saved w
 
 ## Lesson Checks (`lessonChecks` collection)
 
-Added with explicit user approval (Ryan, 30 Nov 2026, "Yes check badge": this one addition, nothing else). One document per lesson, id = the lesson id, holding the last nightly `lessons ready` result for the lesson check badge in Admin > Lessons (`src/admin/LessonCheck.jsx`). Written only by `node cli/cli.mjs lessons ready-all --write` (`cli/lesson-checks.mjs`) with the Admin SDK; see [lessons-ready-cli.md](../authoring/lessons-ready-cli.md#every-lesson-the-lesson-check-badge).
+Added with explicit user approval (Ryan, 30 Nov 2026, "Yes check badge": this one addition, nothing else). One document per lesson, id = the lesson id, holding the last `lessons ready-all` result for the lesson check badge in Admin > Lessons (`src/admin/LessonCheck.jsx`). Written only by `node cli/cli.mjs lessons ready-all --write` (`cli/lesson-checks.mjs`) with the Admin SDK; see [lessons-ready-cli.md](../authoring/lessons-ready-cli.md#every-lesson-the-lesson-check-badge).
 
 ```json
 {

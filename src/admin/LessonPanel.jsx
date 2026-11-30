@@ -438,15 +438,13 @@ export default function LessonPanel({ view = 'lessons' }) {
   )
   const checks = Check.useLessonChecks(visibleLessons, view === 'lessons')
   const filtering = flaggedOnly && !!checks.byId
-  const filteredLessons = useMemo(
-    () =>
-      filtering ? visibleLessons.filter((l) => Check.isFlagged(checks, l.id)) : visibleLessons,
-    [filtering, visibleLessons, checks]
-  )
-  const levelBuckets = useMemo(
-    () => makeLevelBuckets(filteredLessons, levels).filter((b) => !filtering || b.lessons.length),
-    [filteredLessons, levels, filtering]
-  )
+  // Levels and families come from every lesson (a Solo Challenge takes its parent's level even
+  // when the filter hides the parent); the filter then picks rows (LevelLessonGroup).
+  const levelBuckets = useMemo(() => {
+    const buckets = makeLevelBuckets(visibleLessons, levels)
+    if (!filtering) return buckets
+    return buckets.filter((b) => b.lessons.some((l) => Check.isFlagged(checks, l.id)))
+  }, [visibleLessons, levels, filtering, checks])
 
   function handleToggleLevel(levelId) {
     setOpenLevelIds((prev) => {
@@ -501,8 +499,8 @@ export default function LessonPanel({ view = 'lessons' }) {
 
       {visibleLessons.length > 0 && (
         <div key="all-lessons" style={s.group}>
-          {filteredLessons.length === 0 ? (
-            <div style={s.emptyTableState}>No lessons match the selected stage filter.</div>
+          {levelBuckets.length === 0 ? (
+            <div style={s.emptyTableState}>No lessons are marked Not checked for class.</div>
           ) : (
             <div style={s.levelAccordion}>
               {levelBuckets.map((bucket) => (
@@ -527,6 +525,7 @@ export default function LessonPanel({ view = 'lessons' }) {
                   classesLoading={classesLoading}
                   forkingId={forkingId}
                   checks={checks}
+                  flaggedOnly={filtering}
                 />
               ))}
             </div>
@@ -573,8 +572,15 @@ function LevelLessonGroup({
   classesLoading,
   forkingId,
   checks,
+  flaggedOnly,
 }) {
   const [openLessonIds, setOpenLessonIds] = useState(() => new Set())
+  // With the filter on, a flagged child whose parent is hidden shows on its own.
+  const families = makeLessonFamilyGroups(bucket.lessons)
+    .map((f) =>
+      flaggedOnly ? { ...f, items: f.items.filter((l) => Check.isFlagged(checks, l.id)) } : f
+    )
+    .filter((f) => f.items.length)
   const [openFamilyIds, setOpenFamilyIds] = useState(() => new Set())
 
   function handleToggleLesson(lessonId) {
@@ -625,7 +631,7 @@ function LevelLessonGroup({
                 </colgroup>
               }
             >
-              {makeLessonFamilyGroups(bucket.lessons).map((family) => (
+              {families.map((family) => (
                 <React.Fragment key={family.id}>
                   {family.items.map((lesson, index) => {
                     const isFork = isLessonFork(lesson)
@@ -1461,15 +1467,6 @@ const s = {
   headerBtn: { padding: '6px 14px', fontSize: '0.85rem' },
   group: { display: 'flex', flexDirection: 'column', gap: 0 },
   table: { tableLayout: 'fixed' },
-  stageBadge: {
-    display: 'inline-block',
-    padding: '2px 8px',
-    borderRadius: 12,
-    fontSize: '0.75rem',
-    fontWeight: 700,
-    color: '#fff',
-    letterSpacing: '0.02em',
-  },
   actions: { display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'nowrap' },
   editBuilderBtn: {
     padding: '5px 12px',
@@ -1628,19 +1625,6 @@ const s = {
   forkMetaText: { fontSize: '0.84rem', color: '#374151', fontWeight: 600 },
   error: { fontFamily: 'var(--font-body)', fontSize: '0.85rem', color: '#dc2626', margin: 0 },
   muted: { fontFamily: 'var(--font-body)', fontSize: '0.85rem', color: '#9ca3af', margin: 0 },
-  stageFilterRow: { display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
-  stageFilterBtn: {
-    padding: '4px 12px',
-    borderRadius: 20,
-    border: '1px solid #d1d5db',
-    background: '#fff',
-    color: '#6b7280',
-    fontFamily: 'var(--font-body)',
-    fontSize: '0.78rem',
-    fontWeight: 500,
-    cursor: 'pointer',
-    transition: 'all 0.1s',
-  },
   emptyTableState: {
     border: '1px solid #e5e7eb',
     borderRadius: 8,
@@ -1713,7 +1697,6 @@ const s = {
     fontWeight: 600,
   },
   levelManagerBody: { padding: 14, display: 'flex', flexDirection: 'column', gap: 14 },
-  levelTypeTabs: { flexWrap: 'wrap' },
   levelForm: {
     display: 'grid',
     gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',

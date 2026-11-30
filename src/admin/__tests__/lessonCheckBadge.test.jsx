@@ -152,7 +152,7 @@ describe('lesson check badge', () => {
     const user = userEvent.setup()
     render(<LessonPanel />)
     showLessons()
-    expect(screen.getByText(/Last nightly check: today, 03:40/)).toBeInTheDocument()
+    expect(screen.getByText(/Last check: today, 03:40/)).toBeInTheDocument()
     expect(screen.getByText('2 not checked for class')).toBeInTheDocument()
     await openLevel(user)
 
@@ -235,6 +235,66 @@ describe('lesson check badge', () => {
     expect(screen.getByRole('button', { name: /Moon Base Greetings/ })).toBeInTheDocument()
   })
 
+  it('keeps a flagged Solo Challenge under its level when the filter hides its parent', async () => {
+    const user = userEvent.setup()
+    // A companion often has no level of its own: it takes its parent's.
+    const SOLO = {
+      ...lesson('moon-base-solo', 1, 'Moon Base Solo'),
+      levelId: undefined,
+      levelRef: undefined,
+      companionOf: MOON.id,
+    }
+    render(<LessonPanel />)
+    emit('lessons', [MOON, COMETS, ROBOT, PIXEL, WIRES, DRAFT, SOLO])
+    emit('lessonLevels', [LEVEL])
+    emit('classes', [])
+    emit('lessonChecks', RECORDS)
+    await user.click(screen.getByRole('button', { name: 'Not checked for class 3' }))
+    expect(screen.queryByRole('button', { name: /No level/ })).toBeNull()
+    const level = screen.getByRole('button', { name: /Python Explorers/ })
+    // The level's own count stays the level's; the flagged count covers the Solo Challenge.
+    expect(level).toHaveTextContent('3 not checked for class')
+    expect(level).toHaveTextContent('6 lessons')
+    await openLevel(user)
+    expect(screen.getByRole('button', { name: /Moon Base Solo/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Moon Base Greetings/ })).toBeNull()
+  })
+
+  it('says plainly when no lesson is waiting for a check', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel />)
+    showLessons([MOON, COMETS, ROBOT, PIXEL, WIRES].map((l) => record(l)))
+    await user.click(screen.getByRole('button', { name: 'Not checked for class 0' }))
+    expect(screen.getByText('No lessons are marked Not checked for class.')).toBeInTheDocument()
+    expect(screen.queryByText(/stage filter/)).toBeNull()
+  })
+
+  it('words one task and promises only the next check, never a nightly job', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel />)
+    showLessons([
+      ...RECORDS.filter((r) => r.lessonId !== PIXEL.id),
+      record(PIXEL, {
+        result: 'not_fully_checked',
+        passedCount: 5,
+        unchecked: [{ taskId: 6, taskNumber: 6, title: 'Test your pet', reason: 'cannot try' }],
+      }),
+    ])
+    expect(screen.getByText(/Last check: today, 03:40/)).toBeInTheDocument()
+    await openLevel(user)
+    await user.click(screen.getByRole('button', { name: /Pixel Pet Parade/ }))
+    expect(
+      screen.getByRole('region', { name: 'Passed. 1 task needs your eyes' })
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Robot Choices/ }))
+    const changed = screen.getByRole('region', { name: 'Changed since it was last checked' })
+    expect(changed).toHaveTextContent('The next check will look at it again.')
+    await user.click(screen.getByRole('button', { name: /Counting Comets/ }))
+    const failed = screen.getByRole('region', { name: '1 task failed the check' })
+    expect(failed).toHaveTextContent('After a fix, the next check will look at it again.')
+    expect(document.body).not.toHaveTextContent(/[Tt]onight|nightly/)
+  })
+
   it('stays calm before the rules are released: no badges and one line, never all unchecked', async () => {
     const user = userEvent.setup()
     render(<LessonPanel />)
@@ -268,11 +328,11 @@ describe('lesson check badge', () => {
     )
   })
 
-  it('shows no badges before any nightly check has run', async () => {
+  it('shows no badges before any lesson check has run', async () => {
     const user = userEvent.setup()
     render(<LessonPanel />)
     showLessons([])
-    expect(screen.getByText('No nightly lesson check has run yet.')).toBeInTheDocument()
+    expect(screen.getByText('No lesson check has run yet.')).toBeInTheDocument()
     await openLevel(user)
     expect(screen.queryByText('Not checked for class')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Counting Comets/ }))

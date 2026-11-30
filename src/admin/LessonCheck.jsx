@@ -1,4 +1,4 @@
-// Admin > Lessons: the lesson check badge. The nightly `lessons ready-all --write` (CLI) stores
+// Admin > Lessons: the lesson check badge. `lessons ready-all --write` (CLI) stores
 // one lessonChecks/{lessonId} record per lesson; this shows it on each row, in the opened lesson
 // and in the list toolbar. A warning only: Launch is never blocked. Before any record exists, or
 // when the read is refused (rules not released), no badges show, only one quiet line.
@@ -33,7 +33,7 @@ export function useLessonChecks(lessons, enabled = true) {
   return useMemo(() => {
     if (source.error) return { byId: null, note: 'Lesson checks are not available yet.' }
     if (!records) return { byId: null, note: null }
-    if (records.length === 0) return { byId: null, note: 'No nightly lesson check has run yet.' }
+    if (records.length === 0) return { byId: null, note: 'No lesson check has run yet.' }
     const recordById = new Map(records.map((r) => [r.lessonId, r]))
     const byId = new Map()
     for (const lesson of lessons) {
@@ -48,7 +48,7 @@ export function useLessonChecks(lessons, enabled = true) {
 
 export const isFlagged = (checks, lessonId) => !!checks.byId?.get(lessonId)?.state.flagged
 
-/** The list toolbar: All / Not checked for class, and when the nightly check last ran. */
+/** The list toolbar: All / Not checked for class, and when the check last ran. */
 export function CheckFilter({ checks, total, flaggedOnly, onChange }) {
   if (!checks.byId) {
     return <span className="lesson-check-toolbar lesson-check-note">{checks.note}</span>
@@ -64,9 +64,7 @@ export function CheckFilter({ checks, total, flaggedOnly, onChange }) {
           Not checked for class {flagged}
         </button>
       </span>
-      <span className="lesson-check-note">
-        Last nightly check: {formatCheckTime(checks.lastCheckedAt)}
-      </span>
+      <span className="lesson-check-note">Last check: {formatCheckTime(checks.lastCheckedAt)}</span>
     </span>
   )
 }
@@ -125,7 +123,7 @@ function cardFor(lesson, { state, record }) {
       .filter((u) => u.taskId != null)
       .map((u) => `${u.taskNumber ?? u.taskId}${moduleLabel(u)}`)
     if (cannot.length) others.push(`The checker cannot try task ${cannot.join(', ')}.`)
-    others.push("After a fix, tonight's run checks it again.")
+    others.push('After a fix, the next check will look at it again.')
     return {
       title: tasks.length
         ? `${plural(tasks.length, 'task')} failed the check`
@@ -156,9 +154,9 @@ function cardFor(lesson, { state, record }) {
           lines: record
             ? [
                 'The lesson was edited after the last check, so that result no longer counts.',
-                "Tonight's run will check it again.",
+                'The next check will look at it again.',
               ]
-            : ['The nightly check has not looked at this lesson yet.'],
+            : ['The checker has not looked at this lesson yet.'],
         },
       ],
       footer: before,
@@ -167,10 +165,12 @@ function cardFor(lesson, { state, record }) {
     }
   }
   if (state.kind === 'partly' || state.kind === 'byHand') {
+    const n = unchecked.length
+    const things = plural(n, unchecked.every((u) => u.taskId != null) ? 'task' : 'thing')
     return {
       title:
         state.kind === 'partly'
-          ? `Passed. ${plural(unchecked.length, unchecked.every((u) => u.taskId != null) ? 'task' : 'thing')} need your eyes`
+          ? `Passed. ${things} ${n === 1 ? 'needs' : 'need'} your eyes`
           : 'Check by hand: the checker could not try this lesson',
       items: [{ lines: unchecked.map(uncheckedLine) }],
       footer:
