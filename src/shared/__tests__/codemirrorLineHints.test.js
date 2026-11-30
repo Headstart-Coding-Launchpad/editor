@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { history, undo, undoDepth } from '@codemirror/commands'
+import { history, redo, undo, undoDepth } from '@codemirror/commands'
 import { getLineHints, lineHintsExtension, setLineHints } from '../codemirror.js'
 import { chooseLineHints, parseLineHints } from '../lineHints.js'
 
-// Per docs/TESTING.md the EditorView/DOM is not unit-tested: these drive the line-hint
-// StateField through an EditorState. The gutter icon and note box rendering need a real
-// browser check.
+// These drive the line-hint StateField through an EditorState; the rows in a real view are in
+// ./hintRows.test.js, and their layout (arrow, gutter) needs a real browser check.
 
 function stateWithHints(doc, hints) {
   const state = EditorState.create({ doc, extensions: [history(), lineHintsExtension()] })
@@ -118,14 +117,29 @@ describe('line hints StateField', () => {
     expect(getLineHints(state)).toEqual([{ line: 2, text: 'Change the colour' }])
   })
 
-  it('comes back with the line on undo only through its re-anchoring, not the history', () => {
+  it('comes back with the line on undo, and goes again on redo', () => {
     let state = stateWithHints(DOC, [{ line: 2, text: 'Change the colour' }])
     const line = state.doc.line(2)
     state = deleteRange(state, line.from, line.to + 1)
     let undone = state
     undo({ state, dispatch: (tr) => (undone = tr.state) })
     expect(undone.doc.toString()).toBe(DOC)
-    expect(getLineHints(undone)).toEqual([])
+    expect(getLineHints(undone)).toEqual([{ line: 2, text: 'Change the colour' }])
+    let redone = undone
+    redo({ state: undone, dispatch: (tr) => (redone = tr.state) })
+    expect(getLineHints(redone)).toEqual([])
+  })
+
+  it('comes back on undo after several quick Backspaces joined in one history step', () => {
+    const doc = 'a\n\n\nb'
+    let state = stateWithHints(doc, [{ line: 3, text: 'Write here' }])
+    state = deleteRange(state, state.doc.line(3).from - 1, state.doc.line(3).from)
+    state = deleteRange(state, state.doc.line(2).from - 1, state.doc.line(2).from)
+    expect(undoDepth(state)).toBe(1)
+    let undone = state
+    undo({ state, dispatch: (tr) => (undone = tr.state) })
+    expect(undone.doc.toString()).toBe(doc)
+    expect(getLineHints(undone)).toEqual([{ line: 3, text: 'Write here' }])
   })
 
   it('is cleared by setLineHints with [] or null', () => {
@@ -155,7 +169,7 @@ describe('line hints StateField', () => {
   })
 })
 
-describe('line hint note box', () => {
+describe('line hint rows', () => {
   function notes(state) {
     const found = []
     for (const source of state.facet(EditorView.decorations)) {
@@ -180,7 +194,7 @@ describe('line hint note box', () => {
     return found
   }
 
-  it('shows the hint as a chip at the end of its own line, never a block between lines', () => {
+  it('shows the hint as a block row after its own line, nothing inline', () => {
     const state = stateWithHints(DOC, [
       { line: 2, text: 'First' },
       { line: 2, text: 'Second' },
@@ -188,34 +202,34 @@ describe('line hint note box', () => {
     const [note, ...rest] = notes(state)
     expect(rest).toEqual([])
     expect(note.from).toBe(state.doc.line(2).to)
-    expect(note.block).toBeFalsy()
+    expect(note.block).toBe(true)
     expect(note.side).toBeGreaterThan(0)
-    expect(note.dom.className).toBe('cm-lineHintChip')
-    expect(note.dom.textContent).toBe('Hint: First · Second')
+    expect(note.dom.className).toBe('cm-noteRow cm-lineHintRow')
+    expect(note.dom.textContent).toBe('💡First · Second')
     expect(state.doc.toString()).toBe(DOC)
     expect(note.dom.getAttribute('role')).toBe('note')
-    expect(note.dom.title).toBe('Hint: First · Second')
+    expect(note.dom.getAttribute('aria-label')).toBe('Hint: First · Second')
   })
 
-  it('shows a chip for a hint on line 1', () => {
+  it('shows a row for a hint on line 1', () => {
     const state = stateWithHints(DOC, [{ line: 1, text: 'Start here' }])
     const found = notes(state)
     expect(found).toHaveLength(1)
     expect(found[0].from).toBe(state.doc.line(1).to)
-    expect(found[0].dom.textContent).toBe('Hint: Start here')
+    expect(found[0].dom.textContent).toBe('💡Start here')
   })
 
-  it('shows one chip per hinted line, each on its own line', () => {
+  it('shows one row per hinted line, each after its own line', () => {
     const state = stateWithHints(DOC, [
       { line: 3, text: 'Print it' },
       { line: 1, text: 'Start here' },
     ])
     const found = notes(state)
     expect(found.map((n) => n.from)).toEqual([state.doc.line(1).to, state.doc.line(3).to])
-    expect(found.map((n) => n.dom.textContent)).toEqual(['Hint: Start here', 'Hint: Print it'])
+    expect(found.map((n) => n.dom.textContent)).toEqual(['💡Start here', '💡Print it'])
   })
 
-  it('drops the chip when its line is deleted', () => {
+  it('drops the row when its line is deleted', () => {
     let state = stateWithHints(DOC, [
       { line: 2, text: 'Change the colour' },
       { line: 3, text: 'Print it' },
@@ -225,6 +239,6 @@ describe('line hint note box', () => {
     const found = notes(state)
     expect(found).toHaveLength(1)
     expect(found[0].from).toBe(state.doc.line(2).to)
-    expect(found[0].dom.textContent).toBe('Hint: Print it')
+    expect(found[0].dom.textContent).toBe('💡Print it')
   })
 })

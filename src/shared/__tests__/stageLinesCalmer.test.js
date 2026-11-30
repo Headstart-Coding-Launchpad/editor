@@ -89,15 +89,15 @@ describe('calmer Stage code lines', () => {
     const { view } = makeView()
     expect(view.dom.querySelector('.cm-lineHintGutter')).toBeNull()
     expect(view.dom.querySelector('.cm-lineHintIcon')).toBeNull()
-    const note = view.dom.querySelector('.cm-lineHintChip')
-    expect(note.textContent).toBe('Hint: Draw a white moon in the top right')
+    const note = view.dom.querySelector('.cm-lineHintRow')
+    expect(note.textContent).toBe('💡Draw a white moon in the top right')
     expect(note.getAttribute('role')).toBe('note')
   })
 
-  it('shows a hint on line 1 too, as a chip inside the first line', () => {
+  it('shows a hint on line 1 too, as a row right under the first line', () => {
     const { view } = makeView({ doc: 'x = 1', locks: [], hints: [{ line: 1, text: 'Start' }] })
-    const note = view.dom.querySelector('.cm-line .cm-lineHintChip')
-    expect(note.textContent).toBe('Hint: Start')
+    const note = view.dom.querySelector('.cm-line').nextElementSibling
+    expect(note.textContent).toBe('💡Start')
   })
 
   it('a slot line is a dashed row with a wash and a small pencil (read out), no pill', () => {
@@ -105,7 +105,7 @@ describe('calmer Stage code lines', () => {
     expect(view.dom.querySelector('.cm-slotTag')).toBeNull()
     expect(view.dom.textContent).not.toContain('Write one line here')
     const slot = view.dom.querySelector('.cm-slotLine')
-    expect(slot.textContent).toBe(`${MOON}✎Hint: Draw a white moon in the top right`)
+    expect(slot.textContent).toBe(`${MOON}✎`)
     const pencil = slot.querySelector('.cm-slotMark')
     expect(pencil.textContent).toBe('✎')
     expect(pencil.getAttribute('role')).toBe('img')
