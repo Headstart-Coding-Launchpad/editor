@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 // CI smoke: the app boots in a real browser and its first screens render.
-// No Firebase calls: CI runs this against a dummy Firebase config (ci.yml, smoke job).
+// No Firebase calls: playwright.config.js gives the dev server a dummy Firebase config.
 
 test('landing page shows the lesson-code form', async ({ page }) => {
   const errors = []

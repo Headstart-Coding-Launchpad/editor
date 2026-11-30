@@ -17,11 +17,15 @@ export const DEMO_FIREBASE_ENV = {
 
 export default defineConfig({
   testDir: './e2e',
+  // A first Python load (Pyodide from its CDN) on a cold runner takes far more than 30 s.
+  timeout: 180000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 1,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  // One browser at a time: parallel runs make the drag checks flaky on a busy PC.
+  workers: 1,
+  // Never serve the report and wait after a failure: jobs would hang.
+  reporter: [['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${PORT}/editor/`,
     trace: 'on-first-retry',
