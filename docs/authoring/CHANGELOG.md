@@ -39,6 +39,14 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-11-30
 
+- **Turtle: `input()` has its typing box, and `write()` can be bold.** The Turtle screen now asks
+  `input()` questions in its console, as the Python screen does (before, the question printed and
+  there was nowhere to answer). `write(..., font=("Arial", 24, "bold"))` draws bold text; italic
+  and the font family are still ignored. A tutor sees the question and typed answer on the
+  student's view, and "Waiting for input" on their card.
+- Affects: turtle · Existing lessons: no changes needed (text already written with `"bold"` now
+  draws bold) · Resolves: none (Ryan, 27 Nov 2026)
+
 - **Line hints are rows under their line (no marker changes).** A `#>` (Python, Turtle) or
   `<!--> -->` (HTML) hint now shows in full as an amber 💡 row **under** its line, the same shape
   as a tutor's note, its arrow at the start of the line's code. Nothing sits on the code line, so

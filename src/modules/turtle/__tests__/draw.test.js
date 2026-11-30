@@ -276,6 +276,17 @@ describe('drawTurtleCommands', () => {
     expect(ctx._calls.some((c) => c[0] === 'fillText' && c[1] === 'hi')).toBe(true)
   })
 
+  it('draws bold text bold, and other text not', () => {
+    const ctx = createMockContext(400, 400)
+    const text = { type: 'text', x: 0, y: 0, color: 'black', align: 'left', fontSize: 12 }
+    drawTurtleCommands(ctx, [
+      { ...text, text: 'a', bold: true },
+      { ...text, text: 'b' },
+    ])
+    const fonts = ctx._calls.filter((c) => c[0] === 'font' && c[1].includes('system-ui'))
+    expect(fonts.map((c) => c[1].startsWith('bold '))).toEqual([true, false])
+  })
+
   const markerCalls = (ctx) =>
     ctx._calls.filter((c) => c[0] === 'fillText' && c[1] === TURTLE_MARKER_EMOJI)
 

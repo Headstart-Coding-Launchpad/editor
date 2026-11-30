@@ -12,6 +12,13 @@ describe('TURTLE_SHIM', () => {
     expect(backward.split('\n').slice(0, 3).join('\n')).toContain('_mark_command("backward"')
   })
 
+  it('passes the bold style of write() font through to the bridge', () => {
+    expect(TURTLE_SHIM).toContain('"bold" in str(font[2]).lower()')
+    expect(TURTLE_SHIM).toContain(
+      '_js.__hsTurtleWrite(str(text), str(align), float(font_size), bool(bold))'
+    )
+  })
+
   it('registers a fake turtle module in sys.modules', () => {
     expect(TURTLE_SHIM).toContain('sys.modules["turtle"] = _module')
   })

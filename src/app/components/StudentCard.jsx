@@ -286,7 +286,9 @@ export default function StudentCard({
   const hasConsoleOutput = cardSummary === 'output'
   // Their program is waiting for input() right now (currentInputPrompt, runWithRuntime.js).
   const waitingForInput =
-    hasConsoleOutput && !isSessionSandbox && student.currentInputPrompt != null
+    (hasConsoleOutput || cardSummary === 'drawing') &&
+    !isSessionSandbox &&
+    student.currentInputPrompt != null
   // An unedited Scratch task still has its starter blocks: say so, not "No blocks yet".
   const hasStarter =
     cardSummary === 'blocks' &&
@@ -895,6 +897,12 @@ export default function StudentCard({
             )}
           </div>
         )
+      ) : waitingForInput && !isSubmitMode && !cardStage ? (
+        <pre style={s.snippet} data-testid="card-waiting-input">
+          <span style={s.waitingInput}>⌨️ Waiting for input</span>
+          {'\n'}
+          {lastOutputLine(student.currentOutput)}
+        </pre>
       ) : hasConsoleOutput ? (
         isSubmitMode ? (
           <pre style={s.snippet}>
@@ -921,13 +929,6 @@ export default function StudentCard({
               )}
             </pre>
           </div>
-        ) : waitingForInput ? (
-          // Their program is paused on input() (mirrored once per prompt, runWithRuntime.js).
-          <pre style={s.snippet} data-testid="card-waiting-input">
-            <span style={s.waitingInput}>⌨️ Waiting for input</span>
-            {'\n'}
-            {lastOutputLine(student.currentOutput)}
-          </pre>
         ) : (
           <pre style={s.snippet}>
             {(student.currentOutput ?? '').split('\n').slice(0, 2).join('\n') || (

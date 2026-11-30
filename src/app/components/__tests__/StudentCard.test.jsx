@@ -653,6 +653,15 @@ describe('StudentCard', () => {
       expect(screen.getByText('Starter blocks, not changed yet')).toBeInTheDocument()
     })
 
+    it('says "Waiting for input" while their turtle program waits on input()', () => {
+      render(
+        <StudentCard
+          {...mkProps({ lesson: composedLesson('turtle') }, { currentInputPrompt: 'Size? ' })}
+        />
+      )
+      expect(screen.getByTestId('card-waiting-input')).toHaveTextContent('Waiting for input')
+    })
+
     it('says "Waiting for input" while their Python program waits on input()', () => {
       render(
         <StudentCard

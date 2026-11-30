@@ -41,14 +41,10 @@ export function turtleLineWidth(width, transform) {
 }
 
 /**
- * Replays a turtle command log onto a canvas 2D context. Pure w.r.t. the
- * command log — safe to call repeatedly (e.g. on resize) with the same log.
- * Used by the student's canvas, the tutor's views, the Builder, sharing and export.
- *
- * Draws in the order the code ran (real turtle's order), so later shapes cover earlier ones.
- * A filled shape's fill record sits where begin_fill() ran, before its own outline, so the
- * outline stays on top of its own fill (see recorder.js and docs/authoring/turtle.md "Drawing
- * order"). The 🐢 marker goes on top of everything.
+ * Replays a turtle command log onto a canvas 2D context; safe to call again (e.g. on resize).
+ * Used by the student's canvas, the tutor's views, the Builder, sharing and export. Draws in the
+ * order the code ran, so later shapes cover earlier ones; a fill record sits before its own
+ * outline (recorder.js, turtle.md "Drawing order"). The 🐢 marker goes on top of everything.
  */
 export function drawTurtleCommands(ctx, commands = [], options = {}) {
   const {
@@ -233,7 +229,7 @@ function drawText(ctx, command, transform) {
   const point = toCanvasPoint(command.x, command.y, transform)
   const fontSize = Math.max(8, (command.fontSize || 8) * transform.scale)
   ctx.fillStyle = command.color || DEFAULT_PEN_COLOR
-  ctx.font = `${fontSize}px system-ui, sans-serif`
+  ctx.font = `${command.bold ? 'bold ' : ''}${fontSize}px system-ui, sans-serif`
   ctx.textAlign =
     command.align === 'center' ? 'center' : command.align === 'right' ? 'right' : 'left'
   ctx.textBaseline = 'alphabetic'

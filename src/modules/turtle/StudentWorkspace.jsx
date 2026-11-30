@@ -110,10 +110,8 @@ export default function StudentWorkspace({
     },
   }
 
-  // Turtle draw state is ephemeral (not persisted) — the live student's own most recent
-  // run, or (Phase 3) the broadcast snapshot synced via teacherLive.turtleResult when
-  // watching a "Go Live" turtle task. isViewingPrev/isTeacherEditing still show an empty
-  // canvas — there's no saved/editable canvas snapshot for those, only code.
+  // Draw state isn't persisted: the student's own last run, or the Go Live broadcast. A previous
+  // task and a tutor editing show an empty canvas (only the code is saved).
   const slowMoTurtle = useMemo(
     () =>
       slowMoView
@@ -188,12 +186,15 @@ export default function StudentWorkspace({
     output: shownOutput,
   })
 
-  // The console strip opens by itself when a run prints or crashes, so an error is never missed:
-  // once as the output appears, and again after each finished run; a fold in between holds.
-  const shouldOpenConsole = !!shownOutput?.trim() || cs.runStatus === 'error'
+  // The console opens by itself when a run prints, crashes or asks with input() (the Python
+  // screen's box, on the student's own run only), and after each run; a fold in between holds.
+  const inputPrompt = readOnly || slowMoView ? null : (cs.inputPrompt ?? null)
+  const asking = inputPrompt !== null
+  const shouldOpenConsole = asking || !!shownOutput?.trim() || cs.runStatus === 'error'
   useEffect(() => {
     if (shouldOpenConsole) setOutputCollapsed(false)
-  }, [shouldOpenConsole, runToken])
+    if (asking) result.select('console')
+  }, [shouldOpenConsole, asking, runToken])
 
   // What's on screen, for the tutor's student card ('canvas' is the Picture tab).
   const stackedIds = ['picture', 'tags']
@@ -407,11 +408,9 @@ export default function StudentWorkspace({
     </div>
   )
 
-  // The picture: one element for every layout, so a course mode's children and props go here
-  // once. Switching between the side-by-side and tabbed layouts re-parents it, so it remounts
-  // and shows the finished drawing (see useTurtlePlayback.js); switching tabs only hides it, so
-  // a playing drawing carries on. Slow-mo draws its own steps, and a scrub preview has no runId,
-  // so both draw at once.
+  // One picture element for every layout, so course props go here once. Switching side-by-side /
+  // tabs remounts it with the finished drawing (useTurtlePlayback.js); switching tabs only hides
+  // it, so a playing drawing carries on. Slow-mo and scrub previews (no runId) draw at once.
   const picture = (
     <div style={s.canvasWrap}>
       {/* "Using your last answers: …" while a scrub preview replays the last Run's answers. */}
@@ -449,6 +448,9 @@ export default function StudentWorkspace({
       // last step (the recorded run was checked like any Run).
       output={shownOutput}
       runStatus={holdResult ? null : cs.runStatus}
+      inputPrompt={inputPrompt}
+      onInputSubmit={cs.handleInputSubmit}
+      onInputChange={cs.handleInputChange}
       errorHelp={!readOnly && !holdResult}
       code={cs.code}
       checkPassed={holdResult ? false : cs.checkPassed}
@@ -473,7 +475,6 @@ export default function StudentWorkspace({
   const canvasAndOutput = (
     <div style={s.rightPane}>
       {picture}
-      {/* The name-tag panel, between the drawing and the output. */}
       {variablesPanel}
       {!outputCollapsed && <div style={s.outputPane}>{outputPanel}</div>}
       {outputCollapsed && (
@@ -482,7 +483,6 @@ export default function StudentWorkspace({
     </div>
   )
 
-  // Picture · Tags · Console as tabs.
   const resultPane = (
     <ResultPane
       panes={resultPanes.map((id) => ({
@@ -501,7 +501,6 @@ export default function StudentWorkspace({
 
   const body =
     layout === 'below' ? (
-      // Phones and portrait screens: the editor above, the result pane below.
       <div style={s.belowStack}>
         <div style={s.belowEditor}>{editor}</div>
         <div style={s.belowResult}>{tabbed ? resultPane : canvasAndOutput}</div>
@@ -539,7 +538,6 @@ export default function StudentWorkspace({
 
 const s = {
   splitPane: { flex: '1 1 auto', minHeight: 0, height: 'auto', overflow: 'hidden' },
-  // The workspace's measured outer box and its inner box (padded for an on-screen keyboard).
   workspace: {
     display: 'flex',
     flexDirection: 'column',
@@ -554,7 +552,6 @@ const s = {
     minHeight: 0,
     minWidth: 0,
   },
-  // Phones and portrait screens: the editor above the result pane.
   belowStack: {
     display: 'flex',
     flexDirection: 'column',
@@ -565,7 +562,6 @@ const s = {
   },
   belowEditor: { display: 'flex', flexDirection: 'column', flex: '1 1 55%', minHeight: 160 },
   belowResult: { display: 'flex', flexDirection: 'column', flex: '1 1 45%', minHeight: 220 },
-  // The name-tag panel filling its own tab.
   variablesFill: { flex: '1 1 auto', minHeight: 0, maxHeight: '100%' },
   // A Code Arrange task's tile board, scrolling in the editor's place.
   arrangePane: {

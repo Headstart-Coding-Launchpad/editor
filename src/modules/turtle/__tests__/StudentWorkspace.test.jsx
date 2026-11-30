@@ -371,3 +371,55 @@ describe('Turtle StudentWorkspace hosting a Code Arrange board (P6-15)', () => {
     expect(cs.acknowledgeRemoteRun).not.toHaveBeenCalled()
   })
 })
+
+describe('Turtle input()', () => {
+  afterEach(() => {
+    layoutState.layout = null
+  })
+
+  const typeAnswer = (cs) => {
+    const box = screen.getByPlaceholderText('Type your input…')
+    fireEvent.change(box, { target: { value: '5' } })
+    expect(cs.handleInputChange).toHaveBeenCalledWith('5')
+    fireEvent.submit(box.closest('form'))
+    expect(cs.handleInputSubmit).toHaveBeenCalledWith('5')
+  }
+  const waiting = (inputPrompt) =>
+    makeCs({
+      running: true,
+      inputPrompt,
+      handleInputSubmit: vi.fn(),
+      handleInputChange: vi.fn(),
+    })
+
+  it('opens the console with a typing box, even for a prompt that prints nothing', () => {
+    const cs = waiting('')
+    render(<StudentWorkspace task={{}} cs={cs} isMobile={false} />)
+    typeAnswer(cs)
+  })
+
+  it('switches to the Console tab to ask', () => {
+    layoutState.layout = 'tabs'
+    render(
+      <StudentWorkspace
+        task={{ id: 1, showVariables: {} }}
+        cs={waiting('Size? ')}
+        isMobile={false}
+      />
+    )
+    expect(screen.getByRole('tab', { name: /Console/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it("offers no typing box on the presenter's Go Live screen", () => {
+    render(
+      <StudentWorkspace
+        task={{}}
+        cs={waiting('Size? ')}
+        isMobile={false}
+        isForcedTeacherLive
+        displayCode="input()"
+      />
+    )
+    expect(screen.queryByPlaceholderText('Type your input…')).not.toBeInTheDocument()
+  })
+})

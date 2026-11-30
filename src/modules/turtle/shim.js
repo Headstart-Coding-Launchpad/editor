@@ -5,22 +5,11 @@
 // worker's globalThis (see ../python/pyodide.worker.js), following the same
 // `import js as _js` pattern the existing GPIO shim uses.
 //
-// Phase 1 command surface: forward/fd, backward/bk, left/lt, right/rt,
-// penup/pu, pendown/pd, pencolor, goto/setpos, setheading/seth, home,
-// reset/clear, position/pos, heading, isdown. Single default turtle only —
-// no Turtle() instances.
-//
-// pensize/width (read back with no argument), dot and speed (P6-10): speed() is recorded so
-// a Run plays the drawing at that pace (./playback.js), and circle()'s own small turns are
-// instant, as in real turtle.
-//
-// Phase 2 adds: circle (built as forward/left steps — see _mark_command),
-// begin_fill/end_fill/fillcolor/color, stamp, write, bgcolor, colormode.
-// colormode is handled entirely here via _format_color — the JS bridge and
-// engine.js only ever see final CSS-compatible color strings.
-//
-// hideturtle/ht, showturtle/st and isvisible toggle state.visible, which controls
-// whether the 🐢 marker is drawn (see ../turtle/draw.js drawTurtleMarker).
+// A single default turtle (no Turtle() instances). speed() is recorded so a Run plays the
+// drawing at that pace (./playback.js), and circle()'s own small turns are instant, as in real
+// turtle. colormode is handled here (_format_color): the JS bridge and engine.js only ever see
+// final CSS colour strings. write()'s font gives the size and bold; hideturtle/showturtle set
+// state.visible, which controls the 🐢 marker (./draw.js drawTurtleMarker).
 //
 // Course mode (P6-11, ./course.js): buildTurtleProgram's line 2 sets up the map; forward() and
 // backward() then default to one square on a grid, left()/right() to 90 degrees, and the sensors
@@ -176,9 +165,9 @@ export const TURTLE_SHIM = [
   '        _js.__hsTurtleStamp()',
   '    return 0',
   '',
-  'def _write(text, align, font_size):',
+  'def _write(text, align, font_size, bold):',
   '    if _js is not None:',
-  '        _js.__hsTurtleWrite(str(text), str(align), float(font_size))',
+  '        _js.__hsTurtleWrite(str(text), str(align), float(font_size), bool(bold))',
   '',
   'def _mark_command(name, args=None):',
   '    if _js is not None:',
@@ -309,7 +298,8 @@ export const TURTLE_SHIM = [
   '        return _stamp()',
   '    def write(self, text, move=False, align="left", font=("Arial", 8, "normal")):',
   '        font_size = font[1] if isinstance(font, (tuple, list)) and len(font) > 1 else 8',
-  '        _write(text, align, font_size)',
+  '        bold = isinstance(font, (tuple, list)) and len(font) > 2 and "bold" in str(font[2]).lower()',
+  '        _write(text, align, font_size, bold)',
   '    def goto(self, x, y=None):',
   '        if y is None:',
   '            x, y = x',

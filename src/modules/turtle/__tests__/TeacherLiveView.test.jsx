@@ -45,4 +45,16 @@ describe('Turtle TeacherLiveView', () => {
       expect.objectContaining({ background: '#f0f0f0' })
     )
   })
+
+  it("shows the student's question and what they are typing, read only", () => {
+    const student = {
+      currentOutput: 'Size? ',
+      currentInputPrompt: 'Size? ',
+      currentInput: '12',
+    }
+    render(<TeacherLiveView displayState="input()" student={student} readOnly />)
+    expect(screen.getByText('Waiting for an answer')).toBeInTheDocument()
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
 })
