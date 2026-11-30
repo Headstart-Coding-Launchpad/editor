@@ -1,15 +1,33 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import StudentCard from './StudentCard'
+import TipButton from './TipButton'
 import { ageWords, IDLE_AFTER_MS, outputStub, rowOutputText } from '../studentList.js'
 import { hintPlainText, readHintOffer, readStudentHint } from '../studentHints.js'
 import { exampleOpenCount } from '../../shared/exampleOpens'
 import { studentHealthChip, studentHealthProblem } from '../../shared/studentHealth'
+import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
 
 // One student in the tutor's compact list (sketch v2, Ryan OK 8 Nov 2026): a 28px row with the
 // presence marker, name, up to 3 glyphs, a grey output stub and one status word or live cue; a
 // second 16px line only for a notable state. Clicking the row opens it in place (where they are,
-// their last output, 2 chips, Thumbs up / Open / More); More folds out everything the old card
-// showed (StudentCard variant="detail"). The ⋯ menu holds every other action. Tutor screen only.
+// their last output, 2 chips, More); More folds out everything the old card showed (StudentCard
+// variant="detail"). The ⋯ menu holds every other action. Tutor screen only.
+// One home each (Deep Review U7, sketch OK'd 27 Nov 2026): the row's own icons (🔔 Nudge while
+// Away, 👍 Thumbs up, 👁 Open) are the dashboard's only home for those three. They show on hover,
+// on keyboard focus (:focus-visible, so a mouse click never does it), and all the time while the
+// row is open. A touch screen taps the row open and gets them full size in the opened row. The
+// status word stays beside them, so an open or focused row still says Away, Stuck or Finished.
+// Select mode hides the icons, so there (and only there) the ⋯ menu carries the three as well.
+
+// Whether focus arrived by keyboard (the browser's own rule). Older engines without the
+// selector count every focus as keyboard focus.
+function isFocusVisible(el) {
+  try {
+    return el.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
 
 const EDGE = {
   help: 'var(--colour-warning)',
@@ -287,9 +305,19 @@ export default function StudentListRow({
   const [thumbsSent, setThumbsSent] = useState(false)
   const [nudged, setNudged] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Keyboard focus inside the row (not a mouse click, which focuses the row too).
+  const [keyFocus, setKeyFocus] = useState(false)
+  const touch = useIsTouchDevice()
+  // What last touched the row: a tap's emulated hover is ignored, a mouse on a touch PC is not.
+  const pointerRef = useRef(null)
+  const notePointer = (event) => (pointerRef.current = event.pointerType)
+  const hoverOn = () => pointerRef.current !== 'touch' && setHover(true)
   const rowRef = useRef(null)
-  // Set once a rename is saved or cancelled, so a blur that follows Enter or Escape (the box
-  // unmounting) never saves again or saves the discarded text.
+  // Set when a rename ends with Enter or Escape: focus goes back to the row once it is drawn.
+  const refocusRef = useRef(false)
+  // The row icon that last had focus: if it goes (a 🔔 once they are back), focus goes to the row.
+  const focusedIconRef = useRef(null)
+  // Set once a rename is saved or cancelled, so a following blur never saves again.
   const renameDoneRef = useRef(true)
   const typing = useTyping(student.lastActivityAt)
   const now = useNow()
@@ -297,6 +325,27 @@ export default function StudentListRow({
   useEffect(() => {
     if (!open) setMoreOpen(false)
   }, [open])
+
+  // After every draw: a focused control that went away takes focus with it and fires no blur.
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    if (focusedIconRef.current && !focusedIconRef.current.isConnected) {
+      focusedIconRef.current = null
+      refocusRef.current ||= !document.activeElement || document.activeElement === document.body
+    }
+    if (refocusRef.current && !renaming) {
+      refocusRef.current = false
+      row.querySelector('[data-testid="row-main"]')?.focus({ preventScroll: true })
+    }
+    if (keyFocus && !row.contains(document.activeElement)) setKeyFocus(false)
+  })
+
+  // A ⋯ menu that closes clears hover (the pointer may be elsewhere); a move brings it back.
+  const onMenuOpenChange = useCallback((menuIsOpen) => {
+    setMenuOpen(menuIsOpen)
+    if (!menuIsOpen) setHover(false)
+  }, [])
 
   const sandbox = session?.state === 'sandbox'
   const shownHint = sandbox ? null : readStudentHint(student, taskId)
@@ -316,6 +365,10 @@ export default function StudentListRow({
   })
   const offline = state.presence === 'offline'
   const showHover = hover && !selectMode && !renaming
+  // The row's icons on the name line: on hover, on keyboard focus, and while the row is open.
+  // On a touch screen the opened row has them full size instead.
+  const showIcons = !selectMode && !renaming && (open ? !touch : hover || keyFocus)
+  const showPanelIcons = open && touch && !selectMode && !renaming
 
   const glyphs = [
     shownHint || shownOffer
@@ -370,9 +423,10 @@ export default function StudentListRow({
     setRenaming(true)
   }
 
-  function finishRename(save) {
+  function finishRename(save, { refocus = false } = {}) {
     if (renameDoneRef.current) return
     renameDoneRef.current = true
+    refocusRef.current = refocus
     const next = nameValue.trim()
     if (save && next && next !== name) onRename?.(id, next)
     setNameValue(name)
@@ -380,6 +434,7 @@ export default function StudentListRow({
   }
 
   function sendThumbsUp() {
+    if (thumbsSent) return
     onThumbsUp?.(id)
     setThumbsSent(true)
     setTimeout(() => setThumbsSent(false), 2000)
@@ -391,49 +446,83 @@ export default function StudentListRow({
     else onToggleOpen?.(id)
   }
 
-  const canThumbsUp = !!onThumbsUp && !!student.online
-  const thumbsButton = (compact) => (
-    <button
-      type="button"
-      style={compact ? s.hoverBtn : s.actionBtn}
-      disabled={thumbsSent}
-      aria-label={compact ? `Send ${name} a thumbs up` : undefined}
-      title={`Send ${name} a thumbs up`}
-      onClick={(event) => {
-        event.stopPropagation()
-        sendThumbsUp()
-      }}
-    >
-      {thumbsSent ? '✓' : '👍'}
-      {!compact && (thumbsSent ? ' Sent' : ' Thumbs up')}
-    </button>
-  )
-  const openButton = (compact) => (
-    <button
-      type="button"
-      style={compact ? s.hoverBtn : s.actionBtn}
-      aria-label={`Open ${name}`}
-      title={`Open ${name}: their screen, live`}
-      onClick={(event) => {
-        event.stopPropagation()
-        onOpenStudent?.(student)
-      }}
-    >
-      👁{!compact && ' Open'}
-    </button>
-  )
+  function sendNudge() {
+    onNudge?.(id)
+    setNudged(true)
+    setTimeout(() => setNudged(false), 2000)
+  }
 
+  const canThumbsUp = !!onThumbsUp && !!student.online
+  // Nudge only does something for a student who is online with their tab not focused (Away).
+  const canNudge = !!onNudge && !!student.online && student.windowFocused === false
+  // The three icons. On the name line they are small, with a hover title; in a touch screen's
+  // opened row they are 44px TipButtons (a long-press shows the label).
+  function iconButtons(place) {
+    const panel = place === 'panel'
+    const Btn = panel ? TipButton : 'button'
+    const make = (key, label, title, onPress, text, extra = {}) => (
+      <Btn
+        key={key}
+        type="button"
+        style={panel ? s.touchBtn : s.hoverBtn}
+        {...(panel ? { label } : { 'aria-label': label, title })}
+        {...extra}
+        onClick={(event) => {
+          event.stopPropagation()
+          onPress()
+        }}
+      >
+        {text}
+      </Btn>
+    )
+    return [
+      canNudge &&
+        make(
+          'nudge',
+          `Nudge ${name}`,
+          `Nudge ${name}: flash their tab and play a chime`,
+          sendNudge,
+          nudged ? '✓' : '🔔'
+        ),
+      // aria-disabled, not disabled: a disabled button drops keyboard focus to the page.
+      canThumbsUp &&
+        make(
+          'thumbs',
+          `Send ${name} a thumbs up`,
+          `Send ${name} a thumbs up`,
+          sendThumbsUp,
+          thumbsSent ? '✓' : '👍',
+          thumbsSent ? { 'aria-disabled': true } : {}
+        ),
+      make(
+        'open',
+        `Open ${name}`,
+        `Open ${name}: their screen, live`,
+        () => onOpenStudent?.(student),
+        '👁'
+      ),
+    ]
+  }
+
+  // Thumbs up, Nudge and Open live on the row's icons, not in this menu (one home each), except
+  // in Select mode, which hides the icons: then the menu is their home.
   const menuGroups = [
     {
       label: 'Encourage',
       items: [
-        onThumbsUp && {
-          icon: '👍',
-          label: 'Thumbs up',
-          disabled: !student.online,
-          note: student.online ? null : 'only when online',
-          onClick: sendThumbsUp,
-        },
+        selectMode &&
+          canThumbsUp && {
+            icon: thumbsSent ? '✓' : '👍',
+            label: 'Thumbs up',
+            onClick: sendThumbsUp,
+          },
+        selectMode &&
+          canNudge && {
+            icon: nudged ? '✓' : '🔔',
+            label: 'Nudge',
+            title: 'Flash their tab and play a chime',
+            onClick: sendNudge,
+          },
         onAwardBadge && {
           icon: '🏅',
           label: 'Award badge',
@@ -458,17 +547,6 @@ export default function StudentListRow({
           title: 'Send this student a pop-up message',
           onClick: () => onSendMessage(student),
         },
-        onNudge && {
-          icon: '🔔',
-          label: nudged ? 'Nudged' : 'Nudge',
-          disabled: !(student.online && student.windowFocused === false),
-          note: student.online && student.windowFocused === false ? null : 'only when Away',
-          onClick: () => {
-            onNudge(id)
-            setNudged(true)
-            setTimeout(() => setNudged(false), 2000)
-          },
-        },
         onRequestFullscreen && {
           icon: '⛶',
           label: 'Ask to go fullscreen',
@@ -480,7 +558,12 @@ export default function StudentListRow({
     {
       label: 'Their screen',
       items: [
-        { icon: '👁', label: 'Open student', onClick: () => onOpenStudent?.(student) },
+        selectMode && {
+          icon: '👁',
+          label: 'Open student',
+          title: 'Their screen, live',
+          onClick: () => onOpenStudent?.(student),
+        },
         sideQuest &&
           onOpenSideQuest && {
             icon: '🗺️',
@@ -558,18 +641,47 @@ export default function StudentListRow({
   const chips = healthChipItem ? [healthChipItem, ...usualChips] : usualChips
   const moreHasFlag = paste?.count > 0 || supportCount > 0 || examplesOpened > 0
 
-  const where = [
-    taskPosition(lesson, taskId),
-    typing
-      ? 'typing now'
-      : student.lastRunAt
-        ? `${student.lastRunStatus === 'error' ? 'error' : 'ran'} ${ageWords(student.lastRunAt, now) === 'now' ? 'just now' : `${ageWords(student.lastRunAt, now)} ago`}`
-        : activityAt && now - activityAt >= IDLE_AFTER_MS
-          ? `idle ${ageWords(activityAt, now)}`
-          : null,
-  ]
+  // An open row on a mouse screen has the icons on its name line: its status moves to the opened
+  // line, in full, so the name keeps its room.
+  const statusOnOpenLine = open && showIcons
+  const statusShown = !!(words.text || words.typing)
+  // What they did last, for the opened line: typing now, their last run, or idle.
+  const activity = typing
+    ? { kind: 'typing', text: 'typing now' }
+    : student.lastRunAt
+      ? {
+          kind: 'tried',
+          text: `${student.lastRunStatus === 'error' ? 'error' : 'ran'} ${ageWords(student.lastRunAt, now) === 'now' ? 'just now' : `${ageWords(student.lastRunAt, now)} ago`}`,
+        }
+      : activityAt && now - activityAt >= IDLE_AFTER_MS
+        ? { kind: 'idle', text: `idle ${ageWords(activityAt, now)}` }
+        : null
+  // Which of those the status word already says (the dots, "idle 3m", "tried 2m", "Error 2m").
+  const statusActivity = words.typing
+    ? 'typing'
+    : state.status === 'online'
+      ? words.text.split(' ')[0]
+      : ['error', 'failed'].includes(state.status) && 'tried'
+  // Never said twice, but an error the status word leaves out ("tried 2m") is still said.
+  const unsaidError = state.status === 'online' && activity?.text.startsWith('error')
+  const repeatsStatus = activity?.kind === statusActivity && !unsaidError
+  const where = [taskPosition(lesson, taskId), repeatsStatus ? null : activity?.text]
     .filter(Boolean)
     .join(' · ')
+  const statusWord = (
+    <span
+      style={{
+        ...s.status,
+        ...(showIcons && !statusOnOpenLine ? s.statusSqueezed : null),
+        ...(statusOnOpenLine ? s.statusOpen : null),
+        color: STATUS_COLOUR[state.status],
+      }}
+      title={words.title ? `${words.text ? `${words.text}: ` : ''}${words.title}` : undefined}
+      data-testid="row-status"
+    >
+      {words.typing ? <TypingPulse /> : words.text}
+    </span>
+  )
 
   const marker = selectMode ? (
     <span style={{ ...s.selectBox, ...(selected ? s.selectBoxOn : null) }} aria-hidden="true">
@@ -601,8 +713,27 @@ export default function StudentListRow({
       data-student-id={id}
       data-student-name={name}
       data-status={state.status}
-      onMouseEnter={() => setHover(true)}
+      onPointerEnter={notePointer}
+      onPointerDown={notePointer}
+      onPointerMove={notePointer}
+      onMouseEnter={hoverOn}
       onMouseLeave={() => setHover(false)}
+      // After a ⋯ menu choice the pointer may still be over the row: hover comes back on a move.
+      onMouseMove={hover ? undefined : hoverOn}
+      // A click focuses the row too; only keyboard focus (Tab) brings the icons up on its own.
+      onFocus={(event) => {
+        const byKey = isFocusVisible(event.target)
+        setKeyFocus(byKey)
+        const onIcon = byKey && event.target.closest?.('[data-testid$="icons"]')
+        focusedIconRef.current = onIcon ? event.target : null
+      }}
+      onBlur={(event) => {
+        // Focus moved on (still on the page): nothing to bring back if the icon goes later.
+        if (event.target === focusedIconRef.current && event.target.isConnected) {
+          focusedIconRef.current = null
+        }
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyFocus(false)
+      }}
     >
       <span aria-hidden="true" style={{ ...s.edge, background: EDGE[state.status] }} />
       <div style={s.line}>
@@ -626,7 +757,11 @@ export default function StudentListRow({
                 onBlur={() => finishRename(true)}
                 onKeyDown={(event) => {
                   event.stopPropagation()
-                  if (event.key === 'Escape') finishRename(false)
+                  if (event.key === 'Escape') finishRename(false, { refocus: true })
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    finishRename(true, { refocus: true })
+                  }
                 }}
               />
             </form>
@@ -674,28 +809,19 @@ export default function StudentListRow({
                 {glyph.icon}
               </span>
             ))}
-            {!showHover && (
-              <>
-                {/* A help row's status and I'm on it leave no room for a useful stub. */}
-                <span style={s.stub} title={output || undefined}>
-                  {state.status === 'help' ? '' : stub}
-                </span>
-                <span
-                  style={{ ...s.status, color: STATUS_COLOUR[state.status] }}
-                  title={words.title || undefined}
-                  data-testid="row-status"
-                >
-                  {words.typing ? <TypingPulse /> : words.text}
-                </span>
-              </>
-            )}
-            {showHover && <span style={s.stub} />}
+            {/* A help row's status and I'm on it leave no room for a useful stub; nor do the
+                icons, which take its place. */}
+            <span style={s.stub} title={showIcons ? undefined : output || undefined}>
+              {state.status === 'help' || showIcons ? '' : stub}
+            </span>
+            {/* The status stays beside the icons, shortened (full words in its title) if it must;
+                an open row has room for it in full on its opened line instead. */}
+            {!statusOnOpenLine && statusWord}
           </div>
         )}
-        {showHover && (
-          <span style={s.hoverBtns}>
-            {canThumbsUp && thumbsButton(true)}
-            {openButton(true)}
+        {showIcons && (
+          <span style={s.hoverBtns} data-testid="row-icons">
+            {iconButtons('line')}
           </span>
         )}
         {state.status === 'help' && !helpAcked && onAckHelp && (
@@ -712,7 +838,7 @@ export default function StudentListRow({
             I&apos;m on it
           </button>
         )}
-        <RowMenu name={name} groups={menuGroups} onOpenChange={setMenuOpen} />
+        <RowMenu name={name} groups={menuGroups} onOpenChange={onMenuOpenChange} />
       </div>
       {healthNote && !open && (
         <div
@@ -733,7 +859,13 @@ export default function StudentListRow({
       )}
       {open && (
         <div style={s.open} data-testid="row-open">
-          {where && <div style={s.where}>{where}</div>}
+          {(where || (statusOnOpenLine && statusShown)) && (
+            <div style={s.where} data-testid="row-where">
+              {statusOnOpenLine && statusShown && statusWord}
+              {statusOnOpenLine && statusShown && where ? ' · ' : null}
+              {where}
+            </div>
+          )}
           {output && (
             <div
               style={{
@@ -760,9 +892,14 @@ export default function StudentListRow({
               ))}
             </div>
           )}
+          {/* Nudge, Thumbs up and Open are the icons on the name line, shown while the row is
+              open; on a touch screen they are here instead, full size. */}
           <div style={s.actions}>
-            {canThumbsUp && thumbsButton(false)}
-            {openButton(false)}
+            {showPanelIcons && (
+              <span style={s.touchBtns} data-testid="row-touch-icons">
+                {iconButtons('panel')}
+              </span>
+            )}
             <span style={{ flex: 1 }} />
             <button
               type="button"
@@ -963,6 +1100,14 @@ const s = {
     whiteSpace: 'nowrap',
     paddingRight: 2,
   },
+  // Beside the icons the status gives way with the name, and ends in … if it must.
+  statusSqueezed: {
+    flexShrink: 1,
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  statusOpen: { fontSize: 'inherit', paddingRight: 0 },
   hoverBtns: { display: 'flex', gap: 3, flexShrink: 0 },
   hoverBtn: {
     height: 22,
@@ -973,6 +1118,17 @@ const s = {
     background: '#fff',
     cursor: 'pointer',
     fontSize: '0.78rem',
+    lineHeight: 1,
+  },
+  touchBtns: { display: 'flex', gap: 8, flexShrink: 0 },
+  touchBtn: {
+    height: 44,
+    padding: '0 8px',
+    border: '1px solid var(--ui-border-strong, #d1d5db)',
+    borderRadius: 8,
+    background: '#fff',
+    cursor: 'pointer',
+    fontSize: '1.15rem',
     lineHeight: 1,
   },
   onIt: { fontSize: 11, padding: '2px 6px', height: 22, flexShrink: 0, whiteSpace: 'nowrap' },
@@ -1040,19 +1196,6 @@ const s = {
   chipScreenError: { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' },
   chipGrey: { background: '#f3f4f6', color: '#4b5563', border: '1px solid #d1d5db' },
   actions: { display: 'flex', alignItems: 'center', gap: 5 },
-  actionBtn: {
-    height: 26,
-    padding: '0 9px',
-    border: '1px solid rgba(98,34,204,0.3)',
-    borderRadius: 6,
-    background: '#fff',
-    color: 'var(--colour-primary-dark)',
-    fontFamily: 'var(--font-body)',
-    fontWeight: 700,
-    fontSize: '0.74rem',
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  },
   moreBtn: {
     position: 'relative',
     height: 26,
