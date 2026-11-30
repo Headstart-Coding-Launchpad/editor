@@ -170,6 +170,10 @@ async function fetchOne(url, fetchImpl, timeoutMs) {
   }
 }
 
+/** A fetch that says nothing about the file: no answer, a timeout, rate limit or server error. */
+export const serverTrouble = (res) =>
+  !res.ok && (res.status == null || res.status === 408 || res.status === 429 || res.status >= 500)
+
 /** Fetches each URL (one byte of it). Broken ones fail; refs with no URL are not checked. */
 export async function checkAssets(
   refs,
@@ -184,7 +188,9 @@ export async function checkAssets(
   const worker = async () => {
     while (next < fetchable.length) {
       const ref = fetchable[next++]
-      const res = await fetchOne(ref.url, fetchImpl, timeoutMs)
+      let res = await fetchOne(ref.url, fetchImpl, timeoutMs)
+      // A busy or failing server (or no answer) gets one more try; a 404 is an answer.
+      if (serverTrouble(res)) res = await fetchOne(ref.url, fetchImpl, timeoutMs)
       if (!res.ok) broken.push({ url: ref.url, where: ref.where, ...res, ok: undefined })
     }
   }
@@ -644,6 +650,8 @@ function judgeRun(run, result) {
   if (result.status !== 'done') {
     return { ...item, status: NOT_CHECKED, reason: result.reason ?? 'the run did not finish' }
   }
+  // The check banner the checker read (ready-all: none in a whole lesson is checker trouble).
+  if (result.verdict) item.verdict = result.verdict
   const shown = result.hintShown ? `; the child sees: "${result.hintShown}"` : ''
   switch (run.expect) {
     case 'not_pass':

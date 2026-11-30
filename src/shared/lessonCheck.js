@@ -1,4 +1,4 @@
-// The lesson check badge (Admin > Lessons), pure and shared with the CLI. The nightly
+// The lesson check badge (Admin > Lessons), pure and shared with the CLI.
 // `lessons ready-all --write` stores one record per lesson in lessonChecks/{lessonId}; Admin
 // compares it with the lesson as it is now. See docs/agents/runtime-model.md "Lesson checks".
 
@@ -14,7 +14,7 @@ const IGNORED_KEYS = new Set(['id', 'draft', 'level', 'levelId', 'levelRef'])
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical)
   if (!value || typeof value !== 'object') return value
-  if (typeof value.toMillis === 'function') return value.toMillis()
+  if (typeof value.toMillis === 'function') return Math.floor(value.toMillis())
   return Object.fromEntries(
     Object.keys(value)
       .sort()
@@ -47,11 +47,14 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 /**
  * What the row shows for a lesson: null (a Draft: no badge) or { kind, reason } with kind
  * 'checked' (quiet tick), 'partly' (tick, "N tasks to try yourself"), 'byHand' (grey),
- * 'failed' (red) or 'changed' / 'never' (amber). `flagged`: shows "Not checked for class".
+ * 'failed' (red) or 'changed' / 'never' / 'unfinished' (amber). `flagged`: "Not checked for class".
  */
 export function getLessonCheckState(lesson, record, fingerprint = lessonFingerprint(lesson)) {
   if (!lesson || lesson.draft === true) return null
   if (!record) return { kind: 'never', flagged: true, reason: 'never checked' }
+  if (record.attempt?.at > (Number(record.checkedAt) || 0)) {
+    return { kind: 'unfinished', flagged: true, reason: 'the last check could not finish' }
+  }
   if (record.fingerprint !== fingerprint) {
     return { kind: 'changed', flagged: true, reason: 'changed since' }
   }

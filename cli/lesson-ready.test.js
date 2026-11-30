@@ -441,6 +441,26 @@ describe('checkAssets', () => {
     expect(result.notChecked).toEqual([expect.objectContaining({ ref: 'cat.png' })])
   })
 
+  it('tries a busy server (408, 429, 5xx, no answer) once more, never a 404', async () => {
+    const answers = { 'https://s.test/busy.png': [503, 206], 'https://s.test/down.png': [500, 502] }
+    const calls = []
+    const fetchImpl = async (url) => {
+      calls.push(url)
+      const status = (answers[url] ?? [404]).shift()
+      return { ok: status === 206, status }
+    }
+    const refs = ['busy', 'down', 'gone'].map((n) => ({
+      url: `https://s.test/${n}.png`,
+      where: [],
+    }))
+    const result = await checkAssets(refs, { fetchImpl })
+    expect(result.broken.map((b) => [b.url, b.status]).sort()).toEqual([
+      ['https://s.test/down.png', 502],
+      ['https://s.test/gone.png', 404],
+    ])
+    expect(calls.filter((u) => u.endsWith('gone.png'))).toHaveLength(1)
+  })
+
   it('is not_checked (never pass) when only unresolvable refs exist', async () => {
     const result = await checkAssets(
       [{ url: null, ref: 'cat.png', where: ['task 1'], reason: 'relative path' }],

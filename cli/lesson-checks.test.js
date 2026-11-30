@@ -317,6 +317,7 @@ describe('checkAllLessons', () => {
     listIds: vi.fn(async () => ids),
     set: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
+    mark: vi.fn(async () => {}),
   })
 
   it('is a dry run by default: checks, prints the records, writes and removes nothing', async () => {
@@ -448,3 +449,180 @@ describe('checkAllLessons', () => {
     ).resolves.toMatchObject({ dryRun: true })
   })
 })
+
+// Second review: the badge never shows better or worse than what was proven.
+describe('never better or worse than proven', () => {
+  const store = () => ({
+    listIds: vi.fn(async () => []),
+    set: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
+    mark: vi.fn(async () => {}),
+  })
+  const pictures = (...statuses) => ({
+    status: 'fail',
+    checked: statuses.length,
+    broken: statuses.map((status, i) => ({
+      url: `https://x.test/${i}.png`,
+      where: ['task 1 instructions'],
+      status,
+    })),
+    notChecked: [],
+  })
+  const runAll = (lessonsIn, runReady, s, extra = {}) =>
+    checkAllLessons({ lessons: lessonsIn, runReady, store: s, write: true, now: () => 9, ...extra })
+
+  it('a busy or failing picture server (408, 429, 5xx) is checker trouble; 404 stays a real failure', async () => {
+    const lesson = lessonOf([printTask(1)], { id: 'a' })
+    for (const status of [408, 429, 500, 503]) {
+      const s = store()
+      const out = await runAll(
+        [lesson],
+        async (l) => report(l, [judged(l, l.tasks[0], passing)], pictures(status)),
+        s
+      )
+      expect(s.set).not.toHaveBeenCalled()
+      expect(out.errors).toEqual([{ lessonId: 'a', error: expect.stringMatching(/could not/) }])
+    }
+    const s = store()
+    await runAll(
+      [lesson],
+      async (l) => report(l, [judged(l, l.tasks[0], passing)], pictures(404)),
+      s
+    )
+    expect(s.set).toHaveBeenCalledWith('a', expect.objectContaining({ result: 'not_ready' }))
+  })
+
+  it('marks the kept record when a check could not finish, so its old tick stops counting', async () => {
+    const lesson = lessonOf([printTask(1)], { id: 'a' })
+    const s = store()
+    const out = await runAll(
+      [lesson],
+      async () => {
+        throw new Error('browser closed')
+      },
+      s
+    )
+    expect(out.errors).toEqual([{ lessonId: 'a', error: 'browser closed' }])
+    expect(s.set).not.toHaveBeenCalled()
+    expect(s.mark).toHaveBeenCalledWith('a', { at: 9, error: 'browser closed' })
+    // A kept tick with a newer unfinished attempt is amber, never a tick.
+    const kept = buildLessonCheckRecord(
+      lesson,
+      report(lesson, [judged(lesson, lesson.tasks[0], passing)]),
+      { now: 5 }
+    )
+    expect(getLessonCheckState(lesson, { ...kept, attempt: { at: 9, error: 'x' } })).toMatchObject({
+      kind: 'unfinished',
+      flagged: true,
+      reason: 'the last check could not finish',
+    })
+    // A dry run marks nothing.
+    const dry = store()
+    await runAll([lesson], async () => Promise.reject(new Error('x')), dry, { write: false })
+    expect(dry.mark).not.toHaveBeenCalled()
+  })
+
+  it('writes a confirmed failure even when another run in the lesson could not be made', async () => {
+    const lesson = lessonOf([printTask(1), printTask(2)], { id: 'a' })
+    const broke = { status: 'not_checked', reason: 'the run could not be made: browser closed' }
+    const s = store()
+    const out = await runAll(
+      [lesson],
+      async (l) =>
+        report(
+          l,
+          [
+            judged(l, l.tasks[0], { starter: done('failed'), complete: done('failed') }),
+            judged(l, l.tasks[1], { starter: broke, complete: broke }),
+          ],
+          pictures(503)
+        ),
+      s
+    )
+    const record = s.set.mock.calls[0]?.[1]
+    expect(record).toMatchObject({
+      result: 'not_ready',
+      failed: [expect.objectContaining({ taskId: 1 })],
+      unchecked: [
+        expect.objectContaining({ taskId: 2 }),
+        expect.objectContaining({ taskId: null, reason: expect.stringMatching(/could not fetch/) }),
+      ],
+    })
+    // The 503 picture is never a red "does not load".
+    expect(JSON.stringify(record.failed)).not.toMatch(/does not load/)
+    expect(out.errors).toEqual([{ lessonId: 'a', error: expect.stringMatching(/browser closed/) }])
+  })
+
+  it('no check result after any Run (the banner went missing) is checker trouble, never unflagged', async () => {
+    const lesson = lessonOf([printTask(1), printTask(2)], { id: 'a' })
+    const s = store()
+    const out = await runAll(
+      [lesson],
+      async (l) =>
+        report(
+          l,
+          l.tasks.map((t) => judged(l, t, { starter: done(null), complete: done(null) }))
+        ),
+      s
+    )
+    expect(s.set).not.toHaveBeenCalled()
+    expect(out.errors).toEqual([{ lessonId: 'a', error: expect.stringMatching(/no check result/) }])
+    // One task without a result among others with results is that task's own result.
+    const s2 = store()
+    await runAll(
+      [lesson],
+      async (l) =>
+        report(l, [
+          judged(l, l.tasks[0], passing),
+          judged(l, l.tasks[1], { starter: done(null), complete: done(null) }),
+        ]),
+      s2
+    )
+    expect(s2.set).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ result: 'not_fully_checked' })
+    )
+  })
+
+  it('names a carried-from task by its number, never its id', () => {
+    const tasks = [printTask('intro'), { ...printTask('loop'), carryCodeFrom: 'intro' }]
+    const lesson = lessonOf(tasks)
+    const carried = {
+      id: 'loop',
+      title: 'Loop',
+      status: 'not_checked',
+      checks: [
+        {
+          name: 'starter does not pass',
+          status: 'not_checked',
+          reason: 'the starter is carried from task intro, which has no complete code',
+        },
+      ],
+      hints: [],
+    }
+    const record = buildLessonCheckRecord(
+      lesson,
+      report(lesson, [judged(lesson, tasks[0], passing), carried])
+    )
+    expect(record.unchecked[0].reason).toBe(
+      'the starting code comes from task 1, which has no finished code'
+    )
+  })
+
+  it('an unknown --only id is an error', async () => {
+    const out = await runAll([lessonOf([printTask(1)], { id: 'a' })], runReadyOk, store(), {
+      only: ['a', 'nope'],
+    })
+    expect(out.errors).toEqual([{ lessonId: 'nope', error: 'no lesson has this id' }])
+  })
+
+  it('a cleanup error keeps the report', async () => {
+    const s = store()
+    s.listIds.mockRejectedValue(new Error('quota'))
+    const out = await runAll([lessonOf([printTask(1)], { id: 'a' })], runReadyOk, s)
+    expect(out.checked).toEqual([expect.objectContaining({ lessonId: 'a' })])
+    expect(out.errors).toEqual([{ lessonId: null, error: expect.stringMatching(/quota/) }])
+  })
+})
+
+const runReadyOk = async (l) => report(l, [judged(l, l.tasks[0], passing)])

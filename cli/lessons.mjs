@@ -437,6 +437,8 @@ export function lessonCheckStore() {
     listIds: async () => (await col.select().get()).docs.map((doc) => doc.id),
     set: (id, record) => col.doc(id).set(record),
     remove: (id) => col.doc(id).delete(),
+    // A check that could not finish: kept on the old record (or alone when there is none).
+    mark: (id, attempt) => col.doc(id).set({ lessonId: id, attempt }, { merge: true }),
   }
 }
 

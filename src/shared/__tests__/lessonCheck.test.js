@@ -38,6 +38,9 @@ describe('lessonFingerprint', () => {
     const web = { ...LESSON, updatedAt: { seconds: 1, nanoseconds: 0, toMillis: () => 1000 } }
     const admin = { ...LESSON, updatedAt: { _seconds: 1, _nanoseconds: 0, toMillis: () => 1000 } }
     expect(lessonFingerprint(web)).toBe(lessonFingerprint(admin))
+    // Sub-millisecond nanoseconds give fractional millis; both SDKs round down alike.
+    const fine = { ...LESSON, updatedAt: { toMillis: () => 1000.999 } }
+    expect(lessonFingerprint(fine)).toBe(lessonFingerprint(web))
   })
 })
 
@@ -85,6 +88,18 @@ describe('getLessonCheckState', () => {
       flagged: false,
       reason: '2 tasks to try yourself',
     })
+  })
+
+  it('flags a lesson whose last check could not finish (amber), over its older result', () => {
+    const unfinished = { kind: 'unfinished', flagged: true }
+    const attempt = { at: 20, error: 'browser closed' }
+    expect(getLessonCheckState(LESSON, record({ checkedAt: 10, attempt }))).toMatchObject(
+      unfinished
+    )
+    // Only the attempt was ever stored (no finished check yet).
+    expect(getLessonCheckState(LESSON, { lessonId: 'moon', attempt })).toMatchObject(unfinished)
+    // A finished check after the attempt counts again.
+    expect(getLessonCheckState(LESSON, record({ checkedAt: 30, attempt })).kind).toBe('checked')
   })
 
   it('says Check by hand when the checker could try nothing', () => {
