@@ -18,7 +18,7 @@ service cloud.firestore {
     }
 
     // Lesson check records (the lesson check badge, Ryan 30 Nov 2026): one per lesson, the
-    // nightly `lessons ready-all --write` result. Written only by that CLI command with the
+    // latest `lessons ready-all --write` result. Written only by that CLI command with the
     // Admin SDK (service account), which these rules do not govern: no client creates or edits
     // one. Tutors and admins read them (Admin > Lessons); an admin may delete one, so deleting
     // a lesson in Admin removes its record. Students never read them.

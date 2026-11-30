@@ -39,6 +39,19 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-11-30
 
+- **`lessons ready-all` and the lesson check badge in Admin > Lessons.** `node cli/cli.mjs
+  lessons ready-all` runs `lessons ready` on every lesson (Drafts only with `--drafts`); with
+  `--write` it keeps one result per lesson, which Admin > Lessons shows on each row: a quiet tick,
+  "N tasks to try yourself", "Check by hand", or "Not checked for class" in red (a task failed,
+  with the reason in tutor words and "Fix task N in Builder") or amber (never checked, edited
+  since, or the last check could not finish). A warning only: Launch is never blocked. When the
+  checker itself has trouble (the site, the network, a busy picture server, no check result
+  after any Run) the lesson keeps no tick: it shows amber until a check finishes. Editing a
+  lesson turns its badge amber until the next check. See
+  [lessons-ready-cli.md](lessons-ready-cli.md#every-lesson-the-lesson-check-badge).
+- Affects: cli, all · Existing lessons: no changes needed (fix what the badge shows red) ·
+  Resolves: none (Ryan, 30 Nov 2026, "Yes check badge")
+
 - **Turtle: `input()` has its typing box, and `write()` can be bold.** The Turtle screen now asks
   `input()` questions in its console, as the Python screen does (before, the question printed and
   there was nowhere to answer). `write(..., font=("Arial", 24, "bold"))` draws bold text; italic

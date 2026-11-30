@@ -1053,11 +1053,12 @@ Added with explicit user approval (Ryan, 30 Nov 2026, "Yes check badge": this on
   "taskCount": "tasks in the report", "passedCount": "tasks that passed",
   "failed": "[{ taskId, taskNumber, title, reason, childSees?, short? }]: taskId null for a problem with the whole lesson (a validation error, a picture), with a `short` row label",
   "unchecked": "[{ taskId, taskNumber, title, reason, module? }]: what the checker could not try, and why",
-  "checker": "lessons ready-all"
+  "checker": "lessons ready-all",
+  "attempt": "{ at (ms), error }, optional: a later check that could not finish (merged onto the kept record, or alone when there is none); a full record replaces it"
 }
 ```
 
-- **The fingerprint** is a hash of the decoded lesson (`{ id, ...decodeLessonFromFirestore(doc) }`, as Admin and the CLI read it) with keys sorted and timestamps as milliseconds, ignoring `id`, `draft` and the level fields Admin rewrites itself (`level`, `levelId`, `levelRef`). Admin computes it for each lesson and compares: a different one means "changed since" (amber).
+- **The fingerprint** is a hash of the decoded lesson (`{ id, ...decodeLessonFromFirestore(doc) }`, as Admin and the CLI read it) with keys sorted and timestamps as milliseconds, ignoring `id`, `draft` and the level fields Admin rewrites itself (`level`, `levelId`, `levelRef`). Admin computes it for each lesson and compares: a different one means "changed since" (amber). An `attempt` newer than `checkedAt` means "the last check could not finish" (amber): the kept result no longer counts.
 - **Reasons** are in tutor words, made by the CLI (`plainFailure`, `plainUnchecked`); Admin only shows them.
 - **Reads:** tutors and admins (`isStaff`); students and signed-out visitors never. Admin > Lessons opens one shared listener on the whole collection (`useAdminSnapshot('lessonChecks')`). A refused read (rules not released) or an empty collection shows no badges and one line, never every lesson as unchecked.
 - **Writes:** no client creates or edits one (rules: `create, update: if false`); the CLI's service account writes them. Admins may delete: `deletePublishedLesson` (Admin's Delete) and the CLI's `lessons delete` remove the lesson's own record, never a fork's or its source's; a refused delete (rules not released) does not block the lesson delete, and `ready-all --write` removes the records of lessons that no longer exist. Re-forking leaves records alone (the fingerprint shows the change). Tested by `tests/rules/lessonChecks.rules.test.js` under `npm run test:rules`.
