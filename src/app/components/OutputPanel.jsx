@@ -90,6 +90,7 @@ export default function OutputPanel({
   // driven entirely by the given value rather than local state.
   inputReadOnly = false,
   mirroredInputValue = '',
+  shown = true, // false while its tab is hidden: focus() does nothing there, so it waits
   checkPassed = false,
   hasCheck = false,
   // Display mode (Show it): no "Ran OK" / "Error" status dot, which would mark the build.
@@ -162,10 +163,10 @@ export default function OutputPanel({
   }, [inputPrompt])
 
   useEffect(() => {
-    if (inputPrompt !== null && !contentCollapsed && !inputReadOnly) {
+    if (shown && inputPrompt !== null && !contentCollapsed && !inputReadOnly) {
       inputRef.current?.focus()
     }
-  }, [inputPrompt, contentCollapsed, inputReadOnly])
+  }, [inputPrompt, contentCollapsed, inputReadOnly, shown])
 
   function handleInputSubmit(e) {
     e.preventDefault()

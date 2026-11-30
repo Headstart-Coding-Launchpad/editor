@@ -333,7 +333,7 @@ export function createTurtleRecorder() {
         color: state.color,
       })
     },
-    write(text, align, fontSize) {
+    write(text, align, fontSize, bold) {
       call('write', [text])
       commands.push({
         type: 'text',
@@ -343,6 +343,7 @@ export function createTurtleRecorder() {
         color: state.color,
         align: String(align),
         fontSize: Number(fontSize) || 8,
+        ...(bold && { bold: true }),
       })
     },
     /** `size` null = real turtle's default; `color` null = the pen colour. */

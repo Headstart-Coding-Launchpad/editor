@@ -91,6 +91,7 @@ export default function SharedWorkspacePreview({ lesson, snapshot, showOutput = 
           onActivity={undefined}
           isInSandbox={false}
           activeStage={null}
+          showOutput={false} // the one panel below is ours
         />
       </div>
       {showOutput && snapshot.output ? (

@@ -561,6 +561,7 @@ export default function StudentWorkspaceBody({
           isInSandbox={false}
           activeStage={null}
           resultOnly={resultOnly}
+          showMarks={showMarks}
         />
         {/* Turtle's name-tag panel (showVariables); nothing for tasks without one. */}
         <TaskVariablesPanel

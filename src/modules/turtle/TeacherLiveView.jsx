@@ -3,6 +3,7 @@ import PythonEditor from '../python/PythonEditor'
 import { taskShowsBlocks } from '../../shared/blockGuides'
 import { getTaskLockSets } from '../../shared/lockedLines'
 import SplitPane from '../../shared/SplitPane'
+import OutputPanel from '../../app/components/OutputPanel'
 import { drawTurtleCommands, sizeCanvasToDisplay } from './draw.js'
 import { createTurtleState } from './engine.js'
 import { describeTurtleDrawing } from './describe.js'
@@ -12,13 +13,9 @@ import { getPeekBand, panelRunForTask } from '../../shared/variablesPanel/variab
 
 const DEFAULT_TURTLE_STATE = createTurtleState()
 
-// `student` is only present when this renders inside StudentModal (a teacher
-// inspecting one student) — `student.currentTurtleResult` is synced there by
-// writeStudentTurtleResult after every run (see useStudentCodeState.js). In the
-// Builder's authoring/preview context (TeacherEditorPanel.jsx) there's no student
-// and no run result, so the canvas is simply blank — there's nothing to show yet.
-// `lineHints` (StudentModal only): the task's line hint sets, shown read-only on the
-// student's code (getMirrorLineHintSets in src/app/components/student-modal/mirrorLineHints.js).
+// `student` is set only in StudentModal (its run is synced: useStudentCodeState.js); the Builder
+// has none, so the canvas is blank. `lineHints` (StudentModal only) shows the task's hints
+// read-only (getMirrorLineHintSets, app/components/student-modal/mirrorLineHints.js).
 export default function TeacherLiveView({
   task,
   displayState,
@@ -27,17 +24,14 @@ export default function TeacherLiveView({
   onChange,
   onActivity,
   lineHints = null,
-  // Lock sets for the shown code; defaults to the task's own (src/shared/lockedLines.js).
-  lockedLines,
+  lockedLines, // defaults to the task's own (src/shared/lockedLines.js)
   isInSandbox = false,
-  // The #@peek "stopped here" band (src/shared/peekBandEditor.js); worked out from the task,
-  // the code and the student's synced run when not given.
+  // The #@peek "stopped here" band; worked out from the task, code and synced run if not given.
   peekBand,
-  // Run-count widgets on #@count lines (src/shared/runCounts.js getRunCountWidgets, read-only),
-  // or null.
-  runCounts = null,
-  // Show it, result first: just the drawing, big, no code.
-  resultOnly = false,
+  runCounts = null, // read-only #@count widgets (src/shared/runCounts.js)
+  resultOnly = false, // Show it, result first: just the drawing, no code
+  showMarks = true, // false (Show it): no "Ran OK" / "Error" on the build
+  showOutput = true, // false: the caller shows the output itself, or not at all
 }) {
   const canvasRef = useRef(null)
   const turtleResult = student?.currentTurtleResult ?? null
@@ -99,7 +93,6 @@ export default function TeacherLiveView({
     </div>
   ) : (
     <div style={s.canvasWrap}>
-      {/* A watching tutor sees the finished drawing (no playback). */}
       <canvas
         ref={canvasRef}
         style={s.canvas}
@@ -111,13 +104,33 @@ export default function TeacherLiveView({
 
   if (resultOnly) return <div style={s.resultWrap}>{canvas}</div>
 
-  return <SplitPane style={s.wrap} defaultSplit={50} left={editor} right={canvas} />
+  // The student's output and input() question under the drawing, read only, as for Python.
+  const prompt = student?.currentInputPrompt ?? null
+  const picture = (
+    <div style={s.picture}>
+      {canvas}
+      {showOutput && (prompt !== null || !!student?.currentOutput) && (
+        <OutputPanel
+          output={student.currentOutput ?? ''}
+          runStatus={student.lastRunStatus}
+          hideStatus={!showMarks}
+          inputPrompt={prompt}
+          inputReadOnly
+          mirroredInputValue={student.currentInput ?? ''}
+          collapsible={false}
+        />
+      )}
+    </div>
+  )
+
+  return <SplitPane style={s.wrap} defaultSplit={50} left={editor} right={picture} />
 }
 
 const s = {
   resultWrap: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
   wrap: { flex: '1 1 auto', minHeight: 0, height: '100%' },
   editor: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
+  picture: { display: 'flex', flexDirection: 'column', gap: 8, height: '100%', minHeight: 0 },
   canvasWrap: {
     display: 'flex',
     height: '100%',

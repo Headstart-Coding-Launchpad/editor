@@ -766,7 +766,8 @@ globalThis.__hsTurtleSetBackground = (color) => _turtle.setBackground(color)
 globalThis.__hsTurtleBeginFill = () => _turtle.beginFill()
 globalThis.__hsTurtleEndFill = () => _turtle.endFill()
 globalThis.__hsTurtleStamp = () => _turtle.stamp()
-globalThis.__hsTurtleWrite = (text, align, fontSize) => _turtle.write(text, align, fontSize)
+globalThis.__hsTurtleWrite = (text, align, fontSize, bold) =>
+  _turtle.write(text, align, fontSize, bold)
 globalThis.__hsTurtlePensize = (width) => _turtle.setPensize(width)
 globalThis.__hsTurtleSpeed = (value) => _turtle.setSpeed(value)
 // size / colour are None (null) for real turtle's defaults.

@@ -389,7 +389,7 @@ tell which direction was used. `circle()` is drawn from many small
 | `color(color=None)` / `color(pen, fill)` | Convenience for setting `pencolor` and `fillcolor` together (or reading both back as a tuple). |
 | `dot(size=None, colour=None)` | A filled circle centred on the turtle, which doesn't move. `size` is the diameter (default: the larger of `pensize + 4` and `2 × pensize`); the colour defaults to the pen colour. `dot("red")` and `dot(20, 255, 0, 0)` work as in real turtle. |
 | `stamp()` | Leaves a small triangular marker at the current position/heading in the current pen colour, without moving the turtle. Always returns `0` (stamp ids / `clearstamp()` are not supported). |
-| `write(text, move=False, align="left", font=("Arial", 8, "normal"))` | Draws text at the current position in the current pen colour. Only the font *size* is respected (family/style are ignored); `move` is a no-op. |
+| `write(text, move=False, align="left", font=("Arial", 8, "normal"))` | Draws text at the current position in the current pen colour. The font *size* and `bold` are used (`font=("Arial", 24, "bold")`); the family and other styles (such as italic) are ignored; `move` is a no-op. |
 | `bgcolor(color=None)` / `Screen().bgcolor(...)` | Sets the canvas background for the whole run — there's no per-command background history, just whatever it is by the time the script finishes. |
 | `colormode(mode=None)` | `255` (default) or `1.0` — controls how an `(r, g, b)` tuple passed to `pencolor`/`fillcolor`/`color` is interpreted. Handled entirely inside the Python shim; plain colour strings/hex codes are unaffected. |
 
@@ -826,6 +826,9 @@ the run (every map of a course). The Arrange form doesn't edit `course`, `slowMo
   (the last line printed) and opens by itself when the program prints or crashes, so an error is
   never missed; the student can fold it back to the strip. A task with name tags (`showVariables`)
   on a tablet keeps the Picture · Tags · Console tabs instead.
+- `input()` works as in Python: the console opens (or its tab is picked) with a typing box under
+  the question; the student presses Enter or **↵**, and **Stop** cancels the question. The
+  drawing made so far shows only when the run finishes.
 - The calm Turtle screen (23 Nov 2026): the student's run button is one big **▶ Draw** (it was
   **Run**); Reset code, Map editor, Slow-mo (a `separateButton` slow-mo task) and Topic library
   sit behind one **More** menu. Hints and text that say "press **Run**" still make sense but read
@@ -841,7 +844,9 @@ stroke, just the finished drawing from the run that just completed:
   (`writeStudentTurtleResult` in `useSession.js`, called alongside
   `writeStudentRun`), and the module's `TeacherLiveView` renders it on its own
   canvas via the same `drawTurtleCommands` function the student's own
-  workspace uses, next to a read-only view of their code.
+  workspace uses, next to a read-only view of their code. Their output sits under it, with an
+  `input()` question and (while watched) the answer being typed, read only; the student card says
+  "Waiting for input".
 - **"Go Live" broadcasting a turtle task to the whole class:** the run result
   also flows through the same channel that already carries live code/output
   (`currentTeacherLivePayload` in `useTeacherLivePublish.js`, mirroring how

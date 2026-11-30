@@ -14,6 +14,14 @@ describe('createTurtleRecorder', () => {
     expect(rec.calls).toEqual([{ name: 'forward', args: [100] }])
   })
 
+  it('records bold text only when asked for', () => {
+    const rec = createTurtleRecorder()
+    rec.write('a', 'left', 20, true)
+    rec.write('b', 'left', 20, false)
+    expect(rec.commands[0].bold).toBe(true)
+    expect(rec.commands[1]).not.toHaveProperty('bold')
+  })
+
   it('records pen-up travel as a move, not a line', () => {
     const rec = createTurtleRecorder()
     rec.penUp()
