@@ -1039,6 +1039,29 @@ Package W3-a (Ryan, 2026-10-14). A task can start from the student's own saved w
 - **Validation:** shared core (`validateCrossLessonCarry` in `lessonValidation.js`); the CLI's `lessons publish` adds soft source warnings (`crossLessonCarrySourceWarnings`).
 - **Activity carry slots:** a hosted activity with a `carrySlot` (`defineActivity`, see `docs/architecture/activities.md` "Carry slots") rides the same route with no authored field. Roster work id: the fixed `slot__<slotId>` (`makeRosterSlotWorkId`; one per student per slot, the latest lesson wins; `kind: 'activity_slot'`, `{ slotId, slotState: JSON string }`), saved by `useRosterWorkSaver` from the matched student's mirrored answer on the class's current task. Inbox entry `carryInbox/{lessonId}/{anonymousId}/{taskId}` with `kind: 'activity_slot'` and `payload` = JSON `{ slotId, state }` (same 1,000,000 character cap); the status is the same `carryStatus` (`sourceLessonId` / `sourceTaskId` are `''`). Student side: `useStudentCodeState` passes `useCrossLessonCarry`'s result to `useActivityState`, which applies it on `found`; `LessonTaskContent` shows `CarryHoldNotice` ("Fetching your saved work…") while held.
 
+## Lesson Checks (`lessonChecks` collection)
+
+Added with explicit user approval (Ryan, 30 Nov 2026, "Yes check badge": this one addition, nothing else). One document per lesson, id = the lesson id, holding the last nightly `lessons ready` result for the lesson check badge in Admin > Lessons (`src/admin/LessonCheck.jsx`). Written only by `node cli/cli.mjs lessons ready-all --write` (`cli/lesson-checks.mjs`) with the Admin SDK; see [lessons-ready-cli.md](../authoring/lessons-ready-cli.md#every-lesson-the-lesson-check-badge).
+
+```json
+{
+  "lessonId": "the lesson id (also the document id)",
+  "result": "ready | not_ready | not_fully_checked (as lessons ready)",
+  "checkedAt": "milliseconds since 1970, when the check ran",
+  "fingerprint": "lessonFingerprint(lesson) when checked (src/shared/lessonCheck.js)",
+  "lessonVersion": "the lesson's version when checked, or null",
+  "taskCount": "tasks in the report", "passedCount": "tasks that passed",
+  "failed": "[{ taskId, taskNumber, title, reason, childSees?, short? }]: taskId null for a problem with the whole lesson (a validation error, a picture), with a `short` row label",
+  "unchecked": "[{ taskId, taskNumber, title, reason, module? }]: what the checker could not try, and why",
+  "checker": "lessons ready-all"
+}
+```
+
+- **The fingerprint** is a hash of the decoded lesson (`{ id, ...decodeLessonFromFirestore(doc) }`, as Admin and the CLI read it) with keys sorted and timestamps as milliseconds, ignoring `id`, `draft` and the level fields Admin rewrites itself (`level`, `levelId`, `levelRef`). Admin computes it for each lesson and compares: a different one means "changed since" (amber).
+- **Reasons** are in tutor words, made by the CLI (`plainFailure`, `plainUnchecked`); Admin only shows them.
+- **Reads:** tutors and admins (`isStaff`); students and signed-out visitors never. Admin > Lessons opens one shared listener on the whole collection (`useAdminSnapshot('lessonChecks')`). A refused read (rules not released) or an empty collection shows no badges and one line, never every lesson as unchecked.
+- **Writes:** no client creates or edits one (rules: `create, update: if false`); the CLI's service account writes them. Admins may delete: `deletePublishedLesson` (Admin's Delete) and the CLI's `lessons delete` remove the lesson's own record, never a fork's or its source's; a refused delete (rules not released) does not block the lesson delete, and `ready-all --write` removes the records of lessons that no longer exist. Re-forking leaves records alone (the fingerprint shows the change). Tested by `tests/rules/lessonChecks.rules.test.js` under `npm run test:rules`.
+
 ## Share Links (`sharedWork` collection)
 
 Added with explicit user approval (Ryan, 2026-10-14, `docs/architecture/requests-2026-10-14-plan.md` "Export"). A tutor's StudentModal **Export work** can make an opt-in, name-hidden share link for the current task: a frozen snapshot shown read-only at `/share/:id` (see URL Structure). Written by the tutor's client only (`src/shared/exportWork/shareService.js`); nothing is written to the student or the session.
@@ -1113,7 +1136,7 @@ The landing page validates a selected `.launchpad` file and passes it to `/code`
 | `/code` | Imported `.launchpad` Python code workspace |
 | `/playground/:type` | No-login solo sandbox for `python`/`turtle`/`arcade`/`electronics`/`scratch` (the types with `meta.playground`); builds an in-memory lesson (`__playground__<type>` id) and renders it forced-solo, so work saves only to this device's localStorage under that id and never shares storage with a real lesson. `/playground/python` with no `kit` opens the "Pick a kit" chooser (`PlaygroundKitChooser`); Turtle and Game route to `/playground/turtle` and `/playground/arcade`. Every playground but Scratch has Help topics. Private: the tutor sees nothing (an agreed gap, `project-rules.md`) |
 | `/playground/python?kit=<id>` | The Python playground with one kit's starter (`picture`, `beats`, `stage`, `blank`; `src/app/playgroundKits.js`; `stage` added 2026-11-11). Lesson id `__playground__python:<id>` so each kit keeps its own code; `blank` keeps `__playground__python`. An unknown `kit` shows the chooser. Added 2026-11-05 (Ryan OK on the kit chooser sketch); existing playground URLs unchanged |
-| `/builder` | Lesson builder |
+| `/builder` | Lesson builder. `?load=<lessonId>` opens a published lesson (Admin's Edit in Builder); optional `&task=<taskId>` opens it at that task (Admin's lesson check "Fix task N in Builder", added 30 Nov 2026; a task not in the lesson opens the first). `?advanced=1` shows hand-building tools |
 | `/share/:id` | Public, read-only page for a tutor's "Export work" share link (`SharedWorkView.jsx`; Firestore `sharedWork/{id}`, see Share Links). No login, no student name, nothing written; the module that made the work renders it (its exporter's `ShareView`). A revoked or expired link shows "This link has ended". Approved URL addition (Ryan, 2026-10-14) |
 
 No room IDs. There is one session per lesson **per tutor** (Ryan, 2026-10-29, #337, design in `HSC Hub\Research\Per-tutor sessions design.md`): a student link may carry the tutor, `/lesson/:lessonId?t=<handle>`, and every Realtime Database node for the live class (`sessions`, `liveInk`, `carryInbox`, `peerHelp*`, `sessionArchive`, `sharedWorkspacePayloads`) is keyed by the **session key**: the lesson id for a link with no `t` (every link posted before this, and any tutor without a handle), else `lessonId~handle` (`src/shared/sessionKey.js`). The `handle` is a short custom claim on the tutor's account; their own windows use it automatically (`LessonRoute.jsx`). Lesson content, reports, feedback, localStorage and the URL stay on the real lesson id; the session body keeps `lessonId` (real) and adds `sessionKey`. Slice 1 changes no behaviour for links without `t`. A tutor with a handle also has a permanent room link: `rooms/{handle} = { lessonId, sessionKey, startedAt }` is written by that tutor's own client (`useTutorRoom`, while their session is waiting or active), removed when it ends or the tab goes (`onDisconnect`); readable by any signed-in user, writable only by that tutor (handle claim) or an admin (rules).
