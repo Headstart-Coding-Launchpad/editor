@@ -41,8 +41,9 @@ export function useLessonChecks(lessons, enabled = true) {
       const state = getLessonCheckState(lesson, record, lessonFingerprint(lesson))
       if (state) byId.set(lesson.id, { state, record })
     }
-    const lastCheckedAt = Math.max(...records.map((r) => Number(r.checkedAt) || 0))
-    return { byId, note: null, lastCheckedAt }
+    // Oldest and newest finished check behind the badges (after --only they differ).
+    const times = [...byId.values()].map((c) => Number(c.record?.checkedAt)).filter(Boolean)
+    return { byId, note: null, times: [Math.min(...times), Math.max(...times)] }
   }, [records, lessons, source.error])
 }
 
@@ -54,6 +55,8 @@ export function CheckFilter({ checks, total, flaggedOnly, onChange }) {
     return <span className="lesson-check-toolbar lesson-check-note">{checks.note}</span>
   }
   const flagged = [...checks.byId.values()].filter((c) => c.state.flagged).length
+  const [from, to] = checks.times.map((ms) => formatCheckTime(ms))
+  const when = from === to ? `Last check: ${to}` : `Checked from ${from} to ${to}`
   return (
     <span className="lesson-check-toolbar">
       <span className="lesson-check-filter" role="group" aria-label="Show lessons">
@@ -64,7 +67,7 @@ export function CheckFilter({ checks, total, flaggedOnly, onChange }) {
           Not checked for class {flagged}
         </button>
       </span>
-      <span className="lesson-check-note">Last check: {formatCheckTime(checks.lastCheckedAt)}</span>
+      {to && <span className="lesson-check-note">{when}</span>}
     </span>
   )
 }
@@ -122,7 +125,7 @@ function cardFor(lesson, { state, record }) {
     const cannot = unchecked
       .filter((u) => u.taskId != null)
       .map((u) => `${u.taskNumber ?? u.taskId}${moduleLabel(u)}`)
-    if (cannot.length) others.push(`The checker cannot try task ${cannot.join(', ')}.`)
+    if (cannot.length) others.push(`Not fully checked: task ${cannot.join(', ')}.`)
     others.push('After a fix, the next check will look at it again.')
     return {
       title: tasks.length
@@ -139,27 +142,30 @@ function cardFor(lesson, { state, record }) {
       },
     }
   }
-  if (state.kind === 'changed' || state.kind === 'never') {
-    const before = !record
-      ? null
-      : record.result === 'not_ready'
-        ? `Result before the edit: ${plural(failed.length, 'problem')} found.`
-        : record.result === 'ready'
-          ? 'Result before the edit: all tasks passed.'
-          : 'Result before the edit: nothing failed, some tasks were not tried.'
+  if (['changed', 'never', 'unfinished'].includes(state.kind)) {
+    const stuck = state.kind === 'unfinished'
+    const was = {
+      not_ready: `${plural(failed.length, 'problem')} found.`,
+      ready: 'all tasks passed.',
+    }
+    const before = `${stuck ? 'Earlier result' : 'Result before the edit'}: ${was[record?.result] ?? 'nothing failed, some tasks were not tried.'}`
+    const [title, ...lines] = stuck
+      ? [
+          'The last check could not finish',
+          'The checker had trouble trying this lesson, so its earlier result no longer counts.',
+          'The next check will try it again.',
+        ]
+      : record
+        ? [
+            'Changed since it was last checked',
+            'The lesson was edited after the last check, so that result no longer counts.',
+            'The next check will look at it again.',
+          ]
+        : ['Not checked yet', 'The checker has not looked at this lesson yet.']
     return {
-      title: record ? 'Changed since it was last checked' : 'Not checked yet',
-      items: [
-        {
-          lines: record
-            ? [
-                'The lesson was edited after the last check, so that result no longer counts.',
-                'The next check will look at it again.',
-              ]
-            : ['The checker has not looked at this lesson yet.'],
-        },
-      ],
-      footer: before,
+      title,
+      items: [{ lines }],
+      footer: record?.result ? before : null,
       action: { label: '▶ Preview it yourself', href: preview },
       timeLabel: record ? 'Last checked' : null,
     }

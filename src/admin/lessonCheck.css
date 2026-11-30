@@ -70,7 +70,8 @@
 }
 
 .lesson-check--changed,
-.lesson-check--never {
+.lesson-check--never,
+.lesson-check--unfinished {
   color: #92400e;
   background: #fffbeb;
   border-color: #fcd34d;
@@ -93,7 +94,8 @@
 }
 
 .lesson-check-reason--changed,
-.lesson-check-reason--never {
+.lesson-check-reason--never,
+.lesson-check-reason--unfinished {
   color: #b45309;
 }
 
@@ -113,7 +115,8 @@
 }
 
 .lesson-check-card--changed,
-.lesson-check-card--never {
+.lesson-check-card--never,
+.lesson-check-card--unfinished {
   border-left-color: #f59e0b;
 }
 
@@ -134,7 +137,8 @@
 }
 
 .lesson-check-card--changed .lesson-check-card__title,
-.lesson-check-card--never .lesson-check-card__title {
+.lesson-check-card--never .lesson-check-card__title,
+.lesson-check-card--unfinished .lesson-check-card__title {
   color: #b45309;
 }
 

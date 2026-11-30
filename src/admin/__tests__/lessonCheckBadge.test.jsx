@@ -168,7 +168,8 @@ describe('lesson check badge', () => {
     expect(card).toHaveTextContent('a child who gets it right still cannot pass')
     expect(card).toHaveTextContent('The child would see: "Use a for loop to count."')
     expect(card).toHaveTextContent('Checked today, 03:40')
-    expect(card).toHaveTextContent('The checker cannot try task 5 (Electronics).')
+    expect(card).toHaveTextContent('Not fully checked: task 5 (Electronics).')
+    expect(card).not.toHaveTextContent('cannot try task')
     await user.click(within(card).getByRole('button', { name: 'Fix task 3 in Builder' }))
     expect(window.open).toHaveBeenCalledWith(
       expect.stringContaining('#/builder?load=counting-comets&task=3'),
@@ -326,6 +327,30 @@ describe('lesson check badge', () => {
     expect(deleteDoc).not.toHaveBeenCalledWith(
       expect.objectContaining({ __id: 'moon-base-greetings' })
     )
+  })
+
+  it('never keeps an old tick when the last check could not finish, and dates checks honestly', async () => {
+    const user = userEvent.setup()
+    const EARLIER = NIGHT - 3 * 864e5
+    const day = new Date(EARLIER).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+    render(<LessonPanel />)
+    showLessons([
+      ...RECORDS.filter((r) => r.lessonId !== MOON.id && r.lessonId !== PIXEL.id),
+      record(MOON, { checkedAt: EARLIER, attempt: { at: NIGHT, error: 'browser closed' } }),
+      // An --only run today must not make the whole list look checked today.
+      record(PIXEL, { checkedAt: NIGHT + 36e5 }),
+    ])
+    expect(screen.getByText(`Checked from ${day}, 03:40 to today, 04:40`)).toBeInTheDocument()
+    expect(screen.queryByText(/Last check:/)).toBeNull()
+    await openLevel(user)
+    const moon = row('Moon Base Greetings')
+    expect(within(moon).queryByLabelText('Checked')).toBeNull()
+    expect(within(moon).getByText('Not checked for class')).toHaveClass('lesson-check--unfinished')
+    expect(within(moon).getByText('the last check could not finish')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Moon Base Greetings/ }))
+    const card = screen.getByRole('region', { name: 'The last check could not finish' })
+    expect(card).toHaveTextContent('Earlier result: all tasks passed.')
+    expect(card).not.toHaveTextContent('browser closed')
   })
 
   it('shows no badges before any lesson check has run', async () => {
