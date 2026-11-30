@@ -81,15 +81,15 @@ export function useTopicLibrary(lessonType = null, enabled = true) {
       setLoading(false)
       return
     }
+    // The fetch can outlive the component, so a late result is dropped.
+    let active = true
     loadTopics()
-      .then((result) => {
-        setTopics(result)
-        setLoading(false)
-      })
-      .catch((nextError) => {
-        setError(nextError)
-        setLoading(false)
-      })
+      .then((result) => active && setTopics(result))
+      .catch((nextError) => active && setError(nextError))
+      .finally(() => active && setLoading(false))
+    return () => {
+      active = false
+    }
   }, [shouldFetch])
 
   const filteredTopics = !offered ? [] : filterTopicsForType(topics, lessonType)
