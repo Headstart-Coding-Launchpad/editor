@@ -1,12 +1,13 @@
 import React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PythonEditor from '../PythonEditor'
 
 // The calm code screen's key row (touch screens): one row of main keys with the task's own
 // symbols, and "More keys" opening the rest as a flat strip that stays open until closed.
-// The real useShowTouchKeys check (a coarse main pointer, or a real touch), no mock.
+// The real useShowTouchKeys check (a coarse main pointer), no mock. A real touch is remembered for
+// the whole page, so it has its own file: PythonEditor.realTouch.test.jsx.
 describe('PythonEditor calm key row', () => {
   let coarse = true
   beforeEach(() => {
@@ -72,8 +73,6 @@ describe('PythonEditor calm key row', () => {
   })
 
   const keyRow = () => screen.queryByRole('toolbar', { name: 'Python keys' })
-  const pointer = (type, pointerType) =>
-    window.dispatchEvent(Object.assign(new Event(type), { pointerType }))
 
   it('has no key row on a mouse PC, even one that reports touch support', () => {
     coarse = false
@@ -88,19 +87,37 @@ describe('PythonEditor calm key row', () => {
     expect(keyRow()).not.toBeInTheDocument()
   })
 
-  // Last: a real touch is remembered for the rest of the page (here, this test file).
-  it('shows the key row once a finger has touched the screen, and keeps it', async () => {
+  // A 2-in-1: the keyboard comes off or goes back on while the task is open.
+  it.each([
+    ['addEventListener', 'removeEventListener'],
+    ['addListener', 'removeListener'], // older Safari
+  ])('follows the main pointer changing (%s)', (add, remove) => {
     coarse = false
+    const changes = new Set()
+    window.matchMedia = (query) => ({
+      get matches() {
+        return coarse && query === '(pointer: coarse)'
+      },
+      addListener: () => {},
+      removeListener: () => {},
+      ...(query === '(pointer: coarse)' && {
+        addListener: undefined,
+        [add]: (...args) => changes.add(args.at(-1)),
+        [remove]: (...args) => changes.delete(args.at(-1)),
+      }),
+    })
+    const change = (value) =>
+      act(() => {
+        coarse = value
+        changes.forEach((listener) => listener())
+      })
     const { unmount } = renderEditor()
-    pointer('pointerup', 'mouse')
-    pointer('pointerup', 'pen')
-    await new Promise((resolve) => setTimeout(resolve, 150))
     expect(keyRow()).not.toBeInTheDocument()
-    pointer('pointerup', 'touch')
-    await waitFor(() => expect(keyRow()).toBeInTheDocument())
-    // The next editor (another task) has it from the start.
-    unmount()
-    renderEditor()
+    change(true)
     expect(keyRow()).toBeInTheDocument()
+    change(false)
+    expect(keyRow()).not.toBeInTheDocument()
+    unmount()
+    expect(changes.size).toBe(0)
   })
 })

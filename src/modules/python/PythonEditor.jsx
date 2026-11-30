@@ -86,7 +86,6 @@ export default function PythonEditor({
     applySlowMoMarker(editorRef.current?.getView?.(), JSON.parse(slowMoKey))
   }, [slowMoKey])
   const isTouchDevice = useIsTouchDevice()
-  // Not isTouchDevice: a mouse PC that merely reports touch gets no key row.
   const showSymbolButtons = useShowTouchKeys() && !readOnly
   const showEmojiButton = !readOnly
   const [blockGuidesOn] = useBlockGuidesOn()

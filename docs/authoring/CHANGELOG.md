@@ -555,8 +555,8 @@ Entries written before 2026-09-29 are not tagged.
   `highlight` field (and the tutor's live Highlight menus, as a "Keys" chip group): one key on the
   Python touch key row glows when the task opens, until the student taps it (which types it at the
   cursor) or for 20 seconds. Keys: `:` `(` `)` `[` `]` `{` `}` `"` `'` `,` `=` `#` `\` `%` `+` `-`
-  `*` `/` `<` `>` `!` `.` `_`. Touch screens only (a keyboard screen has no key row, so nothing
-  glows, and validation warns so); Python only for now, not Turtle/Arcade/Electronics. Always quote
+  `*` `/` `<` `>` `!` `.` `_`. Needs a tablet or a first touch of the screen (until then
+  there is no key row, so nothing glows; validation warns about touch screens); Python only for now, not Turtle/Arcade/Electronics. Always quote
   the target (`highlight: "key:#"`): YAML can misread `#`, `"`, `:` and other symbols unquoted.
   Use it when a new symbol first comes in. An unknown key is a validation error. See [lesson-schema.md](lesson-schema.md) (`highlight`).
   - Affects: python Â· Existing lessons: no changes needed Â· Resolves: none (Hub request #126,
