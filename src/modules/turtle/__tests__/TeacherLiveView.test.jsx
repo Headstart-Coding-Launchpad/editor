@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi, beforeAll } from 'vitest'
 import TeacherLiveView from '../TeacherLiveView'
+import SharedWorkspacePreview from '../../../app/components/SharedWorkspacePreview'
 
 // jsdom has no real canvas 2D context (getContext returns null) — stub it so the
 // component's `if (ctx) drawTurtleCommands(...)` guard actually runs in tests.
@@ -56,5 +57,14 @@ describe('Turtle TeacherLiveView', () => {
     expect(screen.getByText('Waiting for an answer')).toBeInTheDocument()
     expect(screen.getByText('12')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('shows shared work output once, and none when the caller turns output off', () => {
+    const lesson = { type: 'turtle', tasks: [{ id: 1 }] }
+    const snapshot = { taskId: 1, code: 'print(5)', output: '5', runStatus: 'success' }
+    const { rerender } = render(<SharedWorkspacePreview lesson={lesson} snapshot={snapshot} />)
+    expect(screen.getAllByTestId('output-panel')).toHaveLength(1)
+    rerender(<SharedWorkspacePreview lesson={lesson} snapshot={snapshot} showOutput={false} />)
+    expect(screen.queryByTestId('output-panel')).not.toBeInTheDocument()
   })
 })

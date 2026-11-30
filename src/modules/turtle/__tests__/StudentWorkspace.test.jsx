@@ -398,6 +398,21 @@ describe('Turtle input()', () => {
     typeAnswer(cs)
   })
 
+  it('focuses the box once its tab shows', () => {
+    // As a browser: focus() does nothing inside a hidden pane (jsdom would allow it).
+    const focus = HTMLElement.prototype.focus
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function () {
+      if (!this.closest('[hidden]')) focus.call(this)
+    })
+    layoutState.layout = 'tabs'
+    const task = { id: 1, showVariables: {} }
+    const view = (cs) => <StudentWorkspace task={task} cs={cs} isMobile={false} />
+    const { rerender } = render(view(makeCs()))
+    rerender(view(waiting('Size? ')))
+    expect(screen.getByPlaceholderText('Type your input…')).toHaveFocus()
+    spy.mockRestore()
+  })
+
   it('switches to the Console tab to ask', () => {
     layoutState.layout = 'tabs'
     render(

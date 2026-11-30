@@ -24,17 +24,14 @@ export default function TeacherLiveView({
   onChange,
   onActivity,
   lineHints = null,
-  // Lock sets for the shown code; defaults to the task's own (src/shared/lockedLines.js).
-  lockedLines,
+  lockedLines, // defaults to the task's own (src/shared/lockedLines.js)
   isInSandbox = false,
-  // The #@peek "stopped here" band (src/shared/peekBandEditor.js); worked out from the task,
-  // the code and the student's synced run when not given.
+  // The #@peek "stopped here" band; worked out from the task, code and synced run if not given.
   peekBand,
-  // Run-count widgets on #@count lines (src/shared/runCounts.js getRunCountWidgets, read-only),
-  // or null.
-  runCounts = null,
-  // Show it, result first: just the drawing, big, no code.
-  resultOnly = false,
+  runCounts = null, // read-only #@count widgets (src/shared/runCounts.js)
+  resultOnly = false, // Show it, result first: just the drawing, no code
+  showMarks = true, // false (Show it): no "Ran OK" / "Error" on the build
+  showOutput = true, // false: the caller shows the output itself, or not at all
 }) {
   const canvasRef = useRef(null)
   const turtleResult = student?.currentTurtleResult ?? null
@@ -112,10 +109,11 @@ export default function TeacherLiveView({
   const picture = (
     <div style={s.picture}>
       {canvas}
-      {(prompt !== null || !!student?.currentOutput) && (
+      {showOutput && (prompt !== null || !!student?.currentOutput) && (
         <OutputPanel
           output={student.currentOutput ?? ''}
           runStatus={student.lastRunStatus}
+          hideStatus={!showMarks}
           inputPrompt={prompt}
           inputReadOnly
           mirroredInputValue={student.currentInput ?? ''}

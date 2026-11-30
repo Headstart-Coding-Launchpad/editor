@@ -223,7 +223,6 @@ export default function StudentWorkspace({
     typeof task?.copyCode === 'string' &&
     !!task.copyCode.trim() &&
     !whatToChange?.hideCopyCode
-  // The code row's Emoji button types into the editor; the key row is chosen from the task's code.
   const editorApiRef = useRef(null)
   const keyCode = useMemo(() => taskKeyCode(task), [task])
 
@@ -425,7 +424,6 @@ export default function StudentWorkspace({
     </div>
   )
 
-  // The name-tag panel (showVariables); step by step during slow-mo.
   const variablesStyle = tabbed ? s.variablesFill : s.variablesPanel
   const variablesPanel = slowMoView ? (
     <SlowMoNameTags task={task} slowMo={slowMo} style={variablesStyle} {...variableLinks.panel} />
@@ -451,6 +449,7 @@ export default function StudentWorkspace({
       inputPrompt={inputPrompt}
       onInputSubmit={cs.handleInputSubmit}
       onInputChange={cs.handleInputChange}
+      shown={!tabbed || result.active === 'console'}
       errorHelp={!readOnly && !holdResult}
       code={cs.code}
       checkPassed={holdResult ? false : cs.checkPassed}

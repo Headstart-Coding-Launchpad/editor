@@ -85,6 +85,17 @@ describe('ShowItPanel', () => {
     }
   })
 
+  it('never marks a turtle build Ran OK or Error with its code shown', () => {
+    const students = {
+      s1: { currentCode: 'print(5)', currentOutput: '5', lastRunStatus: 'success' },
+    }
+    const lesson = { type: 'turtle', tasks: [CODE] }
+    render(<ShowItPanel session={session(2, ['s1'], students)} lesson={lesson} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show code' }))
+    expect(screen.getByTestId('output-panel')).toBeInTheDocument()
+    expect(screen.queryByText('Ran OK')).not.toBeInTheDocument()
+  })
+
   it('shows a code task build read-only, with the code behind Show code', () => {
     const students = {
       s1: { displayName: 'Jamie Smith', currentCode: 'print("hi")', currentOutput: 'hi' },
