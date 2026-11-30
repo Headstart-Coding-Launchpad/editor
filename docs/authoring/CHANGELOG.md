@@ -37,6 +37,20 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-11-30
+
+- **Line hints are rows under their line (no marker changes).** A `#>` (Python, Turtle) or
+  `<!--> -->` (HTML) hint now shows in full as an amber 💡 row **under** its line, the same shape
+  as a tutor's note, its arrow at the start of the line's code. Nothing sits on the code line, so
+  the cursor is drawn where the letters go (the end-of-line chip pulled it away, pushed long lines
+  off screen and jumped to a second row on tablets). Long hints wrap; there is no "…" or
+  tap-to-open. Each hint adds one row of height (about 33 px), so a starter with many hints shows
+  fewer code lines at once. A line with a hint and a tutor's pin shows the hint row, then the
+  tutor's note. Backspacing a hinted empty line away and pressing Undo brings the hint back.
+  Python block brackets gap at a hint row, as at a tutor note.
+- Affects: python, turtle, html · Existing lessons: no changes needed · Resolves: none (Ryan, 30
+  Nov 2026)
+
 ## 2026-11-28
 
 - **Arcade: drawn sprites and tilemaps carry with `carryCodeFrom`.** A carrying task now opens

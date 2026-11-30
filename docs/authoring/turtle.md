@@ -60,8 +60,8 @@ interaction mode and no `tests` support.
 ## Line hints
 
 Turtle starter code takes the same `#>` line hints as Python: a line whose
-trimmed text starts with `#>` is removed from the code and shown as a
-"Hint: …" note just above the next line (no gutter icon), so instructions
+trimmed text starts with `#>` is removed from the code and shown as an
+amber 💡 row under the next line (no gutter icon), so instructions
 never sit in the student's code.
 
 ```yaml
