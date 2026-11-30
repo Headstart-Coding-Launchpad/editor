@@ -92,4 +92,32 @@ describe('hint rows', () => {
     expect(getLineHints(view.state)).toEqual([{ line: 4, text: 'Use your colour here' }])
     expect(codeLine(view, 4).nextElementSibling.textContent).toContain('Use your colour here')
   })
+
+  it('Undo of two joined line deletions puts the hint back on its own line', () => {
+    const view = makeView([{ line: 3, text: 'Say it' }], 'a\n\nb\nc')
+    // Ctrl+Shift+K twice (deleteLine needs layout jsdom lacks): the blank line, then the hinted one.
+    const deleteLine = (from, to) =>
+      view.dispatch({ changes: { from, to }, userEvent: 'delete.line' })
+    deleteLine(2, 3)
+    deleteLine(2, 4)
+    undo(view)
+    expect(view.state.doc.toString()).toBe('a\n\nb\nc')
+    expect(getLineHints(view.state)).toEqual([{ line: 3, text: 'Say it' }])
+  })
+
+  it('Undo does not bring back hints cleared or replaced since the line went', () => {
+    const view = makeView([{ line: 4, text: 'Use your colour here' }])
+    view.dispatch({ selection: { anchor: view.state.doc.line(4).from } })
+    deleteCharBackward(view)
+    view.dispatch({ effects: setLineHints.of(null) }) // the check passed
+    undo(view)
+    expect(getLineHints(view.state)).toEqual([])
+
+    const synced = makeView([{ line: 4, text: 'Use your colour here' }])
+    synced.dispatch({ selection: { anchor: synced.state.doc.line(4).from } })
+    deleteCharBackward(synced)
+    synced.dispatch({ effects: setLineHints.of([{ line: 4, text: 'Use your colour here' }]) })
+    undo(synced)
+    expect(getLineHints(synced.state).map((hint) => hint.text)).toEqual(['Use your colour here'])
+  })
 })

@@ -179,9 +179,19 @@ export function createBaseExtensions(
 // Dispatch `setLineHints.of([{ line, text }])` (1-based lines, already anchored — see
 // chooseLineHints) to replace the hints; `[]` or null clears them.
 export const setLineHints = StateEffect.define()
-// Puts back hints a deleted line took with it (`[{ pos, text }]`); only Undo sends it.
+// Counts the setLineHints, so Undo puts back a deleted line's hint only while the hints set when
+// it went still show (not once cleared or replaced).
+const hintSets = StateField.define({
+  create: () => 0,
+  update: (sets, tr) => sets + tr.effects.filter((effect) => effect.is(setLineHints)).length,
+})
+// Puts back hints a deleted line took with it (`{ sets, hints: [{ pos, text }] }`); only Undo
+// sends it. Assoc 1: a line start stays after text put back in front of it (a joined deletion).
 const restoreLineHints = StateEffect.define({
-  map: (hints, mapping) => hints.map((hint) => ({ ...hint, pos: mapping.mapPos(hint.pos) })),
+  map: ({ sets, hints }, mapping) => ({
+    sets,
+    hints: hints.map(({ pos, text }) => ({ pos: mapping.mapPos(pos, 1), text })),
+  }),
 })
 
 // Whether a change removed the whole line [from, to] together with a line break next to it
@@ -221,7 +231,13 @@ export const lineHintsField = StateField.define({
             text,
           }))
     for (const effect of transaction.effects) {
-      if (effect.is(restoreLineHints)) next = next.concat(effect.value)
+      if (
+        effect.is(restoreLineHints) &&
+        effect.value.sets === transaction.startState.field(hintSets)
+      )
+        next = next.concat(
+          effect.value.hints.map(({ pos, text }) => ({ pos: doc.lineAt(pos).from, text }))
+        )
       if (!effect.is(setLineHints)) continue
       next = (effect.value ?? [])
         .filter(
@@ -240,8 +256,10 @@ export const lineHintsField = StateField.define({
 
 // Undo of a line's deletion brings its hint back (the positions are the line's, before it went).
 const lineHintsUndo = invertedEffects.of((transaction) => {
-  const removed = removedHints(transaction, transaction.startState.field(lineHintsField))
-  return removed.length ? [restoreLineHints.of(removed)] : []
+  const hints = removedHints(transaction, transaction.startState.field(lineHintsField))
+  return hints.length
+    ? [restoreLineHints.of({ sets: transaction.state.field(hintSets), hints })]
+    : []
 })
 
 // The hints grouped by line: `[{ line, texts }]` in document order.
@@ -304,5 +322,12 @@ const lineHintTheme = EditorView.baseTheme({
 
 // The line-hint extension: add it to an editor, then dispatch setLineHints.
 export function lineHintsExtension() {
-  return [lineHintsField, lineHintsUndo, lineHintDecorations, lineHintTheme, noteRowsExtension]
+  return [
+    hintSets,
+    lineHintsField,
+    lineHintsUndo,
+    lineHintDecorations,
+    lineHintTheme,
+    noteRowsExtension,
+  ]
 }
