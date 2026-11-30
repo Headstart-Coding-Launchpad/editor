@@ -1,0 +1,125 @@
+import { test, expect } from '@playwright/test'
+import { openShot } from './fixtures/shot.js'
+import { SCRATCH_EXPLAINERS, SCRATCH_LESSON } from './fixtures/lessons.js'
+
+// Scratch as a child uses it, in real Chromium with the real Blockly and the calm screen (palette
+// closed behind Blocks): press Run, drag blocks, open and close the palette, change task. Each
+// flow guards a bug that only showed in a browser (9e27624a, fdb96040, 61a2cbbb). Runs on the
+// no-session #/shot page (e2e/fixtures/shot.js): nothing touches Firebase.
+
+test.use({ viewport: { width: 1366, height: 768 } })
+
+// Blocks in the script area (the flyout and the drag surface are separate SVGs).
+const scriptBlock = (page, type) =>
+  page.getByTestId('scratch-blocks').locator(`svg.blocklySvg g.${type}`)
+const paletteBlock = (page, type) =>
+  page.getByTestId('scratch-blocks').locator(`svg.blocklyFlyout g.${type}`).first()
+
+async function openScratch(page, taskId) {
+  const errors = await openShot(page, SCRATCH_LESSON, taskId)
+  await expect(scriptBlock(page, 'event_whenflagclicked').first()).toBeVisible({ timeout: 30_000 })
+  // Let the script's arrival placement finish before measuring anything.
+  await page.waitForTimeout(1000)
+  return errors
+}
+
+async function topLeft(locator) {
+  const b = await locator.boundingBox()
+  return { x: Math.round(b.x), y: Math.round(b.y) }
+}
+
+// A pointer drag with intermediate moves, as a finger or mouse makes, so Blockly sees a drag.
+// Grabs `offset` px inside the block's top-left and returns where the block should land.
+async function dragBlock(page, block, to, offset = { x: 12, y: 15 }) {
+  const from = await topLeft(block)
+  await page.mouse.move(from.x + offset.x, from.y + offset.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + offset.x + 30, from.y + offset.y + 30, { steps: 5 })
+  await page.mouse.move(to.x, to.y, { steps: 15 })
+  await page.mouse.up()
+  return { x: to.x - offset.x, y: to.y - offset.y }
+}
+
+function expectNear(actual, expected, tolerance, label) {
+  expect(Math.abs(actual.x - expected.x), `${label} x`).toBeLessThanOrEqual(tolerance)
+  expect(Math.abs(actual.y - expected.y), `${label} y`).toBeLessThanOrEqual(tolerance)
+}
+
+test('Run: the green flag moves the cat and the check passes', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+
+  // The sprite settings row (open because the check reads x) shows where the cat is now.
+  const settings = page.getByTestId('scratch-sprite-settings').locator('..')
+  await expect(settings.getByRole('spinbutton').first()).toHaveValue('100', { timeout: 15_000 })
+  await expect(page.getByTestId('task-hint')).toContainText('Correct!')
+  expect(errors).toEqual([])
+})
+
+test('a block dragged out of the palette lands under the pointer and stays', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  await page.getByTestId('scratch-palette-toggle').click()
+  const moves = scriptBlock(page, 'motion_movesteps')
+  await expect(moves).toHaveCount(1)
+
+  const landing = await dragBlock(page, paletteBlock(page, 'motion_movesteps'), { x: 800, y: 500 })
+  await expect(moves).toHaveCount(2)
+  const dropped = moves.nth(1)
+  expectNear(await topLeft(dropped), landing, 20, 'on drop')
+  await page.waitForTimeout(1500)
+  expectNear(await topLeft(dropped), landing, 20, 'a moment later')
+  expect(errors).toEqual([])
+})
+
+test('opening and closing the palette keeps the script still', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const toggle = page.getByTestId('scratch-palette-toggle')
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+
+  // The first open may slide the script clear of the palette; after that it never moves.
+  await toggle.click()
+  await page.waitForTimeout(600)
+  const settled = await topLeft(hat)
+  for (let i = 0; i < 4; i++) {
+    await toggle.click()
+    await page.waitForTimeout(600)
+    expectNear(await topLeft(hat), settled, 2, `after toggle ${i + 1}`)
+  }
+  expect(errors).toEqual([])
+})
+
+test('a script dropped where the closed palette opens stays put', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+  // Far left of the script area, low down: under the palette when it is open.
+  const area = await page.getByTestId('scratch-blocks').boundingBox()
+  const target = { x: Math.round(area.x) + 40, y: Math.round(area.y + area.height) - 120 }
+
+  const landing = await dragBlock(page, hat, target)
+  expectNear(await topLeft(hat), landing, 20, 'on drop')
+  await page.waitForTimeout(1500)
+  expectNear(await topLeft(hat), landing, 20, 'a moment later')
+  expect(errors).toEqual([])
+})
+
+test('Next and Previous between Scratch tasks keep the explainer in view', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  // The explainer column showing a given task's steps. During the task slide the leaving task
+  // has a column too, so look for the one with the text rather than "the" column.
+  const column = (text) => page.getByTestId('scratch-calm-aside').filter({ hasText: text })
+  await expect(column(SCRATCH_EXPLAINERS[0])).toBeVisible()
+
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByText('Task 2 of 2')).toBeVisible()
+  // After the task slide has finished, the column is still filled (61a2cbbb: it emptied).
+  await page.waitForTimeout(1500)
+  await expect(column(SCRATCH_EXPLAINERS[1])).toBeVisible()
+  await expect(column(SCRATCH_EXPLAINERS[0])).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(page.getByText('Task 1 of 2')).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(column(SCRATCH_EXPLAINERS[0])).toBeVisible()
+  await expect(column(SCRATCH_EXPLAINERS[1])).toHaveCount(0)
+  expect(errors).toEqual([])
+})
