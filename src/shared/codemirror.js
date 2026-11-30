@@ -171,15 +171,11 @@ export function createBaseExtensions(
 
 // ─── Line hints ──────────────────────────────────────────────────────────────
 // Author hints attached to lines of starter code (see ./lineHints.js for the authoring syntax
-// and anchoring). Each hinted line gets a row under it (amber, a bulb, the full text, wrapping),
-// shaped like the tutor's note (./noteRows.js), its arrow at the start of the line's code. Nothing
-// sits inline on the code line, so the caret is drawn where the letters go (hint rows, 30 Nov);
-// the gutter leaves a gap beside the row, so numbers stay level with their code. A tap on the row
-// puts the caret on its line. It is not part of the document, so hints never reach the student's
-// code or the clipboard. A hint follows its line through edits and disappears when the line itself
-// is deleted (its text and a line break removed), and comes back when that is undone; clearing
-// the line's text keeps it, so the student can rewrite the line with the hint in view.
-//
+// and anchoring). Each hinted line gets a row under it, shaped like the tutor's note
+// (./noteRows.js); nothing sits inline, so the caret is drawn where the letters go (30 Nov). A tap
+// on the row puts the caret on its line. Hints are never part of the document. A hint follows its
+// line through edits and goes when the line itself is deleted (its text and a line break), coming
+// back if that is undone; clearing the line's text keeps it.
 // Dispatch `setLineHints.of([{ line, text }])` (1-based lines, already anchored — see
 // chooseLineHints) to replace the hints; `[]` or null clears them.
 export const setLineHints = StateEffect.define()

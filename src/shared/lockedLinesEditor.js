@@ -818,7 +818,7 @@ const lockedTheme = EditorView.baseTheme({
     WebkitUserSelect: 'none',
     pointerEvents: 'none',
   },
-  // A slot: one dashed row with a soft wash (its hint chip says what goes there).
+  // A slot: one dashed row with a soft wash (its hint row says what goes there).
   '.cm-slotLine': {
     borderRadius: '4px',
     backgroundColor: 'rgba(250, 204, 21, 0.14)',
