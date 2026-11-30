@@ -152,6 +152,7 @@ export default function BuilderApp() {
       lesson={lesson}
       dirty={dirty}
       advanced={advanced}
+      initialTaskId={loadIdOnMount.current ? searchParams.get('task') : null}
       onUpdate={updateLesson}
       // All lessons (admins only, as only Admin lists lessons): back to Admin > Lessons.
       onNew={

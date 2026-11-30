@@ -289,3 +289,25 @@ describe('useBuilderState validation', () => {
     expect(validateLesson).toHaveBeenCalledTimes(1)
   })
 })
+
+// Admin's lesson check "Fix task N in Builder" opens the Builder with ?task=<id>.
+describe('useBuilderState initialTaskId', () => {
+  const lesson = {
+    type: 'python',
+    tasks: [
+      { id: 1, title: 'One' },
+      { type: 'group', id: 'g', title: 'Group', subtasks: [{ id: 3, title: 'Three' }] },
+    ],
+  }
+  const open = (initialTaskId) =>
+    renderHook(() => useBuilderState({ lesson, onUpdate: vi.fn(), initialTaskId })).result.current
+
+  it('opens at the asked task, matching a text id from the URL to a number id', () => {
+    expect(open('3').selectedTaskId).toBe(3)
+  })
+
+  it('opens at the first task without one, or when the task is not in the lesson', () => {
+    expect(open(null).selectedTaskId).toBe(1)
+    expect(open('99').selectedTaskId).toBe(1)
+  })
+})

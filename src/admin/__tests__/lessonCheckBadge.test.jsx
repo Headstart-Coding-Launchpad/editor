@@ -33,7 +33,7 @@ vi.mock('../../shared/lessonLinks', () => ({
   }),
 }))
 
-import { onSnapshot } from 'firebase/firestore'
+import { deleteDoc, onSnapshot } from 'firebase/firestore'
 
 const LEVEL = { id: 'py', title: 'Python Explorers', order: 1, color: '#7c3aed', icon: '🚀' }
 const lesson = (id, n, title, extra = {}) => ({
@@ -206,7 +206,9 @@ describe('lesson check badge', () => {
     )
     await user.click(screen.getByRole('button', { name: /Pixel Pet Parade/ }))
     const partly = screen.getByRole('region', { name: 'Passed. 2 tasks need your eyes' })
-    expect(partly).toHaveTextContent('Task 6 · Test your pet: the checker cannot press Run Tests yet')
+    expect(partly).toHaveTextContent(
+      'Task 6 · Test your pet: the checker cannot press Run Tests yet'
+    )
     expect(within(partly).getByRole('link', { name: /Preview the lesson/ })).toBeInTheDocument()
   })
 
@@ -227,12 +229,33 @@ describe('lesson check badge', () => {
     const user = userEvent.setup()
     render(<LessonPanel />)
     showLessons(null)
-    act(() => fail.lessonChecks?.(Object.assign(new Error('denied'), { code: 'permission-denied' })))
+    act(() =>
+      fail.lessonChecks?.(Object.assign(new Error('denied'), { code: 'permission-denied' }))
+    )
     expect(screen.getByText('Lesson checks are not available yet.')).toBeInTheDocument()
     await openLevel(user)
     expect(screen.getByRole('button', { name: /Counting Comets/ })).toBeInTheDocument()
     expect(screen.queryByText('Not checked for class')).toBeNull()
     expect(screen.queryByRole('button', { name: /Not checked for class/ })).toBeNull()
+  })
+
+  it('deleting a lesson in Admin removes its check record too', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<LessonPanel />)
+    showLessons()
+    await openLevel(user)
+    await user.click(screen.getByRole('button', { name: /Counting Comets/ }))
+    await user.click(screen.getByRole('button', { name: /More: share, fork, delete/ }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(deleteDoc).toHaveBeenCalledWith({
+      __collection: 'lessonChecks',
+      __id: 'counting-comets',
+    })
+    expect(deleteDoc).toHaveBeenCalledWith({ __collection: 'lessons', __id: 'counting-comets' })
+    expect(deleteDoc).not.toHaveBeenCalledWith(
+      expect.objectContaining({ __id: 'moon-base-greetings' })
+    )
   })
 
   it('shows no badges before any nightly check has run', async () => {

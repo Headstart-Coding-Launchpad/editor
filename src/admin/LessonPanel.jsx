@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   collection,
   deleteDoc,
@@ -43,6 +43,8 @@ import { AdminCell, AdminTable } from './AdminUi'
 import ClassRosterEditor from './ClassRosterEditor'
 import { REPORT_PAGE_SIZE, useAdminLessons, useAdminSnapshot, useLoadMore } from './adminSnapshots'
 import { openBuilder } from './builderLinks'
+import ShareMenu from './ShareMenu'
+import * as Check from './LessonCheck'
 
 const UNASSIGNED_LEVEL_ID = '__unassigned__'
 const EMPTY = Object.freeze([])
@@ -278,6 +280,7 @@ export default function LessonPanel({ view = 'lessons' }) {
   const [deletedIds, setDeletedIds] = useState(new Set())
   const [selectedReport, setSelectedReport] = useState(null)
   const [openLevelIds, setOpenLevelIds] = useState(() => new Set())
+  const [flaggedOnly, setFlaggedOnly] = useState(false)
   const copyTimerRef = useRef(null)
   const migratedRef = useRef(new Set())
 
@@ -433,10 +436,16 @@ export default function LessonPanel({ view = 'lessons' }) {
     () => lessons.filter((l) => !deletedIds.has(l.id)),
     [lessons, deletedIds]
   )
-  const filteredLessons = visibleLessons
+  const checks = Check.useLessonChecks(visibleLessons, view === 'lessons')
+  const filtering = flaggedOnly && !!checks.byId
+  const filteredLessons = useMemo(
+    () =>
+      filtering ? visibleLessons.filter((l) => Check.isFlagged(checks, l.id)) : visibleLessons,
+    [filtering, visibleLessons, checks]
+  )
   const levelBuckets = useMemo(
-    () => makeLevelBuckets(filteredLessons, levels),
-    [filteredLessons, levels]
+    () => makeLevelBuckets(filteredLessons, levels).filter((b) => !filtering || b.lessons.length),
+    [filteredLessons, levels, filtering]
   )
 
   function handleToggleLevel(levelId) {
@@ -460,6 +469,12 @@ export default function LessonPanel({ view = 'lessons' }) {
     <section style={s.section}>
       <div style={s.titleRow}>
         <h2 style={s.title}>Lessons</h2>
+        <Check.CheckFilter
+          checks={checks}
+          total={visibleLessons.length}
+          flaggedOnly={filtering}
+          onChange={setFlaggedOnly}
+        />
         <div style={s.headerActions}>
           <button className="btn-primary" style={s.headerBtn} onClick={handleNewLesson}>
             + New Lesson
@@ -511,6 +526,7 @@ export default function LessonPanel({ view = 'lessons' }) {
                   classes={classes}
                   classesLoading={classesLoading}
                   forkingId={forkingId}
+                  checks={checks}
                 />
               ))}
             </div>
@@ -537,101 +553,6 @@ export default function LessonPanel({ view = 'lessons' }) {
   )
 }
 
-function ShareMenu({ lessonId, open, copiedLink, onToggle, onClose, onCopy }) {
-  // The tutor's handle: their join link carries it so students land in their own live class.
-  const tutorHandle = useAuth()?.handle ?? ''
-  const buttonRef = useRef(null)
-  const panelRef = useRef(null)
-  const [panelPosition, setPanelPosition] = useState(null)
-
-  useLayoutEffect(() => {
-    if (!open) {
-      setPanelPosition(null)
-      return undefined
-    }
-
-    function updatePanelPosition() {
-      const button = buttonRef.current
-      if (!button) return
-
-      const rect = button.getBoundingClientRect()
-      const margin = 12
-      const gap = 8
-      const panelWidth = panelRef.current?.offsetWidth || 360
-      const panelHeight = panelRef.current?.offsetHeight || 0
-      const maxLeft = Math.max(margin, window.innerWidth - panelWidth - margin)
-      const left = Math.min(Math.max(margin, rect.right - panelWidth), maxLeft)
-      const belowTop = rect.bottom + gap
-      const top =
-        panelHeight && belowTop + panelHeight > window.innerHeight - margin
-          ? Math.max(margin, rect.top - panelHeight - gap)
-          : belowTop
-
-      setPanelPosition({ top, left })
-    }
-
-    updatePanelPosition()
-    window.addEventListener('resize', updatePanelPosition)
-    window.addEventListener('scroll', updatePanelPosition, true)
-    return () => {
-      window.removeEventListener('resize', updatePanelPosition)
-      window.removeEventListener('scroll', updatePanelPosition, true)
-    }
-  }, [open])
-
-  return (
-    <div className="teacher-share" style={{ position: 'relative' }}>
-      <button
-        ref={buttonRef}
-        className="btn-ghost-outline"
-        style={s.actionBtn}
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        Share Links
-      </button>
-      {open && (
-        <>
-          <div className="teacher-share__overlay" onClick={onClose} />
-          <div
-            ref={panelRef}
-            className="teacher-share__panel"
-            style={{
-              position: 'fixed',
-              top: panelPosition?.top ?? 0,
-              left: panelPosition?.left ?? 0,
-              right: 'auto',
-              minWidth: 320,
-              maxWidth: 'calc(100vw - 24px)',
-              visibility: panelPosition ? 'visible' : 'hidden',
-            }}
-          >
-            <span className="teacher-share__title">Share lesson links</span>
-            {['join', 'solo'].map((type) => (
-              <div key={type} className="teacher-share__row">
-                <div className="teacher-share__info">
-                  <span className="teacher-share__type">
-                    {type === 'join' ? 'Lesson Link (live or solo)' : 'Solo-Only Link'}
-                  </span>
-                  <span className="teacher-share__url">
-                    {getLessonLinks(lessonId, tutorHandle)[type]}
-                  </span>
-                </div>
-                <button
-                  className="btn-secondary teacher-share__copy-btn"
-                  onClick={() => onCopy(lessonId, type)}
-                >
-                  {copiedLink?.id === lessonId && copiedLink?.type === type ? 'Copied!' : 'Copy'}
-                </button>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
 function LevelLessonGroup({
   bucket,
   open,
@@ -651,6 +572,7 @@ function LevelLessonGroup({
   classes,
   classesLoading,
   forkingId,
+  checks,
 }) {
   const [openLessonIds, setOpenLessonIds] = useState(() => new Set())
   const [openFamilyIds, setOpenFamilyIds] = useState(() => new Set())
@@ -682,6 +604,7 @@ function LevelLessonGroup({
           <span>{bucket.title}</span>
         </span>
         <span style={s.levelLessonMeta}>
+          <Check.LevelCheckCount checks={checks} lessons={bucket.lessons} />
           {formatLessonCount(bucket.lessons)}
           <span style={s.chevron}>{open ? '▾' : '▸'}</span>
         </span>
@@ -751,6 +674,7 @@ function LevelLessonGroup({
                                   </span>
                                 )}
                                 {isSolo && <span style={s.soloCompanionPill}>Solo Challenge</span>}
+                                <Check.CheckStamp check={checks.byId?.get(lesson.id)} />
                               </button>
                               {!isChild && (forkCount > 0 || soloCount > 0) && index === 0 && (
                                 <button
@@ -810,6 +734,7 @@ function LevelLessonGroup({
                                 classes={classes}
                                 classesLoading={classesLoading}
                                 forking={forkingId === lesson.id}
+                                check={checks.byId?.get(lesson.id)}
                                 onToggleShare={() => onToggleShare(lesson.id)}
                                 onCloseShare={onCloseShare}
                                 onCopyLink={onCopyLink}
@@ -1262,6 +1187,7 @@ function LessonAdminPanel({
   onForkForClass,
   onViewReport,
   onResolveFeedback,
+  check,
 }) {
   const activeClasses = (classes ?? []).filter((cls) => !cls.archived)
   const [selectedClassId, setSelectedClassId] = useState('')
@@ -1282,66 +1208,84 @@ function LessonAdminPanel({
     pageSize: REPORT_PAGE_SIZE,
   })
   const feedback = feedbackSource.data ?? EMPTY
+  // With a check result card, its button is the one primary action ("Fix task N" replaces Edit).
+  const card = Check.hasCheckCard(check)
+  const failed = check?.state.kind === 'failed'
+  const edit = (
+    <button className="btn-primary" style={s.editBuilderBtn} onClick={onEditInBuilder}>
+      ✎ Edit in Builder
+    </button>
+  )
 
   return (
     <div style={s.lessonAdminPanel}>
+      <Check.LessonCheckCard lesson={lesson} check={check} />
       <div style={s.lessonAdminActions}>
-        <ShareMenu
-          lessonId={lesson.id}
-          open={shareOpen}
-          copiedLink={copiedLink}
-          onToggle={onToggleShare}
-          onClose={onCloseShare}
-          onCopy={onCopyLink}
-        />
-        <button className="btn-primary" style={s.editBuilderBtn} onClick={onEditInBuilder}>
-          ✎ Edit in Builder
-        </button>
-        <button className="btn-danger" style={s.actionBtn} disabled={deleting} onClick={onDelete}>
-          {deleting ? '...' : 'Delete'}
-        </button>
-      </div>
-      {isLessonFork(lesson) ? (
-        <div style={s.forkMetaPanel}>
-          <span style={s.forkMetaLabel}>Fork</span>
-          <span style={s.forkMetaText}>
-            {lesson.fork.sourceLessonTitle || lesson.fork.sourceLessonId} /{' '}
-            {lesson.fork.className || lesson.fork.classId}
-          </span>
-        </div>
-      ) : (
-        <div style={s.forkActionPanel}>
-          <label style={s.forkSelectLabel}>
-            <span style={s.forkMetaLabel}>Fork for class</span>
-            <select
-              style={s.forkSelect}
-              value={selectedClassId}
-              disabled={classesLoading || activeClasses.length === 0 || forking}
-              onChange={(e) => setSelectedClassId(e.target.value)}
+        {!card && edit}
+        <Check.MoreActions label={`More: ${card && !failed ? 'edit, ' : ''}share, fork, delete`}>
+          <div style={s.lessonAdminActions}>
+            <ShareMenu
+              lessonId={lesson.id}
+              open={shareOpen}
+              copiedLink={copiedLink}
+              onToggle={onToggleShare}
+              onClose={onCloseShare}
+              onCopy={onCopyLink}
+              buttonStyle={s.actionBtn}
+            />
+            {card && !failed && edit}
+            <button
+              className="btn-danger"
+              style={s.actionBtn}
+              disabled={deleting}
+              onClick={onDelete}
             >
-              <option value="">{classesLoading ? 'Loading classes...' : 'Choose class'}</option>
-              {activeClasses.map((cls) => (
-                <option key={cls.id} value={cls.id}>
-                  {cls.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="btn-secondary"
-            style={s.actionBtn}
-            disabled={!selectedClass || forking}
-            onClick={() => onForkForClass(selectedClassId)}
-          >
-            {forking
-              ? 'Forking...'
-              : selectedClass
-                ? `Create ${makeForkLessonId(lesson.id, selectedClass.id)}`
-                : 'Create Fork'}
-          </button>
-        </div>
-      )}
+              {deleting ? '...' : 'Delete'}
+            </button>
+          </div>
+          {isLessonFork(lesson) ? (
+            <div style={s.forkMetaPanel}>
+              <span style={s.forkMetaLabel}>Fork</span>
+              <span style={s.forkMetaText}>
+                {lesson.fork.sourceLessonTitle || lesson.fork.sourceLessonId} /{' '}
+                {lesson.fork.className || lesson.fork.classId}
+              </span>
+            </div>
+          ) : (
+            <div style={s.forkActionPanel}>
+              <label style={s.forkSelectLabel}>
+                <span style={s.forkMetaLabel}>Fork for class</span>
+                <select
+                  style={s.forkSelect}
+                  value={selectedClassId}
+                  disabled={classesLoading || activeClasses.length === 0 || forking}
+                  onChange={(e) => setSelectedClassId(e.target.value)}
+                >
+                  <option value="">{classesLoading ? 'Loading classes...' : 'Choose class'}</option>
+                  {activeClasses.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={s.actionBtn}
+                disabled={!selectedClass || forking}
+                onClick={() => onForkForClass(selectedClassId)}
+              >
+                {forking
+                  ? 'Forking...'
+                  : selectedClass
+                    ? `Create ${makeForkLessonId(lesson.id, selectedClass.id)}`
+                    : 'Create Fork'}
+              </button>
+            </div>
+          )}
+        </Check.MoreActions>
+      </div>
       {reportsSource.error && (
         <p style={s.error}>
           Could not load session reports: {reportsSource.error}

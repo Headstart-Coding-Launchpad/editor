@@ -137,6 +137,11 @@ async function openLesson(user, name = /Intro to Python/i) {
   }
 }
 
+// Share Links, Delete and Fork for class wait behind the opened lesson's More button.
+async function openMore(user) {
+  await user.click(screen.getByRole('button', { name: /^More: / }))
+}
+
 const PYTHON_LESSON = {
   id: 'py-intro',
   title: 'Intro to Python',
@@ -377,6 +382,7 @@ describe('LessonPanel', () => {
 
     await openFirstLevel(user)
     await openLesson(user)
+    await openMore(user)
     await user.click(screen.getByRole('button', { name: 'Share Links' }))
     expect(screen.getByText('Lesson Link (live or solo)')).toBeInTheDocument()
     expect(screen.getByText('http://localhost/#/lesson/py-intro')).toBeInTheDocument()
@@ -389,6 +395,7 @@ describe('LessonPanel', () => {
 
     await openFirstLevel(user)
     await openLesson(user)
+    await openMore(user)
     await user.click(screen.getByRole('button', { name: 'Share Links' }))
     expect(screen.getByText('Solo-Only Link')).toBeInTheDocument()
     expect(screen.getByText(/\?solo=true/)).toBeInTheDocument()
@@ -401,6 +408,7 @@ describe('LessonPanel', () => {
 
     await openFirstLevel(user)
     await openLesson(user)
+    await openMore(user)
     await user.click(screen.getByRole('button', { name: 'Share Links' }))
 
     const panel = screen.getByText('Share lesson links').closest('.teacher-share__panel')
@@ -453,6 +461,7 @@ describe('LessonPanel', () => {
 
     await openLesson(user)
     fireLessonDetail()
+    await openMore(user)
     expect(screen.getByRole('button', { name: 'Share Links' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Reports.*1 total/i }))
@@ -759,6 +768,7 @@ describe('LessonPanel', () => {
 
     await openFirstLevel(user)
     await openLesson(user)
+    await openMore(user)
     await user.selectOptions(screen.getByRole('combobox'), 'maple')
     await user.click(screen.getByRole('button', { name: /Create py-intro-maple/i }))
 

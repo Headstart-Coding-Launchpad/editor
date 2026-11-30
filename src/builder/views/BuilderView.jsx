@@ -29,6 +29,7 @@ export default function BuilderView({
   lesson,
   dirty,
   advanced = false,
+  initialTaskId = null,
   onUpdate,
   onNew,
   onMarkSaved,
@@ -76,7 +77,7 @@ export default function BuilderView({
     selectedGroup,
     lessonForEditor,
     selectedTaskGroup,
-  } = useBuilderState({ lesson, onUpdate, defaultSprites })
+  } = useBuilderState({ lesson, onUpdate, defaultSprites, initialTaskId })
 
   useEffect(() => {
     if (!selectedTaskId || !lesson?.id) {

@@ -34,6 +34,7 @@ const {
   publishLesson,
   publishLessonTasks,
   deletePublishedLesson,
+  publishLessonFork,
 } = await import('../lessonService')
 
 describe('lessonService', () => {
@@ -167,6 +168,11 @@ describe('applyLessonOverride', () => {
 })
 
 describe('deletePublishedLesson', () => {
+  beforeEach(() => {
+    mockDeleteDoc.mockReset()
+    mockSetDoc.mockReset()
+  })
+
   it('deletes the lesson document by id', async () => {
     mockGetDocs.mockResolvedValue({ docs: [] })
     mockDeleteDoc.mockResolvedValue(undefined)
@@ -227,6 +233,65 @@ describe('deletePublishedLesson', () => {
   it('rejects empty lesson ids', async () => {
     mockDeleteDoc.mockClear()
     await expect(deletePublishedLesson('')).rejects.toThrow('Lesson id is required')
+    expect(mockDeleteDoc).not.toHaveBeenCalled()
+  })
+  // The lesson check record (lessonChecks/{id}, written by the nightly CLI check) goes with
+  // its lesson, and only its own: a fork and its source each keep their own record.
+  const checkRef = (id) => ({ firestore: {}, collectionName: 'lessonChecks', id })
+  const lessonRef = (id) => ({ firestore: {}, collectionName: 'lessons', id })
+
+  it('deletes the lesson check record with the lesson', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockDeleteDoc.mockResolvedValue(undefined)
+    await deletePublishedLesson('python-1-1')
+    expect(mockDeleteDoc).toHaveBeenCalledWith(checkRef('python-1-1'))
+    expect(mockDeleteDoc).toHaveBeenLastCalledWith(lessonRef('python-1-1'))
+  })
+
+  it('deleting a fork removes only the fork check record, not its source', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockDeleteDoc.mockResolvedValue(undefined)
+    await deletePublishedLesson('py-intro-maple')
+    expect(mockDeleteDoc.mock.calls.map(([ref]) => ref)).toEqual([
+      checkRef('py-intro-maple'),
+      lessonRef('py-intro-maple'),
+    ])
+  })
+
+  it('deleting a source lesson leaves its forks and their check records', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockDeleteDoc.mockResolvedValue(undefined)
+    await deletePublishedLesson('py-intro')
+    expect(mockDeleteDoc.mock.calls.map(([ref]) => ref.id)).toEqual(['py-intro', 'py-intro'])
+  })
+
+  it('still deletes the lesson when the check record delete is refused (rules not released)', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockDeleteDoc.mockImplementation(async (ref) => {
+      if (ref.collectionName === 'lessonChecks') {
+        throw Object.assign(new Error('denied'), { code: 'permission-denied' })
+      }
+    })
+    await deletePublishedLesson('python-1-1')
+    expect(mockDeleteDoc).toHaveBeenLastCalledWith(lessonRef('python-1-1'))
+  })
+
+  it('keeps the lesson when the check record delete fails for another reason', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockDeleteDoc.mockImplementation(async (ref) => {
+      if (ref.collectionName === 'lessonChecks') throw new Error('offline')
+    })
+    await expect(deletePublishedLesson('python-1-1')).rejects.toThrow('offline')
+    expect(mockDeleteDoc).not.toHaveBeenCalledWith(lessonRef('python-1-1'))
+  })
+
+  it('re-forking a lesson leaves check records alone (the fingerprint shows the change)', async () => {
+    mockGetDocs.mockResolvedValue({ docs: [] })
+    mockSetDoc.mockResolvedValue(undefined)
+    await publishLessonFork(
+      { id: 'py-intro', title: 'Intro', type: 'python', tasks: [] },
+      { id: 'maple', name: 'Maple' }
+    )
     expect(mockDeleteDoc).not.toHaveBeenCalled()
   })
 })

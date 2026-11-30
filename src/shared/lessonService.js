@@ -18,6 +18,7 @@ import { unsealTasks } from './lessonSeal'
 import { buildLessonFork, CLASS_COLLECTION, makeClassRecord } from './lessonForks'
 import { LEVEL_COLLECTION, migrateLessonLevel } from './lessonLevels'
 import { encodeSessionReportForFirestore } from './lessonReport'
+import { LESSON_CHECKS_COLLECTION } from './lessonCheck'
 
 // Raw lesson docs cached for 2 minutes per page; every write below clears it.
 const lessonCache = new Map()
@@ -75,12 +76,23 @@ export async function publishLessonTasks(lessonId, tasks) {
 // Deletes a published lesson document. Firestore does not cascade-delete
 // subcollections, so this also purges the lesson's sessionReports/feedback
 // (and reviewNotes) subcollections first — otherwise a deleted lesson silently leaves orphaned
-// run data behind despite the admin UI describing the delete as unrecoverable.
+// run data behind despite the admin UI describing the delete as unrecoverable. Its lesson check
+// record (lessonChecks/{id}) goes too; only this lesson's, never a fork's or its source's.
 export async function deletePublishedLesson(lessonId) {
   if (!lessonId) throw new Error('Lesson id is required')
   clearLessonCache()
-  await clearLessonRunData(lessonId)
+  await Promise.all([clearLessonRunData(lessonId), deleteLessonCheck(lessonId)])
   await deleteDoc(doc(firestore, 'lessons', lessonId))
+}
+
+// Until the lessonChecks rules are released the delete is refused; the nightly writer then
+// removes the record of a lesson that no longer exists, so a refusal does not block the delete.
+async function deleteLessonCheck(lessonId) {
+  try {
+    await deleteDoc(doc(firestore, LESSON_CHECKS_COLLECTION, lessonId))
+  } catch (err) {
+    if (err?.code !== 'permission-denied') throw err
+  }
 }
 
 export async function saveClassRecord(input) {

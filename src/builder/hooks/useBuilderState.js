@@ -12,8 +12,11 @@ import { getEffectiveLessonForTask, isComposedLesson } from '../../shared/compos
 // A lesson whose type no module registers has always been given HTML task fields.
 const FALLBACK_MODULE_TYPE = 'html'
 
-export function useBuilderState({ lesson, onUpdate, defaultSprites = [] }) {
+// initialTaskId: open at this task (Admin's "Fix task N", the Builder's ?task=), else the first.
+export function useBuilderState({ lesson, onUpdate, defaultSprites = [], initialTaskId = null }) {
   const [selectedTaskId, setSelectedTaskId] = useState(() => {
+    const asked = flattenTasks(lesson.tasks).find((t) => String(t.id) === String(initialTaskId))
+    if (initialTaskId != null && asked) return asked.id
     const first = lesson.tasks[0]
     if (!first) return null
     if (first.type === 'group') return first.subtasks?.[0]?.id ?? null
