@@ -155,7 +155,7 @@ white is #fff1e8") rather than just naming the palette.
 
 | API | Description |
 |---|---|
-| `Sprite(image, x=0, y=0, width=None, height=None, frames=1, frame=0)` | Creates a sprite from an asset name. Omitted dimensions default to 16 by 16 logical pixels. `frames` treats one image as a horizontal sprite sheet. |
+| `Sprite(image, x=0, y=0, width=None, height=None, frames=1, frame=0)` | Creates a sprite from an asset name, or from an emoji: `Sprite("🐱")`. Omitted dimensions default to 16 by 16 logical pixels. `frames` treats one image as a horizontal sprite sheet. |
 | `sprite.draw()` | Draws the sprite at its current position. |
 | `sprite.touches(other)` | Returns `True` when this sprite's axis-aligned rectangle overlaps another sprite. |
 | `sprite.x`, `sprite.y` | Mutable position values. |
@@ -176,6 +176,18 @@ player = Sprite("player-walk.png", x=72, y=100, frames=4)
 def update():
     player.animate(fps=10)
 ```
+
+An emoji sprite needs no asset: `Sprite("🐱", x=20, y=20)` draws the cat, cropped
+to its ink, scaled to fit inside the sprite's box, keeping its shape, and centred.
+`touches()`, tile collision and `pointer.over()` use the box, so they match the
+picture only when the box is roughly the emoji's shape. Emoji sprites ignore
+`frames` and `animate()`. Symbols such as ★ and ♪ work too, and are drawn in white
+where the device's font has no colour for them. The name
+must be only emoji or symbols: skin tones, ZWJ sequences such as 👩‍🚀 and keycaps such as 1️⃣
+work; an uploaded asset with the same name wins; any other unknown name still
+draws nothing. Emoji also work as tile images: `world.draw({"#": "🧱"})`. The
+emoji's look comes from the device's emoji font, so it differs between Windows,
+iPad and Chromebook, and Windows shows flags such as 🇬🇧 as two letters.
 
 ### `keys`
 
@@ -210,6 +222,10 @@ player.y = pointer.y
 | `pointer.down` | `True` while a mouse/touch press is held. |
 | `pointer.just_pressed`, `pointer.just_released` | `True` for one game frame when the press starts or ends. |
 | `pointer.over(sprite)` | Returns `True` when the pointer is inside a sprite's rectangle. |
+
+`if pointer.down:` alone can miss a quick click or tap that starts and ends
+between two frames; use `if pointer.just_pressed or pointer.down:` for "is the
+player pressing".
 
 ### Tile maps
 
@@ -344,6 +360,47 @@ Attachment points: a Starter state uses the task-level `arcadeDesign`; a
 Complete state uses `completeArcadeDesign`; a `role: starter` code stage can
 carry its own `arcadeDesign` alongside that stage's `code`, as noted above.
 
+### Carrying drawn art (`carryCodeFrom`)
+
+A task with `carryCodeFrom` brings the child's drawings as well as their code.
+When the task opens, the child sees:
+
+1. this task's starter `arcadeDesign`, then
+2. the sprites and tilemaps from the task the code carried from, matched by
+   **name** (`hero.png`, `level`): the child's version replaces the starter's,
+   then
+3. anything the child has already changed in this task, which wins over the
+   carried version.
+
+Art that is still an untouched copy of a starter (this task's, or one further up
+the carry chain) never replaces another version of the same name. So new authored
+art in this task (a `coin.png`) is added, and the child's hero still arrives if
+they peeked at this task before drawing it. A sprite or map that only the carried
+task has is added too, so carried code that names a tilemap this task never
+authored still finds it. The art comes from the same task the code comes from,
+including the fallback past a skipped task. Tasks without `carryCodeFrom` are
+unchanged.
+
+Pictures that share a name inside one task (the editor can make two
+`sprite-2.png`) are all kept. Between tasks, same-named pictures are paired by the
+picture itself first, and by their order only when that finds nothing.
+
+Authoring tips:
+
+- Give a picture the same name in every task of a chain. A renamed sprite arrives
+  as a second sprite.
+- To change an authored picture in a later task, change its pixels (or its name).
+  The child's drawing of the same name still wins.
+- Once a child has opened the later task, redrawing in the earlier task does not
+  update its copy of that drawing. The later task keeps the copy it has, so
+  nothing the child drew there is lost. (A picture that is still the untouched
+  starter in the later task does take the new drawing.)
+- Sprites deleted in a carrying task come back from the starter or the carried
+  task the next time it opens.
+- **Reset** and the tutor's reset show this task's authored starter art, but the
+  child's carried drawings come back when the task is next opened (in solo and
+  after a reload too, even where the code stays as reset).
+
 ### Camera
 
 The camera shifts all world drawing, including sprites, tile maps, rectangles,
@@ -378,7 +435,10 @@ the Admin Portal's Shared Assets panel.
 ## Runtime notes and limits
 
 The first **Run game** loads a separate Pyodide runtime inside a sandboxed
-iframe, so a short initial delay is expected. The runtime is stopped by
+iframe, so a short initial delay is expected. Opening an Arcade task fetches
+Pyodide's files in the background (once a page, never for other task types),
+so by the first Play they are usually in the browser cache and only Python's
+start-up (about a second) is left. The runtime is stopped by
 destroying that iframe when source changes or the student presses Stop.
 
 Arcade Kit currently supports one Python source file, images, animated sprite

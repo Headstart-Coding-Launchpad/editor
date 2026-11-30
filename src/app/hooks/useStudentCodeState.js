@@ -50,6 +50,7 @@ import {
   resolveSavedCarrySource,
   selectHtmlTaskFiles,
   selectPythonTaskCode,
+  selectTaskMeta,
 } from '../studentTaskContent'
 import { decodeSessionFiles, getFileType } from '../../shared/workspaceData'
 import { getPreviewDoc, resolveIframeErrorLocation } from '../../modules/html/iframe'
@@ -537,6 +538,15 @@ export function useStudentCodeState({
   // plus `{ arcadeDesign }`).
   function storedWork(moduleType, value = workValueFor(moduleType)) {
     return getModuleDefinition(moduleType).workSlot.stored(value)
+  }
+
+  // Arcade's design has its own mirror: sent to a watching tutor on load, reset and watch start.
+  function mirrorDesignIfWatched(moduleType, value) {
+    const { arcadeDesign } = storedWork(moduleType, value).meta
+    clearTimeout(arcadeDesignWriteTimerRef.current) // a pending edit is older than this
+    const id = sessionRef.current?.activeStudentView
+    if (arcadeDesign !== undefined && !teacherPresentation && id && id === identity?.anonymousId)
+      writeStudentArcadeDesign?.(id, arcadeDesign)
   }
 
   // The work with `code` as its storage/wire work, the rest (Arcade's design) kept from `base`.
@@ -1413,8 +1423,8 @@ export function useStudentCodeState({
   //   workspace reports), with no pushed stage, and check feedback is reset.
   // - 'code' (python, turtle, arcade, html): the own save only in solo, else carry-through
   //   (carryCodeFrom), else the starter — selectPythonTaskCode, or per file selectHtmlTaskFiles
-  //   for a per-file module. The module's extras (Arcade's design) come from the task's own
-  //   record in any phase, else the starter's; html's active file is the task's entry file.
+  //   for a per-file module. The extras (Arcade's design) are the own record's in any phase, merged
+  //   with the carry source's (selectTaskMeta), else the starter's; html opens its entry file.
   //   Check feedback is left alone.
   // - 'state' (electronics, filesystem, desktop): the own save, else the carry source when the
   //   task carries (carryThroughField), else the starter; the interaction keeps the previous
@@ -1457,10 +1467,9 @@ export function useStudentCodeState({
             restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
           })
       const own = perFile ? null : readStored(taskId)
-      restoreWork(
-        moduleType,
-        workSlot.fromStored({ work: loaded, meta: own?.meta ?? {} }, workSlot.starter(task))
-      )
+      const meta = selectTaskMeta({ tasks: lesson.tasks, task, taskId, workSlot, own, readStored })
+      const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
+      mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))
       return
     }
     const carryField = definition.carryThroughField
@@ -1680,6 +1689,7 @@ export function useStudentCodeState({
         identity.anonymousId,
         slotDefinition.wire.toCode(storedWork(lesson.type).work)
       )
+      mirrorDesignIfWatched(lesson.type, workValueFor(lesson.type))
       // Modules checked on Run also mirror the run: its output and any pending input() prompt.
       // Modules checked on every change (filesystem, desktop) have no run to mirror.
       if (slotDefinition.checking.trigger !== 'change') {
@@ -1767,13 +1777,7 @@ export function useStudentCodeState({
       // next edit or snapshot.
       if (slotDefinition.workSlot.remoteResetPersists) {
         persistRestoredWork(lesson.type, restored)
-        const { meta } = storedWork(lesson.type, restored)
-        if (
-          Object.hasOwn(meta, 'arcadeDesign') &&
-          identity?.anonymousId &&
-          sessionRef.current?.activeStudentView === identity.anonymousId
-        )
-          writeStudentArcadeDesign?.(identity.anonymousId, meta.arcadeDesign)
+        mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
       // A workspace-owned module's feedback stays until its workspace reports its next check.

@@ -37,6 +37,33 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-11-28
+
+- **Arcade: drawn sprites and tilemaps carry with `carryCodeFrom`.** A carrying task now opens
+  with its own starter art, overlaid by name with the child's art from the task the code came
+  from, then with anything the child changed in this task. New authored art in the task is
+  added, untouched copies of a starter never replace another version of the same name, and art
+  only the earlier task has is added, so carried code that names its tilemap still runs. The
+  source follows the code's fallback past skipped tasks. Keep a picture's name the same along a
+  chain (a rename arrives as a second sprite). Reset shows the task's authored starter art, but
+  the child's carried drawings come back when the task is next opened. Once a child has opened
+  the later task, redrawing in the earlier task does not update its copy. Cross-lesson carry is
+  unchanged. No new lesson fields. See [arcade.md](arcade.md#carrying-drawn-art-carrycodefrom).
+- Affects: arcade · Existing lessons: no changes needed · Resolves: none (Ryan, 28 Nov 2026)
+- **Arcade: `Sprite("🐱")` draws an emoji.** A sprite (or tile) image made only of emoji, with
+  no uploaded asset of that name, draws the emoji cropped to its ink, fitted inside the
+  sprite's box (keeping its shape) and centred. `touches()`, tile collision and `pointer.over()`
+  use the box, so they match the picture only when the box is roughly the emoji's shape. Emoji
+  sprites ignore `frames` and `animate()`. Symbols such as ★ work too (white where the font has no
+  colour for them). Skin tones,
+  ZWJ sequences and keycaps work; Windows shows flags as two letters. An uploaded asset with the
+  same name still wins, and other unknown names still draw nothing. Opening an Arcade task now
+  fetches the game's Python files in the background, so the first **Play** starts faster. Also
+  documented: `if pointer.down:` alone can miss a quick click; use
+  `pointer.just_pressed or pointer.down`. No new lesson fields.
+  See [arcade.md](arcade.md).
+- Affects: arcade · Existing lessons: no changes needed · Resolves: none (Ryan, 28 Nov 2026)
+
 ## 2026-11-26
 
 - **`lessons ready` now checks quizzes, `code_arrange` tasks and Support stages.** A graded quiz
