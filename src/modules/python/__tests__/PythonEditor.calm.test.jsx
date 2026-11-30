@@ -1,17 +1,26 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PythonEditor from '../PythonEditor'
 
 // The calm code screen's key row (touch screens): one row of main keys with the task's own
 // symbols, and "More keys" opening the rest as a flat strip that stays open until closed.
-// Touch is the real useIsTouchDevice check ('ontouchstart' in window), no mock.
+// The real useShowTouchKeys check (a coarse main pointer), no mock. A real touch is remembered for
+// the whole page, so it has its own file: PythonEditor.realTouch.test.jsx.
 describe('PythonEditor calm key row', () => {
+  let coarse = true
   beforeEach(() => {
-    window.ontouchstart = null
+    coarse = true
+    window.matchMedia = (query) => ({
+      matches: coarse && query === '(pointer: coarse)',
+      // CodeMirror listens for printing through matchMedia too.
+      addListener: () => {},
+      removeListener: () => {},
+    })
   })
   afterEach(() => {
+    delete window.matchMedia
     delete window.ontouchstart
   })
 
@@ -63,9 +72,52 @@ describe('PythonEditor calm key row', () => {
     expect(screen.queryByRole('button', { name: /Blocks/ })).not.toBeInTheDocument()
   })
 
-  it('has no key row on a screen without touch', () => {
-    delete window.ontouchstart
+  const keyRow = () => screen.queryByRole('toolbar', { name: 'Python keys' })
+
+  it('has no key row on a mouse PC, even one that reports touch support', () => {
+    coarse = false
+    window.ontouchstart = null
     renderEditor()
-    expect(screen.queryByRole('toolbar', { name: 'Python keys' })).not.toBeInTheDocument()
+    expect(keyRow()).not.toBeInTheDocument()
+  })
+
+  it('has no key row, and does not break, where matchMedia is missing', () => {
+    delete window.matchMedia
+    renderEditor()
+    expect(keyRow()).not.toBeInTheDocument()
+  })
+
+  // A 2-in-1: the keyboard comes off or goes back on while the task is open.
+  it.each([
+    ['addEventListener', 'removeEventListener'],
+    ['addListener', 'removeListener'], // older Safari
+  ])('follows the main pointer changing (%s)', (add, remove) => {
+    coarse = false
+    const changes = new Set()
+    window.matchMedia = (query) => ({
+      get matches() {
+        return coarse && query === '(pointer: coarse)'
+      },
+      addListener: () => {},
+      removeListener: () => {},
+      ...(query === '(pointer: coarse)' && {
+        addListener: undefined,
+        [add]: (...args) => changes.add(args.at(-1)),
+        [remove]: (...args) => changes.delete(args.at(-1)),
+      }),
+    })
+    const change = (value) =>
+      act(() => {
+        coarse = value
+        changes.forEach((listener) => listener())
+      })
+    const { unmount } = renderEditor()
+    expect(keyRow()).not.toBeInTheDocument()
+    change(true)
+    expect(keyRow()).toBeInTheDocument()
+    change(false)
+    expect(keyRow()).not.toBeInTheDocument()
+    unmount()
+    expect(changes.size).toBe(0)
   })
 })

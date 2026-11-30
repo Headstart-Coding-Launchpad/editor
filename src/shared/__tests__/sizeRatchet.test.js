@@ -16,6 +16,7 @@
 // Raised 28 Nov 13:09 (Ryan: "Yes merge arcade") for Arcade emoji sprites and the Python preload (+34: 213982 -> 214016).
 // Raised 28 Nov 16:17 (Ryan: "Yes merge caddy", the carry ask) for Arcade drawings following to the next task (+96: 214016 -> 214112).
 // Raised 30 Nov 10:35 (Ryan: "yes merge hint rows") for line hints as rows under their line (+22: 214112 -> 214134).
+// Raised 30 Nov 11:30 (Ryan: "yes merge touch keys") for the Python key row only on touch (+43: 214134 -> 214177).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
