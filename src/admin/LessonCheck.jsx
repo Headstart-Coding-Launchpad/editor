@@ -107,10 +107,9 @@ const Tick = () => (
 
 const taskLine = (t) => `Task ${t.taskNumber ?? t.taskId} · ${t.title || 'Untitled'}`
 
-function uncheckedLine(u) {
-  const kind = u.module ? ` (${u.module[0].toUpperCase()}${u.module.slice(1)})` : ''
-  return u.taskId != null ? `${taskLine(u)}${kind}: ${u.reason}` : u.reason
-}
+const moduleLabel = (u) => (u.module ? ` (${u.module[0].toUpperCase()}${u.module.slice(1)})` : '')
+const uncheckedLine = (u) =>
+  u.taskId != null ? `${taskLine(u)}${moduleLabel(u)}: ${u.reason}` : u.reason
 
 // The card's words for each state; null when the lesson needs no card (a quiet tick).
 function cardFor(lesson, { state, record }) {
@@ -122,7 +121,9 @@ function cardFor(lesson, { state, record }) {
     const fix = tasks[0]
     const others = []
     if (record.passedCount) others.push(`The other ${plural(record.passedCount, 'task')} passed.`)
-    const cannot = unchecked.filter((u) => u.taskId != null).map((u) => u.taskNumber ?? u.taskId)
+    const cannot = unchecked
+      .filter((u) => u.taskId != null)
+      .map((u) => `${u.taskNumber ?? u.taskId}${moduleLabel(u)}`)
     if (cannot.length) others.push(`The checker cannot try task ${cannot.join(', ')}.`)
     others.push("After a fix, tonight's run checks it again.")
     return {

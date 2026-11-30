@@ -52,7 +52,8 @@ const ROBOT = lesson('robot-choices', 3, 'Robot Choices')
 const PIXEL = lesson('pixel-pet-parade', 4, 'Pixel Pet Parade')
 const WIRES = lesson('wire-it-up', 5, 'Wire It Up')
 const DRAFT = lesson('secret-draft', 6, 'Secret Draft', { draft: true })
-const NIGHT = new Date(2026, 10, 30, 3, 40).getTime()
+// Today at 03:40, whenever the test runs.
+const NIGHT = new Date(new Date().setHours(3, 40, 0, 0)).getTime()
 
 const record = (l, extra) => ({
   lessonId: l.id,
@@ -80,7 +81,15 @@ const RECORDS = [
         childSees: 'Use a for loop to count.',
       },
     ],
-    unchecked: [{ taskId: 5, taskNumber: 5, title: 'Wire the lamp', module: 'electronics' }],
+    unchecked: [
+      {
+        taskId: 5,
+        taskNumber: 5,
+        title: 'Wire the lamp',
+        reason: 'cannot try',
+        module: 'electronics',
+      },
+    ],
   }),
   { ...record(ROBOT), fingerprint: 'an-older-version' },
   record(PIXEL, {
@@ -159,6 +168,7 @@ describe('lesson check badge', () => {
     expect(card).toHaveTextContent('a child who gets it right still cannot pass')
     expect(card).toHaveTextContent('The child would see: "Use a for loop to count."')
     expect(card).toHaveTextContent('Checked today, 03:40')
+    expect(card).toHaveTextContent('The checker cannot try task 5 (Electronics).')
     await user.click(within(card).getByRole('button', { name: 'Fix task 3 in Builder' }))
     expect(window.open).toHaveBeenCalledWith(
       expect.stringContaining('#/builder?load=counting-comets&task=3'),
