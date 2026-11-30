@@ -6,7 +6,7 @@ import LessonPanel from '../LessonPanel'
 import { resetAdminSnapshots } from '../adminSnapshots'
 import { lessonFingerprint } from '../../shared/lessonCheck'
 
-// The lesson check badge (Admin > Lessons): the nightly check's result per lesson, from
+// The lesson check badge (Admin > Lessons): the latest check's result per lesson, from
 // lessonChecks/{lessonId}. Made-up lessons; Firestore is faked.
 
 vi.mock('firebase/firestore', () => ({
