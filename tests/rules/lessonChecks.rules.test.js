@@ -55,10 +55,11 @@ describe('lesson check rules', () => {
   })
 
   it('lets nobody create or change a record from the app, admins included', async () => {
-    for (const ctx of [as.admin, as.teacher, as.student, as.anonymous]) {
-      await assertFails(doc(ctx, 'lessonChecks/new-lesson').set(RECORD))
-      await assertFails(doc(ctx).update({ result: 'ready' }))
-      await assertFails(doc(ctx).set({ ...RECORD, result: 'ready' }))
+    // A fresh context per call: one context's firestore() can only be started once.
+    for (const role of ['admin', 'teacher', 'student', 'anonymous']) {
+      await assertFails(doc(as[role], 'lessonChecks/new-lesson').set(RECORD))
+      await assertFails(doc(as[role]).update({ result: 'ready' }))
+      await assertFails(doc(as[role]).set({ ...RECORD, result: 'ready' }))
     }
   })
 
