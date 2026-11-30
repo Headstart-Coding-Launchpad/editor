@@ -14,8 +14,8 @@
 // line at the end of the code — the place a "write your code here" hint points at. Marker lines
 // are removed from the code before the student ever sees, saves, runs, checks, carries or
 // mirrors it (stripLessonLineHints, applied where the classroom loads its lesson —
-// prepareClassroomLesson in src/app/studentTaskContent.js); the editor shows the hints as a gutter icon plus faded ghost text (lineHintsExtension in
-// ./codemirror.js).
+// prepareClassroomLesson in src/app/studentTaskContent.js); the editor shows each hint as a row
+// under its line (lineHintsExtension in ./codemirror.js).
 //
 // A hint is `{ line, text, target }`: `line` is 1-based in the stripped code, `target` is the
 // trimmed text of that line, used to re-anchor the hint when the student's saved code (which
