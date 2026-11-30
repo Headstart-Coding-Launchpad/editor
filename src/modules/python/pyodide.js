@@ -367,7 +367,9 @@ async function startRun(
     retried = true
   }
   if (!_worker && isPythonStuck()) return asleepRun(onOutput)
-  if (!_worker) throw new Error('Pyodide not initialised — call initPyodide first')
+  // A load that failed for good left no worker: this Run starts a new one.
+  if (!_worker) _worker = createAndInitWorker()
+  if (!_worker) return asleepRun(onOutput)
   if (isPythonStuck() && !retried) return asleepRun(onOutput)
 
   _stopped = false

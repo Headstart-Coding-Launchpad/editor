@@ -95,6 +95,21 @@ describe('one silent retry after a Python load error (R4)', () => {
     expect(FakeWorker.all).toHaveLength(4)
   })
 
+  it('a Run after a load that failed for good starts a new load, never a throw', async () => {
+    py.initPyodide().catch(() => {})
+    FakeWorker.all[0].say(blip)
+    await wait()
+    FakeWorker.all[1].say(blip)
+    const run = py.runPython('print(1)', {})
+    expect(FakeWorker.all).toHaveLength(3)
+    FakeWorker.all[2].say({ type: 'ready' })
+    await vi.waitFor(() =>
+      expect(FakeWorker.all[2].posted.some((m) => m.type === 'run')).toBe(true)
+    )
+    FakeWorker.all[2].say({ type: 'done', status: 'success' })
+    await expect(run).resolves.toMatchObject({ status: 'success' })
+  })
+
   it('the slow and stuck timers count from the first attempt', async () => {
     py.initPyodide().catch(() => {})
     await vi.advanceTimersByTimeAsync(60 * 1000)
