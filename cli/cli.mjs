@@ -912,6 +912,63 @@ await yargs(hideBin(process.argv))
       )
 
       .command(
+        'ready-all',
+        'Check every lesson with `lessons ready` for the lesson check badge in Admin > Lessons. A dry run by default (prints each record, writes nothing); --write stores one lessonChecks/{lessonId} record per lesson and removes the records of deleted lessons. Drafts are skipped unless --drafts. Exit 1 if any lesson could not be checked',
+        {
+          write: {
+            type: 'boolean',
+            default: false,
+            describe: 'Store the records in lessonChecks (default: dry run, writes nothing)',
+          },
+          base: {
+            type: 'string',
+            describe: 'LaunchPad URL to run tasks on (default: the live site)',
+          },
+          run: {
+            type: 'boolean',
+            default: true,
+            describe: '--no-run: report every run as not checked',
+          },
+          assets: { type: 'boolean', default: true, describe: '--no-assets: do not fetch assets' },
+          drafts: { type: 'boolean', default: false, describe: 'Check Draft lessons too' },
+          only: { type: 'string', describe: 'Comma-separated lesson ids (no removals then)' },
+          out: { type: 'string', describe: 'Also write the JSON result to this file' },
+        },
+        cmd(async (argv) => {
+          const { listLessonsForCheck, lessonCheckStore } = await loadLessons()
+          const { checkAllLessons } = await import('./lesson-checks.mjs')
+          const { getLessonNumber } = await import('../src/shared/lessonOrder.js')
+          const result = await checkAllLessons({
+            lessons: await listLessonsForCheck(),
+            // The checker sees the lesson as `lessons get` returns it.
+            runReady: (lesson) =>
+              runLessonReady(
+                {
+                  ...lesson,
+                  draft: lesson.draft === true,
+                  version: lesson.version ?? 0,
+                  lessonNumber: getLessonNumber(lesson),
+                },
+                { base: argv.base, run: argv.run, assets: argv.assets, taskId: null, inputs: {} }
+              ),
+            store: lessonCheckStore(),
+            write: argv.write,
+            includeDrafts: argv.drafts,
+            only: argv.only
+              ? argv.only
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : null,
+            log: (line) => process.stderr.write(`${line}\n`),
+          })
+          if (argv.out) await writeText(resolve(argv.out), JSON.stringify(result, null, 2))
+          print(result)
+          process.exitCode = result.errors.length ? 1 : 0
+        })
+      )
+
+      .command(
         'topics <id>',
         'Audit lesson topic references against the Firestore Topic Library',
         {},
@@ -923,7 +980,7 @@ await yargs(hideBin(process.argv))
 
       .demandCommand(
         1,
-        'Specify a subcommand: list | get | skeleton | validate | ready | upsert | delete | fork | forks | lineage | yaml-to-json | json-to-yaml | preflight | publish-yaml | topics | screenshot'
+        'Specify a subcommand: list | get | skeleton | validate | ready | ready-all | upsert | delete | fork | forks | lineage | yaml-to-json | json-to-yaml | preflight | publish-yaml | topics | screenshot'
       )
       .help()
   )

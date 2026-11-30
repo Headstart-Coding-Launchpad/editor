@@ -1,0 +1,304 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
+import {
+  buildLessonCheckRecord,
+  checkAllLessons,
+  plainFailure,
+  plainUnchecked,
+} from './lesson-checks.mjs'
+import { buildReadyReport, judgeTask, planTask, validateAsPublished } from './lesson-ready.mjs'
+import { getLessonCheckState, lessonFingerprint } from '../src/shared/lessonCheck.js'
+
+// The lesson check badge's records, built from real `lessons ready` reports (planTask and
+// judgeTask with made-up run results), so every failure the checker emits gets tutor words.
+
+const done = (verdict, extra = {}) => ({ status: 'done', verdict, hintShown: null, ...extra })
+const printTask = (id, title = 'Say hello') => ({
+  id,
+  title,
+  instructions: 'Print hello.',
+  starterCode: '# print hello here\n',
+  codeStages: [
+    { role: 'starter', label: 'Starter', code: '# print hello here\n' },
+    { role: 'complete', label: 'Complete', code: 'print("hello")\n' },
+  ],
+  check: { type: 'output', operator: 'contains', value: 'hello', hint: 'Print the word hello.' },
+})
+const lessonOf = (tasks, extra = {}) => ({
+  id: 'counting-comets',
+  type: 'python',
+  title: 'Counting Comets',
+  description: 'Count with loops.',
+  version: 4,
+  tasks,
+  ...extra,
+})
+const ASSETS_OK = { status: 'pass', checked: 0, broken: [], notChecked: [] }
+const report = (lesson, tasks, assets = ASSETS_OK) =>
+  buildReadyReport({ lesson, validation: validateAsPublished(lesson), assets, tasks })
+const judged = (lesson, task, results) => judgeTask(planTask(lesson, task), results)
+const passing = {
+  starter: done('failed', { hintShown: 'Print the word hello.' }),
+  complete: done('passed'),
+}
+
+describe('plain tutor words for every failure the checker emits', () => {
+  const lesson = lessonOf([printTask(1)])
+  const failing = (task) => task.checks.filter((c) => c.status === 'fail')
+
+  it('the finished answer marked wrong, with what the child would see', () => {
+    const task = judged(lesson, printTask(1), {
+      starter: done('failed'),
+      complete: done('failed', { hintShown: 'Use a for loop to count.' }),
+    })
+    expect(plainFailure(failing(task)[0], task)).toEqual({
+      reason:
+        'The finished answer is marked wrong, so a child who gets it right still cannot pass.',
+      childSees: 'Use a for loop to count.',
+    })
+  })
+
+  it('a starter that already passes (code and blocks)', () => {
+    const task = judged(lesson, printTask(1), { starter: done('passed'), complete: done('passed') })
+    expect(plainFailure(failing(task)[0], task).reason).toBe(
+      'The starting code already passes, so a child could finish without changing anything.'
+    )
+    expect(
+      plainFailure({ name: 'starter does not pass', detail: 'x' }, { method: 'blocks' }).reason
+    ).toMatch(/^The starting blocks already pass/)
+  })
+
+  it('a help step that hands over the answer', () => {
+    const withSupport = {
+      ...printTask(1),
+      codeStages: [
+        ...printTask(1).codeStages,
+        { role: 'support', label: 'Nearly there', code: 'print("hello")\n' },
+      ],
+    }
+    const task = judged(lesson, withSupport, { ...passing, 'support:2': done('passed') })
+    expect(plainFailure(failing(task)[0], task).reason).toBe(
+      'The help step "Nearly there" already passes, so showing it gives the child the answer.'
+    )
+    expect(plainFailure({ name: 'support:Hint does not pass', detail: '' }).reason).toMatch(
+      /help step "Hint"/
+    )
+  })
+
+  it('set-up code that breaks', () => {
+    const withSetup = { ...printTask(1), setupCode: 'x = (\n' }
+    const broken = done('failed', { setupError: true })
+    const task = judged(lesson, withSetup, { starter: broken, complete: broken })
+    const setup = failing(task).find((c) => c.name === 'setup runs clean')
+    expect(plainFailure(setup, task).reason).toMatch(/hidden set-up code stops with an error/)
+  })
+
+  it('quizzes: own answer wrong, blank passes, gaps missing, marking stopped', () => {
+    const cases = [
+      [{ name: 'model answer passes', detail: '' }, /quiz's own answer is marked wrong/],
+      [{ name: 'blank answer does not pass', detail: '' }, /blank answer already passes/],
+      [{ name: 'every blank has a gap', detail: '' }, /more blanks than gaps/],
+      [{ name: 'model answer passes', detail: 'grading stopped: boom' }, /could not be marked/],
+    ]
+    for (const [check, words] of cases) expect(plainFailure(check).reason).toMatch(words)
+  })
+
+  it('arrangements, errors, broken blocks and the run-and-read starter', () => {
+    const cases = [
+      [{ name: 'start arrangement does not pass' }, /already start in a passing arrangement/],
+      [{ name: 'model arrangement passes' }, /finished answer is marked wrong/],
+      [{ name: 'model arrangement runs without an error' }, /model arrangement stops/],
+      [{ name: 'complete code runs without an error' }, /finished code stops with an error/],
+      [{ name: 'complete blocks pass', detail: 'the complete blocks fail' }, /marked wrong/],
+      [{ name: 'starter does not pass', detail: 'blocks are not valid JSON (x)' }, /broken/],
+      [{ name: 'starter passes (run and read)' }, /should pass when run/],
+      [{ name: 'something new', detail: 'odd' }, /A check failed: odd/],
+    ]
+    for (const [check, words] of cases) expect(plainFailure(check).reason).toMatch(words)
+  })
+
+  it('why a task was not tried', () => {
+    expect(
+      plainUnchecked({
+        reason: 'electronics tasks are not run by lessons ready yet',
+        module: 'electronics',
+      })
+    ).toEqual({
+      reason: 'the checker cannot try this kind of task yet',
+      module: 'electronics',
+    })
+    expect(plainUnchecked({ reason: 'Python tests (Run Tests) are not run yet' }).reason).toBe(
+      'the checker cannot press Run Tests yet'
+    )
+    const nudge = {
+      ...printTask(1),
+      feedbackChecks: [{ type: 'code', operator: 'contains', value: 'while', hint: 'No loop.' }],
+    }
+    expect(plainUnchecked(judged(lesson, nudge, passing)).reason).toBe(
+      "a hint never showed in the checker's runs"
+    )
+    const asks = { ...printTask(1), codeStages: [{ role: 'complete', code: 'input()\n' }] }
+    expect(plainUnchecked(judged(lesson, asks, {})).reason).toMatch(/type something/)
+  })
+})
+
+describe('buildLessonCheckRecord', () => {
+  it('records a failed task by number with tutor words, and what was not tried', () => {
+    const tasks = [printTask(1), printTask(2), printTask(3, 'Count to ten')]
+    const lesson = lessonOf(tasks)
+    const judgedTasks = [
+      judged(lesson, tasks[0], passing),
+      judged(lesson, tasks[1], passing),
+      judged(lesson, tasks[2], {
+        starter: done('failed'),
+        complete: done('failed', { hintShown: 'Use a for loop to count.' }),
+      }),
+      {
+        id: 4,
+        title: 'Wire the lamp',
+        module: 'electronics',
+        status: 'not_checked',
+        reason: 'electronics tasks are not run by lessons ready yet',
+        checks: [],
+        hints: [],
+      },
+    ]
+    const record = buildLessonCheckRecord(lesson, report(lesson, judgedTasks), { now: 1000 })
+    expect(record).toMatchObject({
+      lessonId: 'counting-comets',
+      result: 'not_ready',
+      checkedAt: 1000,
+      fingerprint: lessonFingerprint(lesson),
+      lessonVersion: 4,
+      taskCount: 4,
+      passedCount: 2,
+      checker: 'lessons ready-all',
+      failed: [
+        {
+          taskId: 3,
+          taskNumber: 3,
+          title: 'Count to ten',
+          childSees: 'Use a for loop to count.',
+          reason: expect.stringMatching(/finished answer is marked wrong/),
+        },
+      ],
+      unchecked: [{ taskId: 4, taskNumber: 4, title: 'Wire the lamp', module: 'electronics' }],
+    })
+    // Firestore (Admin SDK) refuses undefined values.
+    expect(JSON.stringify(record)).toBe(JSON.stringify(JSON.parse(JSON.stringify(record))))
+    expect(Object.values(record.failed[0])).not.toContain(undefined)
+    // And Admin shows it as red: "1 task failed".
+    expect(getLessonCheckState(lesson, record)).toMatchObject({
+      kind: 'failed',
+      reason: '1 task failed',
+    })
+  })
+
+  it('names non-task problems: a validation error and a broken picture', () => {
+    const lesson = lessonOf([printTask(1)], { title: '' })
+    const assets = {
+      status: 'fail',
+      checked: 2,
+      broken: [
+        { url: 'https://x.test/a.png', where: ['task 1 instructions'], status: 404 },
+        { url: 'https://x.test/b.png', where: ['description'], status: 404 },
+      ],
+      notChecked: [],
+    }
+    const record = buildLessonCheckRecord(
+      lesson,
+      report(lesson, [judged(lesson, printTask(1), passing)], assets)
+    )
+    expect(record.failed).toEqual([
+      expect.objectContaining({
+        taskId: null,
+        short: 'a set-up problem',
+        reason: expect.stringMatching(/^The lesson has a set-up problem: /),
+      }),
+      expect.objectContaining({ taskId: null, short: 'a picture does not load' }),
+      expect.objectContaining({
+        taskId: 1,
+        taskNumber: 1,
+        reason: 'A picture or file in this task does not load.',
+      }),
+    ])
+  })
+
+  it('records a partly checked lesson as passed with tasks to try', () => {
+    const lesson = lessonOf([printTask(1), printTask(2)])
+    const notRun = { status: 'not_checked', reason: 'not run (--no-run)' }
+    const tasks = [
+      judged(lesson, lesson.tasks[0], passing),
+      judged(lesson, lesson.tasks[1], { starter: notRun, complete: notRun }),
+    ]
+    const record = buildLessonCheckRecord(lesson, report(lesson, tasks))
+    expect(record.result).toBe('not_fully_checked')
+    expect(getLessonCheckState(lesson, record)).toMatchObject({
+      kind: 'partly',
+      reason: '1 task to try yourself',
+    })
+    expect(record.unchecked).toEqual([
+      expect.objectContaining({ taskId: 2, reason: "the checker's run did not finish" }),
+    ])
+  })
+})
+
+describe('checkAllLessons', () => {
+  const lessons = [
+    lessonOf([printTask(1)], { id: 'a' }),
+    lessonOf([printTask(1)], { id: 'b', draft: true }),
+    lessonOf([printTask(1)], { id: 'c' }),
+  ]
+  const runReady = vi.fn(async (lesson) => {
+    if (lesson.id === 'c') throw new Error('browser closed')
+    return report(lesson, [judged(lesson, lesson.tasks[0], passing)])
+  })
+  const makeStore = (ids = []) => ({
+    listIds: vi.fn(async () => ids),
+    set: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
+  })
+
+  it('is a dry run by default: checks, prints the records, writes and removes nothing', async () => {
+    const store = makeStore(['a', 'gone'])
+    const out = await checkAllLessons({ lessons, runReady, store, now: () => 5 })
+    expect(out.dryRun).toBe(true)
+    expect(store.set).not.toHaveBeenCalled()
+    expect(store.remove).not.toHaveBeenCalled()
+    expect(out.checked).toEqual([
+      expect.objectContaining({ lessonId: 'a', result: 'ready', record: expect.any(Object) }),
+    ])
+    expect(out.skippedDrafts).toEqual(['b'])
+    expect(out.errors).toEqual([{ lessonId: 'c', error: 'browser closed' }])
+    expect(out.removed).toEqual(['gone'])
+  })
+
+  it('--write stores each record and removes records of deleted lessons only', async () => {
+    const store = makeStore(['a', 'b', 'gone'])
+    const out = await checkAllLessons({ lessons, runReady, store, write: true, now: () => 5 })
+    expect(store.set).toHaveBeenCalledTimes(1)
+    expect(store.set).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ lessonId: 'a', checkedAt: 5 })
+    )
+    // A crashed check keeps the old record (its fingerprint still guards it).
+    expect(store.set).not.toHaveBeenCalledWith('c', expect.anything())
+    expect(store.remove.mock.calls).toEqual([['gone']])
+    expect(out.removed).toEqual(['gone'])
+  })
+
+  it('checks drafts only when asked, and never removes anything with --only', async () => {
+    const store = makeStore(['gone'])
+    const out = await checkAllLessons({
+      lessons,
+      runReady,
+      store,
+      write: true,
+      includeDrafts: true,
+      only: ['b'],
+    })
+    expect(store.set).toHaveBeenCalledWith('b', expect.any(Object))
+    expect(store.listIds).not.toHaveBeenCalled()
+    expect(out.removed).toEqual([])
+  })
+})

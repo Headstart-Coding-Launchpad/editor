@@ -227,6 +227,30 @@ describe('CLI lesson Firestore encoding', () => {
       ])
     )
   })
+
+  it('removes the lesson check record with the lesson, and only that lesson’s (forks keep theirs)', async () => {
+    await upsertLesson(scratchLesson)
+    state.records.set('lessonChecks/deep-scratch', { result: 'ready' })
+    state.records.set('lessonChecks/deep-scratch-maple', { result: 'ready' })
+
+    const result = await deleteLesson('deep-scratch')
+
+    expect(result.cleared).toMatchObject({ lessonCheckDeleted: true })
+    expect(state.records.has('lessonChecks/deep-scratch')).toBe(false)
+    expect(state.records.has('lessonChecks/deep-scratch-maple')).toBe(true)
+    expect(state.deleted).not.toContain('lessonChecks/deep-scratch-maple')
+  })
+
+  it('deleting a fork removes only the fork’s check record', async () => {
+    await upsertLesson({ ...scratchLesson, id: 'deep-scratch-maple' })
+    state.records.set('lessonChecks/deep-scratch', { result: 'ready' })
+    state.records.set('lessonChecks/deep-scratch-maple', { result: 'ready' })
+
+    await deleteLesson('deep-scratch-maple')
+
+    expect(state.records.has('lessonChecks/deep-scratch-maple')).toBe(false)
+    expect(state.records.has('lessonChecks/deep-scratch')).toBe(true)
+  })
 })
 
 describe('CLI lessonNumber', () => {

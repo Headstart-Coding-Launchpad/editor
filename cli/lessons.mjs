@@ -19,6 +19,7 @@ import { lessonNeedsSealing } from '../src/shared/lessonSeal.js'
 import { buildSoloExport, SOLO_LOG_ROOT } from '../src/shared/soloLog.js'
 import { decodeSessionReportFromFirestore, reportToYamlText } from '../src/shared/lessonReport.js'
 import { flattenTaskTree } from '../src/shared/taskUtils.js'
+import { LESSON_CHECKS_COLLECTION } from '../src/shared/lessonCheck.js'
 import {
   crossLessonCarrySourceWarnings,
   crossLessonSourceIds,
@@ -413,9 +414,30 @@ export async function deleteLesson(id) {
   if (!snap.exists) throw new Error(`Lesson '${id}' not found`)
   // Match the web app's deletePublishedLesson: session reports, feedback and review notes live in
   // subcollections that Firestore does not remove with the parent document.
-  const cleared = await clearLessonRunData(id)
+  // Its lesson check record (lessonChecks/{id}) goes too: only this lesson's, not a fork's.
+  const [cleared] = await Promise.all([
+    clearLessonRunData(id),
+    db.collection(LESSON_CHECKS_COLLECTION).doc(id).delete(),
+  ])
   await db.collection('lessons').doc(id).delete()
-  return { success: true, id, cleared }
+  return { success: true, id, cleared: { ...cleared, lessonCheckDeleted: true } }
+}
+
+// `lessons ready-all`: every lesson as stored and decoded, as Admin reads it ({ id, ...data }),
+// so the lesson check fingerprint matches what Admin computes.
+export async function listLessonsForCheck() {
+  const snap = await db.collection('lessons').get()
+  return snap.docs.map((doc) => ({ id: doc.id, ...readLessonDoc(doc) }))
+}
+
+// The lessonChecks records, written with the Admin SDK (client writes are refused by the rules).
+export function lessonCheckStore() {
+  const col = db.collection(LESSON_CHECKS_COLLECTION)
+  return {
+    listIds: async () => (await col.select().get()).docs.map((doc) => doc.id),
+    set: (id, record) => col.doc(id).set(record),
+    remove: (id) => col.doc(id).delete(),
+  }
 }
 
 const SOLO_ID_SUFFIX = '-solo'
