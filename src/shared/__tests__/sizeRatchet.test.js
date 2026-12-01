@@ -25,6 +25,7 @@
 // The combined tree, measured (+911 on main: 214588 -> 215499).
 // Ryan OK 1 Dec 2026: 'Yes merge fixes' (live view reconnect, beat stop, tempo 10-480; +130: 215499 -> 215629).
 // Ryan OK 1 Dec 2026: 'yes merge build noises' (Beat Maker noises: 215629 -> 215954).
+// Ryan OK 1 Dec 2026: 'Yes merge scratch fixes' (Scratch loading, tutor answer view and work-loss fixes: totals 215954 -> 216192, useStudentCodeState.js 3997 -> 4041, TeacherView.jsx 1774 -> 1785).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
