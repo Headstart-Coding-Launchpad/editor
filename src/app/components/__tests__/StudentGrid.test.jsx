@@ -18,8 +18,9 @@ vi.mock('../StudentModal', () => ({
     hasNext,
     onSendVideoCallLink,
     onSetCopyCodeOverride,
+    editHeld,
   }) => (
-    <div data-testid="student-modal">
+    <div data-testid="student-modal" data-edit-held={String(!!editHeld)}>
       <span data-testid="modal-name">{student.displayName}</span>
       {hasPrev && <button onClick={onPrev}>Prev student</button>}
       {hasNext && <button onClick={onNext}>Next student</button>}
@@ -759,5 +760,62 @@ describe('StudentGrid: screen health (R3)', () => {
     fireEvent.click(within(screen.getByTestId('finished-filter')).getByRole('button'))
     expect(screen.queryAllByTestId('row-health')).toHaveLength(0)
     expect(screen.queryByText(/Python stuck$/)).not.toBeInTheDocument()
+  })
+})
+
+describe('StudentGrid live view after a connection drop', () => {
+  async function openAlice(overrides = {}) {
+    const user = userEvent.setup()
+    const props = mkProps({ connected: true, onRestoreLive: vi.fn(), ...overrides })
+    const view = render(<StudentGrid {...props} />)
+    await openStudent(user, 'Alice')
+    const update = (connected, activeStudentView) =>
+      view.rerender(
+        <StudentGrid
+          {...props}
+          connected={connected}
+          session={{ ...ACTIVE_SESSION, activeStudentView }}
+        />
+      )
+    const held = () => screen.getByTestId('student-modal').dataset.editHeld
+    return { user, props, update, held }
+  }
+
+  it('sets the live view again once reconnected, holding Edit until it is back', async () => {
+    const { props, update, held } = await openAlice()
+    update(true, 's1')
+    expect(held()).toBe('false')
+
+    update(false, 's1')
+    expect(held()).toBe('true')
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+
+    update(true, null)
+    expect(props.onRestoreLive).toHaveBeenCalledWith('s1')
+    expect(held()).toBe('true')
+
+    update(true, 's1')
+    expect(held()).toBe('false')
+  })
+
+  it('restores again when the server clears the view after the reconnect', async () => {
+    const { props, update } = await openAlice()
+    update(false, 's1')
+    update(true, 's1')
+    props.onRestoreLive.mockClear()
+    update(true, null)
+    expect(props.onRestoreLive).toHaveBeenCalledWith('s1')
+  })
+
+  it('does not restore without a drop, over another view, or after the card is closed', async () => {
+    const { user, props, update, held } = await openAlice()
+    update(true, 's1')
+    update(true, null)
+    expect(held()).toBe('true')
+    update(false, 's2')
+    update(true, 's2')
+    await user.click(screen.getByRole('button', { name: 'Close modal' }))
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
   })
 })

@@ -89,6 +89,8 @@ const AUTO_REVEAL_OPTIONS = [
   { mode: 'solution', label: 'Solution' },
 ]
 
+const EDIT_HELD_TITLE = 'Waiting for their live work. If this stays, close and reopen the card.'
+
 function useNarrowWindow(width) {
   const query = `(max-width: ${width - 1}px)`
   const read = () =>
@@ -132,6 +134,8 @@ export default function StudentModal({
   session,
   topics,
   isLive,
+  // The student is not mirroring to this card (useLiveViewReconnect), so their work may be stale.
+  editHeld = false,
   isLiveForAll,
   isLiveForAllPanel = false,
   onGoLiveForAll,
@@ -265,7 +269,11 @@ export default function StudentModal({
 
   // React to student accepting or declining
   useEffect(() => {
-    if (teacherEditState === 'requesting') {
+    if (teacherEditState === 'requesting' && editHeld) {
+      // An accept now would start the edit from stale work and overwrite theirs.
+      onCancelTeacherEdit?.(student.anonymousId)
+      setTeacherEditState('idle')
+    } else if (teacherEditState === 'requesting') {
       if (student.teacherEditAcceptedAt) {
         const initialCode = student.currentCode ?? ''
         setTeacherCode(initialCode)
@@ -303,7 +311,7 @@ export default function StudentModal({
       setTeacherEditState('idle')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [student.teacherEditRequestedAt, student.teacherEditAcceptedAt])
+  }, [student.teacherEditRequestedAt, student.teacherEditAcceptedAt, editHeld])
 
   // React to student accepting or declining stage change
   useEffect(() => {
@@ -1340,6 +1348,8 @@ export default function StudentModal({
               {hasEdit && (
                 <button
                   style={sTo.toolBtn}
+                  disabled={editHeld}
+                  title={editHeld ? EDIT_HELD_TITLE : undefined}
                   onClick={() => {
                     close()
                     handleStartEdit()
@@ -1439,12 +1449,17 @@ export default function StudentModal({
               {hasAnswerEditItem && (
                 <button
                   style={sTo.toolBtn}
+                  disabled={editHeld}
                   onClick={() => {
                     close()
                     setAnswerEditing(true)
                     setTileHighlightMode(false)
                   }}
-                  title="Change this student's answers — updates their screen live"
+                  title={
+                    editHeld
+                      ? EDIT_HELD_TITLE
+                      : "Change this student's answers — updates their screen live"
+                  }
                 >
                   ✏️ Edit answers
                 </button>

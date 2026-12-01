@@ -1628,3 +1628,33 @@ describe('StudentModal: screen health banner (R3)', () => {
     expect(screen.queryByTestId('student-health-banner')).toBeNull()
   })
 })
+
+describe('Edit while the live view is not back (editHeld)', () => {
+  const editProps = (overrides = {}, student = {}) =>
+    mkProps({ onRequestTeacherEdit: vi.fn(), onCancelTeacherEdit: vi.fn(), ...overrides }, student)
+
+  it('cannot start an edit', () => {
+    const props = editProps({ editHeld: true })
+    render(<StudentModal {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    const edit = screen.getByRole('button', { name: /Edit Code/i })
+    expect(edit).toBeDisabled()
+  })
+
+  it('cancels a pending request, so an accept cannot start from stale code', () => {
+    const props = editProps()
+    const { rerender } = render(<StudentModal {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Edit Code/i }))
+    rerender(<StudentModal {...props} editHeld />)
+    expect(props.onCancelTeacherEdit).toHaveBeenCalledWith('student-1')
+    rerender(
+      <StudentModal
+        {...props}
+        editHeld
+        student={{ ...props.student, teacherEditRequestedAt: 1, teacherEditAcceptedAt: 2 }}
+      />
+    )
+    expect(screen.queryByText(/You are editing/)).not.toBeInTheDocument()
+  })
+})

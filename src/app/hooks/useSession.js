@@ -1086,6 +1086,18 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     }
   }
 
+  // After the tutor's own reconnect (useLiveViewReconnect): take the live view back only if it is
+  // empty or still this student's, and arm the disconnect clear again.
+  async function restoreActiveStudentView(anonymousId) {
+    const r2 = ref(db, `sessions/${lessonId}/activeStudentView`)
+    const { snapshot } = await runTransaction(
+      r2,
+      (current) => (current == null || current === anonymousId ? anonymousId : undefined),
+      { applyLocally: false }
+    )
+    if (snapshot.val() === anonymousId) onDisconnect(r2).set(null)
+  }
+
   async function setTeacherLive(payload) {
     const r2 = ref(db, `sessions/${lessonId}/teacherLive`)
     if (!payload) {
@@ -2599,6 +2611,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     setSkipOptionalTasks,
     setExplainerShowComplete,
     setActiveStudentView,
+    restoreActiveStudentView,
     setTeacherLive,
     updateTeacherLive,
     setTeacherLiveReference,

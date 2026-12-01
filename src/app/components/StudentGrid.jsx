@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useLatestRef } from '../hooks/useLatestRef'
+import { useLiveViewReconnect } from '../hooks/useLiveViewReconnect'
 import StudentListRow from './StudentListRow'
 import StudentModal from './StudentModal'
 import MessageCompose from './student-modal/MessageCompose'
@@ -51,6 +52,9 @@ export default function StudentGrid({
   onRename,
   onRemove,
   onGoLive,
+  // This tab's RTDB connection, and the way to take the live view back after a drop.
+  connected = null,
+  onRestoreLive,
   onGoLiveForAll,
   onStopLive,
   onRemoteReset,
@@ -123,6 +127,12 @@ export default function StudentGrid({
   const joiningCount = joiningStudents.length
   const [expandedStudentId, setExpandedStudentId] = useState(null)
   const [showTopicsDialog, setShowTopicsDialog] = useState(false)
+  const editHeld = useLiveViewReconnect({
+    cardId: expandedStudentId,
+    view: session?.activeStudentView,
+    connected,
+    restore: onRestoreLive,
+  })
   const [fullscreenRequested, setFullscreenRequested] = useState(false)
   const [nudgedAway, setNudgedAway] = useState(false)
   const awayCount = students.filter((st) => st.online && st.windowFocused === false).length
@@ -1081,6 +1091,7 @@ export default function StudentGrid({
           session={session}
           topics={topics}
           isLive={session?.activeStudentView === expandedStudent.anonymousId}
+          editHeld={editHeld}
           isLiveForAll={session?.teacherLive?.sourceStudentId === expandedStudent.anonymousId}
           onGoLiveForAll={(mode) => onGoLiveForAll?.(expandedStudent, mode)}
           isLiveForAllPanel={session?.teacherLive?.mode === 'panel'}

@@ -25,6 +25,7 @@ Load this when a task touches student/teacher classroom behaviour, live view, br
 - While live, teacher sees the student's selected text/cursor.
 - Closing the modal by any route must clear `activeStudentView`: close button, outside click, Escape, or tab close.
 - Firebase `onDisconnect` clears `activeStudentView` on unexpected teacher tab close.
+- After the tutor's own connection drops and returns with a card still open, `useLiveViewReconnect` sets the view again (`restoreActiveStudentView`, only when the node is empty or still that student's). While the open card's student is not the live view, or the tutor is offline, Edit Code and Edit answers are disabled and a pending edit request is cancelled.
 - Only one student streams at a time.
 - Scratch has the same live-view standard as Python/HTML, extended with sprite/stage motion and a live cursor:
   - Block drags, block clicks (click-to-run), green-flag, stop, and sprite drags on the stage surface are tracked as `currentActivity`/`teacherLive.activity` (generic `{ type, at }` shape, same as copy/paste/click) for other live-view logic (e.g. `StudentModal`'s live-file-follow); there is no longer a visible activity toast.

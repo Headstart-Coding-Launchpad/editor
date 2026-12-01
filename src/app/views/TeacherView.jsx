@@ -228,6 +228,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     setAutoRevealStage,
     setSkipOptionalTasks,
     setActiveStudentView,
+    restoreActiveStudentView,
     setTeacherLive,
     updateTeacherLive,
     renameStudent,
@@ -1476,6 +1477,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             onRename={renameStudent}
             onRemove={removeStudent}
             onGoLive={handleGoLiveForMe}
+            connected={connected}
+            onRestoreLive={restoreActiveStudentView}
             onGoLiveForAll={handleGoLiveForAll}
             onStopLive={handleStopStudentLive}
             onRemoteReset={pushResetToStudent}
