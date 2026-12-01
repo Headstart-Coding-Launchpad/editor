@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useEffect } from 'react'
+import React, { useMemo, useState } from 'react'
 import ScratchWorkspace from './ScratchWorkspace'
 import { resolveAssetsPath } from '../../shared/assetPaths'
 import { loadPersonalSandboxCode } from '../../app/studentStorage'
@@ -40,17 +40,6 @@ export default function StudentWorkspace({
   const isLeavingSlide = useIsLeavingTaskSlide()
   const detached = isViewingPrev || isForcedTeacherLive || isTeacherEditing || isLeavingSlide
   const forcedPane = forcedPaneCommand?.panes?.find((p) => p === 'blocks' || p === 'stage') ?? null
-  // The student's saved sandbox, else the lesson's sandbox starter (stored as a JSON string by
-  // the Builder, or an object). Memoised: a fresh object every render would make the workspace
-  // reload it on every render.
-  const personalSandboxScratchState = useMemo(
-    () =>
-      cs.inPersonalSandbox
-        ? (loadPersonalSandboxCode(lessonId, identityId)?.state ??
-          parseScratchSandboxStarter(lesson.sandboxStarter))
-        : null,
-    [cs.inPersonalSandbox, lessonId, identityId, lesson.sandboxStarter]
-  )
   // The lesson's sandbox sprites, toolbox and backdrops (null: default sprite, full toolbox).
   const personalSandboxTask = useMemo(
     () => (cs.inPersonalSandbox ? scratchSandboxTask(lesson) : null),
@@ -58,9 +47,15 @@ export default function StudentWorkspace({
   )
   // Passed as a thunk: ScratchWorkspace resolves it inside its init effect, after
   // the previous task's workspace has unmounted and flushed its pending save.
-  const initialProject = cs.inPersonalSandbox
-    ? null
+  // Personal sandbox: its saved work, else the lesson's sandbox starter (a JSON string from the
+  // Builder, or an object). A tutor sandbox opens on its own saved work, else the task's.
+  const ownSandbox = cs.inPersonalSandbox && !isSandbox // a tutor sandbox wins
+  const initialProject = ownSandbox
+    ? () =>
+        loadPersonalSandboxCode(lessonId, identityId)?.state ??
+        parseScratchSandboxStarter(lesson.sandboxStarter)
     : () =>
+        (isSandbox ? cs.readTeacherSandboxWork?.() : null) ??
         selectScratchInitialProject({
           tasks: lesson.tasks,
           task,
@@ -84,20 +79,16 @@ export default function StudentWorkspace({
     [task, cs.scratchActiveStageIndex, cs.inPersonalSandbox]
   )
 
-  // Teacher broadcast loads directly into the live Blockly workspace object
-  // (loadWorkspace mutates it in place, unlike the plain-prop code/circuit used
-  // by python/electronics), so the workspace still physically holds the
-  // teacher's blocks after the broadcast ends. Force a remount on that
-  // true->false edge so the workspace rebuilds fresh from the student's own
-  // saved state instead of saving the leftover teacher blocks on the next edit.
-  const wasForcedTeacherLiveRef = useRef(isForcedTeacherLive)
+  // A teacher broadcast or tutor "Edit Blocks" loads into the live Blockly workspace itself, so
+  // when it ends remount and rebuild from the student's own saved blocks. Done during render, so
+  // the leaving instance never gets its save callback back to write the tutor's blocks with.
+  const foreign = !!(isForcedTeacherLive || isTeacherEditing)
+  const [wasForeign, setWasForeign] = useState(foreign)
   const [liveEndEpoch, setLiveEndEpoch] = useState(0)
-  useEffect(() => {
-    if (wasForcedTeacherLiveRef.current && !isForcedTeacherLive) {
-      setLiveEndEpoch((epoch) => epoch + 1)
-    }
-    wasForcedTeacherLiveRef.current = isForcedTeacherLive
-  }, [isForcedTeacherLive])
+  if (wasForeign !== foreign) {
+    setWasForeign(foreign)
+    if (!foreign) setLiveEndEpoch((epoch) => epoch + 1)
+  }
 
   // Memoized on the raw code string, not recomputed on every render: a live cursor
   // or block-drag update (throttled ~50ms) re-renders this component far more often
@@ -109,7 +100,7 @@ export default function StudentWorkspace({
     if (isTeacherEditing) return parseScratchState(teacherLiveCode)
     if (isForcedTeacherLive) return parseScratchState(displayCode)
     if (isSandbox) return cs.scratchSandboxProject
-    if (cs.inPersonalSandbox) return personalSandboxScratchState
+    if (cs.inPersonalSandbox) return null // loaded as the initial project, with its sprites
     return cs.scratchExternalState
   }, [
     isTeacherEditing,
@@ -119,7 +110,6 @@ export default function StudentWorkspace({
     isSandbox,
     cs.scratchSandboxProject,
     cs.inPersonalSandbox,
-    personalSandboxScratchState,
     cs.scratchExternalState,
   ])
 
@@ -164,6 +154,9 @@ export default function StudentWorkspace({
         onBlockDragMove={detached ? undefined : cs.handleScratchBlockDrag}
         onCheckResult={detached || cs.inPersonalSandbox ? undefined : cs.handleScratchCheck}
         externalState={externalState}
+        onExternalStateApplied={
+          detached || ownSandbox ? undefined : () => cs.consumePushedWork?.(isSandbox)
+        }
         externalSpriteState={isForcedTeacherLive ? displaySpriteState : null}
         externalCursor={isForcedTeacherLive ? displayCursor : null}
         externalBlockDrag={isForcedTeacherLive ? displayBlockDrag : null}

@@ -61,6 +61,7 @@ import { buildStudentHintState, lastErrorLine } from '../studentHints.js'
 import { useSandboxCodePush } from './useSandboxCodePush'
 import { useStudentPresenceReporting } from './useStudentPresenceReporting'
 import { createStudentPersistence } from './createStudentPersistence'
+import { createScratchStore } from './createScratchStore'
 import { useTeacherLivePublish } from './useTeacherLivePublish'
 import { useHtmlInspectorLive } from './useHtmlInspectorLive'
 import { useSlowMoLog } from './useSlowMoLog'
@@ -989,6 +990,14 @@ export function useStudentCodeState({
     inPersonalSandboxRef,
     sandboxModuleId,
   })
+  const scratchStore = createScratchStore({
+    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId },
+    inPersonalSandbox,
+    phase,
+    session,
+    actorId: effectiveIdentity?.anonymousId,
+    taskId: currentTaskId,
+  })
 
   // Cross-lesson carry (carryCodeFromLesson / carryBlocksFromLesson; see
   // src/shared/roster/crossLessonCarry.js) for the class's current task. A live task whose
@@ -1648,8 +1657,9 @@ export function useStudentCodeState({
     // current design. A workspace-owned module's push (Scratch) is held for the workspace, which
     // owns its blocks. Pushed files replace the files and open the first one.
     onPushedWork: (pushed) => {
-      if (getModuleDefinition(lesson.type).workSlot.workspaceOwned) setSandboxPushedWork(pushed)
-      else restoreWork(lesson.type, withCode(lesson.type, pushed))
+      if (!getModuleDefinition(lesson.type).workSlot.workspaceOwned)
+        restoreWork(lesson.type, withCode(lesson.type, pushed))
+      else if (!scratchStore.pushApplied()) setSandboxPushedWork(pushed)
     },
     onPushedFiles: (pushed) => {
       const current = workValueFor(lesson.type)
@@ -1677,7 +1687,9 @@ export function useStudentCodeState({
     if (slotDefinition?.workSlot.workspaceOwned) {
       // The workspace holds the work (the slot only has what it last reported, if anything), so
       // mirror the task's saved record.
-      const saved = persistence.readWork(lesson.type, identity.anonymousId, currentTaskId)?.work
+      const saved =
+        scratchStore.readSandbox() ??
+        persistence.readWork(lesson.type, identity.anonymousId, currentTaskId)?.work
       if (saved) writeStudentCode(identity.anonymousId, slotDefinition.wire.toCode(saved))
     } else if (isFilesWork(slotDefinition)) {
       writeStudentFiles(
@@ -3288,7 +3300,7 @@ export function useStudentCodeState({
       // A workspace-checked module saves its work alone (Scratch: `{ state }`), and without an
       // actor reports nothing further.
       if (!actorId) return
-      persistence.saveWork(moduleType, actorId, currentTaskId, stored, meta)
+      scratchStore.save(moduleType, stored)
     } else if (actorId) {
       persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, {
         output,
@@ -3928,6 +3940,8 @@ export function useStudentCodeState({
     handleCodeArrangeDragCursor,
     recordCodeArrangeTileMiss,
     handleScratchChange,
+    readTeacherSandboxWork: () => scratchStore.readSandbox(),
+    consumePushedWork: (sandbox) => (sandbox ? setSandboxPushedWork : setPushedWork)(null),
     handleScratchCheck,
     reportRun,
     handleWorkChange,

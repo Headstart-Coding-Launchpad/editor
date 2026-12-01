@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo, useContext } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import {
   CollapsedPanelRail,
   CollapseTabButton,
 } from '../../app/components/CollapsiblePanelControls'
 import { useElementSize } from '../../shared/useElementSize.js'
 import { rememberRuntime, recallRuntime } from './runtimeMemory.js'
+import { useFlushPendingSave } from './useFlushPendingSave.js'
 import { BadgeSignalsContext } from '../../shared/badgeSignalsContext.js'
 import { isBlocklyFieldIntermediateChange, isBlocklyUserEdit } from '../../badges/signals.js'
 import {
@@ -996,6 +997,7 @@ export default function ScratchWorkspace({
   calm = null,
   runtimeKey = null,
   runtimeAwayRef = null,
+  onExternalStateApplied = null, // pushed blocks are in the workspace: use them once
 }) {
   // Go Live: save the student's own sprites before the broadcast's replace them, then never again.
   const runtimeKeyRef = useRef(null)
@@ -2110,7 +2112,27 @@ export default function ScratchWorkspace({
         // A tutor view is handed the same blocks as externalState: don't load them twice.
         if (readOnly || watchView) lastEmittedStateRef.current = normInitStates
 
-        for (const sp of sprites) injectWorkspaceFor(Blockly, sp.id, normInitStates[sp.id])
+        // Restore the student's added sprites, backdrops, variables and costumes (`__meta__`)
+        // BEFORE loading blocks: a dropdown swaps a value it cannot find for its first option.
+        const meta = normInitStates?.__meta__ ?? null
+        const own = !mirroredRef.current && runtimeKeyRef.current
+        const seen = own ? recallRuntime(own, task) : null
+        if (seen) backdropNameRef.current = seen.backdropName
+        flushSync(() => {
+          restoreSprites(meta?.addedSprites, seen?.spriteStates)
+          if (!meta) return
+          if (meta.addedCostumes || meta.addedSounds)
+            setSprites((prev) => mergeAddedSpriteAssets(prev, meta.addedCostumes, meta.addedSounds))
+          if (meta.addedBackdrops?.length) setBackdrops((prev) => [...prev, ...meta.addedBackdrops])
+          if (meta.createdVariables?.length) setCreatedVariables(meta.createdVariables)
+          if (meta.variableValues) {
+            variableRuntimeRef.current = { ...meta.variableValues }
+            setVariableValues({ ...meta.variableValues })
+          }
+        })
+
+        for (const sp of spritesRef.current)
+          injectWorkspaceFor(Blockly, sp.id, normInitStates[sp.id])
 
         // Create stage workspace if enabled
         if (task?.enableStageCode)
@@ -2130,25 +2152,6 @@ export default function ScratchWorkspace({
         // Never a tutor view: it would blank work that arrived while Blockly was loading.
         if (!cancelled && !readOnly && !watchView) emitWorkspaceState()
 
-        // Restore student-added sprites/backdrops/variables from the persisted `__meta__`
-        // blob (same "state" object blocks are saved in — see emitWorkspaceState/notifyCheck).
-        // Injecting Blockly workspaces for any restored sprites happens in the "ensure
-        // workspaces" effect below, once `sprites` state grows to include them.
-        const meta = normInitStates?.__meta__ ?? null
-        const own = !cancelled && !mirroredRef.current && runtimeKeyRef.current
-        const seen = own ? recallRuntime(own, task) : null
-        if (seen) backdropNameRef.current = seen.backdropName
-        if (!cancelled) restoreSprites(meta?.addedSprites, seen?.spriteStates)
-        if (!cancelled && meta) {
-          if (meta.addedCostumes || meta.addedSounds)
-            setSprites((prev) => mergeAddedSpriteAssets(prev, meta.addedCostumes, meta.addedSounds))
-          if (meta.addedBackdrops?.length) setBackdrops((prev) => [...prev, ...meta.addedBackdrops])
-          if (meta.createdVariables?.length) setCreatedVariables(meta.createdVariables)
-          if (meta.variableValues) {
-            variableRuntimeRef.current = { ...meta.variableValues }
-            setVariableValues({ ...meta.variableValues })
-          }
-        }
         if (seen) {
           preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
           // The palette's go to / glide blocks were built from the starting positions.
@@ -2201,6 +2204,15 @@ export default function ScratchWorkspace({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useFlushPendingSave({
+    readOnly,
+    onStateChange,
+    onStateChangeRef,
+    pendingSyncRef,
+    syncTimerRef,
+    emit: emitWorkspaceState,
+  })
 
   // ── Ensure a Blockly workspace exists for every current sprite ───────────────
   // Fires whenever `sprites` grows after the initial mount (a student added one via the
@@ -2394,6 +2406,12 @@ export default function ScratchWorkspace({
       requestAnimationFrame(() => {
         suppressChangeRef.current = false
       })
+      if (onExternalStateApplied) {
+        pendingSyncRef.current = true // saved like an edit (the unmount flush covers it too)
+        clearTimeout(syncTimerRef.current)
+        syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+        onExternalStateApplied()
+      }
     } catch {
       suppressChangeRef.current = false
     }

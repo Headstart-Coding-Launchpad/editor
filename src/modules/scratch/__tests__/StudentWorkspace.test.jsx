@@ -302,7 +302,7 @@ describe('Scratch personal sandbox starter (audit #28)', () => {
     for (const sandboxStarter of [JSON.stringify(starter), starter]) {
       workspacePropsSpy.mockClear()
       renderWorkspace({ cs: sandboxCs, lesson: { ...lesson, sandboxStarter } }).unmount()
-      expect(lastProps().externalState).toEqual(starter)
+      expect(lastProps().initialState()).toEqual(starter)
     }
   })
 

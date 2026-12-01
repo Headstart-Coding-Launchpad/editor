@@ -1,0 +1,106 @@
+// Scratch work loss (tutor report, 1 Dec 2026): a tutor sandbox saved over the child's task
+// blocks, a pushed set of blocks came back over newer work, and a workspace's last save went to
+// whichever store the screen had just switched to.
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  ANON,
+  LESSON_ID,
+  actSync,
+  makeSession,
+  renderStudentCodeState,
+  taskKey,
+  writeStored,
+} from '../../../test/studentCodeStateHarness'
+import { scratchBlocks, scratchLesson } from '../../../test/fixtures/studentCodeStateLessons'
+
+vi.mock('../../../modules/python/pyodide', async () =>
+  (await import('../../../test/studentCodeStateMocks')).pyodideMock()
+)
+vi.mock('../../../shared/useTypeAssets', async () =>
+  (await import('../../../test/studentCodeStateMocks')).typeAssetsMock()
+)
+vi.mock('../../../shared/useLessonStorageAssets', async () =>
+  (await import('../../../test/studentCodeStateMocks')).lessonStorageAssetsMock()
+)
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+const read = (key) => JSON.parse(localStorage.getItem(key))
+const sandboxKey = `headstart_${LESSON_ID}_teachersandbox_${ANON}`
+const personalKey = `headstart_${LESSON_ID}_personalsandbox_${ANON}`
+const sandboxSession = (extra = {}) => makeSession({ state: 'sandbox', createdAt: 5, ...extra })
+const pushed = (at, label) => ({
+  sandboxCode: JSON.stringify(scratchBlocks(label)),
+  sandboxCodePushedAt: at,
+})
+const render = (extra) =>
+  renderStudentCodeState({ lesson: scratchLesson(), currentTaskId: 't1', ...extra })
+
+describe('tutor sandbox work is kept apart from the task', () => {
+  it('saves sandbox blocks under the sandbox key and leaves the task save alone', () => {
+    writeStored(taskKey('t1'), { state: scratchBlocks('mine') })
+    const h = render({ phase: 'sandbox', session: sandboxSession() })
+    actSync(() => h.result.current.handleScratchChange(scratchBlocks('sandbox')))
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('mine') })
+    expect(read(sandboxKey).state).toEqual(scratchBlocks('sandbox'))
+    expect(h.result.current.readTeacherSandboxWork()).toEqual(scratchBlocks('sandbox'))
+  })
+
+  it('does not offer a sandbox save from an earlier session', () => {
+    writeStored(sandboxKey, { state: scratchBlocks('old'), session: 1, pushedAt: null })
+    const h = render({ phase: 'sandbox', session: sandboxSession() })
+    expect(h.result.current.readTeacherSandboxWork()).toBe(null)
+  })
+
+  it('applies a push once: a reload keeps the newer sandbox work, a new push replaces it', () => {
+    const first = render({ phase: 'sandbox', session: sandboxSession(pushed(10, 'push')) })
+    expect(first.result.current.scratchSandboxProject).toEqual(scratchBlocks('push'))
+    actSync(() => first.result.current.handleScratchChange(scratchBlocks('newer')))
+    first.unmount()
+
+    const again = render({ phase: 'sandbox', session: sandboxSession(pushed(10, 'push')) })
+    expect(again.result.current.scratchSandboxProject).toBe(null)
+    again.updateSession(pushed(11, 'push2'))
+    expect(again.result.current.scratchSandboxProject).toEqual(scratchBlocks('push2'))
+  })
+})
+
+describe('pushed blocks are used once', () => {
+  it('forgets them when the workspace says it has loaded them', () => {
+    const h = render({ phase: 'lesson' })
+    actSync(() => h.result.current.handleShowCodeStage(0))
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('stage0'))
+    actSync(() => h.result.current.consumePushedWork(false))
+    expect(h.result.current.scratchExternalState).toBe(null)
+
+    const s = render({ phase: 'sandbox', session: sandboxSession(pushed(10, 'push')) })
+    actSync(() => s.result.current.consumePushedWork(true))
+    expect(s.result.current.scratchSandboxProject).toBe(null)
+  })
+})
+
+describe("a leaving workspace's last save goes where its blocks came from", () => {
+  it('entering the personal sandbox: the task flush stays on the task', () => {
+    writeStored(personalKey, { state: scratchBlocks('sandbox') })
+    const h = render({ phase: 'solo' })
+    const flush = h.result.current.handleScratchChange
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    actSync(() => flush(scratchBlocks('task')))
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('task') })
+    expect(read(personalKey)).toEqual({ state: scratchBlocks('sandbox') })
+  })
+
+  it('leaving the personal sandbox: the sandbox flush stays in the sandbox', () => {
+    writeStored(taskKey('t1'), { state: scratchBlocks('task') })
+    const h = render({ phase: 'solo' })
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    const flush = h.result.current.handleScratchChange
+    actSync(() => h.result.current.handleLeavePersonalSandbox())
+    actSync(() => flush(scratchBlocks('sandbox')))
+    expect(read(personalKey)).toEqual({ state: scratchBlocks('sandbox') })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('task') })
+  })
+})
