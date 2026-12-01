@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react'
+import { flushPendingWork } from '../../shared/flushPendingWork'
 import { exampleOpenCount } from '../../shared/exampleOpens'
 import { CodeEditor } from '../../shared/CodeEditor'
 import { useLatestRef } from '../hooks/useLatestRef'
@@ -260,6 +261,7 @@ export default function StudentModal({
   const [teacherScratchState, setTeacherScratchState] = useState(null)
   const [declinedNotice, setDeclinedNotice] = useState(false)
   const pushDebounceRef = useRef(null)
+  const latestScratchRef = useRef(null) // updated at once; the state above waits for a render
   const editRequestedForRef = useRef(null)
   useEffect(() => () => clearTimeout(pushDebounceRef.current), [])
 
@@ -346,6 +348,7 @@ export default function StudentModal({
     setTeacherFiles([])
     setTeacherArcadeDesign(null)
     setTeacherWorkspace('code')
+    latestScratchRef.current = null
     setTeacherScratchState(null)
     setDeclinedNotice(false)
     setStageRequestState('idle')
@@ -367,6 +370,7 @@ export default function StudentModal({
   }
 
   function handleScratchStateChange(workspaceStates) {
+    latestScratchRef.current = workspaceStates
     setTeacherScratchState(workspaceStates)
     clearTimeout(pushDebounceRef.current)
     pushDebounceRef.current = setTimeout(() => {
@@ -412,7 +416,11 @@ export default function StudentModal({
   function handleCommitEdit() {
     clearTimeout(pushDebounceRef.current)
     if (teacherEditor?.surface === 'blocks') {
-      onCommitTeacherEdit?.(student.anonymousId, { code: JSON.stringify(teacherScratchState) })
+      // The workspace may still hold its last move back: ask it to report that first.
+      flushPendingWork()
+      const latest = latestScratchRef.current ?? teacherScratchState
+      onCommitTeacherEdit?.(student.anonymousId, { code: JSON.stringify(latest) })
+      latestScratchRef.current = null
       setTeacherScratchState(null)
     } else if (teacherEditor?.surface === 'files') {
       onCommitTeacherEdit?.(student.anonymousId, { files: teacherFiles })
@@ -439,6 +447,7 @@ export default function StudentModal({
     setTeacherFiles([])
     setTeacherArcadeDesign(null)
     setTeacherWorkspace('code')
+    latestScratchRef.current = null
     setTeacherScratchState(null)
   }
 

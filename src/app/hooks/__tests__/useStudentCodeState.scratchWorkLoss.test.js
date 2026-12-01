@@ -146,4 +146,35 @@ describe('a tutor Edit Blocks is applied once on this device', () => {
     expect(read(sandboxKey).state).toEqual(scratchBlocks('tutor'))
     expect(h.result.current.scratchExternalState).toBe(null)
   })
+  it('in the tutor sandbox the workspace is handed the edit once', () => {
+    const h = render({ phase: 'sandbox', session: sandboxSession({ currentTaskId: 't1' }) })
+    h.updateStudent(edit(10, 'tutor'))
+    expect(h.result.current.scratchSandboxProject).toEqual(scratchBlocks('tutor'))
+    actSync(() => h.result.current.consumePushedWork(true))
+    expect(h.result.current.scratchSandboxProject).toBe(null)
+    h.updateSession({ activeStudentView: null })
+    expect(h.result.current.scratchSandboxProject).toBe(null)
+  })
+
+  it('in a composed lesson, blocks sent to a Scratch task never land on a later Python task', () => {
+    const lesson = {
+      id: LESSON_ID,
+      type: 'composed',
+      title: 'composed',
+      tasks: [
+        { id: 's1', title: 'Blocks', moduleType: 'scratch', starterBlocks: scratchBlocks('s') },
+        { id: 'p1', title: 'Python', moduleType: 'python', starterCode: 'x = 1' },
+      ],
+    }
+    const h = renderStudentCodeState({
+      lesson,
+      currentTaskId: 's1',
+      session: makeSession({ currentTaskId: 's1', student: edit(10, 'tutor') }),
+    })
+    expect(read(taskKey('s1'))).toEqual({ state: scratchBlocks('tutor') })
+    h.update({ currentTaskId: 'p1' })
+    h.updateSession({ currentTaskId: 'p1' })
+    expect(read(taskKey('p1'))).toBe(null)
+    expect(h.result.current.code).toBe('x = 1')
+  })
 })

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import StudentModal from '../StudentModal'
+import { onFlushPendingWork } from '../../../shared/flushPendingWork'
 
 const editorSpy = vi.hoisted(() => ({ onSelectionChange: null, onPick: null, highlights: [] }))
 vi.mock('../../../shared/CodeEditor', () => ({
@@ -20,9 +21,20 @@ vi.mock('../../../shared/CodeEditor', () => ({
 }))
 
 const scratchExternalStateSpy = vi.fn()
+// What the mock workspace holds back until its reader asks (Scratch debounces its saves).
+const scratchEdit = vi.hoisted(() => ({ onStateChange: null, pending: null }))
 vi.mock('../../../modules/scratch/ScratchWorkspace.jsx', () => ({
-  default: ({ externalState, waitingNote }) => {
+  default: ({ externalState, waitingNote, onStateChange }) => {
     scratchExternalStateSpy(externalState)
+    scratchEdit.onStateChange = onStateChange
+    React.useEffect(
+      () =>
+        onFlushPendingWork(() => {
+          if (scratchEdit.pending) onStateChange?.(scratchEdit.pending)
+          scratchEdit.pending = null
+        }),
+      [onStateChange]
+    )
     return <div data-testid="scratch-workspace">{waitingNote}</div>
   },
   SPRITE_TYPES: [],
@@ -505,6 +517,31 @@ describe('StudentModal', () => {
       expect(props.onClose).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(props.onClose).toHaveBeenCalledOnce()
+    })
+
+    it('Done sends the blocks moved a moment before, still waiting to be saved', async () => {
+      const user = userEvent.setup()
+      const onCommitTeacherEdit = vi.fn()
+      const props = mkProps({
+        lesson: SCRATCH_LESSON,
+        onRequestTeacherEdit: vi.fn(),
+        onCommitTeacherEdit,
+      })
+      const { rerender } = render(<StudentModal {...props} />)
+      await user.click(screen.getByRole('button', { name: /^Tools/ }))
+      await user.click(screen.getByRole('button', { name: /Edit Blocks/i }))
+      rerender(
+        <StudentModal
+          {...props}
+          student={{ ...props.student, teacherEditRequestedAt: 1, teacherEditAcceptedAt: 2 }}
+        />
+      )
+      scratchEdit.onStateChange({ sprite1: { blocks: ['old'] } })
+      scratchEdit.pending = { sprite1: { blocks: ['latest'] } }
+      fireEvent.click(screen.getByRole('button', { name: 'Done Editing' }))
+      expect(onCommitTeacherEdit).toHaveBeenCalledWith('student-1', {
+        code: JSON.stringify({ sprite1: { blocks: ['latest'] } }),
+      })
     })
 
     describe('while actively editing student work', () => {

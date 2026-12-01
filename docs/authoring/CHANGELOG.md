@@ -39,6 +39,12 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-01
 
+- **Known limit: a tutor's Edit Blocks that reaches a child late lands on the screen they are on
+  then.** The edit carries no target task, and adding one would change the Firebase data model.
+  Blocks sent to a Scratch task are never applied to a Python, Turtle or Arcade task of a
+  composed lesson.
+- Affects: scratch, composed lessons · Existing lessons: no changes needed · Resolves: none
+
 - **A Scratch starter kept only in the Starter stage now shows for the tutor too.** A task with
   blocks in `codeStages` (role `starter`) and no `starterBlocks` used to open empty on the tutor's
   Starter tab and in the tutor sandbox. Both now show the stage's blocks. `starterBlocks`, when

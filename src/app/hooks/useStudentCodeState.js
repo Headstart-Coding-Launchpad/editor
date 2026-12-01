@@ -1892,7 +1892,12 @@ export function useStudentCodeState({
       (phase === 'lesson' &&
         String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
 
-  // Apply teacher-committed work when teacher finishes a live edit.
+  // Apply teacher-committed work when teacher finishes a live edit. The code and files
+  // branches run once per edit (this effect also re-runs as the Scratch screen becomes ready,
+  // and must not apply a Scratch edit's blocks to a later task of another module).
+  // Known limit: an edit that arrives late is applied to whichever task/screen this device is
+  // on; it carries no target, and adding one would change the Firebase data model.
+  const seenEditAtRef = useRef(null)
   useEffect(() => {
     const editAt = myStudentData?.teacherEditAppliedAt
     if (!editAt) return
@@ -1903,7 +1908,13 @@ export function useStudentCodeState({
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
     const actorId = effectiveIdentity?.anonymousId
+    const fresh = seenEditAtRef.current !== editAt
+    if (slotDefinition.workSlot.workspaceOwned && newCode !== undefined) {
+      seenEditAtRef.current = editAt
+    }
     if (isFilesWork(slotDefinition)) {
+      if (!fresh) return
+      seenEditAtRef.current = editAt
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
       if (!newFiles) return
@@ -1929,6 +1940,8 @@ export function useStudentCodeState({
       if (!scratchEditReady || scratchStore.editApplied(editAt)) return
       const newState = slotDefinition.wire.fromCode(newCode)
       if (phase !== 'sandbox') restoreWork(lesson.type, newState)
+      // In the sandbox the blocks on screen would later overwrite the save: hand them over once.
+      else if (newState) setSandboxPushedWork(newState)
       resetCheckFeedback()
       if (newState) {
         scratchStore.save(lesson.type, newState)
@@ -1937,6 +1950,8 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
+      if (!fresh) return
+      seenEditAtRef.current = editAt
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
