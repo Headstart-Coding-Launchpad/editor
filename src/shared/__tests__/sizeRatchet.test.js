@@ -18,6 +18,9 @@
 // Raised 30 Nov 10:35 (Ryan: "yes merge hint rows") for line hints as rows under their line (+22: 214112 -> 214134).
 // Raised 30 Nov 11:30 (Ryan: "yes merge touch keys") for the Python key row only on touch (+43: 214134 -> 214177).
 // Raised 30 Nov 14:00 (Ryan: "yes merge check badge") for the Admin lesson check badge (+411: 214177 -> 214588).
+// Raised 28 Nov (Ryan OK 28 Nov, at most 250 lines) for ordinary Python semantics and its review fixes
+// (+247: 213982 -> 214229).
+// Last review round of the same change, inside the same OK (+3: 214229 -> 214232).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
