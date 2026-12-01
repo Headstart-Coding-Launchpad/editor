@@ -18,17 +18,24 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
 
   useEffect(() => setTap(null), [commands, enabled])
 
+  // Escape closes the pop-up first (not the tutor's modal under it); a tap elsewhere or a
+  // scroll closes it too, so it never points at the wrong place.
   useEffect(() => {
     if (!tap) return undefined
-    const onKey = (event) => event.key === 'Escape' && setTap(null)
-    const onDown = (event) => {
-      if (!boxRef.current?.contains(event.target)) setTap(null)
+    const close = () => setTap(null)
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      close()
     }
-    document.addEventListener('keydown', onKey)
+    const onDown = (event) => !boxRef.current?.contains(event.target) && close()
+    window.addEventListener('keydown', onKey, true)
     document.addEventListener('pointerdown', onDown)
+    window.addEventListener('scroll', close, true)
     return () => {
-      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
       document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('scroll', close, true)
     }
   }, [tap])
 
@@ -40,7 +47,8 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
     )
   }
 
-  function show(event, touch) {
+  // `drag`: a finger sliding on keeps the last square over a gap; a new tap there closes it.
+  function show(event, touch, drag = false) {
     const rect = boxRef.current?.getBoundingClientRect()
     if (!rect || !(rect.width > 0)) return
     const scale = rect.width / STAGE_SIZE
@@ -50,7 +58,7 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
       (event.clientY - rect.top) / scale
     )
     setTap((old) => {
-      if (!square) return touch ? old : null
+      if (!square) return drag ? old : null
       const same = old && old.touch === touch && old.at === square.at
       if (same && old.row === square.row && old.col === square.col) return old
       return { ...square, touch, rect, scale }
@@ -66,7 +74,7 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
 
   function onPointerMove(event) {
     if (event.pointerType === 'mouse') show(event, false)
-    else if (dragging.current) show(event, true)
+    else if (dragging.current) show(event, true, true)
   }
 
   function onPointerUp() {

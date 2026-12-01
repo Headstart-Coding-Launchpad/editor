@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import StagePane from '../StagePane.jsx'
 import { createStageRecorder } from '../commands.js'
 import { resizeImageBytes, rgbBytesToNamedPixels } from '../imageLibrary.js'
@@ -136,5 +136,26 @@ describe('colour tap: mouse and touch', () => {
     fireEvent.pointerUp(square, at(100, 200, 'touch'))
     fireEvent.pointerDown(document.body, at(900, 700, 'touch'))
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it("Escape closes the pop-up without reaching the tutor's modal; an empty spot closes it", () => {
+    const onModalKey = vi.fn()
+    document.addEventListener('keydown', onModalKey)
+    const recorder = createStageRecorder()
+    expect(recorder.call('grid', [[['orange']]], { cell: 100 })).toBe('')
+    render(<StagePane commands={recorder.commands} compact colourTap />)
+    const square = placeStage()
+    fireEvent.pointerDown(square, at(200, 200, 'touch'))
+    fireEvent.pointerUp(square, at(200, 200, 'touch'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(onModalKey).not.toHaveBeenCalled()
+    fireEvent.pointerDown(square, at(200, 200, 'touch'))
+    fireEvent.pointerUp(square, at(200, 200, 'touch'))
+    // The grid is one 100 px square in the middle: (20, 20) is empty Stage.
+    fireEvent.pointerDown(square, at(20, 20, 'touch'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    document.removeEventListener('keydown', onModalKey)
   })
 })
