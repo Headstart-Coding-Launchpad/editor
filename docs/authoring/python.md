@@ -904,6 +904,23 @@ which isn't a colour I know …`. The name-tag panel wraps the list's tiles at t
 **List and dict visuals**), the Stage description says "a pixel grid of 24 squares, 8 to a row,
 in red and white", and `stage_pixel` can pick a square by `index`.
 
+**Which colour is that? (the colour tap).** Over a grid square on the Stage, a mouse (or a tap on
+a tablet: drag to move along, tap elsewhere or Escape to close) outlines the square and pops up
+its colour **exactly as the list holds it**, so the student knows what to write in an `if`:
+
+- a name as written: `"orange"`, with `fox[373]` (a flat list) or `heart[2][3]` (a list of rows)
+  and `row 11, column 21`, counted from 0;
+- a hex code: `"#e3b37f"`, "looks close to burlywood" and **`== "burlywood"` will NOT match**
+  (also when the hex is exactly a CSS colour: in Python `"#ffa500" == "orange"` is false);
+- a palette number: `1`, as the cell holds it;
+- a list with no variable name gets no made-up name (`item 373` for a flat list); a colour written
+  two ways in one grid, or given as `(r, g, b)` tuples, shows only its colour code.
+
+No pop-up shows where anything drawn later (a shape, text, another grid) overlaps the square. The
+tap is on in the student's workspace and the tutor's student modal (also with **Bigger picture**),
+not on the class grid's cards, Show it, a share link, a code arrange task or Builder previews.
+Hovering stores and sends nothing.
+
 **Mistakes students make** stop the run with a plain-English error on the student's own line,
 naming the argument: `rect(): y should be a number, like 200, not the text '20'`,
 `circle(): 'redd' isn't a colour I know. Try a name like 'red' or a hex code like '#ff0000'`,

@@ -37,6 +37,20 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-01
+
+- **Which colour is that? Hover or tap a grid square on the Stage.** Over a `grid()` picture, a
+  mouse (or a tap on a tablet) outlines the square and pops up its colour exactly as the list
+  holds it (`"orange"`, `"#e3b37f"`, a palette number), its place (`fox[373]`, `heart[2][3]`) and
+  its row and column from 0. A hex code also says the CSS name it only looks close to, and that
+  `== "burlywood"` will NOT match. Image Lab tasks can now say "hover the fox to find the orange"
+  instead of listing the colours. The tutor sees the same in the student modal. Results saved
+  before today show the colour code only. See
+  [python.md](python.md#stage-drawing-beside-the-console) "Which colour is that?" and
+  [stage.md](stage.md#5-pictures-from-lists-grid).
+- Affects: python (Stage, Image Lab) · Existing lessons: no changes needed · Resolves: none (Ryan,
+  1 Dec 2026, Image Lab class question)
+
 ## 2026-11-30
 
 - **`lessons ready-all` and the lesson check badge in Admin > Lessons.** `node cli/cli.mjs

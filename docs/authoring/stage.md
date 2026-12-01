@@ -156,6 +156,11 @@ grid(heart, palette=["white", "red"])   # 0 is the first palette colour, 1 the s
 - `grid(pixels, width=8)` draws one long list 8 to a row. This is how real images are stored, and
   students can change a picture with one `for` loop before they meet lists of lists.
 - At most 100 × 100. Grids don't take `angle`, `opacity` or `outline`.
+- **Which colour is that?** Hovering a square (tapping on a tablet) pops up its value exactly as
+  the list holds it, its place (`fox[373]`, `heart[2][3]`) and its row and column from 0. A hex
+  code also says the CSS name it only looks close to, and that `== "burlywood"` will NOT match.
+  Nothing shows where something drawn later covers the square. Details:
+  [python.md](python.md#stage-drawing-beside-the-console) "Which colour is that?".
 
 ## 6. When it draws
 
@@ -228,6 +233,8 @@ fonts differ between devices.
 - The student's card shows a small thumbnail of their last drawing; the student modal shows it
   above their Output in the right-hand column (the code keeps the wide middle), with **Bigger
   picture** for more room while the Output keeps at least 140 px.
+- In the student modal the tutor can hover a grid square to see what the student sees: its colour
+  as the list holds it and its place in the list (the colour tap). Hovering stores nothing.
 - While the tutor has a student open, scrub and typing previews redraw on the tutor's screen too,
   not only on Run.
 - After a scrub, the card and modal show whether the checks passed or failed with the new value.
@@ -253,6 +260,8 @@ slow-mo steps through it, and every list lesson works on it.
 - **Draw a picture** with `grid(fox, width=32)` (the width is the `size` it was loaded at). The
   pixel at row `r`, column `c` is `fox[r * 32 + c]`. Forgetting `width=` says "fox is one long
   list. Say how many squares fit in a row, like grid(fox, width=32)".
+- **Hover a square to read its colour.** The colour tap shows a pixel's value as the list holds
+  it and its index (`fox[373]`), so students can find the colour to test for without guessing.
 - **Pixel art gives colour names; photos give hex codes.** The pixel art and the green screen
   are drawn in a few colour names, and `load_image()` gives those pixels back as the names
   (`"orange"`, `"white"`, `"lime"`), so a Level 1 swap is `if fox[i] == "orange":` with no hex
