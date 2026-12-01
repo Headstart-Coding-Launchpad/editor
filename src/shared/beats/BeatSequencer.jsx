@@ -33,7 +33,8 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   const [silent, setSilent] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
-  const [noisesOpen, setNoisesOpen] = useState(false)
+  // Where the Noises list shows (fixed, so the Stage pane can't clip it), or null when closed.
+  const [noisesAt, setNoisesAt] = useState(null)
   const handleRef = useRef(null)
   const gainRef = useRef(beatGain({ muted, volume }))
   gainRef.current = beatGain({ muted, volume })
@@ -158,9 +159,9 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
               <button
                 type="button"
                 className="btn-ghost-outline"
-                style={{ ...s.button, ...(noisesOpen ? s.buttonOn : null) }}
-                aria-expanded={noisesOpen}
-                onClick={() => setNoisesOpen(!noisesOpen)}
+                style={{ ...s.button, padding: '0 10px', ...(noisesAt ? s.buttonOn : null) }}
+                aria-expanded={!!noisesAt}
+                onClick={(event) => setNoisesAt(noisesAt ? null : placeNoises(event))}
                 data-testid="beat-noises"
               >
                 🐮 Noises
@@ -169,8 +170,8 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
           )}
         </div>
       )}
-      {noisesOpen && controls === 'full' && (
-        <NoiseList gain={gainRef.current} onClose={() => setNoisesOpen(false)} />
+      {noisesAt && controls === 'full' && (
+        <NoiseList at={noisesAt} gain={gainRef.current} onClose={() => setNoisesAt(null)} />
       )}
       {(status || saveError) && (
         <p style={s.status} aria-live="polite">
@@ -194,14 +195,23 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   )
 }
 
+// Under the Noises button, or above it when there's no room below (a tablet's lower Stage).
+function placeNoises(event) {
+  const box = event.currentTarget.getBoundingClientRect()
+  const right = Math.max(8, window.innerWidth - box.right)
+  return box.bottom + 346 <= window.innerHeight
+    ? { top: box.bottom + 6, right }
+    : { bottom: window.innerHeight - box.top + 6, right }
+}
+
 // The Noises list: every noise as a button that plays it, and how to type the last one tapped.
-function NoiseList({ gain, onClose }) {
+function NoiseList({ at, gain, onClose }) {
   const [picked, setPicked] = useState('moo')
   return (
     <div
       role="dialog"
       aria-label="Tap a noise to hear it"
-      style={s.noises}
+      style={{ ...s.noises, ...at }}
       onKeyDown={(event) => event.key === 'Escape' && onClose()}
     >
       <div style={s.noisesTitle}>Tap a noise to hear it</div>
@@ -304,7 +314,9 @@ function BeatRow({ row, steps, playStep, compact }) {
               boxShadow: accent ? 'inset 0 0 0 3px rgba(255,255,255,0.65)' : undefined,
               ...(now ? (hit ? s.cellHitNow : s.cellNow) : null),
             }}
-          />
+          >
+            {hit && noise && !compact ? noise.emoji : null}
+          </span>
         )
       })}
     </>
@@ -319,7 +331,6 @@ const s = {
     minHeight: 0,
     minWidth: 0,
     flex: '1 1 auto',
-    position: 'relative',
   },
   toolbar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   button: {
@@ -337,11 +348,9 @@ const s = {
   },
   buttonOn: { background: '#eef2ff', borderColor: '#6366f1', color: '#3730a3' },
   noises: {
-    position: 'absolute',
-    top: 52,
-    right: 0,
-    zIndex: 2,
-    width: 'min(420px, 100%)',
+    position: 'fixed',
+    zIndex: 20,
+    width: 'min(420px, calc(100vw - 16px))',
     boxSizing: 'border-box',
     padding: 12,
     background: '#fff',
@@ -365,7 +374,7 @@ const s = {
   },
   volume: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 44 },
   volumeLabel: { fontFamily: 'var(--font-body)', fontSize: 12, color: '#4b5563' },
-  slider: { width: 90 },
+  slider: { width: 72 },
   status: {
     margin: 0,
     fontFamily: 'var(--font-body)',
@@ -409,6 +418,11 @@ const s = {
     aspectRatio: '1 / 1',
     borderWidth: 1,
     transition: 'transform 80ms ease-out',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    fontSize: 15,
   },
   cellNow: { borderColor: '#111827', borderWidth: 2 },
   cellHitNow: { transform: 'scale(1.18)', filter: 'brightness(1.15)', borderColor: '#111827' },
