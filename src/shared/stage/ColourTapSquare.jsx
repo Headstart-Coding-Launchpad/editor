@@ -50,8 +50,8 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
   }, [hasGrid])
 
   // Escape closes the pop-up (a tapped one first, not the tutor's modal under it; one under a
-  // resting mouse lets Escape through); a tap elsewhere or a scroll closes it too, so it never
-  // points at the wrong place.
+  // resting mouse lets Escape through); a tap elsewhere, a resize or a scroll that moves the
+  // Stage (not the Output's) closes it too, so it never points at the wrong place.
   useEffect(() => {
     if (!tap) return undefined
     const close = () => setTap(null)
@@ -61,13 +61,16 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
       close()
     }
     const onDown = (event) => !boxRef.current?.contains(event.target) && close()
+    const onScroll = (event) => event.target.contains?.(boxRef.current) && close()
     window.addEventListener('keydown', onKey, true)
     document.addEventListener('pointerdown', onDown)
-    window.addEventListener('scroll', close, true)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', close)
     return () => {
       window.removeEventListener('keydown', onKey, true)
       document.removeEventListener('pointerdown', onDown)
-      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', close)
     }
   }, [tap])
 
@@ -165,9 +168,13 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
 const MARGIN = 8
 // The widest the pop-up gets.
 const POP_WIDTH = 280
+// How far a finger covers round the point it touches, and the narrowest pop-up worth reading.
+const FINGER = 40
+const MIN_BESIDE = 120
 
 // The pop-up beside the square (mouse) or above the finger (touch), kept on screen; above or
-// below the square for a mouse too when neither side has room.
+// below the square for a mouse when neither side has room. A finger near the top gets it beside
+// (narrower if need be), hung from the top of the screen: never under the hand.
 function ColourTapPopup({ tap }) {
   const text = describeColourSquare(tap)
   const { rect, scale, box } = tap
@@ -176,26 +183,41 @@ function ColourTapPopup({ tap }) {
   const size = box.size * scale
   const viewW = window.innerWidth || 1366
   const viewH = window.innerHeight || 768
-  const before = left - MARGIN
-  const after = left + size + MARGIN
+  // Clear of the finger, or of the square for a mouse.
+  const gap = tap.touch ? FINGER : MARGIN
+  const reach = tap.touch ? Math.max(size / 2 + MARGIN, FINGER) : size / 2 + MARGIN
+  const before = left + size / 2 - reach
+  const after = left + size / 2 + reach
   const fitsBefore = !tap.touch && before - POP_WIDTH >= 0
   const fitsAfter = !tap.touch && after + POP_WIDTH <= viewW
   const rightHalf = left + size / 2 > rect.left + rect.width / 2
   const y = Math.min(Math.max(top + size / 2, 90), viewH - 90)
+  const half = POP_WIDTH / 2 + MARGIN
+  const x = Math.max(Math.min(left + size / 2, viewW - half), half)
+  const above = { left: x, top: top - gap, transform: 'translate(-50%, -100%)' }
   let place
   if (fitsBefore && (rightHalf || !fitsAfter)) {
     place = { left: before, top: y, transform: 'translate(-100%, -50%)' }
   } else if (fitsAfter) {
     place = { left: after, top: y, transform: 'translate(0, -50%)' }
+  } else if (top - gap > 170) {
+    place = above
+  } else if (!tap.touch) {
+    place = { left: x, top: top + size + gap, transform: 'translate(-50%, 0)' }
   } else {
-    const half = POP_WIDTH / 2 + MARGIN
-    const x = Math.max(Math.min(left + size / 2, viewW - half), half)
-    // Clear of the finger.
-    const gap = tap.touch ? 40 : MARGIN
+    // Left of the finger when it fits (clear of a right hand), else the roomier side.
+    const room = [before - MARGIN, viewW - after - MARGIN]
+    const side = room[0] >= POP_WIDTH || room[0] >= room[1] ? 0 : 1
     place =
-      top - gap > 170
-        ? { left: x, top: top - gap, transform: 'translate(-50%, -100%)' }
-        : { left: x, top: top + size + gap, transform: 'translate(-50%, 0)' }
+      room[side] >= MIN_BESIDE
+        ? {
+            left: side ? after : before,
+            top: MARGIN,
+            transform: side ? 'none' : 'translate(-100%, 0)',
+            maxWidth: Math.min(room[side], POP_WIDTH),
+            minWidth: 0,
+          }
+        : { left: x, top: MARGIN, transform: 'translate(-50%, 0)' }
   }
   return (
     <div role="tooltip" data-testid="colour-tap" style={{ ...s.pop, ...place }}>

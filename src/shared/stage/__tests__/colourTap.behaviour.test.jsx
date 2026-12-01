@@ -236,20 +236,62 @@ describe('colour tap: staying right and out of the way', () => {
     document.removeEventListener('keydown', onModalKey)
   })
 
+  it('stays up while the Output scrolls, and closes when the scroll moves the Stage', () => {
+    render(
+      <>
+        <div data-testid="page">
+          <StagePane commands={two()} colourTap />
+        </div>
+        <div data-testid="output" />
+      </>
+    )
+    fireEvent.pointerMove(placeStage(), mouse(100, 200))
+    fireEvent.scroll(screen.getByTestId('output'))
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.scroll(screen.getByTestId('page'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerMove(placeStage(), mouse(100, 200))
+    fireEvent.scroll(document)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('closes when the window is resized, so it is never left at the old spot', () => {
+    render(<StagePane commands={two()} compact colourTap />)
+    fireEvent.pointerMove(placeStage(), mouse(100, 200))
+    fireEvent(window, new Event('resize'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('never puts the pop-up under the finger on a top row: it goes to the side', () => {
+    const recorder = createStageRecorder()
+    // 8 x 8 squares of 50 px: item 3 is on the top row, finger at (175, 25).
+    recorder.call('grid', [Array(64).fill('navy')], { width: 8 }, { label: 'fox' })
+    render(<StagePane commands={recorder.commands} colourTap />)
+    const square = placeStage()
+    fireEvent.pointerDown(square, finger(175, 25))
+    fireEvent.pointerUp(square, finger(175, 25))
+    const { left, top, transform } = screen.getByRole('tooltip').style
+    // Hung from the top of the screen, wholly to one side of the finger.
+    expect(top).toBe('8px')
+    if (transform.startsWith('translate(-100%')) expect(parseFloat(left)).toBeLessThanOrEqual(135)
+    else expect(parseFloat(left)).toBeGreaterThanOrEqual(215)
+  })
+
   it('keeps the pop-up on a narrow screen, mouse or finger', () => {
     const width = window.innerWidth
     window.innerWidth = 420
     render(<StagePane commands={two()} colourTap />)
     const square = placeStage()
-    // The widest the pop-up gets is 280 px: its edges, from its style.
+    // The widest the pop-up gets (280 px, less beside a finger): its edges, from its style.
     const onScreen = () => {
-      const { left, transform } = screen.getByRole('tooltip').style
+      const { left, transform, maxWidth } = screen.getByRole('tooltip').style
+      const wide = parseFloat(maxWidth)
       let share = 0
       if (transform.startsWith('translate(-100%')) share = 1
       else if (transform.startsWith('translate(-50%')) share = 0.5
-      const start = parseFloat(left) - 280 * share
+      const start = parseFloat(left) - wide * share
       expect(start).toBeGreaterThanOrEqual(0)
-      expect(start + 280).toBeLessThanOrEqual(420)
+      expect(start + wide).toBeLessThanOrEqual(420)
     }
     for (const x of [100, 300]) {
       fireEvent.pointerMove(square, mouse(x, 200))
