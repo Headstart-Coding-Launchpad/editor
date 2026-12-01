@@ -65,7 +65,12 @@ vi.mock('../../components/TeacherSessionControls', () => ({
   default: ({ rateControl }) => <>{rateControl}</>,
 }))
 vi.mock('../../components/student-modal/PaneFocusDropdown', () => ({ default: () => null }))
-vi.mock('../../components/StudentGrid', () => ({ default: () => null }))
+vi.mock('../../components/StudentGrid', () => ({
+  default: (props) => {
+    captured.grid = props
+    return null
+  },
+}))
 vi.mock('../../components/ExplainerPanel', () => ({
   default: ({ title }) => <span data-testid="explainer">{title}</span>,
 }))
@@ -146,6 +151,30 @@ describe('TeacherView with a Python Turtle task', () => {
     await act(async () => captured.sandboxBanner.onPush())
     expect(sessionCommands.pushSandboxCode).toHaveBeenCalledWith('turtle.left(90)')
     expect(sessionCommands.pushSandboxFiles).not.toHaveBeenCalled()
+  })
+})
+
+describe('TeacherView watching one student', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(captured)) delete captured[key]
+    for (const key of Object.keys(sessionCommands)) delete sessionCommands[key]
+  })
+
+  it('starts watching without waiting for the broadcast clear, which is still sent first', async () => {
+    mockSession = { state: 'active', currentTaskId: 1, students: {} }
+    const sent = []
+    // The clear never finishes: watching must start anyway.
+    sessionCommands.setTeacherLive = vi.fn(() => {
+      sent.push('clear')
+      return new Promise(() => {})
+    })
+    sessionCommands.setActiveStudentView = vi.fn(async () => sent.push('watch'))
+    await renderTeacherView(turtleLesson())
+    sent.length = 0
+    await act(async () => void captured.grid.onGoLive('s1'))
+    expect(sent).toEqual(['clear', 'watch'])
+    expect(sessionCommands.setTeacherLive).toHaveBeenCalledWith(null)
+    expect(sessionCommands.setActiveStudentView).toHaveBeenCalledWith('s1')
   })
 })
 

@@ -530,10 +530,10 @@ describe('core-surface capabilities (plan step 4.8)', () => {
     )
   })
 
-  it('workSlot.teacherStarter defaults to starter (electronics overrides it)', () => {
+  it('workSlot.teacherStarter defaults to starter (electronics and scratch override it)', () => {
     for (const definition of getModuleDefinitions()) {
       const { workSlot } = definition
-      if (definition.type === 'electronics') {
+      if (['electronics', 'scratch'].includes(definition.type)) {
         expect(workSlot.teacherStarter).not.toBe(workSlot.starter)
       } else {
         expect(workSlot.teacherStarter).toBe(workSlot.starter)

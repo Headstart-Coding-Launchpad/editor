@@ -1,15 +1,11 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import ScratchWorkspace from './ScratchWorkspace.jsx'
 import { resolveAssetsPath } from '../../shared/assetPaths'
+import { selectScratchToolboxSnippets } from '../../app/studentTaskContent'
 
-// Read-only view used by the teacher dashboard's "watch one student" modal
-// (StudentWorkspaceBody.jsx). Always renders the compact Blocks/Stage tab layout
-// (`forceCompact`) regardless of the modal's own width, so it shows the same
-// predictable layout every time instead of depending on the teacher's own window size —
-// unlike the interactive student/presentation surfaces, which measure their container
-// and only go compact when genuinely cramped (see ScratchWorkspace.jsx's `compact` state).
-// `compact={false}` (the StudentModal on a PC screen) lets it measure like the student's own
-// workspace, so the tutor sees the blocks and the Stage side by side as the student does.
+// Tutor views of Scratch: the watch modal and Show it (`scratchState`, read-only) and TeacherView's
+// main panel (`displayState`, editable in the sandbox and a live demo). `compact={false}` (the
+// modal on a PC screen) lays out like the student's own, blocks and Stage side by side.
 export default function ScratchTeacherLiveView({
   task,
   lesson,
@@ -22,22 +18,42 @@ export default function ScratchTeacherLiveView({
   compact = true,
   forcedPane = null,
   forcedPaneToken = null,
+  waitingNote = null,
+  displayState,
+  onChange,
+  isInSandbox = false,
+  activeStage = null,
 }) {
+  const state = scratchState ?? displayState
+  const noSnippets = isInSandbox || displayState === undefined
+  const snippets = useMemo(
+    () =>
+      selectScratchToolboxSnippets({
+        task,
+        activeStageIndex: activeStage ? task?.codeStages?.indexOf(activeStage) : null,
+        disabled: noSnippets,
+      }),
+    [task, activeStage, noSnippets]
+  )
   return (
     <ScratchWorkspace
       task={task}
       readOnly={readOnly}
       forceCompact={compact}
       watchView
+      waitingNote={waitingNote}
       forcedPane={forcedPane}
       forcedPaneToken={forcedPaneToken}
       assetsPath={resolveAssetsPath(lesson?.assetsPath) || undefined}
-      initialState={scratchState}
-      externalState={scratchState}
+      predefinedBlocks={snippets.predefinedBlocks}
+      prebuiltStacks={snippets.prebuiltStacks}
+      initialState={state}
+      externalState={state}
+      onStateChange={onChange}
       externalSpriteState={spriteState}
       externalCursor={cursorState}
       externalBlockDrag={blockDragState}
-      unrestricted={isSessionSandbox}
+      unrestricted={isSessionSandbox || isInSandbox}
       remoteSelectedSpriteId={spriteState?.selectedSpriteId ?? null}
     />
   )

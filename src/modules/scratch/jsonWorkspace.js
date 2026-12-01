@@ -89,6 +89,11 @@ export function keyScratchSpriteStates(parsed, sprites) {
   return sprites[0] ? { [sprites[0].id]: parsed } : {}
 }
 
+// The first of `ids` with blocks in a sprite-keyed state, else null.
+export function firstSpriteWithBlocks(states, ids) {
+  return ids.find((id) => states?.[id]?.blocks?.blocks?.length > 0) ?? null
+}
+
 // A whole stored workspace state (keyed by sprite id, plus `__stage__`) → the
 // `spriteWorkspaces` array checkDispatch.js takes. A bare state belongs to the first sprite, as
 // ScratchWorkspace's loader treats it (keyScratchSpriteStates). Only author sprites are

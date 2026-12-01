@@ -71,7 +71,7 @@ import {
 import { CostumesTab, SoundsTab } from './CostumesSoundsPanel.jsx'
 import AddPickerPopover from './AddPickerPopover.jsx'
 import { getStartingBackdrop, getStartingBackdropName } from './startingBackdrop.js'
-import { keyScratchSpriteStates } from './jsonWorkspace.js'
+import { firstSpriteWithBlocks, keyScratchSpriteStates } from './jsonWorkspace.js'
 import { isScratchStillBuilding } from './stillBuilding.js'
 import { useScratchCategoryReveal } from './scratchHighlight.js'
 import {
@@ -132,47 +132,27 @@ const MIN_EDITOR_WIDTH_COMPACT = 320
 const MIN_EDITOR_WIDTH_COLLAPSED = 280
 const MIN_EDITOR_WIDTH_COLLAPSED_COMPACT = 180
 // Below this width the workspace is "narrow": the stage shrinks beside the blocks, and below
-// SCRATCH_COMPACT_BREAKPOINT it moves to a Blocks/Stage tab switcher (the `compact` state
-// below). Matches the threshold LessonTaskContent.jsx uses for its own Instructions/Code tab
-// tier. Exported:
-// LessonTaskContent.jsx reuses this to decide when to tab Instructions away *before* the
-// code area would otherwise be squeezed under it (see EXPLAINER_FIXED_WIDTH there) — the
-// two thresholds must stay in lockstep, not just coincidentally match. Height has no
-// equivalent compact threshold — see computeStageScale — but NARROW_BREAKPOINT_HEIGHT below
-// still doubles as the "wide" reference point computeBlockScale interpolates from.
+// SCRATCH_COMPACT_BREAKPOINT it moves to a Blocks/Stage tab switcher (`compact`). Exported:
+// LessonTaskContent.jsx tabs Instructions away at the same width, before the code area would be
+// squeezed under it (EXPLAINER_FIXED_WIDTH there), so the two must stay in lockstep. Height has no
+// compact threshold; NARROW_BREAKPOINT_HEIGHT is computeBlockScale's "wide" reference point.
 export const NARROW_BREAKPOINT = 1000
 export const NARROW_BREAKPOINT_HEIGHT = 600
-// Hysteresis margin for leaving compact mode once entered. Switching compact on/off changes
-// which panes are mounted with a natural (content-driven) height — e.g. the Blocks pane's
-// Blockly canvas vs. the shorter Stage pane — so the resulting re-measurement of *width* can
-// land back on the opposite side of NARROW_BREAKPOINT from a single ResizeObserver tick, flip
-// `compact` straight back, and repeat forever (visible as rapid layout flicker, most
-// noticeable with the container width parked just above NARROW_BREAKPOINT). Requiring the
-// container to clear the breakpoint by this margin before *exiting* compact — entry keeps the
-// original threshold — breaks that loop without moving the documented 1000px entry point.
+// Margin for leaving compact mode (entry keeps the threshold). Switching changes which panes
+// have a natural height, so the re-measured width can land back across NARROW_BREAKPOINT and flip
+// `compact` forever (rapid flicker with the container parked just above the breakpoint).
 const COMPACT_EXIT_HYSTERESIS = 48
-// The workspace's own Blocks/Stage tab switch now happens below this narrower width, not
-// NARROW_BREAKPOINT: on a 1024px tablet (a ~990px workspace) the stage was on a separate tab,
-// so a student clicked a block, switched tabs and missed the speech bubble (HSC Audit 08).
-// Between this and NARROW_BREAKPOINT the stage sits beside the blocks at a smaller size
-// (NARROW_STAGE_SCALE_MAX). NARROW_BREAKPOINT itself is unchanged: LessonTaskContent still
-// tabs Instructions away from 1000px, which is what leaves the blocks and stage room here.
+// Blocks/Stage tabs only below this narrower width: on a 1024px tablet (a ~990px workspace) a
+// student clicked a block, switched tabs and missed the speech bubble (HSC Audit 08). Up to
+// NARROW_BREAKPOINT the stage sits beside the blocks, smaller (NARROW_STAGE_SCALE_MAX).
 export const SCRATCH_COMPACT_BREAKPOINT = 860
 const NARROW_STAGE_SCALE_MAX = 0.65
 const SCRATCH_PANEL_TABS_SURFACE = 'scratch_panel'
-// Separate persisted tab surface for the always-compact "watch one student" view
-// (forceCompact — see ScratchTeacherLiveView). It must not share scratch_panel with
-// the student's own editor / the teacher's live-edit surface: since both write the
-// same localStorage key, a teacher who last left their own (or a student's) editor
-// on the Stage tab would then open every subsequent watch-student modal landing on
-// Stage too — no blocks visible at all until they noticed and clicked back to Blocks.
+// Its own saved tab for the "watch one student" view (forceCompact): sharing scratch_panel
+// would open every watch on the Stage tab, with no blocks, after a tutor left an editor there.
 const SCRATCH_WATCH_PANEL_TABS_SURFACE = 'scratch_watch_panel'
-// Block canvas auto-zoom range. There's no manual zoom any more (wheel/on-canvas controls
-// were removed as confusing) — scale is purely a function of available space, continuously
-// recalculated (see computeBlockScale). MAX matches the old fixed default scale, so a wide
-// screen looks exactly as before; MIN is a readability floor — below it we lean on the
-// flyout-collapse/compact-tab mechanisms instead of shrinking blocks further. The range (75% to
-// 60%; the calm screen's 65% to 60%) is chosen in one place, blockScaleRange (calmPalette.js).
+// Block auto-zoom range (no manual zoom): scale follows the available space (computeBlockScale),
+// with a readability floor. 75% to 60%; the calm screen's 65% to 60% (blockScaleRange).
 
 // Continuous, not tiered: full size whenever the container is at/above the same 1000×600
 // "wide" reference point `compact` uses, interpolating down to the floor as it shrinks
@@ -185,14 +165,10 @@ export function computeBlockScale(width, height, { calm = false } = {}) {
   return min + (max - min) * factor
 }
 
-// Shrinks the stage canvas to fit whatever space is actually available, on both axes — a
-// container that's short (a laptop window, or the editor area shrinking when a banner takes
-// up room above it) scales the stage down exactly like a narrow one does, rather than the
-// stage getting clipped/scrolled or the layout switching modes. `height` is optional: the two
-// callers that recalculate on flyout-collapse/drag-end only have a fresh width to hand, so
-// they omit it and this falls back to width-only scaling for that call (height last set by
-// the container-resize effect stays in effect for the other axis). Exported (and pure) so
-// it's unit-testable without Blockly.
+// Shrinks the stage to fit on both axes, so a short container scales it down like a narrow one
+// rather than clipping it or switching modes. `height` is optional: the flyout-collapse and
+// drag-end recalculations only have a width (the resize effect's height stays in force).
+// Exported and pure for unit tests.
 export function computeStageScale(width, height, { compact, flyoutCollapsed }) {
   const editorReserve = flyoutCollapsed
     ? width < 760
@@ -981,6 +957,7 @@ export default function ScratchWorkspace({
   externalCursor = null,
   externalBlockDrag = null,
   syncNowKey = null,
+  waitingNote = null, // an empty watch mirror says why
   hideStage = false,
   selectedSpriteId: controlledSpriteId = null,
   onSpriteSelect = null,
@@ -1181,6 +1158,7 @@ export default function ScratchWorkspace({
       (task?.enableStageCode ? '__stage__' : null)
   )
   const selectedSpriteId = controlledSpriteId ?? internalSelectedSpriteId
+  const spritePickedRef = useRef(false)
   // A highlighted block category scrolls into view in the palette (src/shared/controlHighlight.js).
   useScratchCategoryReveal(workspaceRefs, selectedSpriteId)
 
@@ -1192,19 +1170,23 @@ export default function ScratchWorkspace({
 
   function setSelectedSpriteId(id) {
     if (!canSelectSpriteId(id)) return
+    spritePickedRef.current = true
     if (controlledSpriteId !== null) {
       onSpriteSelect?.(id)
       return
     }
     setInternalSelectedSpriteId(id)
-    // Sprite property changes already report the selection alongside them (see
-    // commitSpriteStates) — this covers the case where the student switches tabs
-    // without moving anything, so a teacher watching still sees it change live.
+    // Covers switching tabs without moving anything, so a watching tutor still sees it.
+    reportSpriteStates(id)
+  }
+
+  // What a mirror draws beyond the blocks: sprites, clones, backdrop, selection and slow-mo.
+  function reportSpriteStates(selected = selectedSpriteId) {
     onSpriteStatesChangeRef.current?.(
       spriteStatesRef.current,
       clonesRef.current,
       backdropNameRef.current,
-      id,
+      selected,
       slowMoLiveRef.current
     )
   }
@@ -1320,13 +1302,7 @@ export default function ScratchWorkspace({
     slowMoLiveRef.current = slowMo.live
     if (readOnly || !slowMoConfig || lastSlowMoLiveKeyRef.current === slowMoLiveKey) return
     lastSlowMoLiveKeyRef.current = slowMoLiveKey
-    onSpriteStatesChangeRef.current?.(
-      spriteStatesRef.current,
-      clonesRef.current,
-      backdropNameRef.current,
-      selectedSpriteId,
-      slowMo.live
-    )
+    reportSpriteStates()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slowMoLiveKey])
   const stageToolbarRef = useRef(null)
@@ -1499,11 +1475,13 @@ export default function ScratchWorkspace({
   }, [soundsBySpriteId, selectedSpriteId])
 
   // Fetch and decode sprites' audio-file sounds up front so the first play isn't delayed.
+  // A read-only mirror never runs them; its Sounds tab loads one when pressed.
   useEffect(() => {
+    if (readOnly) return
     for (const sounds of Object.values(soundsBySpriteId)) {
       for (const snd of sounds) if (snd.url) preloadSoundUrl(snd.url)
     }
-  }, [soundsBySpriteId])
+  }, [soundsBySpriteId, readOnly])
 
   // The stage has no costumes or sounds of its own here, so it always shows Code.
   useEffect(() => {
@@ -1608,15 +1586,9 @@ export default function ScratchWorkspace({
   }, [assetsPath, sprites])
 
   // ── Wait for the emoji web font ───────────────────────────────────────────────
-  // Canvas text is drawn with whatever font is *already* loaded at the moment
-  // fillText() runs — unlike DOM text, it doesn't automatically repaint once a
-  // `font-display: swap` web font (Noto Color Emoji, loaded via index.css) finishes
-  // downloading. A sprite/clone drawn as an emoji before the font is ready renders in
-  // the browser's fallback emoji glyphs and then never updates, even after the real
-  // font loads — unless something else happens to trigger a redraw first, which is why
-  // it can look like it "flips" between the fallback and Noto styles inconsistently.
-  // Explicitly wait for it once, then force one redraw via the same imageVersion bump
-  // preload effects above use.
+  // Canvas text uses whatever font is loaded when fillText() runs and never repaints itself, so an
+  // emoji sprite drawn before Noto Color Emoji arrives keeps the fallback glyphs. Wait for the
+  // font once, then force one redraw (the same imageVersion bump the preloads above use).
   useEffect(() => {
     let cancelled = false
     // Promise.resolve(...) wraps the possibly-undefined result (older browsers with no
@@ -1764,13 +1736,7 @@ export default function ScratchWorkspace({
   function commitSpriteStates(nextStates) {
     spriteStatesRef.current = nextStates
     setSpriteStates(nextStates)
-    onSpriteStatesChangeRef.current?.(
-      nextStates,
-      clonesRef.current,
-      backdropNameRef.current,
-      selectedSpriteId,
-      slowMoLiveRef.current
-    )
+    reportSpriteStates()
   }
 
   function updateSpriteStateOverride(id, updates) {
@@ -1991,15 +1957,10 @@ export default function ScratchWorkspace({
       })
     })
     div.addEventListener('click', (event) => handleWorkspaceDomClick(event, ws, spriteId, Blockly))
-    // Cursor position is captured off the hot path: a block (or flyout-stack) drag
-    // fires very frequent native pointermove events on this same div, and reading
-    // layout synchronously inside that handler (screenToWsCoordinates forces a
-    // getBoundingClientRect) interleaves with Blockly's own drag rendering and
-    // visibly delays it. Stash the raw point and do the conversion in the next
-    // animation frame instead — by then Blockly's own pointermove-driven DOM
-    // writes for this frame have already happened, so the read doesn't force an
-    // extra out-of-band layout pass. Deliberately still runs during drags: that's
-    // when a watching teacher most wants to see the cursor.
+    // Cursor position is read off the hot path: drags fire frequent pointermove events here, and
+    // measuring layout inside the handler visibly delays Blockly's drag rendering. Stash the raw
+    // point and convert it next animation frame, after Blockly's own writes. Still runs during
+    // drags: that is when a watching tutor most wants the cursor.
     div.addEventListener('pointermove', (event) => {
       if (!onCursorMoveRef.current && !onBlockDragMoveRef.current) return
       // The block palette (Blockly's own flyout) is a separate sub-workspace nested
@@ -2146,6 +2107,8 @@ export default function ScratchWorkspace({
 
         const normInitStates = resolveInitStates()
         normInitStatesRef.current = normInitStates
+        // A tutor view is handed the same blocks as externalState: don't load them twice.
+        if (readOnly || watchView) lastEmittedStateRef.current = normInitStates
 
         for (const sp of sprites) injectWorkspaceFor(Blockly, sp.id, normInitStates[sp.id])
 
@@ -2164,7 +2127,8 @@ export default function ScratchWorkspace({
         // student") otherwise has no blocks at all until that first edit's debounced
         // sync lands, so an in-progress drag of an already-existing block has nothing
         // to move — it only appears once the drag ends and the delayed sync catches up.
-        if (!cancelled && !readOnly) emitWorkspaceState()
+        // Never a tutor view: it would blank work that arrived while Blockly was loading.
+        if (!cancelled && !readOnly && !watchView) emitWorkspaceState()
 
         // Restore student-added sprites/backdrops/variables from the persisted `__meta__`
         // blob (same "state" object blocks are saved in — see emitWorkspaceState/notifyCheck).
@@ -2387,14 +2351,40 @@ export default function ScratchWorkspace({
     flyoutCollapsed,
   ])
 
+  // A watching tutor: sprites, backdrops and variables made since the mirror opened.
+  function addMirroredMeta(states) {
+    normInitStatesRef.current = states // a new sprite's workspace loads the latest blocks
+    const meta = states.__meta__
+    if (!meta) return
+    const missing = (list = [], have, key) =>
+      list.filter((x) => !have.some((h) => h[key] === x[key]))
+    const newSprites = missing(meta.addedSprites, spritesRef.current, 'id')
+    if (newSprites.length) restoreSprites(newSprites, externalSpriteState?.spriteStates)
+    const newBackdrops = missing(meta.addedBackdrops, backdropsRef.current, 'name')
+    if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
+    if (meta.createdVariables) setCreatedVariables(meta.createdVariables)
+    if (meta.variableValues) {
+      variableRuntimeRef.current = { ...meta.variableValues }
+      setVariableValues({ ...meta.variableValues })
+    }
+  }
+
   // ── Load external state (teacher push) ───────────────────────────────────────
   useEffect(() => {
     if (!normExtStates || status !== 'ready' || !BlocklyRef.current) return
+    // A tutor view nobody has picked a sprite in opens on one that has blocks.
+    if (watchView && !spritePickedRef.current) {
+      const ids = [...selectableSprites.map((sp) => sp.id), '__stage__']
+      const id = remoteSelectedSpriteId ?? firstSpriteWithBlocks(normExtStates, ids)
+      spritePickedRef.current = id != null
+      if (id != null) setInternalSelectedSpriteId(id)
+    }
     if (normExtStates === lastEmittedStateRef.current) return
     // A watched student's costume/sound additions (teacher live view / pushed state).
     const extMeta = normExtStates.__meta__
     if (extMeta?.addedCostumes || extMeta?.addedSounds)
       setSprites((prev) => mergeAddedSpriteAssets(prev, extMeta.addedCostumes, extMeta.addedSounds))
+    if (watchView && readOnly) addMirroredMeta(normExtStates)
     try {
       suppressChangeRef.current = true
       for (const [id, state] of Object.entries(normExtStates)) {
@@ -2512,14 +2502,9 @@ export default function ScratchWorkspace({
   }, [effectiveCursor?.x, effectiveCursor?.y, effectiveCursor?.target, effectiveCursor?.down])
 
   // ── Live block drag (mirror) ──────────────────────────────────────────────────
-  // Repositions a block the mirror already has (from the last settled state) to
-  // follow the source's in-progress drag, so the watcher sees it move in real
-  // time instead of only jumping once the drag ends and the full state resyncs.
-  // moveTo() is a plain reposition, not a real drag — it doesn't touch connections
-  // or fire through addChangeListener (mirror workspaces never register one), so
-  // it can't loop back into this component's own sync logic. If the dragged block
-  // isn't part of the mirror's currently-loaded state (e.g. just pulled from the
-  // flyout) there's nothing to move yet — it appears once the drag ends.
+  // Moves a block the mirror already has to follow the source's drag, not just on drop. moveTo()
+  // is a plain reposition (no connections, no change listener), so it can't loop back into sync.
+  // A block not in the mirror yet (just out of the flyout) appears once the drag ends.
   useEffect(() => {
     if (!readOnly || !externalBlockDrag || status !== 'ready' || !BlocklyRef.current) return
     const ws = workspaceRefs.current[externalBlockDrag.spriteId]
@@ -2536,6 +2521,7 @@ export default function ScratchWorkspace({
     if (!syncNowKey || status !== 'ready' || readOnly) return
     clearTimeout(syncTimerRef.current)
     emitWorkspaceState()
+    reportSpriteStates() // positions too, or the watcher waits for a sprite to move
   }, [syncNowKey, status, readOnly, emitWorkspaceState])
 
   // Evaluate after_block_placed checks once the workspace is ready (handles pre-loaded blocks).
@@ -2544,12 +2530,9 @@ export default function ScratchWorkspace({
     evaluateBlockPlacedChecksRef.current?.()
   }, [status])
 
-  // Responsive stage scaling — shrink canvas CSS size to keep editor visible — plus the
-  // compact-mode (Blocks/Stage tabs) decision. Compact is width-only: it's a narrow-screen
-  // (mobile-like) fallback where each pane needs the full width in turn. A short-but-wide
-  // container (e.g. the editor area shrinking when a banner takes up room above it) instead
-  // scales the stage down on the height axis too — see computeStageScale — so it shrinks
-  // in place rather than switching layouts or getting clipped.
+  // Responsive stage scaling, plus the compact (Blocks/Stage tabs) decision. Compact is
+  // width-only (each pane needs the full width in turn); a short container scales the stage down
+  // instead (computeStageScale).
   useEffect(() => {
     const w = rootSize.width
     const h = rootSize.height
@@ -2699,12 +2682,8 @@ export default function ScratchWorkspace({
       setVariableValues({ ...vars })
     }
     signal.onBroadcast = (msg) => pushToast(msg, 'broadcast')
-    // A script threw instead of running to completion (a bad block combination, a missing
-    // sprite/variable reference, etc.). This used to be swallowed silently — no message, no
-    // console line, nothing — so a broken script just appeared to do nothing. Surface it via
-    // the same toast mechanism broadcasts already use, in plain language rather than the raw
-    // error text, since this module's audience is often younger learners debugging by trial
-    // and error and a raw stack trace wouldn't mean much to them.
+    // A script that threw (a bad block combination, a missing sprite or variable) once did nothing
+    // at all. Say so in a toast, in plain words: a raw error means little to a young learner.
     signal.onError = () => pushToast('This script ran into a problem and stopped.', 'error', 4000)
     signal.onCloneCreated = (clone) => {
       clonesRef.current = { ...clonesRef.current, [clone.id]: clone }
@@ -3246,16 +3225,9 @@ export default function ScratchWorkspace({
   }
 
   // ── Pointer events over the stage toolbar (green flag / stop / reset) ────────
-  // Tracked as a plain pixel offset from the toolbar's own top-left corner, not a
-  // fraction of its bounding box: the toolbar container stretches to fill whatever
-  // width its layout gives it (flex, `justifyContent: 'flex-start'`), but the
-  // buttons inside stay a fixed size and hug the left edge — so a container that's
-  // wider on one viewer than another (e.g. one compact/"minimised", one not) leaves
-  // a fraction of THAT width pointing at a different button on each side. Pixel
-  // offsets from the left edge stay correct regardless, since the button row's
-  // own layout (sizes, gaps, and the reserved-but-hidden collapse button in
-  // compact mode — see the CollapseTabButton `visibility` note above) is identical
-  // between viewers.
+  // A pixel offset from the toolbar's top-left, not a fraction of its width: the container
+  // stretches differently per viewer while the buttons stay a fixed size at the left (the
+  // collapse button is reserved but hidden in compact mode), so pixels match on every screen.
   function toolbarOffset(event) {
     const rect = stageToolbarRef.current?.getBoundingClientRect()
     if (!rect || !rect.width || !rect.height) return null
@@ -4006,6 +3978,7 @@ export default function ScratchWorkspace({
           )}
         </div>
         <div style={s.editorPaneBody}>
+          {waitingNote && <p style={s.waitingNote}>{waitingNote}</p>}
           {assetTabsVisible && assetTab === 'costumes' && selectedSprite && (
             <CostumesTab
               key={selectedSprite.id}
@@ -4378,10 +4351,8 @@ export default function ScratchWorkspace({
 }
 
 const s = {
-  // flex: '1 0 auto' (not '1 1 0%'/height:100%) so this never shrinks below its content's
-  // natural height — the stage stays a constant size and the editor pane (which stretches
-  // to match via align-items:stretch) tracks it, instead of both being squeezed by
-  // whatever vertical space sibling page content happens to leave.
+  // flex '1 0 auto': the stage keeps its natural height and the editor pane stretches to match,
+  // instead of sibling page content squeezing both.
   // Calm screen, portrait: the stage pinned top-left with the explainer column beside it, the
   // blocks below across the whole width (calm.stacked; the grid is calmStackedGridStyle).
   calmStackedAside: {
@@ -4500,6 +4471,7 @@ const s = {
   },
   // isolation keeps the Costumes/Sounds panel's raised z-index inside this pane.
   editorPaneBody: { flex: 1, minHeight: 0, position: 'relative', isolation: 'isolate' },
+  waitingNote: { position: 'absolute', right: 12, top: 4, zIndex: 80, margin: 0, fontSize: 13 },
   assetTabs: { display: 'flex', gap: 2, marginRight: 8 },
   assetTab: {
     padding: '3px 10px',

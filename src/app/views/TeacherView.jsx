@@ -872,9 +872,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     await setTeacherLive(dashboardLivePayloadFor(session?.currentTaskId ?? currentTaskId, 'both'))
   }
 
+  // Both sent at once (the database applies them in this order): watching doesn't wait.
   async function handleGoLiveForMe(studentId) {
-    await setTeacherLive(null)
-    await setActiveStudentView(studentId)
+    await Promise.all([setTeacherLive(null), setActiveStudentView(studentId)])
   }
 
   // mode 'panel' shows the work to the class without locking anyone's editor.

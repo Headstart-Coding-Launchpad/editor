@@ -21,9 +21,9 @@ vi.mock('../../../shared/CodeEditor', () => ({
 
 const scratchExternalStateSpy = vi.fn()
 vi.mock('../../../modules/scratch/ScratchWorkspace.jsx', () => ({
-  default: ({ externalState }) => {
+  default: ({ externalState, waitingNote }) => {
     scratchExternalStateSpy(externalState)
-    return <div data-testid="scratch-workspace" />
+    return <div data-testid="scratch-workspace">{waitingNote}</div>
   },
   SPRITE_TYPES: [],
 }))
@@ -788,6 +788,15 @@ describe('StudentModal', () => {
       )
 
       expect(screen.getByTestId('scratch-workspace')).toBeInTheDocument()
+    })
+
+    it.each([
+      [{ currentCode: '', online: true }, 'Waiting for their blocks…'],
+      [{ currentCode: '', online: false }, 'Student offline'],
+      [{ currentCode: JSON.stringify({ sprite1: { blocks: [] } }), online: true }, ''],
+    ])('says what the blocks mirror is waiting for: %#', (student, note) => {
+      render(<StudentModal {...mkProps({ lesson: SCRATCH_LESSON }, student)} />)
+      expect(screen.getByTestId('scratch-workspace').textContent).toBe(note)
     })
 
     // `student` is a live RTDB-fed object that updates on every throttled cursor/

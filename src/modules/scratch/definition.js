@@ -27,6 +27,9 @@ import { never, noUpdates } from '../moduleAuthoring.js'
 import { createSpriteFromPreset } from '../../shared/spritePresets.js'
 import { printScratchTask } from './print.js'
 
+// A tutor's starter: lessons may keep it only in the starter stage.
+const teacherStarter = (task) => task?.starterBlocks ?? starterStageOf(task)?.blocks ?? null
+
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
 }
@@ -317,7 +320,7 @@ export default defineModule({
     hasComplete: (task) => !!task?.completeBlocks,
     teacherCompleteTab: (task) => task?.completeBlocks != null,
     sandboxStarter: (lesson, task) =>
-      parseScratchSandboxStarter(lesson?.sandboxStarter) ?? task?.starterBlocks ?? null,
+      parseScratchSandboxStarter(lesson?.sandboxStarter) ?? teacherStarter(task),
     // Lesson-level Scratch sandbox starters are stored as a JSON string (an object is read too).
     composedSandboxFields: (firstTask) => {
       const blocks = firstTask?.starterBlocks ?? null
@@ -340,6 +343,7 @@ export default defineModule({
     // The Reset button has always restored `starterBlocks` (the workspace's own loader prefers a
     // starter stage's blocks).
     starter: (task) => task?.starterBlocks ?? null,
+    teacherStarter,
     stage: (task, stageIndex) => task?.codeStages?.[stageIndex]?.blocks ?? null,
     complete: (task) => task?.completeBlocks ?? null,
     // The personal sandbox is read by the workspace itself; this is the lesson's starter.

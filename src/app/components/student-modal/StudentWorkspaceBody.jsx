@@ -125,6 +125,7 @@ export default function StudentWorkspaceBody({
   // and Scratch with its blocks and Stage side by side, as the student sees them.
   outputColumn = false,
   wideScratch = false,
+  blocksNote = null,
 }) {
   const [editableAnswer, pushEditableAnswer] = useTeacherEditableValue(
     student.currentAnswer ?? '',
@@ -541,6 +542,7 @@ export default function StudentWorkspaceBody({
         blockDragState={blockDragState}
         isSessionSandbox={isSessionSandbox}
         compact={!wideScratch}
+        waitingNote={scratchState ? null : blocksNote}
         forcedPane={resultOnly && spriteState ? 'stage' : null}
         forcedPaneToken={resultOnly && spriteState ? 1 : null}
       />

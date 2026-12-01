@@ -2027,6 +2027,7 @@ export default function StudentModal({
                       activeFileObj={activeFileObj}
                       remoteSelection={remoteSelection}
                       scratchState={scratchState}
+                      blocksNote={student.online ? 'Waiting for their blocks…' : 'Student offline'}
                       spriteState={spriteState}
                       cursorState={cursorState}
                       blockDragState={blockDragState}

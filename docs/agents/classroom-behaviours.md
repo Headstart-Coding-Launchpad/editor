@@ -112,6 +112,15 @@ The tutor's views:
   and it has its own **Enlarge** (the same full-screen shell, with Back only: no Run, Stop or
   hint), so a tutor watching a small-stage student can always see the stage full size. No new
   writes.
+- **When watching starts** the student's device sends blocks and the sprite-state snapshot
+  (positions, clones, backdrop, selected sprite, slow-mo) at once. Until blocks arrive the modal's
+  blocks pane says "Waiting for their blocks…" (or "Student offline"). Sprites, backdrops and
+  variables that arrive after the mirror opened are added to it (removals are not). A read-only
+  workspace does not preload sounds; its Sounds tab loads one when pressed.
+- **TeacherView's main panel** uses the same `scratch/TeacherLiveView.jsx`: starter, support,
+  complete and Answer tabs read-only; sandbox and live demo editable. A tutor view with no sprite
+  chosen opens on the first one that has blocks. Its starter is `starterBlocks`, else the starter
+  stage's blocks (`workSlot.teacherStarter`), also for the sandbox starter.
 - Blocks/Stage tabs never unmount the inactive pane (the shared `PanelTabPanel`, `display:none`),
   which keeps live Blockly workspaces, a running program and live mirroring. The last tab is
   remembered per device (`headstart_layout_scratch_panel`; the watch modal uses its own
