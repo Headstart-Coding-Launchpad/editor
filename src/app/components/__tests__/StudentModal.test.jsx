@@ -24,7 +24,7 @@ const scratchExternalStateSpy = vi.fn()
 // What the mock workspace holds back until its reader asks (Scratch debounces its saves).
 const scratchEdit = vi.hoisted(() => ({ onStateChange: null, pending: null }))
 vi.mock('../../../modules/scratch/ScratchWorkspace.jsx', () => ({
-  default: ({ externalState, waitingNote, onStateChange }) => {
+  default: function MockScratchWorkspace({ externalState, waitingNote, onStateChange }) {
     scratchExternalStateSpy(externalState)
     scratchEdit.onStateChange = onStateChange
     React.useEffect(
