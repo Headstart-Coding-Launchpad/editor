@@ -1147,3 +1147,30 @@ describe('LessonTaskContent Complete stage change view', () => {
     ).toBe('size = 100\nsize -= 5\nturn += 10\nprint(size)')
   })
 })
+
+describe('LessonTaskContent saved lesson preview', () => {
+  it('tells the workspace it is a teacher previewing a saved lesson', () => {
+    const StudentWorkspace = vi.fn(() => <div>Workspace</div>)
+    getLessonModule.mockReturnValue({ ...PYTHON_MODULE, StudentWorkspace })
+    render(
+      <LessonTaskContent
+        lesson={{ type: 'python' }}
+        task={{ id: 1, title: 'Say hello' }}
+        cs={{ inPersonalSandbox: false }}
+        currentTaskId={1}
+        previewMode
+        showPreviewBanner={false}
+        showReviewNotes
+        isSandbox={false}
+        isViewingPrev={false}
+        isForcedTeacherLive={false}
+        isMobile={false}
+        isQuizTask={false}
+        isAutoEvaluatedQuiz={false}
+        isInformationTask={false}
+        isTeacherEditing={false}
+      />
+    )
+    expect(StudentWorkspace.mock.calls.at(-1)[0].savedLessonPreview).toBe(true)
+  })
+})

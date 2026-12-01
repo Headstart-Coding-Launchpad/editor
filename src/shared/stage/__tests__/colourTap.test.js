@@ -147,6 +147,45 @@ describe('colourSquareAt', () => {
   })
 })
 
+describe('colourSquareAt: how much later drawing covers', () => {
+  // One 100 px square, 0 to 100 both ways, then something drawn after it.
+  const under = (...later) =>
+    colourSquareAt([gridOf([['orange']], { cell: 100, x: 50, y: 50 }), ...later], 50, 50)
+  const words = (text, x, size = 40) => ({ type: 'text', x, y: 50, text, colour: '#000000', size })
+
+  it('allows for wide text: emoji, CJK and wide capitals', () => {
+    expect(under(words('\u{1F98A}\u{1F98A}\u{1F98A}\u{1F98A}', 195))).toBeNull()
+    expect(under(words('\u6F22\u6F22\u6F22\u6F22', 195))).toBeNull()
+    expect(under(words('WWWWWW', 210))).toBeNull()
+    const stamp = { type: 'stamp', emoji: '\u{1F98A}\u{1F98A}', x: 145, y: 50, size: 40 }
+    expect(under(stamp)).toBeNull()
+    expect(under(words('Hi', 300))).not.toBeNull()
+  })
+
+  const frame = (extra) => ({ outline: '#000000', width: 4, x: 200, y: 200, ...extra })
+
+  it('lets an outline-only shape block only its outline', () => {
+    expect(under(frame({ type: 'square', size: 150 }))).not.toBeNull()
+    expect(under(frame({ type: 'circle', r: 120 }))).not.toBeNull()
+    // The outline crosses the square, or the shape is filled.
+    expect(under(frame({ type: 'square', size: 300 }))).toBeNull()
+    expect(under(frame({ type: 'circle', r: 150 }))).toBeNull()
+    expect(under(frame({ type: 'square', size: 150, colour: '#ff0000' }))).toBeNull()
+    // A turned frame is a diamond whose edges stay clear of the corner square.
+    expect(under(frame({ type: 'square', size: 150, angle: 45 }))).not.toBeNull()
+    expect(under(frame({ type: 'polygon', sides: 4, size: 250 }))).toBeNull()
+  })
+
+  it('lets a diagonal line block only the squares near it', () => {
+    const line = (x1, y1, x2, y2) => ({ type: 'line', x1, y1, x2, y2, colour: '#000000', width: 4 })
+    // Its bounding box holds the square; the line itself passes well clear.
+    expect(under(line(0, 300, 300, 0))).not.toBeNull()
+    expect(under(line(0, 150, 150, 0))).toBeNull()
+    expect(under(line(101, 0, 101, 100))).toBeNull()
+    expect(under(line(40, 40, 60, 60))).toBeNull()
+  })
+})
+
 describe('nearestCssName', () => {
   it('names the nearest CSS colour, exact or close', () => {
     expect(nearestCssName('#ffa500')).toEqual({ name: 'orange', exact: true })

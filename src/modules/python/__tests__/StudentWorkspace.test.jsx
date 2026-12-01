@@ -680,3 +680,44 @@ describe('Python StudentWorkspace tells handleRun who started the Run', () => {
     expect(handleRun.mock.calls[0][0]?.startedBy).toBeUndefined()
   })
 })
+
+describe('Python StudentWorkspace colour tap', () => {
+  const GRID = { type: 'grid', x: 0, y: 0, cell: 400, colours: ['#ffa500'], cells: [[0]] }
+
+  // Whether hovering the Stage's grid pops up its colour.
+  function tapOn(props = {}) {
+    const { unmount } = render(
+      <StudentWorkspace
+        task={{ id: 't1', scrub: { enabled: true } }}
+        cs={{ ...cs, variablesPanel: null, stageResult: { commands: [GRID] } }}
+        isSandbox={false}
+        isViewingPrev={false}
+        isForcedTeacherLive={false}
+        isMobile={false}
+        isTeacherEditing={false}
+        {...props}
+      />
+    )
+    const box = screen.getByTestId('stage-canvas')
+    const rect = () => ({ left: 0, top: 0, width: 400, height: 400 })
+    box.getBoundingClientRect = rect
+    box.querySelector('canvas').getBoundingClientRect = rect
+    fireEvent.pointerMove(box, { pointerType: 'mouse', pointerId: 1, clientX: 200, clientY: 200 })
+    const on = screen.queryByRole('tooltip') !== null
+    unmount()
+    return on
+  }
+
+  it('is on for a student and for a teacher previewing a saved lesson', () => {
+    expect(tapOn()).toBe(true)
+    expect(tapOn({ previewMode: true, savedLessonPreview: true })).toBe(true)
+  })
+
+  it('is off in Builder previews and the shared workspace viewer', () => {
+    expect(tapOn({ previewMode: true })).toBe(false)
+  })
+
+  it('is off on a code arrange task, as it is for the tutor', () => {
+    expect(tapOn({ arrangeBoard: () => <div>board</div> })).toBe(false)
+  })
+})

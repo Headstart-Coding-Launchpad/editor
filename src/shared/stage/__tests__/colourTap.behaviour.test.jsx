@@ -4,8 +4,8 @@
 // square from the synced result (currentStageResult / teacherLive.stage).
 import fs from 'node:fs'
 import path from 'node:path'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import StagePane from '../StagePane.jsx'
 import { createStageRecorder } from '../commands.js'
 import { resizeImageBytes, rgbBytesToNamedPixels } from '../imageLibrary.js'
@@ -27,18 +27,22 @@ function drawFox() {
   return { fox, commands: recorder.commands }
 }
 
-function placeStage() {
+const rectOf = (left, size) => () => ({
+  left,
+  top: left,
+  right: left + size,
+  bottom: left + size,
+  width: size,
+  height: size,
+  x: left,
+  y: left,
+})
+
+// The canvas is 400 px at (left, left); the box round it has a border that wide.
+function placeStage(left = 0) {
   const square = screen.getByTestId('stage-canvas')
-  square.getBoundingClientRect = () => ({
-    left: 0,
-    top: 0,
-    right: 400,
-    bottom: 400,
-    width: 400,
-    height: 400,
-    x: 0,
-    y: 0,
-  })
+  square.getBoundingClientRect = rectOf(0, 400 + 2 * left)
+  square.querySelector('canvas').getBoundingClientRect = rectOf(left, 400)
   return square
 }
 
@@ -117,7 +121,8 @@ describe('colour tap: mouse and touch', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
-  it('a tap stays up, a drag moves it, and Escape or a tap elsewhere closes it', () => {
+  it('a tap stays up, a hold and drag moves it, and Escape or a tap elsewhere closes it', () => {
+    vi.useFakeTimers()
     render(<StagePane commands={commands()} colourTap />)
     const square = placeStage()
     fireEvent.pointerDown(square, at(100, 200, 'touch'))
@@ -127,6 +132,7 @@ describe('colour tap: mouse and touch', () => {
     fireEvent.pointerMove(square, at(300, 200, 'touch'))
     expect(screen.getByRole('tooltip')).toHaveTextContent('"orange"')
     fireEvent.pointerDown(square, at(100, 200, 'touch'))
+    act(() => vi.advanceTimersByTime(400))
     fireEvent.pointerMove(square, at(300, 200, 'touch'))
     expect(screen.getByRole('tooltip')).toHaveTextContent('"#e3b37f"')
     fireEvent.pointerUp(square, at(300, 200, 'touch'))
@@ -136,6 +142,7 @@ describe('colour tap: mouse and touch', () => {
     fireEvent.pointerUp(square, at(100, 200, 'touch'))
     fireEvent.pointerDown(document.body, at(900, 700, 'touch'))
     expect(screen.queryByRole('tooltip')).toBeNull()
+    vi.useRealTimers()
   })
 
   it("Escape closes the pop-up without reaching the tutor's modal; an empty spot closes it", () => {
@@ -155,7 +162,102 @@ describe('colour tap: mouse and touch', () => {
     fireEvent.pointerUp(square, at(200, 200, 'touch'))
     // The grid is one 100 px square in the middle: (20, 20) is empty Stage.
     fireEvent.pointerDown(square, at(20, 20, 'touch'))
+    fireEvent.pointerUp(square, at(20, 20, 'touch'))
     expect(screen.queryByRole('tooltip')).toBeNull()
     document.removeEventListener('keydown', onModalKey)
+  })
+})
+
+describe('colour tap: staying right and out of the way', () => {
+  const draw = (cells) => {
+    const recorder = createStageRecorder()
+    recorder.call('grid', [cells], { width: cells.length }, { label: 'fox' })
+    return recorder.commands
+  }
+  const two = () => draw(['orange', 'navy'])
+  const mouse = (x, y) => ({ pointerType: 'mouse', pointerId: 1, clientX: x, clientY: y })
+  const finger = (x, y) => ({ pointerType: 'touch', pointerId: 2, clientX: x, clientY: y })
+
+  afterEach(() => vi.useRealTimers())
+
+  it('stays up when the same drawing arrives as a new array, and closes when it changes', () => {
+    const commands = two()
+    const { rerender } = render(<StagePane commands={commands} colourTap />)
+    fireEvent.pointerMove(placeStage(), mouse(100, 200))
+    rerender(<StagePane commands={JSON.parse(JSON.stringify(commands))} colourTap />)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"orange"')
+    rerender(<StagePane commands={draw(['red', 'navy'])} colourTap />)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('maps the pointer from the canvas, not the bordered box', () => {
+    const cells = Array.from({ length: 16 }, (_, i) => (i ? 'navy' : 'red'))
+    render(<StagePane commands={draw(cells)} colourTap />)
+    // 25 px squares from x = 1: 25.9 is still the first one.
+    fireEvent.pointerMove(placeStage(1), mouse(25.9, 200))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('fox[0]')
+  })
+
+  it('lets a swipe scroll the page: no pop-up and nothing blocked', () => {
+    vi.useFakeTimers()
+    render(<StagePane commands={two()} colourTap />)
+    const square = placeStage()
+    expect(square.style.touchAction).not.toBe('none')
+    fireEvent.pointerDown(square, finger(100, 200))
+    fireEvent.pointerMove(square, finger(100, 150))
+    expect(fireEvent.touchMove(square)).toBe(true)
+    act(() => vi.advanceTimersByTime(1000))
+    fireEvent.pointerCancel(square, finger(100, 150))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('after a short hold, a drag moves the pop-up and does not scroll', () => {
+    vi.useFakeTimers()
+    render(<StagePane commands={two()} colourTap />)
+    const square = placeStage()
+    fireEvent.pointerDown(square, finger(100, 200))
+    act(() => vi.advanceTimersByTime(400))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"orange"')
+    expect(fireEvent.touchMove(square)).toBe(false)
+    fireEvent.pointerMove(square, finger(300, 200))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"navy"')
+    fireEvent.pointerUp(square, finger(300, 200))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"navy"')
+  })
+
+  it("lets Escape through to the tutor's modal when the mouse only rests on a square", () => {
+    const onModalKey = vi.fn()
+    document.addEventListener('keydown', onModalKey)
+    render(<StagePane commands={two()} compact colourTap />)
+    fireEvent.pointerMove(placeStage(), mouse(100, 200))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(onModalKey).toHaveBeenCalledTimes(1)
+    document.removeEventListener('keydown', onModalKey)
+  })
+
+  it('keeps the pop-up on a narrow screen, mouse or finger', () => {
+    const width = window.innerWidth
+    window.innerWidth = 420
+    render(<StagePane commands={two()} colourTap />)
+    const square = placeStage()
+    // The widest the pop-up gets is 280 px: its edges, from its style.
+    const onScreen = () => {
+      const { left, transform } = screen.getByRole('tooltip').style
+      let share = 0
+      if (transform.startsWith('translate(-100%')) share = 1
+      else if (transform.startsWith('translate(-50%')) share = 0.5
+      const start = parseFloat(left) - 280 * share
+      expect(start).toBeGreaterThanOrEqual(0)
+      expect(start + 280).toBeLessThanOrEqual(420)
+    }
+    for (const x of [100, 300]) {
+      fireEvent.pointerMove(square, mouse(x, 200))
+      onScreen()
+      fireEvent.pointerDown(square, finger(x, 200))
+      fireEvent.pointerUp(square, finger(x, 200))
+      onScreen()
+    }
+    window.innerWidth = width
   })
 })

@@ -3,29 +3,61 @@ import { createPortal } from 'react-dom'
 import { STAGE_SIZE } from './commands.js'
 import { colourSquareAt, describeColourSquare } from './colourTap.js'
 
+// A finger that stays still this long drags the pop-up; moving further than this first is a swipe.
+const HOLD_MS = 300
+const SWIPE_PX = 10
+
+// Callers build a new array each render, so the drawing is compared by what is in it.
+const sameDrawing = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
 /**
  * The Stage's square box, with the colour tap when `enabled` (./colourTap.js; the student's
- * workspace and the tutor's student modal): a mouse over a grid() square, or a touch (drag to
- * move along; tap elsewhere or Escape closes), outlines it and pops up its colour as Python
- * would compare it, its place in the list and its row and column. Nothing is stored or sent.
+ * workspace and the tutor's student modal): a mouse over a grid() square, or a tap (hold, then
+ * drag to move along; tap elsewhere or Escape closes), outlines it and pops up its colour as
+ * Python would compare it, its place in the list and its row and column. A swipe still scrolls
+ * the page. Nothing is stored or sent.
  * Without `enabled` it is the plain box.
  */
 export default function ColourTapSquare({ enabled, commands, style, children }) {
   const boxRef = useRef(null)
-  const dragging = useRef(false)
+  // The finger on the Stage: { x, y, timer, held, swiped }, or null.
+  const finger = useRef(null)
+  const commandsRef = useRef(commands)
+  commandsRef.current = commands
   const [tap, setTap] = useState(null)
   const hasGrid = enabled && Array.isArray(commands) && commands.some((c) => c?.type === 'grid')
 
-  useEffect(() => setTap(null), [commands, enabled])
+  useEffect(() => {
+    setTap((old) => (old && enabled && sameDrawing(old.commands, commands) ? old : null))
+  }, [commands, enabled])
 
-  // Escape closes the pop-up first (not the tutor's modal under it); a tap elsewhere or a
-  // scroll closes it too, so it never points at the wrong place.
+  function liftFinger() {
+    clearTimeout(finger.current?.timer)
+    finger.current = null
+  }
+  useEffect(() => liftFinger, [])
+
+  // Once a hold has become a drag, the page must not scroll under it (React's own touch
+  // listeners are passive, so this one is added by hand).
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return undefined
+    const onTouchMove = (event) => {
+      if (finger.current?.held && event.cancelable) event.preventDefault()
+    }
+    box.addEventListener('touchmove', onTouchMove, { passive: false })
+    return () => box.removeEventListener('touchmove', onTouchMove)
+  }, [hasGrid])
+
+  // Escape closes the pop-up (a tapped one first, not the tutor's modal under it; one under a
+  // resting mouse lets Escape through); a tap elsewhere or a scroll closes it too, so it never
+  // points at the wrong place.
   useEffect(() => {
     if (!tap) return undefined
     const close = () => setTap(null)
     const onKey = (event) => {
       if (event.key !== 'Escape') return
-      event.stopPropagation()
+      if (tap.touch) event.stopPropagation()
       close()
     }
     const onDown = (event) => !boxRef.current?.contains(event.target) && close()
@@ -48,37 +80,48 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
   }
 
   // `drag`: a finger sliding on keeps the last square over a gap; a new tap there closes it.
-  function show(event, touch, drag = false) {
-    const rect = boxRef.current?.getBoundingClientRect()
+  // Measured from the canvas, inside the box's border.
+  function show(x, y, touch, drag = false) {
+    const rect = boxRef.current?.querySelector('canvas')?.getBoundingClientRect()
     if (!rect || !(rect.width > 0)) return
     const scale = rect.width / STAGE_SIZE
-    const square = colourSquareAt(
-      commands,
-      (event.clientX - rect.left) / scale,
-      (event.clientY - rect.top) / scale
-    )
+    const drawn = commandsRef.current
+    const square = colourSquareAt(drawn, (x - rect.left) / scale, (y - rect.top) / scale)
     setTap((old) => {
       if (!square) return drag ? old : null
       const same = old && old.touch === touch && old.at === square.at
       if (same && old.row === square.row && old.col === square.col) return old
-      return { ...square, touch, rect, scale }
+      return { ...square, touch, rect, scale, commands: drawn }
     })
   }
 
   function onPointerDown(event) {
     if (event.pointerType === 'mouse') return
-    dragging.current = true
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    show(event, true)
+    liftFinger()
+    const { clientX: x, clientY: y } = event
+    const down = { x, y, held: false, swiped: false }
+    down.timer = setTimeout(() => {
+      down.held = true
+      show(x, y, true)
+    }, HOLD_MS)
+    finger.current = down
   }
 
   function onPointerMove(event) {
-    if (event.pointerType === 'mouse') show(event, false)
-    else if (dragging.current) show(event, true, true)
+    const { clientX: x, clientY: y, pointerType } = event
+    const down = finger.current
+    if (pointerType === 'mouse') show(x, y, false)
+    else if (down?.held) show(x, y, true, true)
+    else if (down && Math.hypot(x - down.x, y - down.y) > SWIPE_PX) {
+      clearTimeout(down.timer)
+      down.swiped = true
+    }
   }
 
-  function onPointerUp() {
-    dragging.current = false
+  function onPointerUp(event) {
+    const down = finger.current
+    if (down && !down.held && !down.swiped) show(event.clientX, event.clientY, true)
+    liftFinger()
   }
 
   function onPointerLeave(event) {
@@ -89,13 +132,14 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
   return (
     <div
       ref={boxRef}
-      style={{ ...style, position: 'relative', touchAction: 'none' }}
+      style={{ ...style, ...s.box }}
       data-testid="stage-canvas"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={liftFinger}
       onPointerLeave={onPointerLeave}
+      onContextMenu={(event) => finger.current && event.preventDefault()}
     >
       {children}
       {tap && (
@@ -119,8 +163,11 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
 }
 
 const MARGIN = 8
+// The widest the pop-up gets.
+const POP_WIDTH = 280
 
-// The pop-up beside the square (mouse) or above the finger (touch), kept on screen.
+// The pop-up beside the square (mouse) or above the finger (touch), kept on screen; above or
+// below the square for a mouse too when neither side has room.
 function ColourTapPopup({ tap }) {
   const text = describeColourSquare(tap)
   const { rect, scale, box } = tap
@@ -129,19 +176,26 @@ function ColourTapPopup({ tap }) {
   const size = box.size * scale
   const viewW = window.innerWidth || 1366
   const viewH = window.innerHeight || 768
+  const before = left - MARGIN
+  const after = left + size + MARGIN
+  const fitsBefore = !tap.touch && before - POP_WIDTH >= 0
+  const fitsAfter = !tap.touch && after + POP_WIDTH <= viewW
+  const rightHalf = left + size / 2 > rect.left + rect.width / 2
+  const y = Math.min(Math.max(top + size / 2, 90), viewH - 90)
   let place
-  if (tap.touch) {
-    const x = Math.min(Math.max(left + size / 2, 130), viewW - 130)
-    const above = top - 40 > 170
-    place = above
-      ? { left: x, top: top - 40, transform: 'translate(-50%, -100%)' }
-      : { left: x, top: top + size + 40, transform: 'translate(-50%, 0)' }
+  if (fitsBefore && (rightHalf || !fitsAfter)) {
+    place = { left: before, top: y, transform: 'translate(-100%, -50%)' }
+  } else if (fitsAfter) {
+    place = { left: after, top: y, transform: 'translate(0, -50%)' }
   } else {
-    const y = Math.min(Math.max(top + size / 2, 80), viewH - 80)
-    const onLeft = left + size / 2 > rect.left + rect.width / 2 && left > 260
-    place = onLeft
-      ? { left: left - MARGIN, top: y, transform: 'translate(-100%, -50%)' }
-      : { left: left + size + MARGIN, top: y, transform: 'translate(0, -50%)' }
+    const half = POP_WIDTH / 2 + MARGIN
+    const x = Math.max(Math.min(left + size / 2, viewW - half), half)
+    // Clear of the finger.
+    const gap = tap.touch ? 40 : MARGIN
+    place =
+      top - gap > 170
+        ? { left: x, top: top - gap, transform: 'translate(-50%, -100%)' }
+        : { left: x, top: top + size + gap, transform: 'translate(-50%, 0)' }
   }
   return (
     <div role="tooltip" data-testid="colour-tap" style={{ ...s.pop, ...place }}>
@@ -158,6 +212,14 @@ function ColourTapPopup({ tap }) {
 }
 
 const s = {
+  // 'manipulation': a swipe still scrolls; a long press is ours, not the browser's menu.
+  box: {
+    position: 'relative',
+    touchAction: 'manipulation',
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
+    WebkitTouchCallout: 'none',
+  },
   outline: {
     position: 'absolute',
     boxSizing: 'border-box',
@@ -179,8 +241,10 @@ const s = {
     position: 'fixed',
     zIndex: 10001,
     pointerEvents: 'none',
+    boxSizing: 'border-box',
+    width: 'max-content',
     minWidth: 150,
-    maxWidth: 280,
+    maxWidth: POP_WIDTH,
     padding: '8px 12px',
     borderRadius: 12,
     border: '3px solid #5b21b6',

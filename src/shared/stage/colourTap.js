@@ -8,7 +8,16 @@
 // (results saved before 1 Dec 2026) or a mark of WRITTEN_UNKNOWN shows the colour code only.
 import { WRITTEN_SAME, WRITTEN_UNKNOWN, visibleCommands } from './commands.js'
 import { nearestCssName } from './colours.js'
-import { outlineOf, outlineWidthOf, isFilledShape, shapeReach } from './geometry.js'
+import {
+  angleOf,
+  distanceToSegment,
+  fillOf,
+  isFilledShape,
+  outlineOf,
+  outlineWidthOf,
+  shapeCorners,
+  shapeReach,
+} from './geometry.js'
 
 function gridCellAt(command, x, y) {
   const size = Number(command.cell)
@@ -40,14 +49,96 @@ function gridOverlaps(command, b) {
   return false
 }
 
+// How far the point is from box b (0 inside it).
+function pointToBox(px, py, b) {
+  return Math.hypot(
+    Math.max(b.x - px, 0, px - b.x - b.size),
+    Math.max(b.y - py, 0, py - b.y - b.size)
+  )
+}
+
+function crossesBox(x1, y1, x2, y2, b) {
+  let from = 0
+  let to = 1
+  for (const [p, q] of [
+    [x1 - x2, x1 - b.x],
+    [x2 - x1, b.x + b.size - x1],
+    [y1 - y2, y1 - b.y],
+    [y2 - y1, b.y + b.size - y1],
+  ]) {
+    if (p === 0) {
+      if (q < 0) return false
+    } else if (p < 0) from = Math.max(from, q / p)
+    else to = Math.min(to, q / p)
+  }
+  return from <= to
+}
+
+// Whether a stroke from (x1, y1) to (x2, y2), `half` either side with round ends, reaches box b.
+function strokeOverlaps(x1, y1, x2, y2, half, b) {
+  if (crossesBox(x1, y1, x2, y2, b)) return true
+  const corners = [
+    [b.x, b.y],
+    [b.x + b.size, b.y],
+    [b.x, b.y + b.size],
+    [b.x + b.size, b.y + b.size],
+  ]
+  const distance = Math.min(
+    pointToBox(x1, y1, b),
+    pointToBox(x2, y2, b),
+    ...corners.map(([x, y]) => distanceToSegment(x, y, x1, y1, x2, y2))
+  )
+  return distance < half
+}
+
+// Whether an outline-only shape's outline band reaches box b; its middle covers nothing.
+function outlineOverlaps(command, b, aa) {
+  if (!outlineOf(command)) return false
+  const half = outlineWidthOf(command) / 2 + aa
+  const { x, y } = command
+  if (command.type === 'circle') {
+    const r = Math.max(0, Number(command.r) || 0)
+    const far = Math.hypot(
+      Math.max(Math.abs(x - b.x), Math.abs(x - b.x - b.size)),
+      Math.max(Math.abs(y - b.y), Math.abs(y - b.y - b.size))
+    )
+    return pointToBox(x, y, b) < r + half && far > r - half
+  }
+  const turn = (angleOf(command) * Math.PI) / 180
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+  const corners = (shapeCorners(command) ?? []).map(([lx, ly]) => [
+    x + lx * cos - ly * sin,
+    y + lx * sin + ly * cos,
+  ])
+  return corners.some(([x1, y1], i) => {
+    const [x2, y2] = corners[(i + 1) % corners.length]
+    return strokeOverlaps(x1, y1, x2, y2, half, b)
+  })
+}
+
+// How wide some text may be drawn, in font sizes. Errs large: emoji and CJK 1.3, wide Latin
+// letters 1.1, other capitals and digits 0.85; joiners and combining marks add nothing.
+function widthInEms(text) {
+  let ems = 0
+  for (const ch of text) {
+    if (/\u200d|\ufe0f|\p{Mn}/u.test(ch)) continue
+    if (ch.codePointAt(0) > 0x7e) ems += 1.3
+    else if (/[MWmw@%&]/.test(ch)) ems += 1.1
+    else ems += /[A-Z0-9]/.test(ch) ? 0.85 : 0.7
+  }
+  return ems
+}
+
 /**
- * Whether a command may draw anything over box b (x, y, size): generous boxes round shapes,
- * lines, text and emoji (as the canvas may draw them), so a square is never said to show when
- * part of it is covered. Unknown kinds (background, a chart) cover everything.
+ * Whether a command may draw anything over box b (x, y, size): generous boxes round filled
+ * shapes, text and emoji (as the canvas may draw them) and the stroke itself for lines and
+ * outline-only shapes, so a square is never said to show when part of it is covered. Unknown
+ * kinds (background, a chart) cover everything.
  */
 function overlaps(command, b) {
   const AA = 0.5
   if (isFilledShape(command)) {
+    if (!fillOf(command)) return outlineOverlaps(command, b, AA)
     const edge = outlineOf(command) ? outlineWidthOf(command) / 2 : 0
     return nearBox(b, command.x, command.y, shapeReach(command) + edge + AA)
   }
@@ -56,15 +147,13 @@ function overlaps(command, b) {
       return gridOverlaps(command, b)
     case 'line': {
       const half = Math.max((Number(command.width) || 2) / 2, 0.5) + AA
-      const [x1, x2] = [Math.min(command.x1, command.x2), Math.max(command.x1, command.x2)]
-      const [y1, y2] = [Math.min(command.y1, command.y2), Math.max(command.y1, command.y2)]
-      return nearBox(b, (x1 + x2) / 2, (y1 + y2) / 2, (x2 - x1) / 2 + half, (y2 - y1) / 2 + half)
+      return strokeOverlaps(command.x1, command.y1, command.x2, command.y2, half, b)
     }
     case 'text':
     case 'stamp': {
       const size = Number(command.size) || (command.type === 'stamp' ? 32 : 16)
-      const chars = command.type === 'stamp' ? 1.3 : Array.from(String(command.text ?? '')).length
-      const halfW = (size * 0.65 * chars) / 2 + size * 0.2
+      const words = String((command.type === 'stamp' ? command.emoji : command.text) ?? '')
+      const halfW = (size * Math.max(widthInEms(words), 1.3)) / 2 + size * 0.2
       const halfH = size * 0.75
       const reach = command.angle ? Math.hypot(halfW, halfH) : null
       return nearBox(b, command.x, command.y, reach ?? halfW, reach ?? halfH)

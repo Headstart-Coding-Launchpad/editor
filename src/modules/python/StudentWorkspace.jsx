@@ -69,6 +69,8 @@ export default function StudentWorkspace({
   isForcedTeacherLive,
   isMobile,
   previewMode = false,
+  // A teacher's preview of a saved lesson (a previewMode that shows what a student gets).
+  savedLessonPreview = false,
   displayCode,
   displayOutput,
   displayRunStatus,
@@ -699,8 +701,9 @@ export default function StudentWorkspace({
       ran={!!stageResult || !!slowMoView}
       truncated={stageResult?.truncated === true}
       saveTitle={readOnly ? null : String(task?.title ?? '')}
-      // Which colour is that square? Not in Builder previews or a shared workspace's viewer.
-      colourTap={!previewMode}
+      // Which colour is that square? Not in Builder previews, a shared workspace's viewer or a
+      // code arrange task (the tutor's view of one has no tap either).
+      colourTap={(!previewMode || savedLessonPreview) && !arrangeBoard}
       style={layout !== 'side' ? s.stageFill : stageBeside ? s.stageBeside : s.stageAbove}
       // Beat Maker: the student's own Run plays its beat once the program has finished (not
       // while input() waits); Go Live and slow-mo only show it.

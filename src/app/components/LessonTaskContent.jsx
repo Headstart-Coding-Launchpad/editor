@@ -1088,6 +1088,7 @@ export default function LessonTaskContent({
           isMobile={isMobile}
           activeStudentView={activeStudentView}
           previewMode={previewMode}
+          savedLessonPreview={showReviewNotes}
           displayCode={displayCode}
           displayArcadeDesign={displayArcadeDesign}
           displayTurtleResult={displayTurtleResult}
