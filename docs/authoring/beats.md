@@ -69,7 +69,7 @@ Twelve cartoon noises, made in code like the drums: **moo** 🐮, **meow** 🐱,
 - Patterns, accents (`X`), lists and repeats work exactly as for a drum.
 - A noise lasts at most one beat (4 steps), so at a fast tempo the long ones (splash, bell, moo)
   are squeezed shorter. Hits of a noise closer together than 4 steps can still overlap.
-- **🐮 Noises** (by Save my beat) opens the list: tapping a noise plays it and shows how to type
+- **🐮 Noises** (by Save my beat; just 🐮 where the word would add a toolbar line) opens the list: tapping a noise plays it and shows how to type
   it, e.g. `moo="x......."`. With the beat sound off or the volume at 0 the list says **Sound is
   off**, with **Turn it on**. Escape, a press outside, scrolling the page or resizing closes it.
 - Check a noise like a drum: `code` `contains` `moo=`, or `variable_equals` on a `moo` variable.

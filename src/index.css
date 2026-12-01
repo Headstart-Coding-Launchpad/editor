@@ -250,6 +250,22 @@ button:disabled {
   color: var(--colour-text-on-primary) !important;
 }
 
+/* Beat Maker: Noises must not add a toolbar line. Where Play, sound, volume and Save fill one
+   line it is just the cow; in a very narrow pane the cow also joins Play and sound's line. */
+@container (max-width: 318px) {
+  .beat-noises-word {
+    display: none;
+  }
+  .beat-after-noises {
+    order: 1;
+  }
+}
+@container (min-width: 440px) and (max-width: 569px) {
+  .beat-noises-word {
+    display: none;
+  }
+}
+
 .btn-danger {
   background: linear-gradient(180deg, #f87171 0%, #ef4444 100%) !important;
   color: #fff !important;

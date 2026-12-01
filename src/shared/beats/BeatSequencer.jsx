@@ -107,6 +107,9 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
 
   if (!song?.parts?.length) return null
   const showNumbers = !compact && song.parts.every((part) => part.length <= NUMBERS_UP_TO)
+  // The tutor's small card is 64px high (4px padding each end, 1px gaps): rows shrink to fit.
+  const rows = song.parts.reduce((total, part) => total + part.rows.length, 0)
+  const fit = controls === 'none' ? Math.max(1, Math.min(11, (57 - rows) / rows)) : undefined
   const status = !playing
     ? song.autoPlay
       ? ''
@@ -120,7 +123,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   return (
     <div style={s.wrap} data-testid="beat-sequencer">
       {controls !== 'none' && (
-        <div style={s.toolbar}>
+        <div style={s.toolbar(controls)}>
           <button
             type="button"
             className="btn-ghost-outline"
@@ -143,7 +146,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
           </button>
           {controls === 'full' && (
             <>
-              <label style={s.volume}>
+              <label className="beat-after-noises" style={s.volume}>
                 <span style={s.volumeLabel}>Volume</span>
                 <input
                   type="range"
@@ -159,7 +162,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
               </label>
               <button
                 type="button"
-                className="btn-ghost-outline"
+                className="btn-ghost-outline beat-after-noises"
                 style={s.button}
                 onClick={save}
                 disabled={saving}
@@ -170,13 +173,15 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
               <button
                 type="button"
                 className="btn-ghost-outline"
-                style={s.noisesButton(noisesAt)}
+                style={s.noisesButton}
+                aria-label="Noises"
+                title="Noises"
                 ref={noisesButtonRef}
                 aria-expanded={!!noisesAt}
                 onClick={(event) => setNoisesAt(noisesAt ? null : placeNoises(event.currentTarget))}
                 data-testid="beat-noises"
               >
-                🐮 Noises
+                🐮<span className="beat-noises-word"> Noises</span>
               </button>
             </>
           )}
@@ -196,7 +201,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
           {saveError || status}
         </p>
       )}
-      <div style={s.parts} role="img" aria-label={description}>
+      <div style={fit ? s.cardParts : s.parts} role="img" aria-label={description}>
         {song.parts.map((part, partIndex) => (
           <BeatPart
             key={partIndex}
@@ -206,6 +211,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
             playStep={position && position.part === partIndex ? position.step : null}
             showNumbers={showNumbers}
             compact={compact}
+            fit={fit}
           />
         ))}
       </div>
@@ -286,7 +292,8 @@ function NoiseList({ at, gain, buttonRef, onTurnOn, onClose }) {
             type="button"
             className="btn-ghost-outline"
             ref={picked === name ? pickedRef : null}
-            style={s.noiseChoice(picked === name)}
+            style={s.button}
+            aria-pressed={picked === name}
             onClick={() => {
               setPicked(name)
               playNoise(name, gain)
@@ -302,7 +309,7 @@ function NoiseList({ at, gain, buttonRef, onTurnOn, onClose }) {
   )
 }
 
-function BeatPart({ part, heading, tempoNote, playStep, showNumbers, compact }) {
+function BeatPart({ part, heading, tempoNote, playStep, showNumbers, compact, fit }) {
   const columns = `minmax(${compact ? 8 : 44}px, auto) repeat(${part.length}, minmax(0, 1fr))`
   const steps = Array.from({ length: part.length }, (_, i) => i)
   return (
@@ -326,14 +333,14 @@ function BeatPart({ part, heading, tempoNote, playStep, showNumbers, compact }) 
           </>
         )}
         {part.rows.map((row) => (
-          <BeatRow key={row.name} row={row} steps={steps} playStep={playStep} compact={compact} />
+          <BeatRow key={row.name} {...{ row, steps, playStep, compact, fit }} />
         ))}
       </div>
     </div>
   )
 }
 
-function BeatRow({ row, steps, playStep, compact }) {
+function BeatRow({ row, steps, playStep, compact, fit }) {
   const noise = NOISE_BY_NAME[row.name]
   const colour = noise?.colour ?? INSTRUMENT_COLOURS[row.name]
   const label = noise
@@ -349,7 +356,8 @@ function BeatRow({ row, steps, playStep, compact }) {
         data-row={row.name}
         style={{
           ...s.label,
-          fontSize: compact ? 9 : 13,
+          fontSize: compact ? Math.min(9, fit ?? 9) : 13,
+          lineHeight: fit && `${fit}px`,
           paddingRight: compact ? 2 : 6,
           color: colour,
         }}
@@ -371,6 +379,7 @@ function BeatRow({ row, steps, playStep, compact }) {
             data-row-cell={row.name}
             style={{
               ...s.cell,
+              maxWidth: fit ?? 34,
               borderRadius: noise ? '50%' : compact ? 2 : 5,
               background: hit ? colour : shade,
               borderColor: hit ? colour : '#d1d5db',
@@ -397,7 +406,14 @@ const s = {
     minWidth: 0,
     flex: '1 1 auto',
   },
-  toolbar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  // A sized container when it holds Noises, so index.css can drop the word on a narrow line.
+  toolbar: (controls) => ({
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    containerType: controls === 'full' ? 'inline-size' : undefined,
+  }),
   button: {
     minHeight: 44,
     minWidth: 44,
@@ -412,8 +428,9 @@ const s = {
     cursor: 'pointer',
   },
   buttonOn: { background: '#eef2ff', borderColor: '#6366f1', color: '#3730a3' },
-  noisesButton: (open) => ({ ...s.button, padding: '0 10px', ...(open ? s.buttonOn : null) }),
-  noiseChoice: (on) => ({ ...s.button, ...(on ? s.buttonOn : null) }),
+  get noisesButton() {
+    return { ...this.button, padding: '0 10px' }
+  },
   noisesPlaced: (at) => ({ ...s.noises, ...at }),
   noises: {
     position: 'fixed',
@@ -458,6 +475,9 @@ const s = {
     minHeight: 0,
     padding: 4,
   },
+  get cardParts() {
+    return { ...this.parts, gap: 1 }
+  },
   part: { display: 'flex', flexDirection: 'column', gap: 4 },
   partHeading: {
     fontFamily: 'var(--font-body)',
@@ -481,7 +501,6 @@ const s = {
   },
   cell: {
     width: '100%',
-    maxWidth: 34,
     justifySelf: 'center',
     boxSizing: 'border-box',
     aspectRatio: '1 / 1',
