@@ -1091,7 +1091,7 @@ The `beats` Python module (docs/authoring/beats.md): drum patterns as strings, p
 
 | File | Role |
 |---|---|
-| `patterns.js` | Pure: `validateBeatCall` (play/stop args → command or plain-words TypeError / ValueError), `readPattern`, `readTempo`, `recordBeatCall` (appends to a Stage recorder; caps), `readBeatSong` (commands → `{ parts, autoPlay }`, reads Firebase-shaped rows), `stepHit`, `describeBeatSong`, `isBeatCommand`, limits (`BEAT_INSTRUMENTS`, tempo 40-240, 64 steps, 32 parts) |
+| `patterns.js` | Pure: `validateBeatCall` (play/stop args → command or plain-words TypeError / ValueError), `readPattern`, `readTempo`, `recordBeatCall` (appends to a Stage recorder; caps), `readBeatSong` (commands → `{ parts, autoPlay }`, reads Firebase-shaped rows), `stepHit`, `describeBeatSong`, `isBeatCommand`, limits (`BEAT_INSTRUMENTS`, tempo 10-480, 64 steps, 32 parts) |
 | `timing.js` | Pure: `stepSeconds`, `buildTimeline` (one event per step with its hits), `loopCountFor` (4 times, at least 8 s, at most 60 s), `eventAt`, `positionAt`, `songSeconds` |
 | `drums.js` | Web Audio drum kit made in code (kick, snare, closed hat, clap) on a live or offline context: `scheduleDrum`, `createDrumOutput` (volume gain + limiter) |
 | `player.js` | The live player: one beat at a time, `playBeat` / `stopBeat` / `setBeatGain`, `createBeatScheduler` (lookahead scheduling on the AudioContext clock; silent page-clock fallback), `installBeatAudioUnlock` |

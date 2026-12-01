@@ -40,7 +40,7 @@ from beats import *        # gives play and stop only; or: import beats, then be
 
 - **`from beats import *` gives only `play` and `stop`.** `kick`, `snare`, `hat`, `clap` and
   `tempo` stay the student's own variable names, and show in the name-tag panel as usual.
-- **`tempo`** is beats a minute, **40 to 240**, default 100. A step is a sixteenth note, so 16
+- **`tempo`** is beats a minute, **10 to 480**, default 100. A step is a sixteenth note, so 16
   steps are one bar: at tempo 100 a step is 0.15 s and 16 steps take 2.4 s.
 
 ### Patterns
@@ -66,7 +66,8 @@ tempo 100". At most 32 `play()` calls per run.
 - **On Run.** The program runs first, then the beat plays. Nothing plays while the code runs, and
   a program that asks `input()` plays once it has finished.
 - **It plays the whole song 4 times, then stops** (a very short beat repeats until it has played
-  at least 8 seconds; a long song plays fewer times, never more than a minute in all). The
+  at least 8 seconds; a long song plays fewer times, to stay within a minute, but always at least once: 64 steps at
+  tempo 10 take 96 s). The
   **Play** / **Stop** button on the grid plays it again or stops it.
 - **Stop, Run, Reset or leaving the task stops it.** Only one beat plays at a time on a screen.
 - Slow-mo shows the grid as it builds up, without playing. Go Live shows the presenter's grid on
@@ -98,7 +99,7 @@ again to hear it". Works on Chromebooks.
 | An empty pattern: `""` | "play(): the kick pattern is empty. Give it at least one step, like "x..."" |
 | No quotes, or a number | "play(): the kick pattern should be in quotes, like "x...x...x...x...", not the number 5" |
 | The tempo without its name: `play(kick, 120)` | "play(): 120 isn't a pattern. To set the speed, give it a name: tempo=120" |
-| `tempo=1000` | "play(): tempo goes from 40 (slow) to 240 (very fast), not 1000" |
+| `tempo=1000` | "play(): tempo goes from 10 (slow) to 480 (very fast), not 1000" |
 | `tempo=input(...)` with no `int()` | "play(): tempo should be a number, like tempo=100, not the text "120" (try int())" |
 | A drum it doesn't have: `drum="x..."` | "play() has no instrument called "drum". Use kick, snare, hat or clap (and tempo=)" |
 

@@ -76,3 +76,28 @@ describe('StagePane with a beat', () => {
     expect(screen.queryByTestId('beat-save')).toBeNull() // compact: Play and sound only
   })
 })
+
+// Every session update gives the watching screens a new commands array with the same beat.
+describe('StagePane keeps a beat playing', () => {
+  const commands = (pattern = 'x...') => [play([pattern], { tempo: 100 })]
+  const button = () => screen.getByTestId('beat-play').textContent
+
+  it('carries on when the same beat arrives again, and stops for a changed one', () => {
+    const { rerender } = render(<StagePane compact commands={commands()} />)
+    fireEvent.click(screen.getByTestId('beat-play'))
+    rerender(<StagePane compact commands={commands()} />)
+    expect(button()).toContain('Stop')
+    rerender(<StagePane compact commands={commands('xx..')} />)
+    expect(button()).toContain('Play')
+  })
+
+  it('still plays on its own when identical code is run again', () => {
+    const { rerender } = render(<StagePane commands={commands()} beatAutoPlay />)
+    expect(button()).toContain('Stop')
+    // Run clears the last drawing, then the new one arrives while still running.
+    rerender(<StagePane commands={[]} />)
+    rerender(<StagePane commands={commands()} />)
+    rerender(<StagePane commands={commands()} beatAutoPlay />)
+    expect(button()).toContain('Stop')
+  })
+})

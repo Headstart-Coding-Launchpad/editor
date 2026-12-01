@@ -58,7 +58,9 @@ export default function StagePane({
   const showDiff = canDiff && diffOn
   const showGhost = hasTarget && ghostOn && !compact
   const description = useMemo(() => describeStage(list), [list])
-  const beatSong = useMemo(() => readBeatSong(list), [list])
+  // The same object while the beat is unchanged: a new one would stop it playing.
+  const beatKey = JSON.stringify(useMemo(() => readBeatSong(list), [list]))
+  const beatSong = useMemo(() => JSON.parse(beatKey), [beatKey])
   const drawsToo = useMemo(() => list.some((c) => !isBeatCommand(c)), [list])
   const showCanvas = !beatSong || drawsToo || hasTarget
   const canSave = !compact && typeof saveTitle === 'string' && drawsToo

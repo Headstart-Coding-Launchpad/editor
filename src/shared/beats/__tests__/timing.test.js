@@ -92,3 +92,17 @@ describe('eventAt / positionAt', () => {
     expect(songSeconds(null)).toBe(0)
   })
 })
+
+describe('the slowest and fastest tempos', () => {
+  const lengthOf = (pattern, tempo) => {
+    const { period } = buildTimeline(songOf([[pattern], { tempo }]))
+    return { loops: loopCountFor(period), seconds: songSeconds(songOf([[pattern], { tempo }])) }
+  }
+
+  it('plays a long slow pattern once and a tiny fast one many times', () => {
+    expect(lengthOf('x'.repeat(64), 10)).toEqual({ loops: 1, seconds: 96 })
+    expect(lengthOf('x'.repeat(16), 10)).toEqual({ loops: 2, seconds: 48 })
+    expect(lengthOf('x', 480)).toEqual({ loops: 256, seconds: 8 })
+    expect(lengthOf('x'.repeat(16), 480)).toEqual({ loops: 16, seconds: 8 })
+  })
+})

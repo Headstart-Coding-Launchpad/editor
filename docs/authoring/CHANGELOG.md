@@ -39,6 +39,11 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-01
 
+- **Beat Maker tempo now goes from 10 to 480** (was 40 to 240), default still 100. At very slow
+  speeds keep patterns short: 64 steps at tempo 10 take 96 s a time through. See
+  [beats.md](beats.md).
+- Affects: python (beats) · Existing lessons: no changes needed · Resolves: none (Ryan, 1 Dec 2026)
+
 - **Which colour is that? Hover or tap a grid square on the Stage.** Over a `grid()` picture, a
   mouse (or a tap on a tablet) outlines the square and pops up its colour exactly as the list
   holds it (`"orange"`, `"#e3b37f"`, a palette number), its place (`fox[373]`, `heart[2][3]`) and

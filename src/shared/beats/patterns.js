@@ -15,8 +15,8 @@
 /** The instruments, in play()'s positional order. */
 export const BEAT_INSTRUMENTS = Object.freeze(['kick', 'snare', 'hat', 'clap'])
 
-export const BEAT_TEMPO_MIN = 40
-export const BEAT_TEMPO_MAX = 240
+export const BEAT_TEMPO_MIN = 10
+export const BEAT_TEMPO_MAX = 480
 export const BEAT_TEMPO_DEFAULT = 100
 /** The most steps one pattern can have (four bars of 16). */
 export const MAX_BEAT_STEPS = 64

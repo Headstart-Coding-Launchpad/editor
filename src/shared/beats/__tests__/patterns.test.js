@@ -88,6 +88,19 @@ describe('validateBeatCall play()', () => {
     )
   })
 
+  it('takes tempo from 10 to 480, in the call and in a synced command', () => {
+    for (const tempo of [10, 480]) {
+      const { command } = validateBeatCall('play', [kick], { tempo })
+      expect(command.tempo).toBe(tempo)
+      expect(readBeatSong([command]).parts[0].tempo).toBe(tempo)
+    }
+    for (const tempo of [9.9, 480.1]) {
+      expect(validateBeatCall('play', [kick], { tempo }).error.message).toContain(
+        'tempo goes from 10 (slow) to 480 (very fast)'
+      )
+    }
+  })
+
   it('checks tempo is a number in range', () => {
     expect(validateBeatCall('play', [kick], { tempo: 1000 }).error).toEqual({
       kind: 'ValueError',
