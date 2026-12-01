@@ -24,6 +24,8 @@
  *   taking a while" and it keeps loading; a "ready" that comes after all clears the prompt again.
  *   Only an error before "ready", or no "ready" by PYTHON_STUCK_TIMEOUT_MS, is stuck (the tutor's
  *   chip too). Third review, 10 Nov: a slow first download is not a death.
+ * A load's first `load_error` (a CDN blip) gets one silent retry in a fresh worker, on the same
+ * load promise and timers (deep review R4); a second one rejects the load.
  * While stuck, a Run or load that would otherwise wait in silence says PYTHON_ASLEEP_MESSAGE.
  */
 
@@ -42,6 +44,8 @@ import {
 export const PYTHON_READY_TIMEOUT_MS = 90 * 1000
 // Still no "ready" by now (the download long since finished or never will): stuck, for the tutor.
 export const PYTHON_STUCK_TIMEOUT_MS = 180 * 1000
+// The pause before the one retry after a `load_error`.
+export const PYTHON_RETRY_DELAY_MS = 2000
 
 // What the student is told: only "taking a while" while the load is merely slow.
 function asleepMessage() {
@@ -88,6 +92,9 @@ let _readyTimer = null
 let _stuckTimer = null
 // The worker that has said "ready": a later error in it is not a dead worker file.
 let _readyWorker = null
+// The load under way has had its one retry; the timer is the pause before it.
+let _loadRetried = false
+let _retryTimer = null
 
 // ─── Worker management ────────────────────────────────────────────────────────
 
@@ -106,6 +113,25 @@ function createAndInitWorker() {
   })
   // A load nobody awaits (the pre-warm after a Stop) must not surface as an unhandled rejection.
   _loadingPromise.catch(() => {})
+  clearReadyTimers()
+  _loadRetried = false
+  const w = spawnWorker()
+  if (!w) return null
+  // Slow, not dead: show the calm prompt and keep loading ('ready' clears it again). Stuck (the
+  // tutor's chip) only if it is still not ready much later, or the worker errors (onerror).
+  _readyTimer = setTimeout(() => {
+    _readyTimer = null
+    if (_worker && _readyWorker !== _worker) setPythonSlow()
+  }, PYTHON_READY_TIMEOUT_MS)
+  _stuckTimer = setTimeout(() => {
+    _stuckTimer = null
+    if (_worker && _readyWorker !== _worker) setPythonStuck(true)
+  }, PYTHON_STUCK_TIMEOUT_MS)
+  return w
+}
+
+// One worker for the load under way (its first attempt, or the retry).
+function spawnWorker() {
   let w
   try {
     w = new Worker(new URL('./pyodide.worker.js', import.meta.url), { type: 'module' })
@@ -117,26 +143,46 @@ function createAndInitWorker() {
   // Only the current worker, and only before it got ready: a terminated older one is already
   // replaced, and an uncaught error in a loaded worker is not a dead worker file.
   w.onerror = () => {
-    if (_worker === w && _readyWorker !== w) dropDeadWorker(w)
+    if (_worker !== w || _readyWorker === w) return
+    // On the retry (the network still down) it is the second failure, not a dead worker file.
+    if (_loadRetried) failLoad('Python could not load')
+    else dropDeadWorker(w)
   }
-  clearReadyTimers()
-  // Slow, not dead: show the calm prompt and keep loading ('ready' clears it again). Stuck (the
-  // tutor's chip) only if it is still not ready much later, or the worker errors (onerror).
-  _readyTimer = setTimeout(() => {
-    _readyTimer = null
-    if (_worker === w && _readyWorker !== w) setPythonSlow()
-  }, PYTHON_READY_TIMEOUT_MS)
-  _stuckTimer = setTimeout(() => {
-    _stuckTimer = null
-    if (_worker === w && _readyWorker !== w) setPythonStuck(true)
-  }, PYTHON_STUCK_TIMEOUT_MS)
   w.postMessage({ type: 'init' })
   return w
 }
 
+// A fresh worker, since a failed import stays cached in one. `_worker` stays on the old one until
+// then, so callers keep waiting; a Stop replaces it and cancels this.
+function retryLoad() {
+  _loadRetried = true
+  _worker.onmessage = null
+  _worker.onerror = null
+  _worker.terminate()
+  _retryTimer = setTimeout(() => {
+    _retryTimer = null
+    _worker = spawnWorker()
+  }, PYTHON_RETRY_DELAY_MS)
+}
+
+// Both attempts failed: no worker is left, and a later Run or load starts again.
+function failLoad(msg) {
+  clearReadyTimers()
+  _worker.terminate()
+  _worker = null
+  // Nothing is loading any more, so "taking a while" goes; a stuck flag stays.
+  if (getPythonHealthLevel() === 'slow') setPythonStuck(false)
+  _loadReject?.(new Error(msg))
+  _loadResolve = null
+  _loadReject = null
+  _loadingPromise = null
+}
+
 function clearReadyTimers() {
+  clearTimeout(_retryTimer)
   clearTimeout(_readyTimer)
   clearTimeout(_stuckTimer)
+  _retryTimer = null
   _readyTimer = null
   _stuckTimer = null
 }
@@ -187,12 +233,8 @@ function handleWorkerMessage({ data }) {
       break
 
     case 'load_error':
-      clearReadyTimers()
-      _loadReject?.(new Error(data.msg))
-      _loadResolve = null
-      _loadReject = null
-      _loadingPromise = null
-      _worker = null // worker is unusable; force re-creation on next initPyodide
+      if (_loadRetried) failLoad(data.msg)
+      else retryLoad()
       break
 
     case 'output':
@@ -325,7 +367,9 @@ async function startRun(
     retried = true
   }
   if (!_worker && isPythonStuck()) return asleepRun(onOutput)
-  if (!_worker) throw new Error('Pyodide not initialised — call initPyodide first')
+  // A load that failed for good left no worker: this Run starts a new one.
+  if (!_worker) _worker = createAndInitWorker()
+  if (!_worker) return asleepRun(onOutput)
   if (isPythonStuck() && !retried) return asleepRun(onOutput)
 
   _stopped = false
