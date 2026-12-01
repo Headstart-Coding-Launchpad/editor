@@ -17,7 +17,8 @@
  * the worker before each run), so the name-tag panel can show "drawn on the Stage" lists the
  * task's way (showVariables `stageLists`; a flat list wraps at its width; see _hs_drawn_rows in
  * src/modules/python/variableCapture.py.js). It also sends the student's name for the list
- * (`label`, found in the calling frame) so "pixels is one long list" can name it.
+ * (`label`, found in the calling frame) so "pixels is one long list" can name it, and the
+ * colour tap (./colourTap.js) can say fox[373].
  *
  * Image Lab's calls (rgb, red, green, blue, load_image, snapshot, recolour) and (r, g, b) tuples as
  * colours are added at the end (./stagePicturesPy.js).
@@ -46,10 +47,12 @@ def _hs_unsendable(value):
     return {'__hs_type__': type(value).__name__}
 
 
-def _payload(name, args, kwargs, label=None):
+def _payload(name, args, kwargs, label=None, tuples=False):
     data = {'args': list(args), 'kwargs': kwargs}
     if label:
         data['label'] = label
+    if tuples:
+        data['tuples'] = True
     try:
         return _json.dumps(data, allow_nan=False, default=_hs_unsendable)
     except ValueError:
@@ -62,8 +65,8 @@ def _raise(problem):
     raise error(message) from None
 
 
-def _draw(name, args, kwargs, label=None):
-    payload = _payload(name, args, kwargs, label)
+def _draw(name, args, kwargs, label=None, tuples=False):
+    payload = _payload(name, args, kwargs, label, tuples)
     if _js is None:
         return
     problem = str(_js.__hsStageCall(name, payload) or '')

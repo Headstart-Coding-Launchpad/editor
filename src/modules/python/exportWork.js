@@ -60,7 +60,8 @@ const pythonExporter = {
     return { files, notes }
   },
   sharePayload(item) {
-    const stage = item.work.stage ? compactStageForSync(item.work.stage) : null
+    // The share link shows the picture only, without the colour tap's notes.
+    const stage = item.work.stage ? compactStageForSync(item.work.stage, { tapNotes: false }) : null
     return {
       code: item.work.code,
       output: String(item.work.output ?? '').slice(0, 20000),

@@ -10,7 +10,9 @@ vi.mock('../../../../shared/useElementSize', () => ({
   useElementSize: () => [() => {}, size],
 }))
 vi.mock('../../../../shared/stage/StagePane.jsx', () => ({
-  default: ({ title }) => <section aria-label={title} />,
+  default: ({ title, colourTap }) => (
+    <section aria-label={title} data-colour-tap={String(!!colourTap)} />
+  ),
 }))
 
 const { default: CodeStageSplit } = await import('../CodeStageSplit.jsx')
@@ -38,6 +40,16 @@ describe('CodeStageSplit', () => {
     expect(screen.getByTestId('code-stage-split')).toHaveAttribute('data-layout', 'side')
     expect(screen.getByTestId('editor')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: "Student's stage" })).toBeInTheDocument()
+  })
+
+  it('offers the colour tap to the tutor, but not in Show it (fitCode), which the class sees', () => {
+    size.width = 900
+    size.height = 500
+    const { rerender } = render(<CodeStageSplit editor={editor} stageResult={stageResult} />)
+    const stage = () => screen.getByRole('region', { name: "Student's stage" })
+    expect(stage()).toHaveAttribute('data-colour-tap', 'true')
+    rerender(<CodeStageSplit editor={editor} stageResult={stageResult} fitCode />)
+    expect(stage()).toHaveAttribute('data-colour-tap', 'false')
   })
 
   it('stacks them in a narrow modal', () => {

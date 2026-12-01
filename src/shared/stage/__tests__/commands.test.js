@@ -226,6 +226,8 @@ describe('validateStageCall', () => {
           [0, 1],
           [1, -1],
         ],
+        // The palette numbers as written, for the colour tap (unnamed list: no name).
+        written: [0, 1],
       })
     })
 
@@ -400,9 +402,11 @@ describe('readStageCallPayload', () => {
       args: [50],
       kwargs: { angle: 45 },
       label: null,
+      tuples: false,
     })
-    expect(readStageCallPayload([1, 2])).toEqual({ args: [1, 2], kwargs: {}, label: null })
-    expect(readStageCallPayload(null)).toEqual({ args: [], kwargs: {}, label: null })
+    const bare = { kwargs: {}, label: null, tuples: false }
+    expect(readStageCallPayload([1, 2])).toEqual({ args: [1, 2], ...bare })
+    expect(readStageCallPayload(null)).toEqual({ args: [], ...bare })
   })
 
   it("keeps the list's variable name when it is a plain name", () => {

@@ -280,20 +280,27 @@ def _hs_tuple_colour(value):
     return value
 
 
-# A call's values with every (r, g, b) tuple that is a colour turned into '#rrggbb'.
+# A call's values with every (r, g, b) tuple that is a colour turned into '#rrggbb', and whether
+# a grid's cells had any (so the colour tap never shows one as a '#rrggbb' string).
 def _hs_colour_values(name, args, kwargs):
     if name != 'grid':
-        return [_hs_tuple_colour(v) for v in args], {k: _hs_tuple_colour(v) for k, v in kwargs.items()}
+        return [_hs_tuple_colour(v) for v in args], {k: _hs_tuple_colour(v) for k, v in kwargs.items()}, False
     args = list(args)
     kwargs = dict(kwargs)
     flat = kwargs.get('width') is not None
+    found = []
+
+    def cell(value):
+        if _hs_is_colour_tuple(value):
+            found.append(True)
+        return _hs_tuple_colour(value)
 
     def cells(rows):
         if not isinstance(rows, (list, tuple)):
             return rows
         if flat:
-            return [_hs_tuple_colour(v) for v in rows]
-        return [[_hs_tuple_colour(v) for v in row] if isinstance(row, (list, tuple)) else row for row in rows]
+            return [cell(v) for v in rows]
+        return [[cell(v) for v in row] if isinstance(row, (list, tuple)) else row for row in rows]
 
     def palette(value):
         return [_hs_tuple_colour(v) for v in value] if isinstance(value, (list, tuple)) else value
@@ -306,13 +313,13 @@ def _hs_colour_values(name, args, kwargs):
         args[1] = palette(args[1])
     elif 'palette' in kwargs:
         kwargs['palette'] = palette(kwargs['palette'])
-    return args, kwargs
+    return args, kwargs, bool(found)
 
 
 _hs_draw_plain = _draw
 
 
 def _draw(name, args, kwargs, label=None):
-    args, kwargs = _hs_colour_values(name, args, kwargs)
-    _hs_draw_plain(name, args, kwargs, label)
+    args, kwargs, tuples = _hs_colour_values(name, args, kwargs)
+    _hs_draw_plain(name, args, kwargs, label, tuples)
 `

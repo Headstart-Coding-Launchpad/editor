@@ -4,7 +4,6 @@
 // square from the synced result (currentStageResult / teacherLive.stage).
 import fs from 'node:fs'
 import path from 'node:path'
-import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import StagePane from '../StagePane.jsx'
@@ -81,5 +80,61 @@ describe('colour tap: which colour is that?', () => {
     const pop = screen.getByRole('tooltip')
     expect(pop).toHaveTextContent('"orange"')
     expect(pop).toHaveTextContent(`fox[${i}]`)
+  })
+})
+
+describe('colour tap: mouse and touch', () => {
+  // Two 200 px squares side by side: orange on the left, '#e3b37f' on the right.
+  const commands = () => {
+    const recorder = createStageRecorder()
+    recorder.call('grid', [['orange', '#e3b37f']], { width: 2 }, { label: 'fox' })
+    return recorder.commands
+  }
+  const at = (x, y, pointerType, extra = {}) => ({
+    pointerType,
+    pointerId: 7,
+    clientX: x,
+    clientY: y,
+    ...extra,
+  })
+
+  it('is off unless asked for (student cards, share view, Show it, Builder previews)', () => {
+    render(<StagePane commands={commands()} compact />)
+    fireEvent.pointerMove(placeStage(), at(100, 200, 'mouse'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('follows the mouse and goes when it leaves the Stage', () => {
+    render(<StagePane commands={commands()} colourTap />)
+    const square = placeStage()
+    fireEvent.pointerMove(square, at(300, 200, 'mouse'))
+    const pop = screen.getByRole('tooltip')
+    expect(pop).toHaveTextContent('"#e3b37f"')
+    expect(pop).toHaveTextContent('looks close to burlywood')
+    expect(pop).toHaveTextContent('== "burlywood" will NOT match')
+    expect(pop).toHaveTextContent('fox[1]')
+    fireEvent.pointerLeave(square, at(500, 200, 'mouse'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('a tap stays up, a drag moves it, and Escape or a tap elsewhere closes it', () => {
+    render(<StagePane commands={commands()} colourTap />)
+    const square = placeStage()
+    fireEvent.pointerDown(square, at(100, 200, 'touch'))
+    fireEvent.pointerUp(square, at(100, 200, 'touch'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"orange"')
+    // Without a finger down, a touch move changes nothing.
+    fireEvent.pointerMove(square, at(300, 200, 'touch'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"orange"')
+    fireEvent.pointerDown(square, at(100, 200, 'touch'))
+    fireEvent.pointerMove(square, at(300, 200, 'touch'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('"#e3b37f"')
+    fireEvent.pointerUp(square, at(300, 200, 'touch'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerDown(square, at(100, 200, 'touch'))
+    fireEvent.pointerUp(square, at(100, 200, 'touch'))
+    fireEvent.pointerDown(document.body, at(900, 700, 'touch'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 })

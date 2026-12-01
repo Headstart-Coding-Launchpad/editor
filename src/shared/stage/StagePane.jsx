@@ -5,6 +5,7 @@ import { describeComparison, describeStage } from './describe.js'
 import BeatSequencer from '../beats/BeatSequencer.jsx'
 import { isBeatCommand, readBeatSong } from '../beats/patterns.js'
 import { loadStageImages } from './stageImages.js'
+import ColourTapSquare from './ColourTapSquare.jsx'
 
 /**
  * The Python Stage pane (src/shared/stage/): the run's drawing on a square canvas that scales
@@ -19,7 +20,9 @@ import { loadStageImages } from './stageImages.js'
  * button that downloads the drawing as '<title>-picture.png' (Image Lab;
  * src/shared/stage/savePicture.js), once there is a drawing. null (the default) hides it.
  *
- * `compact` (the tutor's card and StudentModal) drops the toolbar and the summary.
+ * `compact` (the tutor's card and StudentModal) drops the toolbar and the summary. `colourTap`
+ * (the student's workspace and StudentModal) shows a grid square's colour on hover or tap
+ * (./ColourTapSquare.jsx).
  * `commands` may be a prefix of a run's commands (a step-by-step player draws one at a time).
  *
  * Beat Maker (src/shared/beats/): when the run called play(), its step grid shows here, in place
@@ -39,6 +42,7 @@ export default function StagePane({
   style,
   beatAutoPlay = false,
   beatControls,
+  colourTap = false,
 }) {
   const canvasRef = useRef(null)
   const [ghostOn, setGhostOn] = useState(ghostDefault)
@@ -191,9 +195,9 @@ export default function StagePane({
       )}
       {showCanvas && (
         <div style={compact ? { ...s.fit, minHeight: 0 } : s.fit}>
-          <div style={s.square} data-testid="stage-canvas">
+          <ColourTapSquare enabled={colourTap} commands={list} style={s.square}>
             <canvas ref={canvasRef} style={s.canvas} role="img" aria-label={description} />
-          </div>
+          </ColourTapSquare>
         </div>
       )}
       {!compact && comparison && (diffOn || matches) && (

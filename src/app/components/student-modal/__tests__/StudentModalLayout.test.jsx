@@ -12,7 +12,9 @@ vi.mock('../../../../shared/useElementSize', () => ({
   useElementSize: () => [() => {}, size],
 }))
 vi.mock('../../../../shared/stage/StagePane.jsx', () => ({
-  default: ({ title }) => <section aria-label={title} data-testid="stage-pane" />,
+  default: ({ title, colourTap }) => (
+    <section aria-label={title} data-testid="stage-pane" data-colour-tap={String(!!colourTap)} />
+  ),
 }))
 vi.mock('../../../../shared/CodeEditor', () => ({
   CodeEditor: () => <div data-testid="code-editor" />,
@@ -71,6 +73,8 @@ describe('StudentModal right column', () => {
     // Only one Stage on screen, and it is not beside the code.
     expect(screen.getAllByTestId('stage-pane')).toHaveLength(1)
     expect(screen.queryByTestId('code-stage-split')).toBeNull()
+    // The tutor can hover a square to see its colour (colour tap, 1 Dec 2026).
+    expect(stage).toHaveAttribute('data-colour-tap', 'true')
   })
 
   it('is the Output only when the run drew nothing', () => {

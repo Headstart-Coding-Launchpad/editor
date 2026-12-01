@@ -6,7 +6,8 @@
 // `count` is how many commands the run drew. Everything before the last full-stage command
 // (clear(), background() or a chart's image) is dropped, since it can't be seen; coordinates are rounded to 0.1;
 // and the list is capped (MAX_SYNCED_STAGE_COMMANDS, MAX_SYNCED_GRID_CELLS), keeping the newest
-// commands and setting `truncated` when some were left out.
+// commands and setting `truncated` when some were left out. A grid keeps its `written` and `name`
+// for the colour tap (./colourTap.js), except with `{ tapNotes: false }` (the share link).
 //
 // Firebase RTDB drops empty arrays and may hand back an array as an object, so readers go
 // through readStageResult.
@@ -35,8 +36,12 @@ const ROUNDED_KEYS = [
   'angle',
 ]
 
-function compactCommand(command) {
+function compactCommand(command, tapNotes) {
   const next = { ...command }
+  if (!tapNotes) {
+    delete next.written
+    delete next.name
+  }
   for (const key of ROUNDED_KEYS) if (key in next) next[key] = round(next[key])
   // Opacity keeps two decimals (a 0.05 fade still shows); an outline-only shape's colour is
   // null, which Firebase drops, so it is left out (readers treat a missing colour as no fill).
@@ -56,7 +61,7 @@ function gridCellCount(command) {
  * A run's stage result ({ commands } or a command list) in its synced shape, or null when
  * nothing was drawn.
  */
-export function compactStageForSync(stage) {
+export function compactStageForSync(stage, { tapNotes = true } = {}) {
   const commands = Array.isArray(stage) ? stage : stage?.commands
   if (!Array.isArray(commands) || commands.length === 0) return null
   let start = 0
@@ -79,7 +84,7 @@ export function compactStageForSync(stage) {
       break
     }
     cells += gridCells
-    kept.push(compactCommand(command))
+    kept.push(compactCommand(command, tapNotes))
   }
   kept.reverse()
   return truncated
@@ -104,6 +109,7 @@ function readCommand(command) {
     ...command,
     colours: listOf(command.colours),
     cells: listOf(command.cells).map((row) => listOf(row)),
+    ...(command.written ? { written: listOf(command.written) } : {}),
   }
 }
 

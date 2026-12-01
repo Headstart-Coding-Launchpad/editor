@@ -130,6 +130,7 @@ export default function StageOutputColumn({ stageResult = null, output, after = 
         >
           <StagePane
             compact
+            colourTap
             commands={stageResult.commands}
             truncated={stageResult.truncated}
             title="Student's stage"

@@ -685,8 +685,8 @@ globalThis.__hsStageCall = (name, argsJson) => {
   } catch {
     return `ValueError|${String(name)}(): those values can't be drawn`
   }
-  const { args, kwargs, label } = readStageCallPayload(payload)
-  return _stageRecorder.call(String(name), args, kwargs, { label })
+  const { args, kwargs, label, tuples } = readStageCallPayload(payload)
+  return _stageRecorder.call(String(name), args, kwargs, { label, tuples })
 }
 
 // A chart from plt.show() (CHARTS_INSTALL_PY): base64 PNG, its pixel size and the chart in words.

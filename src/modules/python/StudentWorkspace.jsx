@@ -68,6 +68,7 @@ export default function StudentWorkspace({
   isViewingPrev,
   isForcedTeacherLive,
   isMobile,
+  previewMode = false,
   displayCode,
   displayOutput,
   displayRunStatus,
@@ -698,6 +699,8 @@ export default function StudentWorkspace({
       ran={!!stageResult || !!slowMoView}
       truncated={stageResult?.truncated === true}
       saveTitle={readOnly ? null : String(task?.title ?? '')}
+      // Which colour is that square? Not in Builder previews or a shared workspace's viewer.
+      colourTap={!previewMode}
       style={layout !== 'side' ? s.stageFill : stageBeside ? s.stageBeside : s.stageAbove}
       // Beat Maker: the student's own Run plays its beat once the program has finished (not
       // while input() waits); Go Live and slow-mo only show it.

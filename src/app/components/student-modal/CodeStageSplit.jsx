@@ -62,6 +62,8 @@ export default function CodeStageSplit({ editor, stageResult, fitCode = false })
         </div>
         <StagePane
           compact
+          // The tutor's colour tap; not in Show it (fitCode), which the class sees.
+          colourTap={!fitCode}
           commands={stageResult.commands}
           truncated={stageResult.truncated}
           title="Student's stage"

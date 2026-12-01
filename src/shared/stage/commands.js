@@ -14,13 +14,15 @@
 //   { type: 'line', x1, y1, x2, y2, colour, width, opacity? }
 //   { type: 'text', x, y, text, colour, size, angle?, opacity? }   centre of the text
 //   { type: 'stamp', emoji, x, y, size, angle?, opacity? }         centre of the emoji
-//   { type: 'grid', x, y, cell, colours, cells, wrap? }  x, y = the grid's TOP-LEFT corner
+//   { type: 'grid', x, y, cell, colours, cells, wrap?, written, name? }
+//                                                        x, y = the grid's TOP-LEFT corner
 //                                                        (worked out from the centre the
 //                                                        student gives); cells[row][col]
 //                                                        indexes colours (-1 = nothing drawn);
 //                                                        wrap = the width= a flat list was
 //                                                        drawn with (rows of that many cells,
-//                                                        the last row maybe short)
+//                                                        the last row maybe short); written and
+//                                                        name are for the colour tap (below)
 //   { type: 'clear' }                                    wipes the stage back to white
 //
 // …style on the filled shapes (rect, square, circle, polygon), each present only when it isn't
@@ -436,7 +438,8 @@ function filledShape(fn, bound, args) {
 
 // ── Grids ───────────────────────────────────────────────────────────────────────────────────
 
-// A grid cell's value → an index into `colours` (adding colours as they turn up), or -1.
+// A grid cell's value → an index into `colours` (adding colours as they turn up, with the value
+// as written), or -1.
 function gridCell(fn, value, where, palette, colours, colourIndex) {
   if (value === null || value === undefined) return -1
   if (typeof value === 'string') {
@@ -447,7 +450,7 @@ function gridCell(fn, value, where, palette, colours, colourIndex) {
         `${fn}(): ${where} is '${value}', which isn't a colour I know. Try ${COLOUR_EXAMPLE}`
       )
     }
-    return colourIndex(hex)
+    return colourIndex(hex, value)
   }
   let index = value
   if (typeof value === 'boolean') index = value ? 1 : 0
@@ -463,7 +466,23 @@ function gridCell(fn, value, where, palette, colours, colourIndex) {
     )
   }
   const hex = list[index]
-  return hex == null ? -1 : colourIndex(hex)
+  return hex == null ? -1 : colourIndex(hex, value)
+}
+
+// The colour tap (./colourTap.js) says each grid colour as Python would compare it: `written`,
+// one entry per `colours` entry, is the cell value as the student's list holds it ('orange',
+// '#E3B37F', a palette number, True), WRITTEN_SAME when that is exactly the '#rrggbb' in colours
+// (photos: kept small), WRITTEN_UNKNOWN when cells of that colour were written differently, came
+// from (r, g, b) tuples (`tuples`) or are too long to keep. Neither mark is ever a colour.
+export const WRITTEN_SAME = '='
+export const WRITTEN_UNKNOWN = '?'
+const TUPLE_HEX = /^#[0-9a-f]{6}$/
+
+function writtenEntry(said, hex, tuples) {
+  if (typeof said !== 'string') return said
+  if (tuples && TUPLE_HEX.test(said)) return WRITTEN_UNKNOWN
+  if (said === hex) return WRITTEN_SAME
+  return said.length > 40 ? WRITTEN_UNKNOWN : said
 }
 
 // A flat list (no item is a list) drawn with width= → its rows of `width` cells, left to right,
@@ -497,7 +516,7 @@ function flatRows(fn, values, width, label) {
   return rows
 }
 
-function buildGrid(fn, values, { label = null } = {}) {
+function buildGrid(fn, values, { label = null, tuples = false } = {}) {
   const { palette = null, cell = null, width } = values
   let { rows } = values
   // Text rows like ["0101", "1010"] with no width= are rows written as text, not one long list:
@@ -558,13 +577,17 @@ function buildGrid(fn, values, { label = null } = {}) {
           'should be more than 0'
         )
   const colours = []
+  const said = []
   const lookup = new Map()
-  const colourIndex = (hex) => {
+  const colourIndex = (hex, value) => {
     if (!lookup.has(hex)) {
       lookup.set(hex, colours.length)
       colours.push(hex)
+      said.push(value)
     }
-    return lookup.get(hex)
+    const i = lookup.get(hex)
+    if (said[i] !== value) said[i] = WRITTEN_UNKNOWN
+    return i
   }
   // A flat list's cells are named by their place in it: pixels[9].
   const where = (r, c) => (wrap ? `${label ?? 'values'}[${r * wrap + c}]` : `rows[${r}][${c}]`)
@@ -582,12 +605,14 @@ function buildGrid(fn, values, { label = null } = {}) {
     colours,
     cells,
     ...(wrap ? { wrap } : {}),
+    written: said.map((value, i) => writtenEntry(value, colours[i], tuples)),
+    ...(label ? { name: label } : {}),
   }
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────────────────────
 
-function buildCommand(name, args, kwargs, { label = null } = {}) {
+function buildCommand(name, args, kwargs, { label = null, tuples = false } = {}) {
   const signature = Object.hasOwn(SIGNATURES, name) ? SIGNATURES[name] : null
   if (!signature) {
     throw typeError(
@@ -705,7 +730,7 @@ function buildCommand(name, args, kwargs, { label = null } = {}) {
       }
     }
     case 'grid':
-      return buildGrid(name, values, { label })
+      return buildGrid(name, values, { label, tuples })
     case 'clear':
       return { type: 'clear' }
     default:
@@ -722,13 +747,15 @@ function plainKwargs(kwargs) {
  * exception to raise ('TypeError' | 'ValueError'). `args` is the call's positional arguments and
  * `kwargs` its keyword arguments, after JSON (Python None → null; values JSON can't carry arrive
  * as { __hs_type__ }). `options.label` is the student's name for the first value (grid()'s
- * list), used in its messages when known.
+ * list), used in its messages when known; `options.tuples` says grid()'s cells had (r, g, b)
+ * tuples, sent as '#rrggbb'.
  */
-export function validateStageCall(name, args, kwargs = {}, { label = null } = {}) {
+export function validateStageCall(name, args, kwargs = {}, { label = null, tuples = false } = {}) {
   try {
     return {
       command: buildCommand(name, Array.isArray(args) ? args : [], plainKwargs(kwargs), {
         label: stageLabel(label),
+        tuples: tuples === true,
       }),
     }
   } catch (err) {
@@ -772,16 +799,18 @@ function stageLabel(label) {
 }
 
 /**
- * The bridge's JSON for one call → { args, kwargs, label }. Accepts `{ args, kwargs, label? }`
- * or a bare list of positional arguments. `label` is the student's variable name for the first
- * value (grid() sends it, for "pixels is one long list"), or null.
+ * The bridge's JSON for one call → { args, kwargs, label, tuples }. Accepts `{ args, kwargs,
+ * label?, tuples? }` or a bare list of positional arguments. `label` is the student's variable
+ * name for the first value (grid() sends it, for "pixels is one long list"), or null; `tuples`
+ * is true when grid()'s cells had (r, g, b) tuples (sent as '#rrggbb').
  */
 export function readStageCallPayload(payload) {
-  if (Array.isArray(payload)) return { args: payload, kwargs: {}, label: null }
+  if (Array.isArray(payload)) return { args: payload, kwargs: {}, label: null, tuples: false }
   return {
     args: Array.isArray(payload?.args) ? payload.args : [],
     kwargs: plainKwargs(payload?.kwargs),
     label: stageLabel(payload?.label),
+    tuples: payload?.tuples === true,
   }
 }
 

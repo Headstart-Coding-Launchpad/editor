@@ -214,3 +214,28 @@ export function describeHex(hex) {
   }
   return `a colour close to ${best[0]} (${hex})`
 }
+
+/**
+ * The CSS colour name nearest to a '#rrggbb' ("redmean" distance, close to how eyes judge it):
+ * `{ name, exact }`, exact when the hex is that name's own colour. The colour tap says a photo's
+ * colour is "close to" this name (./colourTap.js). Where two names share a colour the 'grey'
+ * spelling wins over 'gray', otherwise the first in the CSS list.
+ */
+export function nearestCssName(hex) {
+  const [r, g, b] = hexToRgb(hex)
+  let best = null
+  let bestDistance = Infinity
+  for (const [name, value] of Object.entries(CSS_COLOURS)) {
+    const [r2, g2, b2] = hexToRgb(value)
+    const mean = (r + r2) / 2
+    const distance =
+      (2 + mean / 256) * (r - r2) ** 2 +
+      4 * (g - g2) ** 2 +
+      (2 + (255 - mean) / 256) * (b - b2) ** 2
+    if (distance < bestDistance || (distance === bestDistance && name.includes('grey'))) {
+      bestDistance = distance
+      best = name
+    }
+  }
+  return { name: best, exact: bestDistance === 0 }
+}

@@ -108,6 +108,8 @@ describe('the stage module (Python side)', () => {
     expect(STAGE_MODULE_PY.indexOf('_hs_draw_plain = _draw')).toBeGreaterThan(
       STAGE_MODULE_PY.indexOf('def hue(')
     )
-    expect(STAGE_MODULE_PY).toContain('args, kwargs = _hs_colour_values(name, args, kwargs)')
+    expect(STAGE_MODULE_PY).toContain(
+      'args, kwargs, tuples = _hs_colour_values(name, args, kwargs)'
+    )
   })
 })
