@@ -64,13 +64,14 @@ Twelve cartoon noises, made in code like the drums: **moo** 🐮, **meow** 🐱,
 
 - Given **by name only**: `play(kick, snare, hat, moo="..x.....")`. The four positional places are
   still kick, snare, hat, clap.
-- Each noise is **its own row under the drums**, in the order the code gives them, with round
-  squares, its own colour and its emoji and name (just the emoji on the tutor's small card).
+- Each noise is **its own row under the drums**, in the order the code gives them, with circles
+  instead of squares, its own colour and its emoji and name (just the emoji on the tutor's small card).
 - Patterns, accents (`X`), lists and repeats work exactly as for a drum.
-- A noise never rings longer than one beat (4 steps), so at a fast tempo the long ones (splash,
-  bell, moo) are squeezed shorter and never smear into the next hit.
-- **🐮 Noises** (by Save my beat) opens the list: tapping a noise plays it (silent when the beat
-  sound is off) and shows how to type it, e.g. `moo="x......."`.
+- A noise lasts at most one beat (4 steps), so at a fast tempo the long ones (splash, bell, moo)
+  are squeezed shorter. Hits of a noise closer together than 4 steps can still overlap.
+- **🐮 Noises** (by Save my beat) opens the list: tapping a noise plays it and shows how to type
+  it, e.g. `moo="x......."`. With the beat sound off or the volume at 0 the list says **Sound is
+  off**, with **Turn it on**. Escape, a press outside, scrolling the page or resizing closes it.
 - Check a noise like a drum: `code` `contains` `moo=`, or `variable_equals` on a `moo` variable.
 
 ### Several `play()` calls: a song

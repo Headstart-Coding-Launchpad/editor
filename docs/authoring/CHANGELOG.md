@@ -42,7 +42,7 @@ Entries written before 2026-09-29 are not tagged.
 - **Beat Maker has 12 cartoon noises**: moo, meow, woof, quack, ribbit, boing, laser, zap, coin,
   splash, honk and bell. Give them to `play()` by name only, after the drums:
   `play(kick, snare, hat, tempo=100, moo="..x.....", boing="......x.")`. Each is its own row
-  under the drums (round squares, its own colour, emoji and name). The positional order (kick,
+  under the drums (circles, its own colour, emoji and name). The positional order (kick,
   snare, hat, clap) is unchanged. A **🐮 Noises** button by Save my beat lists them: tapping one
   plays it and shows how to type it. Check a noise like a drum: `code` `contains` `moo=`. See
   [beats.md](beats.md#noises).

@@ -142,8 +142,8 @@ export function noiseSeconds(name) {
 
 const layersSeconds = (layers) => Math.max(0, ...layers.map(({ t }) => t[0] + t[1]))
 
-// One noise. Squeezed to fit one beat (`beat` seconds), so a long noise never smears over the
-// next ones at a fast tempo.
+// One noise. Squeezed to last at most one beat (`beat` seconds), which keeps long noises short at
+// a fast tempo; hits closer together than one beat (4 steps) still overlap.
 function scheduleNoise(ctx, out, layers, when, level, beat) {
   const squeeze = Math.min(1, beat / layersSeconds(layers))
   for (const { w, f, t, v, hold, filter: shape } of layers) {

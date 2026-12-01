@@ -1,5 +1,5 @@
 // Fun moment (sketch "Noises in the Beat Maker", 1 Dec 2026): a child adds moo="..x....." to
-// play(), presses Run, and a cow joins the beat: its own round-squared row under the drums with
+// play(), presses Run, and a cow joins the beat: its own row of circles under the drums with
 // 🐮 moo beside it. The "🐮 Noises" button by Save my beat lists all 12 noises; tapping one plays
 // it and shows how to type it. The tutor's small card shows the cow, not a letter.
 import { fireEvent, render, screen, within } from '@testing-library/react'

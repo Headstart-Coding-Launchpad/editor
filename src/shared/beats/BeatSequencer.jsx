@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { beatGain, useBeatSound } from './beatSoundSettings.js'
+import { beatGain, DEFAULT_BEAT_VOLUME, useBeatSound } from './beatSoundSettings.js'
 import { BEAT_NOISES, describeBeatSong, stepHit } from './patterns.js'
 import { installBeatAudioUnlock, playBeat, playNoise, setBeatGain } from './player.js'
 import { downloadWav, renderBeatWav, tooLongToSave, TOO_LONG_TO_SAVE } from './render.js'
@@ -35,6 +35,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   const [saveError, setSaveError] = useState('')
   // Where the Noises list shows (fixed, so the Stage pane can't clip it), or null when closed.
   const [noisesAt, setNoisesAt] = useState(null)
+  const noisesButtonRef = useRef(null)
   const handleRef = useRef(null)
   const gainRef = useRef(beatGain({ muted, volume }))
   gainRef.current = beatGain({ muted, volume })
@@ -78,6 +79,16 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   useEffect(() => {
     if (handleRef.current) setBeatGain(beatGain({ muted, volume }))
   }, [muted, volume])
+
+  const closeNoises = useCallback((refocus) => {
+    setNoisesAt(null)
+    if (refocus) noisesButtonRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  function turnSoundOn() {
+    setMuted(false)
+    if (!(volume > 0)) setVolume(DEFAULT_BEAT_VOLUME)
+  }
 
   async function save() {
     if (tooLongToSave(song)) return setSaveError(TOO_LONG_TO_SAVE)
@@ -159,9 +170,10 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
               <button
                 type="button"
                 className="btn-ghost-outline"
-                style={{ ...s.button, padding: '0 10px', ...(noisesAt ? s.buttonOn : null) }}
+                style={s.noisesButton(noisesAt)}
+                ref={noisesButtonRef}
                 aria-expanded={!!noisesAt}
-                onClick={(event) => setNoisesAt(noisesAt ? null : placeNoises(event))}
+                onClick={(event) => setNoisesAt(noisesAt ? null : placeNoises(event.currentTarget))}
                 data-testid="beat-noises"
               >
                 🐮 Noises
@@ -171,7 +183,13 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
         </div>
       )}
       {noisesAt && controls === 'full' && (
-        <NoiseList at={noisesAt} gain={gainRef.current} onClose={() => setNoisesAt(null)} />
+        <NoiseList
+          at={noisesAt}
+          gain={gainRef.current}
+          buttonRef={noisesButtonRef}
+          onTurnOn={turnSoundOn}
+          onClose={closeNoises}
+        />
       )}
       {(status || saveError) && (
         <p style={s.status} aria-live="polite">
@@ -195,33 +213,80 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   )
 }
 
-// Under the Noises button, or above it when there's no room below (a tablet's lower Stage).
-function placeNoises(event) {
-  const box = event.currentTarget.getBoundingClientRect()
-  const right = Math.max(8, window.innerWidth - box.right)
-  return box.bottom + 346 <= window.innerHeight
-    ? { top: box.bottom + 6, right }
-    : { bottom: window.innerHeight - box.top + 6, right }
+// Under the Noises button, or above it when there's no room below (a tablet's lower Stage), always
+// inside the screen: a window too short for either gets its whole height. The list scrolls.
+function placeNoises(button) {
+  const box = button.getBoundingClientRect()
+  const { innerWidth, innerHeight } = window
+  const width = Math.min(420, innerWidth - 16)
+  const left = Math.max(8, Math.min(box.right - width, innerWidth - width - 8))
+  const below = innerHeight - box.bottom - 14
+  const above = box.top - 14
+  if (below >= 332 || (below >= above && below >= 200))
+    return { left, width, top: box.bottom + 6, maxHeight: below }
+  if (above >= 200) return { left, width, bottom: innerHeight - box.top + 6, maxHeight: above }
+  return { left, width, top: 8, maxHeight: innerHeight - 16 }
 }
 
 // The Noises list: every noise as a button that plays it, and how to type the last one tapped.
-function NoiseList({ at, gain, onClose }) {
+// Escape, a press outside, a page scroll or a resize closes it (the place it was given is stale).
+function NoiseList({ at, gain, buttonRef, onTurnOn, onClose }) {
   const [picked, setPicked] = useState('moo')
+  const listRef = useRef(null)
+  const pickedRef = useRef(null)
+  useEffect(() => {
+    pickedRef.current?.focus({ preventScroll: true })
+    const inside = (node) => !!listRef.current?.contains(node)
+    function onKey(event) {
+      if (event.key !== 'Escape') return
+      // Used up here, so the tutor's task preview doesn't act on it too.
+      event.preventDefault()
+      event.stopPropagation()
+      onClose(true)
+    }
+    function onDown({ target }) {
+      if (!inside(target) && !buttonRef.current?.contains(target)) onClose(false)
+    }
+    const onMove = () => onClose(inside(document.activeElement))
+    const onScroll = (event) => !inside(event.target) && onMove()
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onMove)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onMove)
+    }
+  }, [buttonRef, onClose])
   return (
-    <div
-      role="dialog"
-      aria-label="Tap a noise to hear it"
-      style={{ ...s.noises, ...at }}
-      onKeyDown={(event) => event.key === 'Escape' && onClose()}
-    >
+    <div ref={listRef} role="dialog" aria-label="Tap a noise to hear it" style={s.noisesPlaced(at)}>
       <div style={s.noisesTitle}>Tap a noise to hear it</div>
+      {!(gain > 0) && (
+        <div style={s.noisesOff}>
+          Sound is off
+          <button
+            type="button"
+            className="btn-ghost-outline"
+            style={s.button}
+            onClick={() => {
+              onTurnOn()
+              pickedRef.current?.focus({ preventScroll: true })
+            }}
+          >
+            Turn it on
+          </button>
+        </div>
+      )}
       <div style={s.noiseGrid}>
         {BEAT_NOISES.map(({ name, emoji }) => (
           <button
             key={name}
             type="button"
             className="btn-ghost-outline"
-            style={{ ...s.button, ...(picked === name ? s.buttonOn : null) }}
+            ref={picked === name ? pickedRef : null}
+            style={s.noiseChoice(picked === name)}
             onClick={() => {
               setPicked(name)
               playNoise(name, gain)
@@ -315,7 +380,7 @@ function BeatRow({ row, steps, playStep, compact }) {
               ...(now ? (hit ? s.cellHitNow : s.cellNow) : null),
             }}
           >
-            {hit && noise && !compact ? noise.emoji : null}
+            {hit && noise && !compact ? <span style={s.cellEmoji}>{noise.emoji}</span> : null}
           </span>
         )
       })}
@@ -347,10 +412,13 @@ const s = {
     cursor: 'pointer',
   },
   buttonOn: { background: '#eef2ff', borderColor: '#6366f1', color: '#3730a3' },
+  noisesButton: (open) => ({ ...s.button, padding: '0 10px', ...(open ? s.buttonOn : null) }),
+  noiseChoice: (on) => ({ ...s.button, ...(on ? s.buttonOn : null) }),
+  noisesPlaced: (at) => ({ ...s.noises, ...at }),
   noises: {
     position: 'fixed',
     zIndex: 20,
-    width: 'min(420px, calc(100vw - 16px))',
+    overflowY: 'auto',
     boxSizing: 'border-box',
     padding: 12,
     background: '#fff',
@@ -364,6 +432,7 @@ const s = {
   },
   noisesTitle: { fontWeight: 700, fontSize: 15, color: '#111827' },
   noiseGrid: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 },
+  noisesOff: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#92400e' },
   noisesHow: { fontSize: 13, color: '#4b5563' },
   noisesCode: {
     fontFamily: 'var(--font-mono, monospace)',
@@ -422,8 +491,10 @@ const s = {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    fontSize: 15,
+    containerType: 'inline-size',
   },
+  // Sized to its circle (cqw: the cell's width), so a small cell never crops it.
+  cellEmoji: { fontSize: 'min(15px, 60cqw)', lineHeight: 1 },
   cellNow: { borderColor: '#111827', borderWidth: 2 },
   cellHitNow: { transform: 'scale(1.18)', filter: 'brightness(1.15)', borderColor: '#111827' },
 }
