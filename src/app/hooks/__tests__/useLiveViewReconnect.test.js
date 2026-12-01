@@ -1,6 +1,5 @@
-import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { useSession } from '../useSession'
+import { restoreLiveView } from '../useLiveViewReconnect'
 
 const mocks = vi.hoisted(() => ({
   set: vi.fn(() => Promise.resolve()),
@@ -30,12 +29,11 @@ async function restore(serverValue) {
     if (next !== undefined) written = next
     return { committed: next !== undefined, snapshot: { val: () => written } }
   })
-  const { result } = renderHook(() => useSession('lesson-1'))
-  await result.current.restoreActiveStudentView('s1')
+  await restoreLiveView('lesson-1', 's1')
   return written
 }
 
-describe('restoreActiveStudentView', () => {
+describe('restoreLiveView', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('sets an empty live view again and re-arms the disconnect clear', async () => {

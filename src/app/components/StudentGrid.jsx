@@ -128,8 +128,8 @@ export default function StudentGrid({
   const [expandedStudentId, setExpandedStudentId] = useState(null)
   const [showTopicsDialog, setShowTopicsDialog] = useState(false)
   const editHeld = useLiveViewReconnect({
-    cardId: expandedStudentId,
-    view: session?.activeStudentView,
+    cardId: students.some((st) => st.anonymousId === expandedStudentId) ? expandedStudentId : null,
+    session,
     connected,
     restore: onRestoreLive,
   })

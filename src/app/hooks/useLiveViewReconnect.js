@@ -1,20 +1,62 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { onDisconnect, ref, runTransaction } from 'firebase/database'
+import { db } from '../../shared/firebase'
 import { useLatestRef } from './useLatestRef'
 
+// The server can clear a dead connection's view well after the new one is up.
+const GRACE_MS = 60000
+const RETRY_MS = 2000
+const MAX_TRIES = 3
+
+/** Take the live view back only if it is empty or still this student's; re-arm the clear. */
+export async function restoreLiveView(sessionKey, anonymousId) {
+  const viewRef = ref(db, `sessions/${sessionKey}/activeStudentView`)
+  const { snapshot } = await runTransaction(
+    viewRef,
+    (current) => (current == null || current === anonymousId ? anonymousId : undefined),
+    { applyLocally: false }
+  )
+  if (snapshot.val() === anonymousId) onDisconnect(viewRef).set(null)
+}
+
 /**
- * The server clears activeStudentView when the tutor's connection drops (onDisconnect). While the
- * same card stays open, set it again after the reconnect, also if that clear lands late.
- * Returns true while the open card's student is not mirroring live, so Edit must wait.
+ * The server clears activeStudentView when the tutor's connection drops (onDisconnect). If the
+ * open card held the view at the drop, set it again after the reconnect, also if that clear lands
+ * late, until the view has stayed back for GRACE_MS. Never over another window's view, or into an
+ * ended or restarted session. `cardId` is null once the student is gone.
+ * Returns true while a drop leaves the open card's student not mirroring, so Edit must wait.
  */
-export function useLiveViewReconnect({ cardId, view, connected, restore }) {
-  const droppedRef = useRef(null) // the card that was open during a drop
+export function useLiveViewReconnect({ cardId, session, connected, restore }) {
+  const { activeStudentView: view, state, createdAt } = session ?? {}
+  const liveRef = useRef(null) // the card last seen as the live view while connected
+  const dropRef = useRef(null) // { cardId, createdAt, canRestore, tries }
+  const [retry, setRetry] = useState(0)
   const restoreRef = useLatestRef(restore)
   useEffect(() => {
-    if (connected === false) droppedRef.current = cardId
-    else if (droppedRef.current !== cardId) droppedRef.current = null
-    // Only an empty (or still our own) view: never take it from another window.
-    else if (cardId && (view == null || view === cardId))
-      restoreRef.current?.(cardId)?.catch?.(() => {}) // closing the card cancels it
-  }, [cardId, view, connected, restoreRef])
-  return !!restore && !!cardId && (connected === false || view !== cardId)
+    if (dropRef.current?.cardId !== cardId) dropRef.current = null
+    const drop = dropRef.current
+    if (drop && (drop.createdAt !== createdAt || state === 'ended')) drop.canRestore = false
+    const live = !!cardId && view === cardId
+    if (connected === false) {
+      const canRestore = liveRef.current === cardId
+      if (cardId && !drop) dropRef.current = { cardId, createdAt, canRestore, tries: 0 }
+      return
+    }
+    if (connected) liveRef.current = live ? cardId : null
+    if (!drop) return
+    if (live) {
+      drop.tries = 0
+      const timer = setTimeout(() => (dropRef.current = null), GRACE_MS)
+      return () => clearTimeout(timer)
+    }
+    if (view != null) drop.canRestore = false // another window has it now
+    if (!drop.canRestore) return
+    // Closing the card writes null, which cancels (rejects) a restore still in flight.
+    restoreRef.current?.(cardId)?.catch?.((error) => {
+      console.warn('Could not restore the live view', error)
+      if (++drop.tries < MAX_TRIES) setTimeout(() => setRetry((n) => n + 1), RETRY_MS)
+    })
+  }, [cardId, view, state, createdAt, connected, retry, restoreRef])
+  const held = connected === false || (dropRef.current?.cardId === cardId && view !== cardId)
+  return !!restore && !!cardId && held
 }
