@@ -11,7 +11,7 @@ Testing strategy, tool choices, and conventions. Read this before writing or mod
 | Test runner | **Vitest** | Native Vite integration — zero config overhead, same transform pipeline as dev/build |
 | DOM environment | **jsdom** | `modules/checks.js` exercises `querySelectorAll` / CSS style reads; jsdom is more complete than happy-dom for this |
 | Component/hook testing | **@testing-library/react** | Tests behaviour not implementation; natural event simulation |
-| E2E | **Playwright** | Solo-student and builder flows are fully self-contained (no Firebase) — high-value without infrastructure cost |
+| E2E | **Playwright** | The child's flows run on the no-session `#/shot` page (no Firebase), so they need no emulator and run in CI on every push |
 | Coverage | **Vitest built-in (v8)** | No separate Istanbul setup needed |
 
 ---
@@ -136,34 +136,49 @@ Both suites iterate the module registry (`getLessonModules()`), so registering a
 
 ### Layer 3 — E2E Tests (Playwright)
 
-**What exists today:** `e2e/` has four spec files and 21 cases. They only check that pages load. They do not drive a full lesson.
+**What exists today:** `e2e/` has four spec files and 12 cases, and CI runs all of them. Most drive
+what a child does on the no-session `#/shot` page (`src/app/views/ShotView.jsx`, the page `hsc
+lessons screenshot` uses): `e2e/fixtures/shot.js` (`openShot`) hands a made-up lesson from
+`e2e/fixtures/lessons.js` to the page before it loads, so Pyodide, CodeMirror, Blockly, the task
+slide and the quiz cards are the real ones, StudentView runs in preview mode, and nothing is read
+from or written to Firebase. Each flow also fails on any uncaught page error.
 
 | File | Cases | What it checks |
 |---|---|---|
 | `e2e/smoke.spec.js` | 2 | The landing page shows the lesson-code form. The login page shows the sign-in form. |
-| `e2e/lesson-builder.spec.js` | 11 | The Builder loads, shows the type chooser, offers the restore prompt, and opens for Python, Web and Scratch. |
-| `e2e/solo-student.spec.js` | 7 | The landing page loads, a lesson code navigates, the solo Python editor shows, and the task counter moves. |
-| `e2e/explainer-real-blocks.spec.js` | 1 | Scratch fences in an explainer are drawn by Blockly and match the workspace's own forever block (size, C-block indent), a fence with an unknown line shows as plain text, no duplicate ids. Uses the no-session `#/shot` page; not run in CI. |
+| `e2e/student-flows.spec.js` | 4 | Python: a wrong Run shows the check's hint, the right one prints and shows Correct! (Pyodide from its CDN). Changing task: Next opens the quiz with the Python task gone after the slide, Previous brings the typed code back. Quiz: a wrong card shows its feedback, the right one Correct!. Lesson complete: Next after the last task shows the celebration. |
+| `e2e/scratch-flows.spec.js` | 5 | Calm Scratch with the palette closed: Run moves the cat (x in Sprite settings) and passes. A block dragged out of the palette lands under the pointer and stays. Opening and closing the palette keeps the script still. A script dropped where the closed palette opens stays put (fails without 9e27624a). Next/Previous between Scratch tasks keep the explainer column filled (fails without 61a2cbbb). |
+| `e2e/explainer-real-blocks.spec.js` | 1 | Scratch fences in an explainer are drawn by Blockly and match the workspace's own forever block (size, C-block indent), a fence with an unknown line shows as plain text, no duplicate ids. |
 
-**In CI:** only `e2e/smoke.spec.js` runs. The `smoke` job in `.github/workflows/ci.yml` runs `npx playwright test e2e/smoke.spec.js` in Chromium with a dummy Firebase config. The other specs are not run by any workflow. `lesson-builder` and `solo-student` say they predate the current app, so expect them to need repair before use.
+**In CI:** the `smoke` job in `.github/workflows/ci.yml` runs `npx playwright test` (every spec)
+in Chromium on one worker, with 2 retries. A failure uploads `test-results/` (screenshots and
+retry traces) as the `playwright-report` artifact.
 
-**Flows still to cover (a to-do list, none of these exist yet):**
+**Run locally:** `npx playwright test --workers=1` (or one file, e.g. `npx playwright test
+e2e/scratch-flows.spec.js --workers=1`). Needs Chromium (`npx playwright install chromium`).
+On a busy PC keep to one worker. Add a flow by adding a task to a fixture lesson and a test that
+opens it with `openShot`; find controls by role, text or `data-testid`, and measure Blockly
+blocks with `svg.blocklySvg g.<opcode>` (the palette is `svg.blocklyFlyout`).
+
+**Flows still to cover:**
 
 | Flow | Why critical |
 |---|---|
-| **Solo student — Python lesson** | Run Python code with output, verify the check pass/fail banner; verifies Pyodide loading, check evaluation, and localStorage persistence end-to-end |
-| **Solo student — HTML lesson** | Edit files, run preview, verify the iframe renders; verifies the virtual filesystem and Blob URL pipeline |
-| **Lesson builder — create and export** | Choose lesson type, add a task, write starter code, add a check, run validation, download JSON |
+| **Join a live lesson** (lesson code, name, wait screen) | Needs Firebase: anonymous auth, the lesson in Firestore and the session in the Realtime Database. Plan: the local emulators with a `demo-` project id, behind a dev-only switch in `src/shared/firebase.js` that a production build can't turn on |
+| **Tutor sees work** (a student types, the tutor's card and Student View show it before submit) | Same as above, plus a tutor signed in with the `teacher` claim on the Auth emulator; two browser contexts |
+| **Solo student, HTML lesson** | Edit files, Run, the iframe renders; verifies the virtual filesystem and Blob URL pipeline |
+| **Lesson builder, create and export** | Choose lesson type, add a task, add a check, validate, download JSON |
 
-**Firebase-dependent flows (deferred, need the Firebase emulator):**
-- Live session full cycle (teacher + student)
-- Remote reset
-- `activeStudentView` streaming
-- Session state machine transitions
+**Firebase-dependent flows (need the emulators, as above):** live session full cycle (teacher and
+student), remote reset, `activeStudentView` streaming, session state transitions.
 
-**Placement:** `e2e/` directory at project root
+**Placement:** `e2e/` at the project root; shared helpers and fixture lessons in `e2e/fixtures/`.
 
-**Config:** `playwright.config.js` — `baseURL: 'http://localhost:5173/editor/'`, screenshots on failure, 1 retry locally and 2 in CI (`retries: process.env.CI ? 2 : 1`), Chromium only, one worker in CI.
+**Config:** `playwright.config.js`. It always starts its own Vite dev server on port 5179
+(`reuseExistingServer: false`) with a demo Firebase config (`DEMO_FIREBASE_ENV`). Vite prefers
+variables already in the environment over a `.env` file, so a run can never reach the live project
+or reuse someone else's dev server. Screenshots on failure, traces on the first retry, 1 retry
+locally and 2 in CI, Chromium only, one worker in CI.
 
 ---
 
@@ -302,9 +317,10 @@ Its jobs run in parallel:
 - **coverage:** waits for the shards, merges their reports with `vitest --merge-reports
   --coverage`, applies the coverage floors and uploads the `coverage` artifact.
 - **rules:** the security rules tests (see above).
-- **smoke:** Playwright `e2e/smoke.spec.js` in Chromium, with a dummy Firebase config: the
-  landing page and the login page render in a real browser. A failure uploads the
-  `playwright-report` artifact. The older `e2e/` specs predate the current app and are not run.
+- **smoke:** Playwright, every spec in `e2e/`, in Chromium with a demo Firebase config: the
+  landing and login pages render, and the child's flows (Python Run, task change, quiz, lesson
+  complete, Scratch drag, palette and explainer) work in a real browser (see Layer 3). A failure
+  uploads the `playwright-report` artifact.
 
 Every job installs through `.github/actions/setup`, which caches `node_modules` against the
 lockfile hash and only runs `npm install` when the lockfile changes. It uses `npm install`, not
@@ -337,4 +353,4 @@ test files; if a file fails under Node, leave it on jsdom.
 
 ---
 
-*Last updated: October 2026: Playwright section rewritten to match `e2e/` and CI; activity click-through tests added.*
+*Last updated: November 2026: browser flows for Python, task change, quiz, lesson complete and Scratch added to `e2e/` and CI (Deep Review T1); stale Builder and solo-student specs removed.*
