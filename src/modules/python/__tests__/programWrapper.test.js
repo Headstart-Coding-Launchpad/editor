@@ -578,6 +578,21 @@ const JOBS = {
       'print(d.name)'
     ),
   },
+  gridNames: {
+    code: lines(
+      'from stage import *',
+      'fox = [["orange"]]',
+      'def show():',
+      '    grid(fox)',
+      'def ask_then_show():',
+      '    input()',
+      '    grid(fox)',
+      'grid(fox)',
+      'show()',
+      'ask_then_show()',
+      'grid([[(255, 0, 0)]])'
+    ),
+  },
   electronics: [
     {
       code: buildMicroPythonProgram(
@@ -828,6 +843,13 @@ describe.skipIf(!PYTHON)('what reads the program still works', () => {
   it('a student’s own names don’t break the shims', () => {
     clean('shimNames')
     expect(result('shimNames').variables.math.json).toBe('5')
+  })
+
+  it('grid() sends the list’s name, from a function too, and says when cells were tuples', () => {
+    clean('gridNames')
+    const calls = result('gridNames').stage
+    expect(calls.map((c) => c.label)).toEqual(['fox', 'fox', 'fox', undefined])
+    expect(calls.map((c) => c.tuples)).toEqual([undefined, undefined, undefined, true])
   })
 
   it('Electronics: sleep() waits inside a method, and a later Python run is not silent', () => {

@@ -129,10 +129,10 @@ def stamp(*args, **kwargs):
 _hs_drawn = []
 
 
-# The caller's variable name for a value (the student's 'pixels'), or None.
+# The caller's variable name for a value (the student's 'pixels', local or top-level), or None.
 def _hs_name_of(value, frame):
     try:
-        for name, item in list(frame.f_locals.items()):
+        for name, item in [*frame.f_locals.items(), *frame.f_globals.items()]:
             if item is value and not name.startswith('_'):
                 return name
     except Exception:

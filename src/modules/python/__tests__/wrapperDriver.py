@@ -26,7 +26,7 @@ class FakeJs(types.ModuleType):
 
     def reset(self, inputs):
         self.inputs = list(inputs)
-        self.log = {'prompts': [], 'sleeps': [], 'steps': [], 'gpio': [], 'turtle': []}
+        self.log = {'prompts': [], 'sleeps': [], 'steps': [], 'gpio': [], 'turtle': [], 'stage': []}
 
     async def _do_hsInput(self, prompt):
         self.log['prompts'].append(prompt)
@@ -48,6 +48,10 @@ class FakeJs(types.ModuleType):
     def _do_hsSlowMoStep(self, text):
         self.log['steps'].append(json.loads(text))
         return 0
+
+    def _do_hsStageCall(self, name, payload):
+        self.log['stage'].append({'name': name, **json.loads(payload)})
+        return ''
 
     def _do_hsTurtleGetState(self):
         return json.dumps({'x': 0, 'y': 0, 'heading': 0, 'penDown': True})
