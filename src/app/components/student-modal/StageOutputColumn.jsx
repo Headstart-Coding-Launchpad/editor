@@ -36,7 +36,13 @@ function stop(watching) {
  * inside itself. With no drawing it is the Output only. The same element either way, so the
  * Output and the name tags (`after`) keep their state when a drawing comes or goes.
  */
-export default function StageOutputColumn({ stageResult = null, output, after = null, style }) {
+export default function StageOutputColumn({
+  stageResult = null,
+  stageKey,
+  output,
+  after = null,
+  style,
+}) {
   const [sizeRef, size] = useElementSize()
   const [big, setBig] = useState(false)
   // The room in the ROW (code + this column), so both widths follow window resizes and the
@@ -129,6 +135,7 @@ export default function StageOutputColumn({ stageResult = null, output, after = 
           }
         >
           <StagePane
+            key={stageKey}
             compact
             colourTap
             commands={stageResult.commands}

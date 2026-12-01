@@ -24,7 +24,8 @@ export async function restoreLiveView(sessionKey, anonymousId) {
  * open card held the view at the drop, set it again after the reconnect, also if that clear lands
  * late, until the view has stayed back for GRACE_MS. Never over another window's view, or into an
  * ended or restarted session. `cardId` is null once the student is gone.
- * Returns true while a drop leaves the open card's student not mirroring, so Edit must wait.
+ * Returns [held, endRestore]: held while a drop leaves the open card's student not mirroring, so
+ * Edit must wait; endRestore() is for the tutor's own Stop Live, which must not be undone.
  */
 export function useLiveViewReconnect({ cardId, session, connected, restore }) {
   const { activeStudentView: view, state, createdAt } = session ?? {}
@@ -45,7 +46,8 @@ export function useLiveViewReconnect({ cardId, session, connected, restore }) {
     if (connected) liveRef.current = live ? cardId : null
     if (!drop) return
     if (live) {
-      drop.tries = 0
+      // Live again, so a second drop may restore too, whatever the first one recorded.
+      if (state !== 'ended') Object.assign(drop, { createdAt, canRestore: true, tries: 0 })
       const timer = setTimeout(() => (dropRef.current = null), GRACE_MS)
       return () => clearTimeout(timer)
     }
@@ -58,5 +60,8 @@ export function useLiveViewReconnect({ cardId, session, connected, restore }) {
     })
   }, [cardId, view, state, createdAt, connected, retry, restoreRef])
   const held = connected === false || (dropRef.current?.cardId === cardId && view !== cardId)
-  return !!restore && !!cardId && held
+  const endRestore = () => {
+    dropRef.current = liveRef.current = null
+  }
+  return [!!restore && !!cardId && held, endRestore]
 }

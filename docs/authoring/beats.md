@@ -82,7 +82,7 @@ Above the grid:
 | **▶ Play / ■ Stop** | Plays or stops the beat. |
 | **🔊 Sound on / 🔇 Sound off** | Mute. Remembered on this device (`headstart_beats_muted`). |
 | **Volume** | 0-100 %, remembered on this device (`headstart_beats_volume`). Even 100 % is capped at a safe level, and a limiter stops loud stacks of hits from blasting. |
-| **💾 Save my beat** | Downloads `my-beat.wav`: the beat, played as many times as on the page. |
+| **💾 Save my beat** | Downloads `my-beat.wav`: the beat, played as many times as on the page. A song over 5 minutes is not saved (Export work leaves out its WAV too); it still plays. |
 
 With the sound off the grid and playhead work exactly the same ("Sound is off: watch the grid").
 The drums (kick, snare, closed hi-hat, clap) are made in code with Web Audio: no sample files,

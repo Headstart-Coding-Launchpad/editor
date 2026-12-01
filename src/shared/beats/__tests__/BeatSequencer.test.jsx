@@ -53,6 +53,13 @@ describe('BeatSequencer', () => {
     expect(screen.getByTestId('beat-play').textContent).toContain('Play')
   })
 
+  it('says in plain words that a very long beat is too long to save', () => {
+    const part = play(['x...'.repeat(16)], { tempo: 10 })
+    render(<BeatSequencer song={readBeatSong([part, part, part, part])} />)
+    fireEvent.click(screen.getByTestId('beat-save'))
+    expect(screen.getByText(/too long to save/)).toBeTruthy()
+  })
+
   it('caps the volume and mutes to silence', () => {
     expect(beatGain({ muted: false, volume: 1 })).toBe(MAX_BEAT_GAIN)
     expect(beatGain({ muted: false, volume: 5 })).toBe(MAX_BEAT_GAIN)

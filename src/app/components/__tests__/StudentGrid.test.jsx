@@ -19,9 +19,11 @@ vi.mock('../StudentModal', () => ({
     onSendVideoCallLink,
     onSetCopyCodeOverride,
     editHeld,
+    onStopLive,
   }) => (
     <div data-testid="student-modal" data-edit-held={String(!!editHeld)}>
       <span data-testid="modal-name">{student.displayName}</span>
+      <button onClick={onStopLive}>Stop Live</button>
       {hasPrev && <button onClick={onPrev}>Prev student</button>}
       {hasNext && <button onClick={onNext}>Next student</button>}
       {onSendVideoCallLink && (
@@ -857,6 +859,28 @@ describe('StudentGrid live view after a connection drop', () => {
     vi.useFakeTimers()
     update(true, 's1')
     act(() => vi.advanceTimersByTime(60000))
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+    expect(held()).toBe('false')
+  })
+
+  it('restores after a second drop, when the first came before the card was live', async () => {
+    const { props, update, held } = await openAlice()
+    update(false, null) // the view was never confirmed
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+    update(true, 's1')
+    update(false, 's1')
+    update(true, null)
+    expect(props.onRestoreLive).toHaveBeenCalledWith('s1')
+    update(true, 's1')
+    expect(held()).toBe('false')
+  })
+
+  it("does not undo the tutor's own Stop Live during the restore window", async () => {
+    const { user, props, update, held } = await dropped()
+    update(true, 's1')
+    await user.click(screen.getByRole('button', { name: 'Stop Live' }))
     update(true, null)
     expect(props.onRestoreLive).not.toHaveBeenCalled()
     expect(held()).toBe('false')

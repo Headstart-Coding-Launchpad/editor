@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readBeatSong, validateBeatCall } from '../patterns.js'
-import { renderBeatWav } from '../render.js'
+import { renderBeatWav, tooLongToSave } from '../render.js'
 
 // Just enough of an OfflineAudioContext to record what the drum kit schedules.
 function param() {
@@ -97,5 +97,23 @@ describe('renderBeatWav', () => {
     expect(await renderBeatWav(song, { Offline: null })).toBeNull()
     const { FakeOffline } = makeOffline()
     expect(await renderBeatWav(null, { Offline: FakeOffline })).toBeNull()
+  })
+})
+
+describe('saving a very long beat', () => {
+  // 32 parts of 64 steps at the slowest tempo: about 51 minutes.
+  const part = validateBeatCall('play', ['x...'.repeat(16)], { tempo: 10 }).command
+  const long = readBeatSong(Array.from({ length: 32 }, () => part))
+
+  it('is refused before any memory is asked for', async () => {
+    const { FakeOffline, made } = makeOffline()
+    expect(tooLongToSave(long)).toBe(true)
+    expect(await renderBeatWav(long, { sampleRate: 8000, Offline: FakeOffline })).toBeNull()
+    expect(made).toHaveLength(0)
+  })
+
+  it('still allows a song of a few minutes', () => {
+    expect(tooLongToSave(readBeatSong([part, part, part]))).toBe(false) // 4.8 minutes
+    expect(tooLongToSave(readBeatSong([part, part, part, part]))).toBe(true)
   })
 })

@@ -107,6 +107,7 @@ function ArrangeRunPicture({ task, student }) {
         </div>
       ) : (
         <StagePane
+          key={`${student.anonymousId}:${task.id}`}
           compact
           commands={stageResult?.commands ?? []}
           truncated={stageResult?.truncated === true}

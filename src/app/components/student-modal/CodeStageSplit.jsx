@@ -18,7 +18,7 @@ const TOGGLE_ROW = 40
  * the body is wide (the code keeps its full height), stacked when narrow. "Bigger picture"
  * gives the drawing more room either way. Without a drawing the code fills the space.
  */
-export default function CodeStageSplit({ editor, stageResult, fitCode = false }) {
+export default function CodeStageSplit({ editor, stageResult, stageKey, fitCode = false }) {
   const [ref, size] = useElementSize()
   const [big, setBig] = useState(false)
 
@@ -61,6 +61,7 @@ export default function CodeStageSplit({ editor, stageResult, fitCode = false })
           </button>
         </div>
         <StagePane
+          key={stageKey}
           compact
           // The tutor's colour tap; not in Show it (fitCode), which the class sees.
           colourTap={!fitCode}

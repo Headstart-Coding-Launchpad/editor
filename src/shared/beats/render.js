@@ -5,11 +5,16 @@
 import { encodeWav } from '../../modules/scratch/export/wav.js'
 import { createDrumOutput, scheduleDrum } from './drums.js'
 import { DEFAULT_BEAT_VOLUME, MAX_BEAT_GAIN } from './beatSoundSettings.js'
-import { buildTimeline, eventAt, loopCountFor } from './timing.js'
+import { buildTimeline, eventAt, loopCountFor, songSeconds } from './timing.js'
 
 export const BEAT_WAV_SAMPLE_RATE = 44100
 // Room after the last step for its hit to ring out.
 const TAIL_SECONDS = 0.5
+// The whole file is built in memory, and a very slow song can run for most of an hour.
+const MAX_SAVE_SECONDS = 5 * 60
+export const TOO_LONG_TO_SAVE =
+  'Your beat is too long to save (over 5 minutes). Try a faster tempo.'
+export const tooLongToSave = (song) => songSeconds(song) > MAX_SAVE_SECONDS
 
 function OfflineContextClass() {
   if (typeof window === 'undefined') return null
@@ -17,8 +22,8 @@ function OfflineContextClass() {
 }
 
 /**
- * A song → WAV bytes (Uint8Array, mono 16-bit), or null when there is nothing to render or the
- * browser has no OfflineAudioContext. Saved at a fixed comfortable level, not the student's
+ * A song → WAV bytes (Uint8Array, mono 16-bit), or null when there is nothing to render, it is
+ * tooLongToSave or the browser has no OfflineAudioContext. Saved at a fixed comfortable level, not the student's
  * volume slider. `Offline` is for tests.
  */
 export async function renderBeatWav(
@@ -27,7 +32,7 @@ export async function renderBeatWav(
 ) {
   const timeline = buildTimeline(song)
   const count = loops ?? loopCountFor(timeline.period)
-  if (!Offline || !timeline.events.length || !count) return null
+  if (!Offline || !timeline.events.length || !count || tooLongToSave(song)) return null
   const seconds = timeline.period * count + TAIL_SECONDS
   const ctx = new Offline(1, Math.ceil(seconds * sampleRate), sampleRate)
   const output = createDrumOutput(ctx, DEFAULT_BEAT_VOLUME * MAX_BEAT_GAIN)

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudentWorkspaceBody from '../StudentWorkspaceBody'
+import { stopBeat } from '../../../../shared/beats/player.js'
 import {
   CONFIDENCE_TASK,
   FILL_BLANK_DRAG_TASK,
@@ -263,5 +264,43 @@ describe('StudentWorkspaceBody line hints', () => {
     unmount()
     renderBody({ ...HINTED_TASK, lineHintSets: undefined }, {}, { mirror: 'code' })
     expect(lineHintsOf()).toBeNull()
+  })
+})
+
+// The modal's Prev / Next swaps the student under the same panes.
+describe('StudentWorkspaceBody beat when the tutor moves on', () => {
+  const beat = { type: 'beat', tempo: 100, length: 4, rows: [{ name: 'kick', steps: 'x...' }] }
+  const task = { id: 't1', taskType: 'code' }
+
+  afterEach(() => stopBeat())
+
+  const body = (anonymousId, taskId, props) => (
+    <StudentWorkspaceBody
+      lesson={{ type: 'python', tasks: [task] }}
+      task={{ ...task, id: taskId }}
+      student={{ ...BASE_STUDENT, anonymousId, currentStageResult: { commands: [beat] } }}
+      session={{ state: 'active', currentTaskId: taskId }}
+      mirror="code"
+      files={[]}
+      iframeRef={{ current: null }}
+      {...props}
+    />
+  )
+  const button = () => screen.getByTestId('beat-play').textContent
+
+  it.each([
+    ['beside the code', {}],
+    ['above the output', { outputColumn: true }],
+    ['in Show it', { resultOnly: true }],
+  ])('stops for another student or task with the same beat (%s)', (_name, props) => {
+    const { rerender } = render(body('s1', 't1', props))
+    fireEvent.click(screen.getByTestId('beat-play'))
+    rerender(body('s1', 't1', props))
+    expect(button()).toContain('Stop')
+    rerender(body('s2', 't1', props))
+    expect(button()).toContain('Play')
+    fireEvent.click(screen.getByTestId('beat-play'))
+    rerender(body('s2', 't2', props))
+    expect(button()).toContain('Play')
   })
 })

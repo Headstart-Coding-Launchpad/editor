@@ -40,7 +40,8 @@ Entries written before 2026-09-29 are not tagged.
 ## 2026-12-01
 
 - **Beat Maker tempo now goes from 10 to 480** (was 40 to 240), default still 100. At very slow
-  speeds keep patterns short: 64 steps at tempo 10 take 96 s a time through. See
+  speeds keep patterns short: 64 steps at tempo 10 take 96 s a time through. A song over 5
+  minutes plays but can't be saved or exported as sound. See
   [beats.md](beats.md).
 - Affects: python (beats) · Existing lessons: no changes needed · Resolves: none (Ryan, 1 Dec 2026)
 

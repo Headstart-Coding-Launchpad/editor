@@ -400,12 +400,15 @@ export default function StudentWorkspaceBody({
 
   // The Python Stage drawing of the student's last run (currentStageResult), if it drew.
   const stageResult = mirror === 'code' ? readStageResult(student.currentStageResult) : null
+  // A new pane for another student or task, so a beat playing in the old one stops.
+  const stageKey = `${student.anonymousId}:${task?.id}`
 
   if (mirror === 'code' && resultOnly)
     return (
       <div style={s.resultStack} data-testid="show-it-result">
         {stageResult && (
           <StagePane
+            key={stageKey}
             compact
             commands={stageResult.commands}
             truncated={stageResult.truncated}
@@ -433,6 +436,7 @@ export default function StudentWorkspaceBody({
   if (mirror === 'code') {
     const split = (
       <CodeStageSplit
+        stageKey={stageKey}
         // With an output column the Stage sits above the Output there, not beside the code.
         stageResult={outputColumn ? null : stageResult}
         fitCode={fitCode}
@@ -506,6 +510,7 @@ export default function StudentWorkspaceBody({
               tags keep their state (and "Bigger picture" its choice) when a drawing comes or
               goes: the Stage shows above the Output only when there is one. */}
           <StageOutputColumn
+            stageKey={stageKey}
             style={s.outputColumn}
             stageResult={stageResult}
             output={submitMode ? submitNotice : output(true)}

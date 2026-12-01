@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { beatGain, useBeatSound } from './beatSoundSettings.js'
 import { describeBeatSong, stepHit } from './patterns.js'
 import { installBeatAudioUnlock, playBeat, setBeatGain } from './player.js'
-import { downloadWav, renderBeatWav } from './render.js'
+import { downloadWav, renderBeatWav, tooLongToSave, TOO_LONG_TO_SAVE } from './render.js'
 
 /**
  * Beat Maker's step sequencer (docs/authoring/beats.md), shown in the Stage pane when a run
@@ -76,6 +76,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   }, [muted, volume])
 
   async function save() {
+    if (tooLongToSave(song)) return setSaveError(TOO_LONG_TO_SAVE)
     setSaving(true)
     setSaveError('')
     try {

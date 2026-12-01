@@ -6,7 +6,7 @@
 import { stagePngBytes } from '../../shared/stage/savePicture.js'
 import { compactStageForSync, readStageResult } from '../../shared/stage/sync.js'
 import { isBeatCommand, readBeatSong } from '../../shared/beats/patterns.js'
-import { renderBeatWav } from '../../shared/beats/render.js'
+import { renderBeatWav, tooLongToSave, TOO_LONG_TO_SAVE } from '../../shared/beats/render.js'
 import ShareView from './ShareView.jsx'
 
 const PICTURE_SIZE = 800
@@ -52,7 +52,9 @@ const pythonExporter = {
     const png = await renderStagePng(item.work.stage)
     if (png) files.push({ name: `${ctx.stem}_stage.png`, data: png })
     const song = readBeatSong(readStageResult(item.work.stage)?.commands)
-    if (song) {
+    if (song && tooLongToSave(song)) {
+      notes.push(`${item.task?.title || 'A task'}: ${TOO_LONG_TO_SAVE}`)
+    } else if (song) {
       const wav = await renderBeatWav(song)
       if (wav) files.push({ name: `${ctx.stem}_beat.wav`, data: wav })
       else notes.push(`${item.task?.title || 'A task'}: this browser can't save the beat as sound.`)

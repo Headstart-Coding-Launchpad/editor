@@ -127,7 +127,7 @@ export default function StudentGrid({
   const joiningCount = joiningStudents.length
   const [expandedStudentId, setExpandedStudentId] = useState(null)
   const [showTopicsDialog, setShowTopicsDialog] = useState(false)
-  const editHeld = useLiveViewReconnect({
+  const [editHeld, endRestore] = useLiveViewReconnect({
     cardId: students.some((st) => st.anonymousId === expandedStudentId) ? expandedStudentId : null,
     session,
     connected,
@@ -1095,7 +1095,7 @@ export default function StudentGrid({
           isLiveForAll={session?.teacherLive?.sourceStudentId === expandedStudent.anonymousId}
           onGoLiveForAll={(mode) => onGoLiveForAll?.(expandedStudent, mode)}
           isLiveForAllPanel={session?.teacherLive?.mode === 'panel'}
-          onStopLive={() => onStopLive?.()}
+          onStopLive={() => (endRestore(), onStopLive?.())}
           onClose={handleClose}
           hasPrev={expandedIndex > 0}
           hasNext={expandedIndex < ordered.length - 1}
