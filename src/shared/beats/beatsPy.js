@@ -49,6 +49,7 @@ def play(*args, **kwargs):
     """play(kick, snare, hat, clap, tempo=100): plays drum patterns together and shows them as a
     step grid on the Stage. A pattern is a string, x for a hit and . for a rest, one character
     per step: play("x...x...x...x..."). Give patterns by name too: play(hat="x.x.", clap="..x.").
+    Noises go by name only: play(kick, moo="..x.", boing="x...").
     Each play() in a program is one part; the parts play one after another."""
     _send('play', args, kwargs)
 

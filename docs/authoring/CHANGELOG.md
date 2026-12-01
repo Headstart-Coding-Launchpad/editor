@@ -39,6 +39,15 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-01
 
+- **Beat Maker has 12 cartoon noises**: moo, meow, woof, quack, ribbit, boing, laser, zap, coin,
+  splash, honk and bell. Give them to `play()` by name only, after the drums:
+  `play(kick, snare, hat, tempo=100, moo="..x.....", boing="......x.")`. Each is its own row
+  under the drums (round squares, its own colour, emoji and name). The positional order (kick,
+  snare, hat, clap) is unchanged. A **🐮 Noises** button by Save my beat lists them: tapping one
+  plays it and shows how to type it. Check a noise like a drum: `code` `contains` `moo=`. See
+  [beats.md](beats.md#noises).
+- Affects: python (beats) · Existing lessons: no changes needed · Resolves: none (Ryan, 1 Dec 2026)
+
 - **Beat Maker tempo now goes from 10 to 480** (was 40 to 240), default still 100. At very slow
   speeds keep patterns short: 64 steps at tempo 10 take 96 s a time through. A song over 5
   minutes plays but can't be saved or exported as sound. See

@@ -36,6 +36,7 @@ from beats import *        # gives play and stop only; or: import beats, then be
 | `play(hat="x.x.", clap="..x.")` | Patterns can also be given by name, in any order, mixed with positional ones. `hats=`, `hihat=` and plurals work too. |
 | `play(**beat)` | A dict of instrument to pattern (Level 3): `beat = {"kick": "x...", "clap": "..x."}`. |
 | `play(kick, None, hat)` | `None` leaves a drum out. |
+| `play(kick, moo="..x.", boing="x...")` | Cartoon noises, **by name only** (see [Noises](#noises)). |
 | `stop()` | The beat won't play: every `play()` before it is dropped. |
 
 - **`from beats import *` gives only `play` and `stop`.** `kick`, `snare`, `hat`, `clap` and
@@ -54,6 +55,23 @@ from beats import *        # gives play and stop only; or: import beats, then be
 - **Different lengths:** the longest pattern sets the length; **a shorter pattern repeats** until
   the longest ends. `play("x...", "....x.......x...")` plays the kick four times. On the grid the
   repeated squares are drawn faded with a dashed edge, so students can see what is heard.
+
+### Noises
+
+Twelve cartoon noises, made in code like the drums: **moo** 🐮, **meow** 🐱, **woof** 🐶,
+**quack** 🦆, **ribbit** 🐸, **boing** 🌀, **laser** 🔫, **zap** ⚡, **coin** 🪙, **splash** 💦,
+**honk** 📯, **bell** 🔔.
+
+- Given **by name only**: `play(kick, snare, hat, moo="..x.....")`. The four positional places are
+  still kick, snare, hat, clap.
+- Each noise is **its own row under the drums**, in the order the code gives them, with round
+  squares, its own colour and its emoji and name (just the emoji on the tutor's small card).
+- Patterns, accents (`X`), lists and repeats work exactly as for a drum.
+- A noise never rings longer than one beat (4 steps), so at a fast tempo the long ones (splash,
+  bell, moo) are squeezed shorter and never smear into the next hit.
+- **🐮 Noises** (by Save my beat) opens the list: tapping a noise plays it (silent when the beat
+  sound is off) and shows how to type it, e.g. `moo="x......."`.
+- Check a noise like a drum: `code` `contains` `moo=`, or `variable_equals` on a `moo` variable.
 
 ### Several `play()` calls: a song
 
@@ -101,7 +119,7 @@ again to hear it". Works on Chromebooks.
 | The tempo without its name: `play(kick, 120)` | "play(): 120 isn't a pattern. To set the speed, give it a name: tempo=120" |
 | `tempo=1000` | "play(): tempo goes from 10 (slow) to 480 (very fast), not 1000" |
 | `tempo=input(...)` with no `int()` | "play(): tempo should be a number, like tempo=100, not the text "120" (try int())" |
-| A drum it doesn't have: `drum="x..."` | "play() has no instrument called "drum". Use kick, snare, hat or clap (and tempo=)" |
+| A drum it doesn't have: `drum="x..."` | "play() has no instrument called "drum". Use kick, snare, hat or clap (and tempo=), or a noise: moo, meow, woof, quack, ribbit, boing, laser, zap, coin, splash, honk, bell" |
 
 ## 6. Designing Beat Maker tasks
 
@@ -135,7 +153,7 @@ A demo lesson with three tasks (change one character; tempo; `"x..." * 4`) is in
 
 ## 7. What the tutor sees
 
-- **The student's card** shows the grid in miniature (rows K, S, H, C), with no sound and no
+- **The student's card** shows the grid in miniature (rows K, S, H, C, and each noise's emoji), with no sound and no
   buttons.
 - **The student modal** and **Show it** show the grid with **Play** and **Sound** buttons, so the
   tutor can play one student's beat on screen share. Nothing plays on the tutor's screen unless

@@ -1091,14 +1091,14 @@ The `beats` Python module (docs/authoring/beats.md): drum patterns as strings, p
 
 | File | Role |
 |---|---|
-| `patterns.js` | Pure: `validateBeatCall` (play/stop args → command or plain-words TypeError / ValueError), `readPattern`, `readTempo`, `recordBeatCall` (appends to a Stage recorder; caps), `readBeatSong` (commands → `{ parts, autoPlay }`, reads Firebase-shaped rows), `stepHit`, `describeBeatSong`, `isBeatCommand`, limits (`BEAT_INSTRUMENTS`, tempo 10-480, 64 steps, 32 parts) |
+| `patterns.js` | Pure: `validateBeatCall` (play/stop args → command or plain-words TypeError / ValueError), `readPattern`, `readTempo`, `recordBeatCall` (appends to a Stage recorder; caps), `readBeatSong` (commands → `{ parts, autoPlay }`, reads Firebase-shaped rows), `stepHit`, `describeBeatSong`, `isBeatCommand`, limits (`BEAT_INSTRUMENTS`, `BEAT_NOISES` (12 named-only noises: name, emoji, colour), tempo 10-480, 64 steps, 32 parts) |
 | `timing.js` | Pure: `stepSeconds`, `buildTimeline` (one event per step with its hits), `loopCountFor` (4 times, at least 8 s, at most 60 s), `eventAt`, `positionAt`, `songSeconds` |
-| `drums.js` | Web Audio drum kit made in code (kick, snare, closed hat, clap) on a live or offline context: `scheduleDrum`, `createDrumOutput` (volume gain + limiter) |
-| `player.js` | The live player: one beat at a time, `playBeat` / `stopBeat` / `setBeatGain`, `createBeatScheduler` (lookahead scheduling on the AudioContext clock; silent page-clock fallback), `installBeatAudioUnlock` |
+| `drums.js` | Web Audio drum kit made in code (kick, snare, closed hat, clap, and the 12 cartoon noises as layer recipes) on a live or offline context: `scheduleDrum` (a noise is squeezed to one beat), `noiseSeconds`, `createDrumOutput` (volume gain + limiter) |
+| `player.js` | The live player: one beat at a time, `playBeat` / `stopBeat` / `setBeatGain`, `playNoise` (the Noises list's tap-to-hear), `createBeatScheduler` (lookahead scheduling on the AudioContext clock; silent page-clock fallback), `installBeatAudioUnlock` |
 | `render.js` | `renderBeatWav` (OfflineAudioContext + Scratch export's `encodeWav`), `downloadWav` |
 | `beatSoundSettings.js` | Mute and volume per device (`headstart_beats_muted`, `headstart_beats_volume`), `useBeatSound`, `beatGain` (the volume cap) |
 | `beatsPy.js` | Python source of the `beats` module (`BEATS_MODULE_PY`, exports play and stop only) and its one-time `sys.modules` install (`BEATS_INSTALL_PY`) |
-| `BeatSequencer.jsx` | The grid: a row per drum, lit hits, faded repeats, step numbers from 0, playhead; controls `full` (Play/Stop, Sound, Volume, Save my beat), `play` (tutor modal, Show it) or `none` (tutor card) |
+| `BeatSequencer.jsx` | The grid: a row per drum, then a round-squared row per noise (emoji + name), lit hits, faded repeats, step numbers from 0, playhead; controls `full` (Play/Stop, Sound, Volume, Save my beat, 🐮 Noises list), `play` (tutor modal, Show it) or `none` (tutor card) |
 | `charts.js` | Pure: real charts (matplotlib): `codeImportsMatplotlib`, the `image` command (`chartImageCommand`, `recordChartImage`: 400,000-character PNG and 20-chart caps), `chartImageRect` (fitted, centred), `chartImageSrc`, `CHART_PACKAGES`, the loading / offline messages |
 | `chartsPy.js` | Python glue the worker runs once after `loadPackage('matplotlib')` (`CHARTS_INSTALL_PY`: Agg backend, `plt.show()` → PNG → `__hsStageChart`), plus the per-run `CHARTS_RESET_PY` / `CHARTS_FLUSH_PY` (shows an unshown figure at the end) |
 | `chartsStatus.js` | The page's "matplotlib is loading" flag (`setChartsLoading`, `useChartsLoading`), set from the worker's `charts_loading` message; the output panel shows "Loading charts… (first time only)" |
