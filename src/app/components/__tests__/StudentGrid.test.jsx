@@ -1,7 +1,7 @@
 import React from 'react'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import StudentGrid from '../StudentGrid'
 
 vi.mock('../../../shared/TopicLibraryView', () => ({
@@ -778,8 +778,18 @@ describe('StudentGrid live view after a connection drop', () => {
         />
       )
     const held = () => screen.getByTestId('student-modal').dataset.editHeld
-    return { user, props, update, held }
+    const rerender = (extra) => view.rerender(<StudentGrid {...props} {...extra} />)
+    return { user, props, update, held, rerender }
   }
+
+  // The card is the confirmed live view, then the connection drops.
+  async function dropped(overrides) {
+    const card = await openAlice(overrides)
+    card.update(true, 's1')
+    card.update(false, 's1')
+    return card
+  }
+  afterEach(() => vi.useRealTimers())
 
   it('sets the live view again once reconnected, holding Edit until it is back', async () => {
     const { props, update, held } = await openAlice()
@@ -799,8 +809,7 @@ describe('StudentGrid live view after a connection drop', () => {
   })
 
   it('restores again when the server clears the view after the reconnect', async () => {
-    const { props, update } = await openAlice()
-    update(false, 's1')
+    const { props, update } = await dropped()
     update(true, 's1')
     props.onRestoreLive.mockClear()
     update(true, null)
@@ -811,11 +820,67 @@ describe('StudentGrid live view after a connection drop', () => {
     const { user, props, update, held } = await openAlice()
     update(true, 's1')
     update(true, null)
-    expect(held()).toBe('true')
     update(false, 's2')
     update(true, 's2')
     await user.click(screen.getByRole('button', { name: 'Close modal' }))
     update(true, null)
     expect(props.onRestoreLive).not.toHaveBeenCalled()
+  })
+
+  it('does not hold Edit when Stop Live clears the view without a drop', async () => {
+    const { props, update, held } = await openAlice()
+    update(true, 's1')
+    update(true, null)
+    expect(held()).toBe('false')
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+  })
+
+  it('does not take the view back unless the card held it while connected', async () => {
+    const { props, update } = await openAlice()
+    update(true, 's1')
+    update(true, 's2') // a second window took it
+    update(false, 's2')
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+  })
+
+  it('stops restoring once another window has the view after the reconnect', async () => {
+    const { props, update, held } = await dropped()
+    update(true, 's2')
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+    expect(held()).toBe('true')
+  })
+
+  it('ends the restore window after the view has been back for a while', async () => {
+    const { props, update, held } = await dropped()
+    vi.useFakeTimers()
+    update(true, 's1')
+    act(() => vi.advanceTimersByTime(60000))
+    update(true, null)
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+    expect(held()).toBe('false')
+  })
+
+  it.each([
+    ['ended', { session: { ...ACTIVE_SESSION, state: 'ended' } }],
+    ['restarted', { session: { ...ACTIVE_SESSION, createdAt: 2 } }],
+    ['without the student', { students: STUDENTS.filter((st) => st.anonymousId !== 's1') }],
+  ])('never restores into a session that is %s', async (_name, after) => {
+    const { props, rerender } = await dropped()
+    rerender({ connected: true, ...after })
+    expect(props.onRestoreLive).not.toHaveBeenCalled()
+  })
+
+  it('logs a rejected restore and tries again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onRestoreLive = vi.fn(() => Promise.reject(new Error('nope')))
+    const { update } = await dropped({ onRestoreLive })
+    vi.useFakeTimers()
+    update(true, null)
+    for (let i = 0; i < 5; i++) await act(() => vi.advanceTimersByTimeAsync(2000))
+    expect(onRestoreLive).toHaveBeenCalledTimes(3)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

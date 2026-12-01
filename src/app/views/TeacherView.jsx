@@ -4,6 +4,7 @@ import { firestore } from '../../shared/firebase'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import { useSession } from '../hooks/useSession'
+import { restoreLiveView } from '../hooks/useLiveViewReconnect'
 import { defaultShowItView } from '../../shared/showIt'
 import {
   findTaskById,
@@ -228,7 +229,6 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     setAutoRevealStage,
     setSkipOptionalTasks,
     setActiveStudentView,
-    restoreActiveStudentView,
     setTeacherLive,
     updateTeacherLive,
     renameStudent,
@@ -1478,7 +1478,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             onRemove={removeStudent}
             onGoLive={handleGoLiveForMe}
             connected={connected}
-            onRestoreLive={restoreActiveStudentView}
+            onRestoreLive={(id) => restoreLiveView(sessionKey, id)}
             onGoLiveForAll={handleGoLiveForAll}
             onStopLive={handleStopStudentLive}
             onRemoteReset={pushResetToStudent}

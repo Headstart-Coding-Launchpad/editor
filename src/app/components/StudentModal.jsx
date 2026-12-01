@@ -260,6 +260,7 @@ export default function StudentModal({
   const [teacherScratchState, setTeacherScratchState] = useState(null)
   const [declinedNotice, setDeclinedNotice] = useState(false)
   const pushDebounceRef = useRef(null)
+  const editRequestedForRef = useRef(null)
   useEffect(() => () => clearTimeout(pushDebounceRef.current), [])
 
   // Teacher stage-change state machine
@@ -271,8 +272,10 @@ export default function StudentModal({
   useEffect(() => {
     if (teacherEditState === 'requesting' && editHeld) {
       // An accept now would start the edit from stale work and overwrite theirs.
-      onCancelTeacherEdit?.(student.anonymousId)
+      onCancelTeacherEdit?.(editRequestedForRef.current)
       setTeacherEditState('idle')
+      setDeclinedNotice('Connection lost: edit request cancelled')
+      setTimeout(() => setDeclinedNotice(false), 4000)
     } else if (teacherEditState === 'requesting') {
       if (student.teacherEditAcceptedAt) {
         const initialCode = student.currentCode ?? ''
@@ -312,6 +315,11 @@ export default function StudentModal({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [student.teacherEditRequestedAt, student.teacherEditAcceptedAt, editHeld])
+
+  // Answers shown during a drop may be stale: never push them over the student's newer ones.
+  useEffect(() => {
+    if (editHeld) setAnswerEditing(false)
+  }, [editHeld])
 
   // React to student accepting or declining stage change
   useEffect(() => {
@@ -395,6 +403,7 @@ export default function StudentModal({
   }
 
   function handleStartEdit() {
+    editRequestedForRef.current = student.anonymousId
     onRequestTeacherEdit?.(student.anonymousId)
     setTeacherEditState('requesting')
     setDeclinedNotice(false)
@@ -974,7 +983,7 @@ export default function StudentModal({
       showEditModes && {
         key: 'declined',
         tone: 'error',
-        content: 'Student declined',
+        content: declinedNotice === true ? 'Student declined' : declinedNotice,
       },
     stageDeclinedNotice && {
       key: 'stage-declined',

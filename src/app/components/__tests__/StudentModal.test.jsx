@@ -1648,6 +1648,7 @@ describe('Edit while the live view is not back (editHeld)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Edit Code/i }))
     rerender(<StudentModal {...props} editHeld />)
     expect(props.onCancelTeacherEdit).toHaveBeenCalledWith('student-1')
+    expect(screen.getByText('Connection lost: edit request cancelled')).toBeInTheDocument()
     rerender(
       <StudentModal
         {...props}
@@ -1656,5 +1657,40 @@ describe('Edit while the live view is not back (editHeld)', () => {
       />
     )
     expect(screen.queryByText(/You are editing/)).not.toBeInTheDocument()
+  })
+
+  it('cancels the request of the student it was made to, not the one now shown', () => {
+    const props = editProps()
+    const { rerender } = render(<StudentModal {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Edit Code/i }))
+    rerender(
+      <StudentModal {...props} editHeld student={{ ...props.student, anonymousId: 'student-2' }} />
+    )
+    expect(props.onCancelTeacherEdit.mock.calls).toEqual([['student-1']])
+  })
+
+  it('leaves answer editing, so a stale answer cannot be pushed', () => {
+    const task = {
+      id: 1,
+      title: 'Blanks',
+      taskType: 'quiz',
+      quizType: 'fill_blank',
+      mode: 'type',
+      text: 'Use ___ to show text',
+      blanks: [{ id: 'b1', answer: 'print' }],
+    }
+    const props = editProps({
+      lesson: { type: 'python', tasks: [task] },
+      onTeacherAnswerEdit: vi.fn(),
+    })
+    const { rerender } = render(<StudentModal {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    fireEvent.click(screen.getByRole('button', { name: '✏️ Edit answers' }))
+    rerender(<StudentModal {...props} editHeld />)
+    expect(screen.getByTestId('quiz-task')).toHaveAttribute('data-disabled', 'true')
+    expect(screen.queryByRole('button', { name: 'mock-edit' })).not.toBeInTheDocument()
+    rerender(<StudentModal {...props} />)
+    expect(screen.queryByRole('button', { name: 'Done editing' })).not.toBeInTheDocument()
   })
 })
