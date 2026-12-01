@@ -107,8 +107,11 @@ function turtleLesson() {
 
 async function renderTeacherView(lesson) {
   getDoc.mockResolvedValue({ exists: () => true, data: () => lesson })
-  render(<TeacherView lessonId={lesson.id} />)
+  const view = render(<TeacherView lessonId={lesson.id} />)
   await waitFor(() => expect(captured.editor?.task).toBeTruthy())
+  // The editor shows before the lesson-loaded effects (create the session, load the starter)
+  // are sure to have run. A re-render in act runs them first, so no test races them.
+  await act(async () => view.rerender(<TeacherView lessonId={lesson.id} />))
 }
 
 describe('TeacherView with a Python Turtle task', () => {
