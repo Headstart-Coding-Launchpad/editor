@@ -225,6 +225,21 @@ describe('colour tap: staying right and out of the way', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('"navy"')
   })
 
+  it('keeps the last square when the finger is dragged off the Stage', () => {
+    vi.useFakeTimers()
+    const recorder = createStageRecorder()
+    // Three 200 px squares: the outer two are half off the Stage.
+    expect(recorder.call('grid', [[['orange', 'navy', 'red']]], { cell: 200 })).toBe('')
+    render(<StagePane commands={recorder.commands} colourTap />)
+    const square = placeStage()
+    fireEvent.pointerDown(square, finger(200, 200))
+    act(() => vi.advanceTimersByTime(400))
+    for (const x of [450, -50]) {
+      fireEvent.pointerMove(square, finger(x, 200))
+      expect(screen.getByRole('tooltip')).toHaveTextContent('"navy"')
+    }
+  })
+
   it("lets Escape through to the tutor's modal when the mouse only rests on a square", () => {
     const onModalKey = vi.fn()
     document.addEventListener('keydown', onModalKey)

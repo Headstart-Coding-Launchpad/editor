@@ -89,7 +89,11 @@ export default function ColourTapSquare({ enabled, commands, style, children }) 
     if (!rect || !(rect.width > 0)) return
     const scale = rect.width / STAGE_SIZE
     const drawn = commandsRef.current
-    const square = colourSquareAt(drawn, (x - rect.left) / scale, (y - rect.top) / scale)
+    const sx = (x - rect.left) / scale
+    const sy = (y - rect.top) / scale
+    // A finger dragged off the Stage keeps the last square: a grid may be clipped there.
+    if (sx < 0 || sy < 0 || sx >= STAGE_SIZE || sy >= STAGE_SIZE) return
+    const square = colourSquareAt(drawn, sx, sy)
     setTap((old) => {
       if (!square) return drag ? old : null
       const same = old && old.touch === touch && old.at === square.at
