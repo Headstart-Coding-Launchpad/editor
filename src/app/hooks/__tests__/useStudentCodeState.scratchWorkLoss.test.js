@@ -104,3 +104,46 @@ describe("a leaving workspace's last save goes where its blocks came from", () =
     expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('task') })
   })
 })
+
+describe('a tutor Edit Blocks is applied once on this device', () => {
+  const edit = (at, label) => ({
+    teacherEditAppliedAt: at,
+    teacherEditApplyCode: JSON.stringify(scratchBlocks(label)),
+  })
+  const inClass = (taskId = 't1') =>
+    makeSession({ currentTaskId: taskId, student: edit(10, 'tutor') })
+
+  it('a reload keeps the newer work; a later edit still applies', () => {
+    const first = render({ session: inClass() })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('tutor') })
+    actSync(() => first.result.current.handleScratchChange(scratchBlocks('newer')))
+    first.unmount()
+
+    const again = render({ session: inClass() })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('newer') })
+    expect(again.result.current.scratchExternalState).toBe(null)
+    again.updateStudent(edit(11, 'tutor2'))
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('tutor2') })
+  })
+
+  it("waits for the class's task before writing", () => {
+    writeStored(taskKey('t1'), { state: scratchBlocks('first task') })
+    const h = render({ phase: 'loading', session: inClass('t2') })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('first task') })
+    h.update({ phase: 'lesson' })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('first task') })
+    expect(read(taskKey('t2'))).toBe(null)
+    h.update({ currentTaskId: 't2' })
+    expect(read(taskKey('t2'))).toEqual({ state: scratchBlocks('tutor') })
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('first task') })
+  })
+
+  it('in the tutor sandbox it saves to the sandbox record, not the task', () => {
+    writeStored(taskKey('t1'), { state: scratchBlocks('mine') })
+    const h = render({ phase: 'sandbox', session: sandboxSession({ currentTaskId: 't1' }) })
+    h.updateStudent(edit(10, 'tutor'))
+    expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('mine') })
+    expect(read(sandboxKey).state).toEqual(scratchBlocks('tutor'))
+    expect(h.result.current.scratchExternalState).toBe(null)
+  })
+})

@@ -1883,9 +1883,19 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
+  // Scratch saves a tutor's edit to the task on screen: not before that is the class's task.
+  const scratchEditReady =
+    !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
+    !!effectiveIdentity?.anonymousId &&
+    (phase === 'solo' ||
+      phase === 'sandbox' ||
+      (phase === 'lesson' &&
+        String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
+
   // Apply teacher-committed work when teacher finishes a live edit.
   useEffect(() => {
-    if (!myStudentData?.teacherEditAppliedAt) return
+    const editAt = myStudentData?.teacherEditAppliedAt
+    if (!editAt) return
     const newCode = myStudentData?.teacherEditApplyCode
     const newFiles = myStudentData?.teacherEditApplyFiles
     const newArcadeDesign = myStudentData?.teacherEditApplyArcadeDesign
@@ -1913,11 +1923,17 @@ export function useStudentCodeState({
       resetCheckFeedback()
       if (actorId) persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
-      // The teacher edited Scratch blocks: pushed to the workspace and saved.
+      // The teacher edited Scratch blocks: pushed to the workspace and saved, once per device
+      // (the session keeps the edit, so a reload would put it back over newer work). A tutor
+      // sandbox's workspace opens on its own record, never the task's.
+      if (!scratchEditReady || scratchStore.editApplied(editAt)) return
       const newState = slotDefinition.wire.fromCode(newCode)
-      restoreWork(lesson.type, newState)
+      if (phase !== 'sandbox') restoreWork(lesson.type, newState)
       resetCheckFeedback()
-      if (actorId && newState) persistence.saveWork(lesson.type, actorId, currentTaskId, newState)
+      if (newState) {
+        scratchStore.save(lesson.type, newState)
+        scratchStore.markEditApplied(editAt)
+      }
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
@@ -1945,7 +1961,7 @@ export function useStudentCodeState({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myStudentData?.teacherEditAppliedAt])
+  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady])
 
   // ─── Personal sandbox ──────────────────────────────────────────────────────
 

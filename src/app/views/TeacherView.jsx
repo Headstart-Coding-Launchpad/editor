@@ -1,4 +1,7 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react'
+import { flushSync } from 'react-dom'
+import { flushPendingWork } from '../../shared/flushPendingWork'
+import { useLatestRef } from '../hooks/useLatestRef'
 import { doc, getDoc } from 'firebase/firestore'
 import { firestore } from '../../shared/firebase'
 import { useNavigate } from 'react-router-dom'
@@ -447,6 +450,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   // (`capabilities.sandboxState`: 'code', 'blocks', 'fs', 'desktop', 'files'), each in the
   // module's stored-work form — see ../teacherSandboxWork.js.
   const [workByKind, setWorkByKind] = useState(initialSandboxWorkByKind)
+  const workByKindRef = useLatestRef(workByKind)
   const [sandboxStaging, setSandboxStaging] = useState(false)
   const [teacherCodeTab, setTeacherCodeTab] = useState('starter')
   // A quiz's or activity's Answer / Question only toggle (code tasks use teacherCodeTab).
@@ -690,9 +694,16 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     loadCurrentTaskContent(currentTaskId)
   }
 
+  // The editor's work, with any edit it was still holding back.
+  function latestWork(kind) {
+    flushSync(flushPendingWork)
+    return workByKindRef.current[kind]
+  }
+
   async function handleGoLiveSandbox() {
     const previousTaskId = currentTaskId
     const { definition, kind } = sandboxDefinitionFor(sandboxModuleId)
+    const work = latestWork(kind)
     const sandboxTask = isComposedLesson(lesson)
       ? flattenTasks(lesson?.tasks ?? []).find(
           (task) => getTaskModuleId(lesson, task) === sandboxModuleId && isCodeTask(task)
@@ -702,7 +713,6 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       setCurrentTaskId(sandboxTask.id)
       await setTaskId(sandboxTask.id, { recordTimeline: false })
     }
-    const work = workByKind[kind]
     sandboxDraftRef.current[kind] = cloneSandboxWork(definition, work)
     await enterSandbox({ ...sandboxWireFields(definition, work), previousTaskId })
     setSandboxStaging(false)
@@ -716,7 +726,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
   async function handlePushSandbox() {
     const { definition, kind } = sandboxDefinitionFor(sandboxModuleId)
-    const work = workByKind[kind]
+    const work = latestWork(kind)
     sandboxDraftRef.current[kind] = cloneSandboxWork(definition, work)
     await pushSandboxWork(definition, work)
   }
@@ -725,6 +735,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     const { activeSandboxLesson, definition, kind } = sandboxDefinitionFor(sandboxModuleId)
     const task = flattenTasks(lesson?.tasks ?? []).find((t) => t.id === currentTaskId)
     const configured = sandboxStarterWork(definition, activeSandboxLesson, task)
+    flushSync(flushPendingWork) // before the starter, never after it
     sandboxDraftRef.current[kind] = cloneSandboxWork(definition, configured)
     setKindWork({ [kind]: restoreSandboxWork(definition, configured) })
     if (isSandbox) await pushSandboxWork(definition, configured)
@@ -732,7 +743,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
   async function handleDeactivateSandbox() {
     const { definition, kind } = sandboxDefinitionFor(sandboxModuleId)
-    sandboxDraftRef.current[kind] = cloneSandboxWork(definition, workByKind[kind])
+    sandboxDraftRef.current[kind] = cloneSandboxWork(definition, latestWork(kind))
     setSandboxStaging(false)
     const restoredTaskId = session?.sandboxPreviousTaskId ?? currentTaskId
     await exitSandbox()

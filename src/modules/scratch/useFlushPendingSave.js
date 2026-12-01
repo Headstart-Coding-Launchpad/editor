@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { onFlushPendingWork } from '../../shared/flushPendingWork.js'
 
 /**
  * Saves the last second of Scratch edits, which would otherwise still be waiting on the debounce:
- * when the page is hidden or closing, and as a broadcast starts (`readOnly` with no save callback:
- * a layout effect, so it runs before the broadcast's blocks load over the child's).
+ * when the page is hidden or closing, when their reader asks (flushPendingWork), and as a broadcast
+ * starts (`readOnly` with no save callback: a layout effect, so it runs before the broadcast's
+ * blocks load over the child's).
  */
 export function useFlushPendingSave({
   readOnly,
@@ -24,7 +26,9 @@ export function useFlushPendingSave({
     const onHidden = () => document.visibilityState === 'hidden' && flush()
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onHidden)
+    const stopListening = onFlushPendingWork(flush)
     return () => {
+      stopListening()
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onHidden)
     }

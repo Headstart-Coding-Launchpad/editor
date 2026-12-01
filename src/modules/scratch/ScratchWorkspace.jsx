@@ -1089,9 +1089,14 @@ export default function ScratchWorkspace({
     const raw = initialStates ?? initialState
     return keyScratchSpriteStates(typeof raw === 'function' ? raw() : raw, sprites)
   }
-  const normExtStates =
-    externalStates ?? (externalState ? keyScratchSpriteStates(externalState, sprites) : null)
-
+  // Memoised, on the authored sprites: a re-wrapped bare state would load again over edits.
+  const authoredSprites = task?.sprites?.length > 0 ? task.sprites : DEFAULT_SPRITES
+  const normExtStates = useMemo(
+    () =>
+      externalStates ??
+      (externalState ? keyScratchSpriteStates(externalState, authoredSprites) : null),
+    [externalStates, externalState, authoredSprites]
+  )
   const blocksDivRefs = useRef({})
   const workspaceRefs = useRef({})
   // Sprite ids whose canvas the student has pressed: from then on the view is theirs, so
@@ -2363,22 +2368,31 @@ export default function ScratchWorkspace({
     flyoutCollapsed,
   ])
 
-  // A watching tutor: sprites, backdrops and variables made since the mirror opened.
-  function addMirroredMeta(states) {
-    normInitStatesRef.current = states // a new sprite's workspace loads the latest blocks
+  // Sprites, backdrops, variables and costumes that loaded work brings and the workspace lacks.
+  // True when any were added: its blocks then load on the next pass, once the dropdowns know them.
+  const [metaPass, setMetaPass] = useState(0)
+  function addLoadedMeta(states) {
     const meta = states.__meta__
-    if (!meta) return
+    if (!meta) return false
     const missing = (list = [], have, key) =>
       list.filter((x) => !have.some((h) => h[key] === x[key]))
     const newSprites = missing(meta.addedSprites, spritesRef.current, 'id')
-    if (newSprites.length) restoreSprites(newSprites, externalSpriteState?.spriteStates)
     const newBackdrops = missing(meta.addedBackdrops, backdropsRef.current, 'name')
+    const newVariables = missing(meta.createdVariables, createdVariablesRef.current, 'name')
+    const withAssets = (list) => mergeAddedSpriteAssets(list, meta.addedCostumes, meta.addedSounds)
+    const newAssets = withAssets(spritesRef.current) !== spritesRef.current
+    if (newAssets) setSprites(withAssets)
+    if (newSprites.length) {
+      normInitStatesRef.current = states // a new sprite's workspace loads these blocks
+      restoreSprites(newSprites, externalSpriteState?.spriteStates)
+    }
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
-    if (meta.createdVariables) setCreatedVariables(meta.createdVariables)
+    if (newVariables.length) setCreatedVariables((prev) => [...prev, ...newVariables])
     if (meta.variableValues) {
       variableRuntimeRef.current = { ...meta.variableValues }
       setVariableValues({ ...meta.variableValues })
     }
+    return newAssets || newSprites.length + newBackdrops.length + newVariables.length > 0
   }
 
   // ── Load external state (teacher push) ───────────────────────────────────────
@@ -2392,11 +2406,7 @@ export default function ScratchWorkspace({
       if (id != null) setInternalSelectedSpriteId(id)
     }
     if (normExtStates === lastEmittedStateRef.current) return
-    // A watched student's costume/sound additions (teacher live view / pushed state).
-    const extMeta = normExtStates.__meta__
-    if (extMeta?.addedCostumes || extMeta?.addedSounds)
-      setSprites((prev) => mergeAddedSpriteAssets(prev, extMeta.addedCostumes, extMeta.addedSounds))
-    if (watchView && readOnly) addMirroredMeta(normExtStates)
+    if (addLoadedMeta(normExtStates)) return setMetaPass((pass) => pass + 1)
     try {
       suppressChangeRef.current = true
       for (const [id, state] of Object.entries(normExtStates)) {
@@ -2415,7 +2425,7 @@ export default function ScratchWorkspace({
     } catch {
       suppressChangeRef.current = false
     }
-  }, [normExtStates, status])
+  }, [normExtStates, status, metaPass])
 
   // ── Load external sprite/stage state (mirror) ────────────────────────────────
   // Read-only mirror instances receive live sprite/clone/backdrop state from a

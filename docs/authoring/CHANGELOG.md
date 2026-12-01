@@ -39,6 +39,13 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-01
 
+- **A Scratch starter kept only in the Starter stage now shows for the tutor too.** A task with
+  blocks in `codeStages` (role `starter`) and no `starterBlocks` used to open empty on the tutor's
+  Starter tab and in the tutor sandbox. Both now show the stage's blocks. `starterBlocks`, when
+  set, still wins there, and a lesson-level `sandboxStarter` still wins in the sandbox.
+- Affects: scratch (tutor Starter tab, tutor sandbox) · Existing lessons: no changes needed ·
+  Resolves: none (tutor report, 1 Dec 2026)
+
 - **Beat Maker has 12 cartoon noises**: moo, meow, woof, quack, ribbit, boing, laser, zap, coin,
   splash, honk and bell. Give them to `play()` by name only, after the drums:
   `play(kick, snare, hat, tempo=100, moo="..x.....", boing="......x.")`. Each is its own row

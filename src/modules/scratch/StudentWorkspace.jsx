@@ -10,6 +10,13 @@ import { parseScratchState } from '../../shared/workspaceData'
 import { parseScratchSandboxStarter, scratchSandboxTask } from './sandboxStarter.js'
 import { useIsLeavingTaskSlide } from '../../app/components/TaskSlideTransition'
 
+// The personal sandbox's blocks, read where they are saved: under the module's key in a composed
+// lesson, else (an older save, left where it is) under the lesson's.
+function loadOwnSandbox(lessonId, identityId, moduleId) {
+  const saved = moduleId && loadPersonalSandboxCode(lessonId, identityId, moduleId)?.state
+  return saved || (loadPersonalSandboxCode(lessonId, identityId)?.state ?? null)
+}
+
 export default function StudentWorkspace({
   lesson,
   task,
@@ -52,7 +59,7 @@ export default function StudentWorkspace({
   const ownSandbox = cs.inPersonalSandbox && !isSandbox // a tutor sandbox wins
   const initialProject = ownSandbox
     ? () =>
-        loadPersonalSandboxCode(lessonId, identityId)?.state ??
+        loadOwnSandbox(lessonId, identityId, lesson.lessonModule?.id) ??
         parseScratchSandboxStarter(lesson.sandboxStarter)
     : () =>
         (isSandbox ? cs.readTeacherSandboxWork?.() : null) ??

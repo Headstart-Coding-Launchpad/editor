@@ -117,6 +117,7 @@ async function renderTeacherView(lesson) {
   // The editor shows before the lesson-loaded effects (create the session, load the starter)
   // are sure to have run. A re-render in act runs them first, so no test races them.
   await act(async () => view.rerender(<TeacherView lessonId={lesson.id} />))
+  return view
 }
 
 describe('TeacherView with a Python Turtle task', () => {
@@ -133,7 +134,7 @@ describe('TeacherView with a Python Turtle task', () => {
   })
 
   it('stages, launches and pushes a turtle sandbox as code', async () => {
-    await renderTeacherView(turtleLesson())
+    const view = await renderTeacherView(turtleLesson())
 
     act(() => captured.navigator.onSandbox())
     await waitFor(() => expect(captured.editor.isInSandbox).toBe(true))
@@ -147,6 +148,10 @@ describe('TeacherView with a Python Turtle task', () => {
       code: 'turtle.left(90)',
       previousTaskId: 1,
     })
+    // The session is now in the sandbox: the banner (and its Push) stays on screen.
+    mockSession = { state: 'sandbox', currentTaskId: 1, students: {} }
+    await act(async () => view.rerender(<TeacherView lessonId="turtle-lesson" />))
+    await waitFor(() => expect(captured.editor.liveState).toBe('turtle.left(90)'))
 
     await act(async () => captured.sandboxBanner.onPush())
     expect(sessionCommands.pushSandboxCode).toHaveBeenCalledWith('turtle.left(90)')

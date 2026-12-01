@@ -1,4 +1,9 @@
 import { createStudentPersistence } from './createStudentPersistence'
+import { loadSavedCode, saveCode } from '../studentStorage'
+
+// Pseudo task id of the last tutor Edit Blocks this device applied, `{ appliedAt }`: one per
+// lesson, as the session keeps the edit while a student moves between tasks.
+const TUTOR_EDIT_TASK = 'tutoredit'
 
 // Pseudo task id of a tutor sandbox's own record, `{ state, session, pushedAt }`.
 const TEACHER_SANDBOX_TASK = 'teachersandbox'
@@ -38,6 +43,10 @@ export function createScratchStore({
   }
 
   return {
+    editApplied: (at) =>
+      loadSavedCode(options.lessonId, TUTOR_EDIT_TASK, actorId)?.appliedAt === at,
+    markEditApplied: (at) =>
+      saveCode(options.lessonId, TUTOR_EDIT_TASK, actorId, { appliedAt: at }),
     save(moduleType, work) {
       const fields = inTeacherSandbox ? { session: session?.createdAt ?? null, pushedAt } : {}
       const target = inTeacherSandbox ? sandboxTaskId : taskId
