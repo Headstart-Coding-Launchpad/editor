@@ -15,6 +15,29 @@
 /** The instruments, in play()'s positional order. */
 export const BEAT_INSTRUMENTS = Object.freeze(['kick', 'snare', 'hat', 'clap'])
 
+/**
+ * The cartoon noises, given to play() by name only (moo="..x."): each is a row under the drums,
+ * with its emoji and colour. The sounds are made in code (./drums.js).
+ */
+export const BEAT_NOISES = Object.freeze(
+  [
+    ['moo', '🐮', '#15803d'],
+    ['meow', '🐱', '#ea580c'],
+    ['woof', '🐶', '#78350f'],
+    ['quack', '🦆', '#ca8a04'],
+    ['ribbit', '🐸', '#65a30d'],
+    ['boing', '🌀', '#db2777'],
+    ['laser', '🔫', '#0d9488'],
+    ['zap', '⚡', '#4f46e5'],
+    ['coin', '🪙', '#b45309'],
+    ['splash', '💦', '#1d4ed8'],
+    ['honk', '📯', '#c026d3'],
+    ['bell', '🔔', '#64748b'],
+  ].map(([name, emoji, colour]) => Object.freeze({ name, emoji, colour }))
+)
+const NOISE_NAMES = BEAT_NOISES.map((noise) => noise.name)
+const isRowName = (name) => BEAT_INSTRUMENTS.includes(name) || NOISE_NAMES.includes(name)
+
 export const BEAT_TEMPO_MIN = 10
 export const BEAT_TEMPO_MAX = 480
 export const BEAT_TEMPO_DEFAULT = 100
@@ -134,7 +157,7 @@ export function readTempo(value) {
 
 function instrumentFor(keyword) {
   const name = String(keyword).toLowerCase()
-  if (BEAT_INSTRUMENTS.includes(name)) return name
+  if (isRowName(name)) return name
   return INSTRUMENT_ALIASES[name] ?? null
 }
 
@@ -166,7 +189,7 @@ function buildPlay(args, kwargs) {
     const instrument = instrumentFor(key)
     if (!instrument) {
       throw typeError(
-        `play() has no instrument called "${key}". Use kick, snare, hat or clap (and tempo=)`
+        `play() has no instrument called "${key}". Use kick, snare, hat or clap (and tempo=), or a noise: ${NOISE_NAMES.join(', ')}`
       )
     }
     if (instrument in patterns) throw typeError(`play() got the ${instrument} pattern twice`)
@@ -174,7 +197,12 @@ function buildPlay(args, kwargs) {
   }
   const tempo = readTempo(tempoValue)
   const rows = []
-  for (const name of BEAT_INSTRUMENTS) {
+  // Drums first, in their usual order, then the noises in the order the code gives them.
+  const names = [
+    ...BEAT_INSTRUMENTS,
+    ...Object.keys(patterns).filter((n) => NOISE_NAMES.includes(n)),
+  ]
+  for (const name of names) {
     if (!(name in patterns)) continue
     const steps = readPattern(name, patterns[name])
     if (steps !== null) rows.push({ name, steps })
@@ -247,7 +275,7 @@ function readPart(command) {
     .filter(
       (row) =>
         row &&
-        BEAT_INSTRUMENTS.includes(row.name) &&
+        isRowName(row.name) &&
         typeof row.steps === 'string' &&
         STEP_CHARACTERS.test(row.steps) &&
         row.steps.length <= MAX_BEAT_STEPS

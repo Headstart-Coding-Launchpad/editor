@@ -109,6 +109,19 @@ export function createBeatScheduler({
   }
 }
 
+/**
+ * Plays one noise once, now (the Noises list's tap-to-hear), at `gain` (beatGain: 0 when the
+ * student has the beat sound off, so it stays silent).
+ */
+export function playNoise(name, gain) {
+  const ctx = getBeatAudioContext()
+  if (!ctx || !(gain > 0)) return
+  if (ctx.state === 'suspended') ctx.resume?.().catch?.(() => {})
+  const output = createDrumOutput(ctx, gain)
+  scheduleDrum(ctx, output.input, name, ctx.currentTime + 0.02)
+  setTimeout(() => output.gain.disconnect(), 1000)
+}
+
 /** Stops the beat that is playing, if any. */
 export function stopBeat() {
   current?.stop()

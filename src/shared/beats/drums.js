@@ -1,5 +1,5 @@
-// Beat Maker's drum kit (docs/authoring/beats.md): kick, snare, closed hi-hat and clap, made in
-// code with Web Audio. No sample files, nothing to license. Each voice works on a live
+// Beat Maker's drum kit (docs/authoring/beats.md): kick, snare, closed hi-hat and clap, and 12
+// cartoon noises, made in code with Web Audio. No sample files, nothing to license. Each voice works on a live
 // AudioContext and on an OfflineAudioContext (the WAV render), so what students hear and what
 // they save are the same sounds.
 
@@ -94,11 +94,102 @@ function clap(ctx, out, when, level) {
 
 const VOICES = { kick, snare, hat, clap }
 
-/** Plays one drum hit on `ctx` at `when` (its clock), into `out`. X (accent) is louder. */
-export function scheduleDrum(ctx, out, name, when, { accent = false } = {}) {
-  const voice = VOICES[name]
-  if (!voice) return
-  voice(ctx, out, Math.max(0, when), accent ? 1 : 0.7)
+// The cartoon noises (BEAT_NOISES in ./patterns.js), several started from Scratch's code-made
+// sounds (src/modules/scratch/scratchSounds.js). Each layer is a wave (or 'noise') gliding from
+// f[0] to f[1], starting at t[0] for t[1] seconds, at volume v, through an optional filter
+// [type, frequency, glide to, Q]. `hold` is how much of the layer stays loud before it fades
+// (0: it dies away at once, like a bell).
+const tone = (w, f, t, v, extra) => ({ w, f, t, v, hold: 0.5, ...extra })
+const NOISES = {
+  moo: [
+    tone('sawtooth', [115, 150], [0, 0.12], 0.4, { filter: ['lowpass', 700] }),
+    tone('sawtooth', [150, 105], [0.12, 0.3], 0.4, { filter: ['lowpass', 700, 400] }),
+  ],
+  meow: [
+    tone('sawtooth', [650, 950], [0, 0.1], 0.25, { filter: ['lowpass', 2500] }),
+    tone('sawtooth', [950, 450], [0.1, 0.25], 0.25, { filter: ['lowpass', 2500] }),
+  ],
+  woof: [
+    tone('square', [260, 120], [0, 0.13], 0.35, { filter: ['lowpass', 900] }),
+    tone('noise', [], [0, 0.06], 0.4, { filter: ['bandpass', 700] }),
+  ],
+  quack: [tone('sawtooth', [600, 420], [0, 0.18], 0.5, { filter: ['bandpass', 1100, 0, 3] })],
+  ribbit: [0, 0.07, 0.14].map((start) =>
+    tone('square', [180, 140], [start, 0.05], 0.3, { filter: ['lowpass', 1000] })
+  ),
+  boing: [tone('sine', [180, 520], [0, 0.12], 0.6), tone('sine', [520, 260], [0.12, 0.16], 0.6)],
+  laser: [tone('square', [1400, 180], [0, 0.22], 0.18)],
+  zap: [tone('sawtooth', [2200, 90], [0, 0.15], 0.2), tone('noise', [], [0, 0.08], 0.15)],
+  coin: [
+    tone('square', [988], [0, 0.07], 0.18),
+    tone('square', [1319], [0.07, 0.25], 0.18, { hold: 0.2 }),
+  ],
+  splash: [tone('noise', [], [0, 0.35], 0.6, { hold: 0, filter: ['lowpass', 4000, 500] })],
+  honk: [
+    tone('square', [330, 315], [0, 0.25], 0.25, { hold: 0.7, filter: ['bandpass', 900] }),
+    tone('square', [415, 400], [0, 0.25], 0.2, { hold: 0.7, filter: ['bandpass', 900] }),
+  ],
+  bell: [
+    tone('sine', [1568], [0, 0.4], 0.45, { hold: 0 }),
+    tone('sine', [3136], [0, 0.2], 0.15, { hold: 0 }),
+  ],
+}
+
+/** A noise's natural length in seconds (before it is squeezed to fit one beat). */
+export function noiseSeconds(name) {
+  return layersSeconds(NOISES[name] ?? [])
+}
+
+const layersSeconds = (layers) => Math.max(0, ...layers.map(({ t }) => t[0] + t[1]))
+
+// One noise. Squeezed to fit one beat (`beat` seconds), so a long noise never smears over the
+// next ones at a fast tempo.
+function scheduleNoise(ctx, out, layers, when, level, beat) {
+  const squeeze = Math.min(1, beat / layersSeconds(layers))
+  for (const { w, f, t, v, hold, filter: shape } of layers) {
+    const start = when + t[0] * squeeze
+    const length = t[1] * squeeze
+    const end = start + length
+    const peak = v * level
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, start)
+    gain.gain.exponentialRampToValueAtTime(peak, start + Math.min(0.01, length / 4))
+    if (hold > 0) gain.gain.setValueAtTime(peak, start + length * hold)
+    gain.gain.exponentialRampToValueAtTime(0.0001, end)
+    gain.connect(out)
+    let into = gain
+    if (shape) {
+      const [type, frequency, to, q] = shape
+      const node = filter(ctx, type, frequency, q ?? 1)
+      if (to) {
+        node.frequency.setValueAtTime(frequency, start)
+        node.frequency.exponentialRampToValueAtTime(to, end)
+      }
+      node.connect(gain)
+      into = node
+    }
+    if (w === 'noise') {
+      noise(ctx, start, length).connect(into)
+      continue
+    }
+    const osc = ctx.createOscillator()
+    osc.type = w
+    osc.frequency.setValueAtTime(f[0], start)
+    if (f[1]) osc.frequency.exponentialRampToValueAtTime(f[1], end)
+    osc.connect(into)
+    osc.start(start)
+    osc.stop(end + 0.02)
+  }
+}
+
+/**
+ * Plays one drum hit or noise on `ctx` at `when` (its clock), into `out`. X (accent) is louder.
+ * `beat` is one beat's seconds at the part's tempo: a noise never lasts longer.
+ */
+export function scheduleDrum(ctx, out, name, when, { accent = false, beat = 0.6 } = {}) {
+  const level = accent ? 1 : 0.7
+  if (VOICES[name]) VOICES[name](ctx, out, Math.max(0, when), level)
+  else if (NOISES[name]) scheduleNoise(ctx, out, NOISES[name], Math.max(0, when), level, beat)
 }
 
 /**

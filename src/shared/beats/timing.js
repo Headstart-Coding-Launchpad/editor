@@ -22,7 +22,8 @@ export function stepSeconds(tempo) {
 
 /**
  * A song → `{ events, period }`: one event per step of every part, in order, with `at` (seconds
- * from the song's start), `part`, `step` and `hits` ([{ name, accent }]), and the seconds one
+ * from the song's start), `part`, `step` and `hits` ([{ name, accent, beat }],
+ * beat being one beat's seconds, so a noise can fit in it), and the seconds one
  * time through takes. A row shorter than its part repeats until the part ends.
  */
 export function buildTimeline(song) {
@@ -34,7 +35,7 @@ export function buildTimeline(song) {
       const hits = []
       for (const row of part.rows) {
         const { hit, accent } = stepHit(row.steps, i)
-        if (hit) hits.push({ name: row.name, accent })
+        if (hit) hits.push({ name: row.name, accent, beat: 60 / part.tempo })
       }
       // Multiplied, not added up step by step, so long songs don't drift.
       events.push({ at: partStart + i * step, part: partIndex, step: i, hits })

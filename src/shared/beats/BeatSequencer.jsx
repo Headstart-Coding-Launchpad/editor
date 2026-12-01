@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { beatGain, useBeatSound } from './beatSoundSettings.js'
-import { describeBeatSong, stepHit } from './patterns.js'
-import { installBeatAudioUnlock, playBeat, setBeatGain } from './player.js'
+import { BEAT_NOISES, describeBeatSong, stepHit } from './patterns.js'
+import { installBeatAudioUnlock, playBeat, playNoise, setBeatGain } from './player.js'
 import { downloadWav, renderBeatWav, tooLongToSave, TOO_LONG_TO_SAVE } from './render.js'
 
 /**
@@ -14,6 +14,7 @@ import { downloadWav, renderBeatWav, tooLongToSave, TOO_LONG_TO_SAVE } from './r
  *   views, so a class of beats doesn't play at once.
  * - `controls`: 'full' (Play/Stop, sound on/off, volume, Save my beat), 'play' (Play/Stop and
  *   sound on/off: the tutor's modal and Show it), or 'none' (the tutor's small card).
+ *   'full' also has the 🐮 Noises list: tap a noise to hear it and see how to type it.
  */
 const INSTRUMENT_COLOURS = Object.freeze({
   kick: '#e11d48',
@@ -21,6 +22,7 @@ const INSTRUMENT_COLOURS = Object.freeze({
   hat: '#0ea5e9',
   clap: '#8b5cf6',
 })
+const NOISE_BY_NAME = Object.fromEntries(BEAT_NOISES.map((noise) => [noise.name, noise]))
 
 const NUMBERS_UP_TO = 32
 
@@ -31,6 +33,7 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
   const [silent, setSilent] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [noisesOpen, setNoisesOpen] = useState(false)
   const handleRef = useRef(null)
   const gainRef = useRef(beatGain({ muted, volume }))
   gainRef.current = beatGain({ muted, volume })
@@ -152,9 +155,22 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
               >
                 {saving ? 'Saving…' : '💾 Save my beat'}
               </button>
+              <button
+                type="button"
+                className="btn-ghost-outline"
+                style={{ ...s.button, ...(noisesOpen ? s.buttonOn : null) }}
+                aria-expanded={noisesOpen}
+                onClick={() => setNoisesOpen(!noisesOpen)}
+                data-testid="beat-noises"
+              >
+                🐮 Noises
+              </button>
             </>
           )}
         </div>
+      )}
+      {noisesOpen && controls === 'full' && (
+        <NoiseList gain={gainRef.current} onClose={() => setNoisesOpen(false)} />
       )}
       {(status || saveError) && (
         <p style={s.status} aria-live="polite">
@@ -174,6 +190,39 @@ export default function BeatSequencer({ song, autoPlay = false, controls = 'full
           />
         ))}
       </div>
+    </div>
+  )
+}
+
+// The Noises list: every noise as a button that plays it, and how to type the last one tapped.
+function NoiseList({ gain, onClose }) {
+  const [picked, setPicked] = useState('moo')
+  return (
+    <div
+      role="dialog"
+      aria-label="Tap a noise to hear it"
+      style={s.noises}
+      onKeyDown={(event) => event.key === 'Escape' && onClose()}
+    >
+      <div style={s.noisesTitle}>Tap a noise to hear it</div>
+      <div style={s.noiseGrid}>
+        {BEAT_NOISES.map(({ name, emoji }) => (
+          <button
+            key={name}
+            type="button"
+            className="btn-ghost-outline"
+            style={{ ...s.button, ...(picked === name ? s.buttonOn : null) }}
+            onClick={() => {
+              setPicked(name)
+              playNoise(name, gain)
+            }}
+          >
+            {`${emoji} ${name}`}
+          </button>
+        ))}
+      </div>
+      <div style={s.noisesHow}>Put it in play() like this:</div>
+      <code style={s.noisesCode}>{`${picked}="x......."`}</code>
     </div>
   )
 }
@@ -210,10 +259,19 @@ function BeatPart({ part, heading, tempoNote, playStep, showNumbers, compact }) 
 }
 
 function BeatRow({ row, steps, playStep, compact }) {
-  const colour = INSTRUMENT_COLOURS[row.name]
+  const noise = NOISE_BY_NAME[row.name]
+  const colour = noise?.colour ?? INSTRUMENT_COLOURS[row.name]
+  const label = noise
+    ? compact
+      ? noise.emoji
+      : `${noise.emoji} ${row.name}`
+    : compact
+      ? row.name[0].toUpperCase()
+      : row.name
   return (
     <>
       <span
+        data-row={row.name}
         style={{
           ...s.label,
           fontSize: compact ? 9 : 13,
@@ -223,7 +281,7 @@ function BeatRow({ row, steps, playStep, compact }) {
         aria-hidden="true"
         title={row.name}
       >
-        {compact ? row.name[0].toUpperCase() : row.name}
+        {label}
       </span>
       {steps.map((i) => {
         const { hit, accent } = stepHit(row.steps, i)
@@ -235,9 +293,10 @@ function BeatRow({ row, steps, playStep, compact }) {
             key={i}
             aria-hidden="true"
             data-hit={hit ? '1' : undefined}
+            data-row-cell={row.name}
             style={{
               ...s.cell,
-              borderRadius: compact ? 2 : 5,
+              borderRadius: noise ? '50%' : compact ? 2 : 5,
               background: hit ? colour : shade,
               borderColor: hit ? colour : '#d1d5db',
               borderStyle: repeat ? 'dashed' : 'solid',
@@ -260,6 +319,7 @@ const s = {
     minHeight: 0,
     minWidth: 0,
     flex: '1 1 auto',
+    position: 'relative',
   },
   toolbar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   button: {
@@ -276,6 +336,33 @@ const s = {
     cursor: 'pointer',
   },
   buttonOn: { background: '#eef2ff', borderColor: '#6366f1', color: '#3730a3' },
+  noises: {
+    position: 'absolute',
+    top: 52,
+    right: 0,
+    zIndex: 2,
+    width: 'min(420px, 100%)',
+    boxSizing: 'border-box',
+    padding: 12,
+    background: '#fff',
+    border: '2px solid #6366f1',
+    borderRadius: 12,
+    boxShadow: '0 8px 24px rgba(17, 24, 39, 0.18)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+    fontFamily: 'var(--font-body)',
+  },
+  noisesTitle: { fontWeight: 700, fontSize: 15, color: '#111827' },
+  noiseGrid: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 },
+  noisesHow: { fontSize: 13, color: '#4b5563' },
+  noisesCode: {
+    fontFamily: 'var(--font-mono, monospace)',
+    fontSize: 14,
+    padding: '6px 10px',
+    background: '#f3f4f6',
+    borderRadius: 6,
+  },
   volume: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 44 },
   volumeLabel: { fontFamily: 'var(--font-body)', fontSize: 12, color: '#4b5563' },
   slider: { width: 90 },

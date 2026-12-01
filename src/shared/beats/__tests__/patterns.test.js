@@ -119,6 +119,18 @@ describe('validateBeatCall play()', () => {
     )
     expect(validateBeatCall('play', [kick], { kick: kick }).error.message).toContain('twice')
   })
+
+  it('takes noises by name only, after the drums, in the order the code gives them', () => {
+    const { command } = validateBeatCall('play', [kick, snare], { bell: 'x.', moo: '.x', hat: 'x' })
+    expect(command.rows.map((row) => row.name)).toEqual(['kick', 'snare', 'hat', 'bell', 'moo'])
+    // A fifth positional pattern is still refused: noises have no place in the order.
+    expect(validateBeatCall('play', [kick, kick, kick, kick, kick]).error.message).toContain(
+      'in the order kick, snare, hat, clap'
+    )
+    expect(validateBeatCall('play', [], { moo: 'x.o' }).error.message).toContain(
+      'the moo pattern has "o"'
+    )
+  })
 })
 
 describe('validateBeatCall stop()', () => {
@@ -177,6 +189,20 @@ describe('readBeatSong', () => {
       { type: 'beat', tempo: 90, rows: { 0: { name: 'kick', steps: 'x.' }, 1: { name: 'x' } } },
     ])
     expect(song.parts[0]).toEqual({ tempo: 90, length: 2, rows: [{ name: 'kick', steps: 'x.' }] })
+  })
+
+  it('keeps noise rows from a synced beat, and drops names it does not know', () => {
+    const song = readBeatSong([
+      {
+        type: 'beat',
+        tempo: 90,
+        rows: [
+          { name: 'splash', steps: 'x.' },
+          { name: 'tuba', steps: 'x' },
+        ],
+      },
+    ])
+    expect(song.parts[0].rows).toEqual([{ name: 'splash', steps: 'x.' }])
   })
 
   it('tells beat commands from drawings', () => {

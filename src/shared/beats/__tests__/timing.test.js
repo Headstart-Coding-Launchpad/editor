@@ -27,10 +27,15 @@ describe('buildTimeline', () => {
     const { events, period } = buildTimeline(songOf([['x...', '..x.'], { tempo: 100 }]))
     expect(events).toHaveLength(4)
     expect(period).toBeCloseTo(0.6)
-    expect(events[0]).toEqual({ at: 0, part: 0, step: 0, hits: [{ name: 'kick', accent: false }] })
+    expect(events[0]).toEqual({
+      at: 0,
+      part: 0,
+      step: 0,
+      hits: [{ name: 'kick', accent: false, beat: 0.6 }],
+    })
     expect(events[1].hits).toEqual([])
     expect(events[2].at).toBeCloseTo(0.3)
-    expect(events[2].hits).toEqual([{ name: 'snare', accent: false }])
+    expect(events[2].hits).toMatchObject([{ name: 'snare', accent: false }])
   })
 
   it('repeats a shorter row until the longest ends', () => {
@@ -38,7 +43,7 @@ describe('buildTimeline', () => {
     expect(events.filter((e) => e.hits.some((h) => h.name === 'kick')).map((e) => e.step)).toEqual([
       0, 2, 4, 6,
     ])
-    expect(events[7].hits).toEqual([{ name: 'snare', accent: true }])
+    expect(events[7].hits).toMatchObject([{ name: 'snare', accent: true }])
   })
 
   it('plays parts one after another, each at its own tempo', () => {

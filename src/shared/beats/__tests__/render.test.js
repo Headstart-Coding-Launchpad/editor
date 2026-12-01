@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readBeatSong, validateBeatCall } from '../patterns.js'
 import { renderBeatWav, tooLongToSave } from '../render.js'
+import { noiseSeconds } from '../drums.js'
+import { BEAT_NOISES } from '../patterns.js'
 
 // Just enough of an OfflineAudioContext to record what the drum kit schedules.
 function param() {
@@ -97,6 +99,29 @@ describe('renderBeatWav', () => {
     expect(await renderBeatWav(song, { Offline: null })).toBeNull()
     const { FakeOffline } = makeOffline()
     expect(await renderBeatWav(null, { Offline: FakeOffline })).toBeNull()
+  })
+})
+
+describe('noises in the saved beat', () => {
+  it('renders every noise through the same output, squeezed into one beat when fast', async () => {
+    const names = BEAT_NOISES.map((noise) => noise.name)
+    const kwargs = Object.fromEntries(names.map((name) => [name, 'x...']))
+    for (const tempo of [100, 480]) {
+      const { FakeOffline, made } = makeOffline()
+      const fast = readBeatSong([validateBeatCall('play', [], { ...kwargs, tempo }).command])
+      await renderBeatWav(fast, { loops: 1, sampleRate: 8000, Offline: FakeOffline })
+      const starts = made[0].starts.map(([, when]) => when)
+      expect(starts.length).toBeGreaterThanOrEqual(names.length)
+      // Every layer starts within one beat of its hit.
+      expect(Math.max(...starts)).toBeLessThan(60 / tempo)
+    }
+  })
+
+  it('keeps every noise short, so it does not smear', () => {
+    for (const { name } of BEAT_NOISES) {
+      expect(noiseSeconds(name)).toBeGreaterThan(0)
+      expect(noiseSeconds(name)).toBeLessThanOrEqual(0.45)
+    }
   })
 })
 
