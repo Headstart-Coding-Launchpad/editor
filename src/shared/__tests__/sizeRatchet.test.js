@@ -23,6 +23,7 @@
 // Last review round of the same change, inside the same OK (+3: 214229 -> 214232).
 // Ryan OK 1 Dec 2026: 'Can we merge all at 6pm please?' (colour tap +617, python fix, python load retry).
 // The combined tree, measured (+911 on main: 214588 -> 215499).
+// Ryan OK 1 Dec 2026: 'Yes merge fixes' (live view reconnect, beat stop, tempo 10-480; +130: 215499 -> 215629).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
