@@ -45,12 +45,67 @@ export function minimalReplace(current, next) {
 }
 
 /**
+ * The smallest changes turning `current` into `next`, one per place the text differs (a line
+ * diff, each differing run then trimmed to its changed characters). Two edits in one update
+ * (a child's debounced write) must not become one span between them: the tutor's cursor, pin
+ * or highlight on the untouched lines between would collapse into it.
+ */
+export function replaceChanges(current, next) {
+  if (current === next) return []
+  const split = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? []
+  const a = split(current)
+  const b = split(next)
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a.at(-1 - tail) === b.at(-1 - tail)) {
+    tail++
+  }
+  const from = a.slice(0, head).join('').length
+  const midA = a.slice(head, a.length - tail)
+  const midB = b.slice(head, b.length - tail)
+  const whole = () => [shifted(minimalReplace(midA.join(''), midB.join('')), from)]
+  if (midA.length * midB.length > 250000) return whole()
+  // lcs[i][j]: lines kept between midA[i..] and midB[j..].
+  const lcs = Array.from({ length: midA.length + 1 }, () => new Array(midB.length + 1).fill(0))
+  for (let i = midA.length - 1; i >= 0; i--) {
+    for (let j = midB.length - 1; j >= 0; j--) {
+      lcs[i][j] =
+        midA[i] === midB[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+    }
+  }
+  const changes = []
+  let [i, j, at] = [0, 0, from]
+  while (i < midA.length || j < midB.length) {
+    if (i < midA.length && j < midB.length && midA[i] === midB[j]) {
+      at += midA[i++].length
+      j++
+      continue
+    }
+    const [i0, j0, at0] = [i, j, at]
+    while (
+      (i < midA.length || j < midB.length) &&
+      !(i < midA.length && j < midB.length && midA[i] === midB[j])
+    ) {
+      if (j === midB.length || (i < midA.length && lcs[i + 1][j] >= lcs[i][j + 1]))
+        at += midA[i++].length
+      else j++
+    }
+    const change = minimalReplace(midA.slice(i0, i).join(''), midB.slice(j0, j).join(''))
+    if (change.from !== change.to || change.insert) changes.push(shifted(change, at0))
+  }
+  return changes
+}
+
+const shifted = (change, by) => ({ ...change, from: change.from + by, to: change.to + by })
+
+/**
  * A pending spot or range made on `prevText`, moved through the change to `nextText` the way the
  * editor moves it (so what Drop pin sends matches the marker); null once a range's code is gone.
  */
 export function mapThroughText(item, prevText, nextText) {
   if (prevText === nextText) return item
-  const moved = mapItem(item, ChangeSet.of([minimalReplace(prevText, nextText)], prevText.length))
+  const moved = mapItem(item, ChangeSet.of(replaceChanges(prevText, nextText), prevText.length))
   return isPin(moved) || moved.from < moved.to ? moved : null
 }
 

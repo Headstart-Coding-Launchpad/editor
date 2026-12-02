@@ -11,6 +11,7 @@ import {
 } from '../CodeEditor'
 import {
   minimalReplace,
+  replaceChanges,
   setTeacherHighlights,
   teacherHighlightsField,
 } from '../teacherHighlightsEditor'
@@ -235,6 +236,18 @@ describe('teacherHighlightsField', () => {
   })
 })
 
+describe('replaceChanges', () => {
+  it('splits edits in separate places into separate changes', () => {
+    const a = ['one', 'two', 'three', 'four', 'five'].join('\n')
+    const b = ['one!', 'two', 'three', 'four', 'five?'].join('\n')
+    expect(replaceChanges(a, b)).toEqual([
+      { from: 3, to: 3, insert: '!' },
+      { from: 23, to: 23, insert: '?' },
+    ])
+    expect(replaceChanges('same', 'same')).toEqual([])
+  })
+})
+
 describe('minimalReplace', () => {
   it('changes only the span between the shared prefix and suffix', () => {
     expect(minimalReplace('abcXdef', 'abcYYdef')).toEqual({ from: 3, to: 4, insert: 'YY' })
@@ -313,6 +326,39 @@ describe('CodeEditor teacher highlights', () => {
     expect(view.state.doc.toString()).toBe(`# hi\n${code}`)
     expect(positions()).toEqual([['h1', 12, 17]])
     expect(onHighlightDismiss).not.toHaveBeenCalled()
+  })
+})
+
+describe('CodeEditor outside value sync keeps the tutor spot', () => {
+  const lines = (edits = {}) =>
+    Array.from({ length: 12 }, (_, i) => `print("line ${i}")${edits[i] ?? ''}`).join('\n')
+
+  it('keeps a cursor and a pin on an untouched line when the child edited lines above and below it', async () => {
+    const { render } = await import('@testing-library/react')
+    const code = lines()
+    const spot = code.indexOf('line 6') + 2
+    const utils = render(
+      <CodeEditor
+        value={code}
+        readOnly
+        teacherHighlights={[{ id: 'p', kind: 'pin', from: spot, to: spot }]}
+      />
+    )
+    const view = EditorView.findFromDOM(utils.container.querySelector('.cm-editor'))
+    view.dispatch({ selection: { anchor: spot } })
+    // Two edits in one snapshot (the child's debounced write): one above, one below.
+    const next = lines({ 2: ' # a', 9: ' # b' })
+    utils.rerender(
+      <CodeEditor
+        value={next}
+        readOnly
+        teacherHighlights={[{ id: 'p', kind: 'pin', from: spot, to: spot }]}
+      />
+    )
+    expect(view.state.doc.toString()).toBe(next)
+    const moved = next.indexOf('line 6') + 2
+    expect(view.state.selection.main.head).toBe(moved)
+    expect(view.state.field(teacherHighlightsField).highlights[0].from).toBe(moved)
   })
 })
 

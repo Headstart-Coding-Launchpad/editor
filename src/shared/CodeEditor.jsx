@@ -38,7 +38,7 @@ import { errorLineField, setErrorLine } from './errorLine.js'
 import {
   USER_EDIT_EVENTS,
   highlightsClearedByUserEdit,
-  minimalReplace,
+  replaceChanges,
   setTeacherHighlights,
   teacherHighlightsField,
   teacherNoteDismiss,
@@ -433,8 +433,8 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
     const current = view.state.doc.toString()
     if (current !== value) {
       view.dispatch({
-        // Only the changed span, so highlights on unchanged code survive (see minimalReplace).
-        changes: minimalReplace(current, value ?? ''),
+        // Only the changed span, so highlights on unchanged code survive (see replaceChanges).
+        changes: replaceChanges(current, value ?? ''),
         effects: setLineHints.of(chooseLineHints(value ?? '', lineHintSetsRef.current)),
       })
     }
