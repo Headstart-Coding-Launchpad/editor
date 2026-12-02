@@ -522,6 +522,12 @@ describe('calm Scratch: review fixes', () => {
       expect(screen.getByText('Try a say block.')).toBeInTheDocument()
     })
 
+    it('stays on screen when a reveal marks the stage offer accepted', () => {
+      panelWidth(1334)
+      render(withHint({ cs: { ...baseProps.cs, teacherHint: hint, stagePromptAccepted: true } }))
+      expect(screen.getByText('Try a say block.')).toBeInTheDocument()
+    })
+
     it('still shows as the popup where the layout has no dock', async () => {
       const user = userEvent.setup()
       panelWidth(1334)

@@ -808,7 +808,8 @@ export default function LessonTaskContent({
     cs.offeredSupportStageIndex != null || sentHintText ? false : !!displayCheckPassed
   const shouldShowFeedbackBanner =
     !quietActivityPass &&
-    !cs.stagePromptAccepted &&
+    // Accepting a stage offer (a reveal) puts the offer away, never the tutor's own hint.
+    (!cs.stagePromptAccepted || !!sentHintText) &&
     !isSandbox &&
     !cs.inPersonalSandbox &&
     !isForcedTeacherLive &&
