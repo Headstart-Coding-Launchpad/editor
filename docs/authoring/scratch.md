@@ -473,6 +473,8 @@ Both are enforced structurally (author sprites/variables are always distinguisha
 
 **Persistence.** Student-added sprites/backdrops, created variables, and added costumes/sounds persist the same way as everything else in the task — saved, carried through (`carryBlocksFrom`), and pushed by remote reset/teacher-live-view — under a `__meta__` key alongside the per-sprite Blockly workspace state, opaque to any code that only stores or forwards the state blob.
 
+**The stage is saved too.** Where each sprite stands (x, y, direction, size, shown or hidden), its costume and rotation style, the backdrop, and any starter sprites the student removed are saved with their work (`__meta__.stage`), so a reload or a return from a classmate's work, tutor Edit Blocks or Go Live puts the stage back as they left it. It saves on the usual debounce after a sprite is dragged or edited, when a run ends or is stopped, and never during a green-flag run. Only what differs from your task's starting stage is saved; speech bubbles are not. The stage stays on its own task: work carried into another task (`carryBlocksFrom`) brings its blocks, and the sprites start where that task puts them. Reset Stage puts your starting stage back. A removed starter sprite stays removed only while the task still allows removing it (`allowRemoveSprite` with `allowRemoveStarterSprites`).
+
 ---
 
 ## Costumes and Sounds Tabs
