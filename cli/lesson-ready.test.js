@@ -165,6 +165,28 @@ describe('lessons ready: the Fun moment (a lesson that would break in class is n
     expect(support).toMatchObject({ status: 'fail', name: 'Support: Nearly there does not pass' })
     expect(support.detail).toMatch(/hands the child the answer/)
   })
+
+  it('fails a Run Tests task whose model answer fails its tests', () => {
+    const tests = { ...printTask, tests: [{ id: 't1', inputs: [], check: printTask.check }] }
+    const lesson = pythonLesson([tests])
+    const task = judgeTask(planTask(lesson, tests), {
+      starter: done('failed'),
+      complete: done('failed'),
+    })
+    expect(task.status).toBe('fail')
+    expect(task.checks.find((c) => c.name === 'complete code passes').status).toBe('fail')
+  })
+
+  it('fails a Submit task whose starter already passes', () => {
+    const submit = { ...printTask, interactionMode: 'submit' }
+    const lesson = pythonLesson([submit])
+    const task = judgeTask(planTask(lesson, submit), {
+      starter: done('passed'),
+      complete: done('passed'),
+    })
+    expect(task.status).toBe('fail')
+    expect(task.checks.find((c) => c.name === 'starter does not pass').status).toBe('fail')
+  })
 })
 
 describe('quizzes: graded with the quiz’s own grader', () => {
@@ -529,19 +551,53 @@ describe('planTask', () => {
     expect(planTask(pythonLesson([runAttempted]), runAttempted).runs[0].expect).toBe('pass')
   })
 
-  it('does not run a task whose Run waits for predictions', () => {
-    const predict = {
-      ...printTask,
-      id: 8,
-      starterCode: 'x = 3\nprint(x)\n',
-      codeStages: [
-        { role: 'starter', label: 'Starter', code: 'x = 3\nprint(x)\n' },
-        { role: 'complete', label: 'Complete', code: 'x = 3\nprint(x)\n' },
-      ],
-      showVariables: { mode: 'predict', predict: ['x'] },
-    }
+  const predict = {
+    ...printTask,
+    id: 8,
+    starterCode: 'x = 3\nprint(x)\n',
+    codeStages: [
+      { role: 'starter', label: 'Starter', code: 'x = 3\nprint(x)\n' },
+      { role: 'complete', label: 'Complete', code: 'x = 3\nprint(x)\n' },
+    ],
+    showVariables: { mode: 'predict', predict: ['x'] },
+  }
+
+  it('runs a predict task with Run unlocked when no check marks the predictions', () => {
     const plan = planTask(pythonLesson([predict]), predict)
-    expect(plan.runs.every((r) => /predict/.test(r.skip))).toBe(true)
+    expect(plan.runs).toHaveLength(1)
+    expect(plan.runs[0]).toMatchObject({ role: 'starter', expect: 'pass', unlockPredict: true })
+    expect(plan.runs[0].skip).toBeUndefined()
+    expect(plan.runs[0].note).toMatch(/predictions/)
+    const task = judgeTask(plan, { starter: done('passed') })
+    expect(task.checks[0].note).toMatch(/predictions/)
+  })
+
+  it('leaves a predict task whose checks mark the predictions to be checked by hand', () => {
+    for (const type of ['variables_predicted', 'types_predicted']) {
+      const marked = { ...predict, check: [printTask.check, { type }] }
+      const plan = planTask(pythonLesson([marked]), marked)
+      expect(plan.runs.length).toBeGreaterThan(0)
+      expect(plan.runs.every((r) => /predictions/.test(r.skip) && !r.unlockPredict)).toBe(true)
+      expect(judgeTask(plan, {}).status).toBe('not_checked')
+    }
+  })
+
+  it('leaves run-count predictions with no name-tag panel to be checked by hand', () => {
+    const counts = {
+      ...printTask,
+      id: 9,
+      runCounts: 'predict',
+      codeStages: [
+        { role: 'starter', label: 'Starter', code: 'for i in range(3):\n    #@count\n    x = i\n' },
+        {
+          role: 'complete',
+          label: 'Complete',
+          code: 'for i in range(3):\n    x = i\n    print("hello")\n',
+        },
+      ],
+    }
+    const plan = planTask(pythonLesson([counts]), counts)
+    expect(plan.runs.every((r) => /predict/.test(r.skip) && !r.unlockPredict)).toBe(true)
   })
 
   it('runs input() code with the answers given (--inputs), per task or per run', () => {
@@ -568,10 +624,44 @@ describe('planTask', () => {
     expect(perRun.runs[1].inputs).toEqual(['Ben'])
   })
 
-  it('reports Python tests and submit-mode tasks as not checked', () => {
+  it('presses Run Tests on a Python tests task; each test gives its own input() answers', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      check: undefined,
+      codeStages: [
+        { role: 'starter', label: 'Starter', code: 'name = input()\n' },
+        { role: 'complete', label: 'Complete', code: 'name = input()\nprint("hello", name)\n' },
+      ],
+      tests: [{ id: 't1', inputs: [{ name: 'name', value: 'Ava' }], check: printTask.check }],
+    }
+    const plan = planTask(pythonLesson([tests]), tests)
+    expect(plan.status).toBeUndefined()
+    expect(plan.runs.map((r) => [r.role, r.expect, r.press, r.skip])).toEqual([
+      ['starter', 'not_pass', 'tests', undefined],
+      ['complete', 'pass', 'tests', undefined],
+    ])
+  })
+
+  it('presses Submit on a Python submit task, which runs nothing (no setup to judge)', () => {
+    const submit = { ...printTask, id: 6, interactionMode: 'submit', setupCode: 'x = 1\n' }
+    const plan = planTask(pythonLesson([submit]), submit)
+    expect(plan.runs.map((r) => [r.role, r.expect, r.press])).toEqual([
+      ['starter', 'not_pass', 'submit'],
+      ['complete', 'pass', 'submit'],
+    ])
+    expect(plan.setup).toBe(false)
+    const unchecked = { ...submit, check: undefined }
+    expect(planTask(pythonLesson([unchecked]), unchecked)).toMatchObject({
+      status: 'nothing_to_run',
+      reason: expect.stringMatching(/tutor/),
+    })
+  })
+
+  it('still reports Turtle tests and submit tasks as not checked (no such buttons there)', () => {
     const tests = { ...printTask, id: 5, tests: [{ id: 't1', inputs: [], check: printTask.check }] }
     const submit = { ...printTask, id: 6, interactionMode: 'submit' }
-    const lesson = pythonLesson([tests, submit])
+    const lesson = { ...pythonLesson([tests, submit]), type: 'turtle' }
     expect(planTask(lesson, tests).status).toBe('not_checked')
     expect(planTask(lesson, submit).status).toBe('not_checked')
   })

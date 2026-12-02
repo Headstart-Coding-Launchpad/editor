@@ -7,6 +7,7 @@ import { getTaskFormat } from '../src/activities/registry.pure.js'
 import CheckFeedbackBanner from '../src/app/components/CheckFeedbackBanner.jsx'
 import OutputPanel from '../src/app/components/OutputPanel.jsx'
 import { SETUP_ERROR_TEXT } from '../src/shared/puzzle/setupCode.js'
+import { getPredictRunLock } from '../src/shared/variablesPanel/variablesPanel.js'
 
 const read = () => readShotVerdict([SETUP_ERROR_TEXT, RUN_ERROR.source])
 
@@ -105,6 +106,21 @@ describe('runTaskCopy', () => {
     expect(task.codeStages).toEqual([
       expect.objectContaining({ role: 'starter', code: 'print("hi")' }),
     ])
+  })
+
+  it('opens predict mode’s Run lock only when the run asks for it', () => {
+    const predict = {
+      id: 8,
+      title: 'Predict',
+      starterCode: 'x = 3\n',
+      showVariables: { mode: 'predict', predict: ['x'] },
+      check: { type: 'run_attempted' },
+    }
+    const lesson = { id: 'l', type: 'python', title: 'L', tasks: [predict] }
+    expect(getPredictRunLock(runTaskCopy(lesson, 8, 'x = 3\n'), null)).not.toBeNull()
+    const open = runTaskCopy(lesson, 8, 'x = 3\n', { unlockPredict: true })
+    expect(getPredictRunLock(open, null)).toBeNull()
+    expect(open.showVariables).toMatchObject({ mode: 'predict', predict: ['x'], lockRun: false })
   })
 })
 

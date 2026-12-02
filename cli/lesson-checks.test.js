@@ -130,6 +130,14 @@ describe('plain tutor words for every failure the checker emits', () => {
     expect(plainUnchecked({ reason: 'Python tests (Run Tests) are not run yet' }).reason).toBe(
       'the checker cannot press Run Tests yet'
     )
+    const marked = {
+      ...printTask(1),
+      showVariables: { mode: 'predict', predict: ['x'] },
+      check: [{ type: 'variables_predicted' }],
+    }
+    expect(plainUnchecked(judged(lesson, marked, {})).reason).toBe(
+      "the checks mark the child's predictions, which the checker cannot make"
+    )
     const nudge = {
       ...printTask(1),
       feedbackChecks: [{ type: 'code', operator: 'contains', value: 'while', hint: 'No loop.' }],
