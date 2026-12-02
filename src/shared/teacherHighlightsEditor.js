@@ -1,18 +1,15 @@
 // Tutor highlights and pins in CodeMirror, in the student's editor and the tutor's mirror alike:
-// box / band / pin caret plus a note row with one Got it button. Behaviour and rules:
+// box / band / pin caret, and a bubble with one Got it button (teacherNoteBubbles.js). Rules:
 // docs/agents/classroom-behaviours.md, "Teacher Code Highlights".
 import { ChangeSet, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { decodeFileKey } from './fileKeys'
-import { noteRowDOM, noteRowsExtension } from './noteRows'
+import { teacherNoteBubbles } from './teacherNoteBubbles'
+import { NOTE_SHAPES } from './tutorQuickNotes'
+
+export { packBubbles, teacherNoteDismiss } from './teacherNoteBubbles'
 
 export const PIN_NOTE_MAX = 80
-export const PIN_PRESETS = [
-  'Write this here',
-  'Look at this line',
-  'Check your spelling',
-  'Something is missing',
-]
 
 // The CodeMirror user-event types that are the student's own editing (see CodeEditor.jsx).
 export const USER_EDIT_EVENTS = ['input', 'delete', 'move', 'undo', 'redo']
@@ -57,50 +54,40 @@ export function mapThroughText(item, prevText, nextText) {
   return isPin(moved) || moved.from < moved.to ? moved : null
 }
 
-// A pin's caret; `pending` is the tutor's clicked spot before Drop pin (mirror only, no note).
+// A pin's caret; `pending` is the tutor's clicked spot before Send (mirror only, no note); `arrow`
+// ('In' / 'Out') adds an indent arrow by it.
 class PinWidget extends WidgetType {
-  constructor(pending) {
+  constructor(pending, arrow) {
     super()
     this.pending = !!pending
+    this.arrow = arrow ?? ''
   }
   eq(other) {
-    return other.pending === this.pending
+    return other.pending === this.pending && other.arrow === this.arrow
   }
   toDOM() {
     const caret = document.createElement('span')
     caret.className = this.pending ? 'cm-teacherPin cm-teacherPinPending' : 'cm-teacherPin'
+    if (this.arrow) caret.classList.add(`cm-teacherPin${this.arrow}`)
     caret.setAttribute('aria-hidden', 'true')
     return caret
   }
 }
 
-class NoteRowWidget extends WidgetType {
-  constructor(item) {
+// A ready message's tag after the line's code ("move in →"), so the child sees what to do.
+class TagWidget extends WidgetType {
+  constructor(text) {
     super()
-    this.item = item
+    this.text = text
   }
   eq(other) {
-    const [a, b] = [this.item, other.item]
-    return ['id', 'emoji', 'note', 'from', 'to'].every((key) => a[key] === b[key])
+    return other.text === this.text
   }
-  toDOM(view) {
-    const { id, emoji, note, from, to } = this.item
-    const mark = emoji || (isPin(this.item) ? '📌' : '★')
-    const { row, pill } = noteRowDOM(view, 'cm-teacherNote', mark, note, { from, to })
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'cm-teacherNoteGotIt'
-    button.dataset.highlightId = id
-    button.textContent = view.state.readOnly ? 'Remove' : 'Got it ✓'
-    pill.append(button)
-    return row
-  }
-  // Only a mouse press or click on the button reaches the editor's handlers (CodeEditor's
-  // mousedown, and click with detail 0 for Enter/Space). Its keys stay the button's own; a click
-  // on the words does nothing.
-  ignoreEvent(event) {
-    const onButton = !!event.target?.closest?.('.cm-teacherNoteGotIt')
-    return !(onButton && (event.type === 'mousedown' || event.type === 'click'))
+  toDOM() {
+    const tag = Object.assign(document.createElement('span'), { className: 'cm-teacherTag' })
+    tag.textContent = this.text
+    tag.setAttribute('aria-hidden', 'true')
+    return tag
   }
 }
 
@@ -112,8 +99,10 @@ function buildDecorations(doc, items) {
     const endsAtLineStart = h.to > h.from && doc.lineAt(h.to).from === h.to
     const first = doc.lineAt(h.from)
     const last = doc.lineAt(endsAtLineStart ? h.to - 1 : h.to)
+    const shape = h.pending ? null : NOTE_SHAPES[h.emoji]
     if (isPin(h)) {
-      ranges.push(Decoration.widget({ widget: new PinWidget(h.pending), side: 1 }).range(h.from))
+      const pin = new PinWidget(h.pending, shape?.pin)
+      ranges.push(Decoration.widget({ widget: pin, side: 1 }).range(h.from))
       if (h.pending) continue
     } else if (first.number === last.number) {
       ranges.push(Decoration.mark({ class: 'cm-teacherHighlight' }).range(h.from, h.to))
@@ -122,10 +111,12 @@ function buildDecorations(doc, items) {
         ranges.push(Decoration.line({ class: 'cm-teacherHighlightBand' }).range(doc.line(n).from))
       }
     }
-    // Side 2: after a line hint's row (side 1) on the same line.
-    ranges.push(
-      Decoration.widget({ widget: new NoteRowWidget(h), block: true, side: 2 }).range(last.to)
-    )
+    if (shape?.tag) {
+      ranges.push(Decoration.widget({ widget: new TagWidget(shape.tag), side: 1 }).range(last.to))
+    }
+    if (shape?.after) {
+      ranges.push(Decoration.line({ class: 'cm-teacherAfterLine' }).range(last.from))
+    }
   }
   return Decoration.set(ranges, true)
 }
@@ -149,20 +140,42 @@ const teacherHighlightsTheme = EditorView.baseTheme({
     verticalAlign: 'text-bottom',
   },
   '.cm-teacherPinPending': { borderLeft: '3px solid #6222CC', boxShadow: '0 0 0 2px #ede9fe' },
-  '.cm-teacherNote': { '--note-bg': '#dbeafe', '--note-line': blue, '--note-ink': '#1e3a8a' },
-  '.cm-teacherNoteText:empty': { display: 'none' },
-  '.cm-teacherNoteGotIt': {
-    flexShrink: 0,
-    border: 'none',
-    borderRadius: '6px',
-    background: '#6222CC',
-    color: '#fff',
-    font: 'inherit',
-    padding: '2px 10px',
-    cursor: 'pointer',
+  // Indent arrows, drawn over the code without moving it: under the caret (in), before it (out).
+  '.cm-teacherPinIn, .cm-teacherPinOut': { position: 'relative' },
+  '.cm-teacherPinIn::after, .cm-teacherPinOut::after': {
+    position: 'absolute',
+    color: '#2563eb',
+    fontWeight: 700,
+    lineHeight: 1,
+    pointerEvents: 'none',
   },
-  '@media (pointer: coarse)': {
-    '.cm-teacherNoteGotIt': { minHeight: '44px', minWidth: '88px' },
+  '.cm-teacherPinIn::after': {
+    content: '"⟶"',
+    left: '-0.1em',
+    bottom: '-0.7em',
+    fontSize: '1.2em',
+  },
+  '.cm-teacherPinOut::after': { content: '"⟵"', right: '0.2em', top: '0.1em' },
+  '.cm-teacherTag': {
+    marginLeft: '0.8em',
+    padding: '0 8px',
+    borderRadius: '999px',
+    background: '#2563eb',
+    color: '#fff',
+    font: '700 0.82em/1.5 var(--font-body, sans-serif)',
+    whiteSpace: 'nowrap',
+  },
+  // A dashed green line under the line ("put it after this line"), drawn without moving code.
+  // (A pseudo-element: Python block brackets set the line's own background inline.)
+  '.cm-teacherAfterLine': { position: 'relative' },
+  '.cm-teacherAfterLine::after': {
+    content: '""',
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderBottom: '2px dashed #16a34a',
+    pointerEvents: 'none',
   },
 })
 
@@ -237,7 +250,7 @@ export const teacherHighlightsField = StateField.define({
   provide: (field) => [
     EditorView.decorations.from(field, (value) => value.decorations),
     teacherHighlightsTheme,
-    noteRowsExtension,
+    teacherNoteBubbles(field),
   ],
 })
 

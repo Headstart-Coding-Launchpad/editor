@@ -90,36 +90,32 @@ describe('teacherHighlightsField', () => {
       .field(teacherHighlightsField)
       .decorations.between(0, state.doc.length, (from, to, deco) => {
         const { widget, class: cls } = deco.spec
-        if (widget?.item) out.push({ at: from, note: widget.item.id })
-        else if (widget) out.push({ at: from, pin: true })
+        if (widget) out.push({ at: from, pin: true })
         else out.push({ from, to, class: cls })
       })
     return out
   }
 
-  it('boxes a one-line highlight and puts its note row after the line, not inside the code', () => {
+  // The notes themselves are bubbles beside the code (teacherNoteBubbles.js), not decorations.
+  it('boxes a one-line highlight, with nothing added inside the code', () => {
     let state = EditorState.create({ doc, extensions: [teacherHighlightsField] })
     state = state.update({ effects: setTeacherHighlights.of([highlight]) }).state
-    expect(decorations(state)).toEqual([
-      { from: 7, to: 12, class: 'cm-teacherHighlight' },
-      { at: 14, note: 'h1' },
-    ])
+    expect(decorations(state)).toEqual([{ from: 7, to: 12, class: 'cm-teacherHighlight' }])
   })
 
-  it('gives each highlight its own note row and bands every line of a multi-line one', () => {
+  it('keeps every highlight and bands every line of a multi-line one', () => {
     let state = EditorState.create({ doc, extensions: [teacherHighlightsField] })
     state = state.update({
       effects: setTeacherHighlights.of([highlight, { id: 'h2', from: 0, to: 4 }]),
     }).state
-    expect(decorations(state).filter((d) => d.note)).toEqual([
-      { at: 14, note: 'h1' },
-      { at: 14, note: 'h2' },
+    expect(positions(state)).toEqual([
+      ['h1', 7, 12],
+      ['h2', 0, 4],
     ])
     state = state.update({ effects: setTeacherHighlights.of([{ id: 'm', from: 2, to: 20 }]) }).state
     expect(decorations(state)).toEqual([
       { from: 0, to: 0, class: 'cm-teacherHighlightBand' },
       { from: 15, to: 15, class: 'cm-teacherHighlightBand' },
-      { at: 29, note: 'm' },
     ])
   })
 
@@ -128,19 +124,17 @@ describe('teacherHighlightsField', () => {
     state = state.update({
       effects: setTeacherHighlights.of([{ id: 'line', from: 0, to: 15 }]),
     }).state
-    expect(decorations(state).filter((d) => d.note)).toEqual([{ at: 14, note: 'line' }])
+    expect(decorations(state)).toEqual([{ from: 0, to: 15, class: 'cm-teacherHighlight' }])
   })
 
-  it('drops empty highlight ranges and keeps note rows anchored as the student edits', () => {
+  it('drops empty highlight ranges and keeps highlights anchored as the student edits', () => {
     let state = EditorState.create({ doc, extensions: [teacherHighlightsField] })
     state = state.update({
       effects: setTeacherHighlights.of([highlight, { id: 'empty', from: 3, to: 3 }]),
     }).state
     state = state.update({ changes: { from: 0, insert: '# hi\n' } }).state
-    expect(decorations(state)).toEqual([
-      { from: 12, to: 17, class: 'cm-teacherHighlight' },
-      { at: 19, note: 'h1' },
-    ])
+    expect(decorations(state)).toEqual([{ from: 12, to: 17, class: 'cm-teacherHighlight' }])
+    expect(positions(state)).toEqual([['h1', 12, 17]])
   })
 
   it('brings a hidden pin or highlight back where it had moved to, not its stored offset', () => {
@@ -168,10 +162,7 @@ describe('teacherHighlightsField', () => {
     let state = EditorState.create({ doc, extensions: [teacherHighlightsField] })
     const pin = { id: 'p', kind: 'pin', from: 15, to: 15, note: 'Write this here' }
     state = state.update({ effects: setTeacherHighlights.of([pin]) }).state
-    expect(decorations(state)).toEqual([
-      { at: 15, pin: true },
-      { at: 29, note: 'p' },
-    ])
+    expect(decorations(state)).toEqual([{ at: 15, pin: true }])
     state = state.update({
       changes: { from: 15, insert: 'x = 1\n' },
       userEvent: 'input.type',
@@ -326,7 +317,7 @@ describe('CodeEditor teacher highlights', () => {
 })
 
 describe('CodeEditor onPick and onSelectionChange (tutor pin spot)', () => {
-  it('reports a click or tap position through onPick, and only from/to to onSelectionChange', async () => {
+  it('reports a click or tap position through onPick, and from/to with a user flag to onSelectionChange', async () => {
     const { render, fireEvent } = await import('@testing-library/react')
     const onPick = vi.fn()
     const onSelectionChange = vi.fn()
@@ -346,7 +337,9 @@ def"
     // A selection set from code (a remote or programmatic change) is never a pick.
     view.dispatch({ selection: { anchor: 2 } })
     expect(onPick).toHaveBeenCalledTimes(1)
-    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 2, to: 2 })
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 2, to: 2 }, { user: false })
+    view.dispatch({ selection: { anchor: 1, head: 3 }, userEvent: 'select.pointer' })
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 1, to: 3 }, { user: true })
   })
 })
 

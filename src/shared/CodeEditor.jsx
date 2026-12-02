@@ -41,6 +41,7 @@ import {
   minimalReplace,
   setTeacherHighlights,
   teacherHighlightsField,
+  teacherNoteDismiss,
 } from './teacherHighlightsEditor.js'
 
 /**
@@ -222,15 +223,6 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
   onHighlightDismissRef.current = onHighlightDismiss
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
-  // Got it / Remove: dismiss, and keep focus in the code (not on the button about to go).
-  const dismissFromGotIt = (event, view) => {
-    const gotIt = event.target.closest?.('.cm-teacherNoteGotIt')
-    if (!gotIt) return false
-    event.preventDefault()
-    onHighlightDismissRef.current?.(gotIt.dataset.highlightId)
-    view.focus()
-    return true
-  }
   onRunShortcutRef.current = onRunShortcut
   const badgeSignals = useContext(BadgeSignalsContext)
   const onUserEditRef = useRef(null)
@@ -306,6 +298,8 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
           ...createBaseExtensions(language, readOnly, { wrapLines: shouldWrap }),
           remoteSelectionField,
           teacherHighlightsField,
+          // Got it / Remove on a tutor note's bubble (teacherNoteBubbles.js).
+          teacherNoteDismiss.of((id) => onHighlightDismissRef.current?.(id)),
           errorLineField,
           lineHintsExtension(),
           lockedLinesExtension({ mirror }),
@@ -349,7 +343,9 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
             }
             if (update.docChanged || update.selectionSet) {
               const selection = update.state.selection.main
-              onSelectionChangeRef.current?.({ from: selection.from, to: selection.to })
+              // `user`: the user picked it (a click, drag or keys), not a mapping through an edit.
+              const user = update.transactions.some((tr) => tr.isUserEvent('select'))
+              onSelectionChangeRef.current?.({ from: selection.from, to: selection.to }, { user })
             }
           }),
           EditorView.domEventHandlers({
@@ -367,19 +363,13 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
               onActivityRef.current?.({ type: 'paste', at: Date.now() })
               return false
             },
-            mousedown: (event, view) => {
-              if (dismissFromGotIt(event, view)) return true
+            mousedown: () => {
               onActivityRef.current?.({ type: 'click', at: Date.now() })
               return false
             },
-            // A click with detail 0 is Enter/Space on a focused Got it (a mouse click on it was
-            // handled at mousedown). Any other click or tap on the code is the user's own pick
-            // of a spot (onPick, the tutor's pin), never a selection set from code.
+            // A click or tap on the code is the user's own pick of a spot (onPick, the tutor's
+            // pin), never a selection set from code.
             click: (event, view) => {
-              if (event.target.closest?.('.cm-teacherNoteGotIt')) {
-                if (event.detail === 0) dismissFromGotIt(event, view)
-                return true
-              }
               const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
               if (pos != null) onPickRef.current?.(pos)
               return false

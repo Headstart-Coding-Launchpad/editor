@@ -502,6 +502,28 @@ select {
   animation: ui-pop 160ms var(--motion-ease-out);
 }
 
+/* The tutor's ready-message menu (QuickNoteMenus.jsx); items wait for a spot or selection. */
+.quick-note-item:hover:not(:disabled) {
+  background: #f5f3ff !important;
+}
+.quick-note-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* A narrower modal (a tablet): the long group names shrink so all five fit one row. */
+.quick-note-short {
+  display: none;
+}
+@media (max-width: 1199px) {
+  .quick-note-short {
+    display: inline;
+  }
+  .quick-note-long:has(+ .quick-note-short),
+  .quick-note-caret {
+    display: none;
+  }
+}
+
 /* Our global `button { padding: 8px 18px }` reset (below) leaks into any
    third-party button that doesn't set its own padding — emoji-picker-react's
    buttons size themselves entirely via their own scoped classes/CSS variables

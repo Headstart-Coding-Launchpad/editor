@@ -1,5 +1,5 @@
-// A note row under a line of code, shared by the tutor's notes (./teacherHighlightsEditor.js) and
-// the author's line hints (./codemirror.js): a block row with an arrow on its top edge pointing
+// A note row under a line of code, for the author's line hints (./codemirror.js; the tutor's
+// notes are bubbles over the code, ./teacherNoteBubbles.js): a block row with an arrow on its top edge pointing
 // at the code, and a pill (mark + words) that wraps inside the visible editor. Each kind sets its
 // colours with --note-bg, --note-line and --note-ink.
 import { EditorView, ViewPlugin } from '@codemirror/view'
