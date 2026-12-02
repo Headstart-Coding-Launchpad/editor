@@ -552,3 +552,31 @@ describe('calm Scratch: review fixes', () => {
     expect(workspaceProps.calm.categoryMemory).toBe(memory)
   })
 })
+
+describe('a tutor reveals the solution on a Scratch task', () => {
+  const blocks = { blocks: { languageVersion: 0, blocks: [{ type: 'event_whenflagclicked' }] } }
+  const revealTask = {
+    ...baseProps.task,
+    codeStages: [
+      { label: 'Starter', role: 'starter', blocks: null },
+      { label: 'Complete', role: 'complete', blocks },
+    ],
+  }
+
+  it('shows the child the solution blocks read-only, in the reference panel', () => {
+    panelWidth(1334)
+    const LiveView = vi.fn(() => <div data-testid="solution-blocks" />)
+    getLessonModule.mockReturnValue({ ...SCRATCH_MODULE, TeacherLiveView: LiveView })
+    render(
+      <LessonTaskContent
+        {...baseProps}
+        task={revealTask}
+        cs={{ inPersonalSandbox: false, completePreviewShown: 'teacher' }}
+      />
+    )
+    const panel = screen.getByLabelText('Complete stage reference')
+    expect(within(panel).getByText('Opened by your teacher')).toBeInTheDocument()
+    expect(within(panel).getByTestId('solution-blocks')).toBeInTheDocument()
+    expect(LiveView.mock.calls[0][0]).toMatchObject({ readOnly: true, displayState: blocks })
+  })
+})

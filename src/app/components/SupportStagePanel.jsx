@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { MarkdownRenderer } from '../../shared/markdown'
 import { getModuleDefinition, getModuleLabel } from '../../modules/definitions'
+import { getLessonModule } from '../../modules/registry'
+import { getStageRole } from '../../shared/taskStages'
 import { chooseLockedLines } from '../../shared/lockedLines'
 import {
   CHANGE_NOTE_MAX,
@@ -95,6 +97,8 @@ function withLineNotes(rows, code, lockedIndexes, hintsByLine) {
 export default function SupportStagePanel({
   stage,
   lessonType,
+  // The task, for a blocks module's read-only view of a Complete stage.
+  task = null,
   revealed,
   sourceLabel,
   lineHintsFor,
@@ -137,7 +141,12 @@ export default function SupportStagePanel({
   }, [changeViewShown])
   useEffect(() => () => onChangeViewShownRef.current?.(false), [])
 
-  if (!revealed || !text.trim()) return null
+  // A blocks module's Complete stage is shown as its blocks, read-only, by the module's own view.
+  const BlocksView =
+    stage?.blocks && getStageRole(stage) === 'complete' && stageReferenceFor(lessonType)?.markdown
+      ? getLessonModule(lessonType)?.TeacherLiveView
+      : null
+  if (!revealed || (!BlocksView && !text.trim())) return null
   const hintsByLine = stageHintsByLine(stage, lessonType, lineHintsFor)
   const lockedIndexes =
     lockSets &&
@@ -234,7 +243,16 @@ export default function SupportStagePanel({
           </button>
         )}
       </div>
-      {change ? (
+      {BlocksView ? (
+        <div style={s.blocksView} data-testid="stage-blocks-view">
+          <BlocksView
+            task={task}
+            lesson={{ type: lessonType }}
+            readOnly
+            displayState={stage.blocks}
+          />
+        </div>
+      ) : change ? (
         <div style={s.changeBody} data-testid="stage-change-view">
           {changeRows}
         </div>
@@ -342,6 +360,7 @@ const s = {
     fontVariantLigatures: 'none',
     fontFeatureSettings: '"liga" 0, "calt" 0',
   },
+  blocksView: { height: 200, minHeight: 0, position: 'relative', background: '#f8fafc' },
   markdown: { overflow: 'auto', padding: '10px 12px', background: '#f8fafc' },
   // The panel's own maxHeight caps it; the changes scroll inside, so a tablet keeps the editor.
   changeBody: {

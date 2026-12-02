@@ -518,6 +518,9 @@ export default function LessonTaskContent({
       ? teacherLiveReferenceStageFrom(teacherLiveReferencePayload, lesson.type)
       : null
   const authoredCompleteStage = getCompleteStage(task)?.stage
+  // A blocks module (Scratch) offers its stages, but the solution a tutor reveals is shown the child
+  // as read-only blocks in the same reference panel.
+  const blocksReference = getModuleDefinition(lesson.type)?.capabilities.sandboxState === 'blocks'
   const completeReferenceStage =
     !isSandbox &&
     !cs.inPersonalSandbox &&
@@ -528,16 +531,22 @@ export default function LessonTaskContent({
     !isForcedTeacherLive &&
     !isTeacherEditing &&
     cs.completePreviewShown &&
-    getModuleDefinition(lesson.type)?.capabilities.stageReveal === 'progressive' &&
-    (authoredCompleteStage || task?.completeCode || task?.completeFiles?.length)
+    (getModuleDefinition(lesson.type)?.capabilities.stageReveal === 'progressive' ||
+      blocksReference) &&
+    (authoredCompleteStage ||
+      task?.completeCode ||
+      task?.completeFiles?.length ||
+      (blocksReference && task?.completeBlocks))
       ? (authoredCompleteStage ??
-        (getModuleDefinition(lesson.type).wire.sandboxChannel === 'files'
-          ? {
-              label: 'Complete solution',
-              files: task.completeFiles ?? [],
-              entryFile: task.completeEntryFile ?? task.entryFile,
-            }
-          : { label: 'Complete solution', code: task.completeCode }))
+        (blocksReference
+          ? { label: 'Complete solution', role: 'complete', blocks: task.completeBlocks }
+          : getModuleDefinition(lesson.type).wire.sandboxChannel === 'files'
+            ? {
+                label: 'Complete solution',
+                files: task.completeFiles ?? [],
+                entryFile: task.completeEntryFile ?? task.entryFile,
+              }
+            : { label: 'Complete solution', code: task.completeCode }))
       : null
   const targetedReferenceStage =
     !isSandbox &&
@@ -981,6 +990,7 @@ export default function LessonTaskContent({
               lineHintsFor={lineHintsFor}
               lockSets={getTaskLockSets(task)}
               lessonType={lesson.type}
+              task={task}
               revealed={shownReference.revealed}
               sourceLabel={shownReference.sourceLabel}
             />
