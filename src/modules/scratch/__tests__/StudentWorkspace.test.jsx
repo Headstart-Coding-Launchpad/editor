@@ -234,10 +234,10 @@ describe('Scratch StudentWorkspace externalState memoization', () => {
 })
 
 describe('Scratch StudentWorkspace inside a task slide transition', () => {
-  // TaskSlideTransition remounts the previous task's element tree in its leaving panel, with
-  // that task's stale callbacks. A workspace whose saved blocks already pass an
-  // after_block_placed check re-reports "passed" on mount — which previously landed on the
-  // newly-entered task and showed it complete with no action (scratch-1-4 task 18 -> 19).
+  // A second mount of the previous task's workspace, with that task's stale callbacks, re-reports
+  // "passed" on mount when its saved blocks already pass an after_block_placed check. That landed
+  // on the newly-entered task and showed it complete with no action (scratch-1-4 task 18 -> 19).
+  // The leaving panel is a picture, so only the new task's workspace mounts.
   it('does not report check results (or save/broadcast) from the leaving panel', () => {
     vi.useFakeTimers()
     mockMountBehaviour.reportPassOnMount = true
@@ -273,8 +273,7 @@ describe('Scratch StudentWorkspace inside a task slide transition', () => {
       mountCount.mockClear()
 
       rerender(renderTask('task-19', nextCs))
-      // Both panels mounted: the leaving (task-18) snapshot and the entering task-19 workspace.
-      expect(mountCount).toHaveBeenCalledTimes(2)
+      expect(mountCount).toHaveBeenCalledTimes(1) // task-19 only
       expect(staleCs.handleScratchCheck).not.toHaveBeenCalled()
       expect(nextCs.handleScratchCheck).toHaveBeenCalledTimes(1)
 

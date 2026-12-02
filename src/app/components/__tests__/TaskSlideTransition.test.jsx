@@ -1,10 +1,9 @@
-import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import React, { useEffect } from 'react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import TaskSlideTransition, {
   TASK_TRANSITION_MS,
   getTaskSlideDirection,
-  useIsLeavingTaskSlide,
 } from '../TaskSlideTransition'
 import { MOTION_MS } from '../../../shared/motion'
 
@@ -115,24 +114,110 @@ describe('TaskSlideTransition', () => {
     expect(hiddenPanels).toHaveLength(0)
   })
 
-  it('marks only the leaving panel as leaving via useIsLeavingTaskSlide', () => {
-    function Probe({ label }) {
-      return <span>{`${label}:${useIsLeavingTaskSlide() ? 'leaving' : 'active'}`}</span>
+  it('never remounts the old task for the leaving panel: no effects, timers or callbacks', () => {
+    const report = vi.fn()
+    function Workspace({ label }) {
+      useEffect(() => {
+        report(`mount:${label}`)
+        const id = window.setInterval(() => report(`tick:${label}`), 50)
+        return () => {
+          window.clearInterval(id)
+          report(`unmount:${label}`)
+        }
+      }, [label])
+      return <button onClick={() => report(`click:${label}`)}>{label}</button>
     }
     const { rerender } = render(
       <TaskSlideTransition transitionKey="task-1">
-        <Probe label="one" />
+        <Workspace label="one" />
       </TaskSlideTransition>
     )
-    expect(screen.getByText('one:active')).toBeInTheDocument()
-
+    report.mockClear()
     rerender(
       <TaskSlideTransition transitionKey="task-2">
-        <Probe label="two" />
+        <Workspace label="two" />
       </TaskSlideTransition>
     )
-    expect(screen.getByText('one:leaving')).toBeInTheDocument()
-    expect(screen.getByText('two:active')).toBeInTheDocument()
+    const leaving = document.querySelector('.task-slide-panel--leaving')
+    expect(leaving).toHaveTextContent('one')
+    expect(leaving).toHaveAttribute('inert')
+    fireEvent.click(leaving.querySelector('button'))
+    act(() => {
+      vi.advanceTimersByTime(TASK_TRANSITION_MS)
+    })
+    const calls = report.mock.calls.map(([call]) => call)
+    expect(calls.filter((call) => call.endsWith(':one'))).toEqual(['unmount:one'])
+  })
+
+  it('keeps what was on screen in the leaving picture: scroll, typed values and canvas pixels', () => {
+    const drawImage = vi.fn()
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({ drawImage })
+    const task = (
+      <div>
+        <div data-testid="scroller">long</div>
+        <canvas width="20" height="10" />
+        <textarea defaultValue="start" />
+        <select defaultValue="a">
+          <option value="a">a</option>
+          <option value="b">b</option>
+        </select>
+        <input type="radio" name="answer" defaultChecked />
+        <iframe title="page" sandbox="allow-scripts allow-modals" />
+      </div>
+    )
+    const { container, rerender } = render(
+      <TaskSlideTransition transitionKey="task-1">{task}</TaskSlideTransition>
+    )
+    screen.getByTestId('scroller').scrollTop = 40
+    container.querySelector('textarea').value = 'typed'
+    container.querySelector('select').value = 'b'
+    const original = container.querySelector('canvas')
+    rerender(
+      <TaskSlideTransition transitionKey="task-2">
+        <span>next</span>
+      </TaskSlideTransition>
+    )
+    const leaving = container.querySelector('.task-slide-panel--leaving')
+    expect(leaving.querySelector('[data-testid="scroller"]').scrollTop).toBe(40)
+    expect(leaving.querySelector('textarea').value).toBe('typed')
+    expect(leaving.querySelector('select').value).toBe('b')
+    expect(drawImage).toHaveBeenCalledWith(original, 0, 0)
+    // A copied radio must not share a group with the new task's; a copied page must not alert.
+    expect(leaving.querySelector('input').checked).toBe(true)
+    expect(leaving.querySelector('input').hasAttribute('name')).toBe(false)
+    expect(leaving.querySelector('iframe').getAttribute('sandbox')).toBe('allow-scripts')
+    getContext.mockRestore()
+  })
+
+  it('holds the copy of an animation where it was instead of replaying it', () => {
+    const replayed = { animationName: 'motion-pop-in', currentTime: 0, cancel: vi.fn() }
+    const running = { animationName: 'pulse', currentTime: 0, cancel: vi.fn() }
+    Element.prototype.getAnimations = function () {
+      const [entered, pulsing] = this.querySelectorAll('span')
+      if (this.classList.contains('task-slide-panel--entering'))
+        return [{ animationName: 'pulse', currentTime: 700, effect: { target: pulsing } }]
+      return [
+        { ...replayed, effect: { target: entered }, cancel: replayed.cancel },
+        Object.assign(running, { effect: { target: pulsing } }),
+      ]
+    }
+    const { rerender } = render(
+      <TaskSlideTransition transitionKey="task-1">
+        <span>entered</span>
+        <span>pulsing</span>
+      </TaskSlideTransition>
+    )
+    rerender(
+      <TaskSlideTransition transitionKey="task-2">
+        <p>next</p>
+      </TaskSlideTransition>
+    )
+    delete Element.prototype.getAnimations
+    expect(replayed.cancel).toHaveBeenCalled()
+    expect(running.cancel).not.toHaveBeenCalled()
+    expect(running.currentTime).toBe(700)
   })
 
   function panelOf(text) {

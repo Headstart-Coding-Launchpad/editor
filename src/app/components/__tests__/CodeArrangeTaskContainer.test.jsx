@@ -510,10 +510,9 @@ describe('CodeArrangeTaskContainer — teacher answer edit (characterisation)', 
   })
 })
 
-// TaskSlideTransition remounts the previous task's element tree in its leaving panel, with that
-// task's stale props and callbacks, after the next task's work has loaded. Moving on from a
-// completed arrangement, the remounted board must not push its assembled program into the
-// shared code slot (the next task's editor), save, or re-publish its slots.
+// A second mount of the previous task's board, with its stale props and callbacks after the
+// next task's work has loaded, would push its assembled program into the shared code slot (the
+// next task's editor). Moving on from a completed arrangement must write nothing.
 describe('CodeArrangeTaskContainer — leaving task slide', () => {
   function arrangeBoard(cs, task = PYTHON_TASK) {
     return (
@@ -533,7 +532,7 @@ describe('CodeArrangeTaskContainer — leaving task slide', () => {
     ['python', PYTHON_TASK, { L1: 'L1', L2: 'L2' }, 'for i in range(5): print(i * 2)'],
     ['html', HTML_TASK, { L1: 'L1' }, '<h1>Hello</h1>'],
   ])(
-    'does not write the %s arrangement onto the next task when remounted as the leaving slide',
+    'does not write the %s arrangement onto the next task while its slide leaves',
     (_label, task, saved, tileText) => {
       const cs = makeCs({
         readSavedTaskFile: vi.fn(() => JSON.stringify(saved)),
