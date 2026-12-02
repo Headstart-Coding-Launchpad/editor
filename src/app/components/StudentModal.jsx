@@ -9,6 +9,7 @@ import {
   PIN_NOTE_MAX,
   teacherHighlightsFor,
 } from '../../shared/teacherHighlightsEditor'
+import { placeQuickNote } from '../../shared/tutorQuickNotes'
 import { resolveAssetsPath } from '../../shared/assetPaths'
 import { decodeSessionFiles, parseScratchState } from '../../shared/workspaceData'
 import {
@@ -247,8 +248,9 @@ export default function StudentModal({
 
   // Teacher highlight: select a range in the mirrored view, tag it, send it. In Pin mode a click
   // marks a spot instead (from === to) and the note is required.
-  const [pendingHighlight, setPendingHighlight] = useState(null) // {from, to} | null
-  const [pinMode, setPinMode] = useState(false)
+  const [pendingHighlight, setPendingHighlight] = useState(null) // {from, to, kind?} | null
+  // The mirror's latest selection: the click that ends a drag is not a tap on a spot.
+  const mirrorSelectionRef = useRef(null)
   const [highlightEmoji, setHighlightEmoji] = useState(HIGHLIGHT_EMOJI_OPTIONS[0])
   const [highlightNote, setHighlightNote] = useState('')
 
@@ -499,33 +501,39 @@ export default function StudentModal({
   const pendingAt = () => `${student.anonymousId}|${session?.currentTaskId}|${activeFile}`
   const pending = (from, to) => ({ from, to, at: pendingAt(), text: mirroredText })
 
+  // Dragged code is a highlight; an empty selection drops a range (a pin stays).
   function handleMirrorSelectionChange({ from, to }) {
-    if (!pinMode) setPendingHighlight(from === to ? null : pending(from, to))
+    mirrorSelectionRef.current = { from, to }
+    if (from !== to) setPendingHighlight(pending(from, to))
+    else setPendingHighlight((p) => (p?.kind === 'pin' ? p : null))
   }
 
-  // Pin mode: only the tutor's own click or tap on the mirror places the pin.
+  // A pin: only the tutor's own click or tap on the mirror, with nothing selected, places it.
   function handleMirrorPick(pos) {
-    if (pinMode) setPendingHighlight({ ...pending(pos, pos), kind: 'pin' })
+    const selection = mirrorSelectionRef.current
+    if (selection && selection.from !== selection.to) return
+    setPendingHighlight({ ...pending(pos, pos), kind: 'pin' })
   }
 
-  function handleHighlightModeChange(pin) {
-    setPinMode(pin)
-    handleCancelHighlight()
-  }
-
-  function handleSendHighlight(activeFile) {
-    const note = highlightNote.trim().slice(0, pinMode ? PIN_NOTE_MAX : undefined) || null
-    if (!livePending || (pinMode && !note)) return
-    onAddHighlight?.(student.anonymousId, {
-      file: activeFile,
-      from: livePending.from,
-      to: livePending.to,
-      emoji: pinMode ? '📌' : highlightEmoji,
-      note,
-      ...(pinMode ? { kind: 'pin' } : {}),
-    })
+  function sendHighlight(entry) {
+    onAddHighlight?.(student.anonymousId, { file: activeFile, ...entry })
     setPendingHighlight(null)
     setHighlightNote('')
+  }
+
+  // The tutor's own words: a pin needs them (📌), a highlight takes the picked mark.
+  function handleSendHighlight() {
+    const isPinSpot = livePending?.kind === 'pin'
+    const note = highlightNote.trim().slice(0, PIN_NOTE_MAX) || null
+    if (!livePending || (isPinSpot && !note)) return
+    const { from, to } = livePending
+    if (isPinSpot) sendHighlight({ from, to, emoji: '📌', note, kind: 'pin' })
+    else sendHighlight({ from, to, emoji: highlightEmoji, note })
+  }
+
+  // A ready message, sent at once where it belongs (src/shared/tutorQuickNotes.js).
+  function handleSendQuickNote(quickNote) {
+    if (livePending) sendHighlight(placeQuickNote(mirroredText, livePending, quickNote))
   }
 
   function handleCancelHighlight() {
@@ -736,10 +744,10 @@ export default function StudentModal({
     () => teacherHighlightsFor(student.teacherHighlights, mirror === 'code' ? null : activeFile),
     [student.teacherHighlights, mirror, activeFile]
   )
-  // In Pin mode the clicked spot shows in the mirror as a marker until Drop pin, Clear or a mode
-  // change (a new id per spot, so a new click re-places it).
+  // A tapped spot shows in the mirror as a marker until it is sent or cleared (a new id per spot,
+  // so a new tap re-places it).
   const mirrorHighlights =
-    pinMode && livePending
+    livePending?.kind === 'pin'
       ? [
           ...highlightsForActiveFile,
           { ...livePending, id: `pending-pin-${livePending.from}`, pending: true, text: null },
@@ -2045,8 +2053,7 @@ export default function StudentModal({
                       canHighlight={canHighlight}
                       pendingHighlight={livePending}
                       onMirrorPick={handleMirrorPick}
-                      pinMode={pinMode}
-                      onPinModeChange={handleHighlightModeChange}
+                      codeLanguage={moduleDefinition?.language ?? null}
                       highlights={mirrorHighlights}
                       onMirrorSelectionChange={handleMirrorSelectionChange}
                       onDismissHighlight={handleDismissHighlight}
@@ -2054,7 +2061,8 @@ export default function StudentModal({
                       onHighlightEmojiChange={setHighlightEmoji}
                       highlightNote={highlightNote}
                       onHighlightNoteChange={setHighlightNote}
-                      onSendHighlight={() => handleSendHighlight(activeFile)}
+                      onSendHighlight={handleSendHighlight}
+                      onSendQuickNote={handleSendQuickNote}
                       onCancelHighlight={handleCancelHighlight}
                       answerEditing={supportsAnswerEdit && answerEditing}
                       onEditAnswer={(payload) =>

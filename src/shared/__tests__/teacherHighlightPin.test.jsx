@@ -128,6 +128,47 @@ describe('Fun moment: the tutor pins words right where the child types', () => {
   })
 })
 
+// Fun moment (sketch OK'd 2 Dec 2026, "What the child sees"): a ready message arrives with a
+// shape that shows what to do, picked from its emoji (no new stored field).
+describe('Fun moment: a ready message shows the child what to do on their line', () => {
+  const lineTwo = code.indexOf('print')
+  const shapeOf = async (emoji, note, extra = {}) => {
+    const item = { id: 'q1', kind: 'pin', from: lineTwo, to: lineTwo, emoji, note, ...extra }
+    const { container } = await renderEditor({ teacherHighlights: [item] })
+    return container
+  }
+
+  it('indent: a "move in →" tag on the line and an arrow at the code start', async () => {
+    const container = await shapeOf('➡️', 'Just indent this line')
+    const tag = container.querySelector('.cm-teacherTag')
+    expect(tag.textContent).toBe('move in →')
+    expect(tag.closest('.cm-line').textContent).toContain('print("Well done "')
+    expect(container.querySelector('.cm-teacherPin.cm-teacherPinIn')).toBeTruthy()
+    expect(noteRows(container)[0].textContent).toContain('Just indent this line')
+  })
+
+  it.each([
+    ['⬅️', '← move back'],
+    ['⬆️', '↑ move up'],
+    ['⬇️', '↓ move down'],
+  ])('%s: tag "%s"', async (emoji, words) => {
+    const container = await shapeOf(emoji, 'Move it')
+    expect(container.querySelector('.cm-teacherTag').textContent).toBe(words)
+  })
+
+  it('after this line: a dashed line under it, no tag', async () => {
+    const container = await shapeOf('⤵️', 'Put it after this line')
+    expect(noteRows(container)[0].classList.contains('cm-teacherNoteAfter')).toBe(true)
+    expect(container.querySelector('.cm-teacherTag')).toBeNull()
+  })
+
+  it('a plain pin or highlight has no tag (old notes look as before)', async () => {
+    const container = await shapeOf('📌', 'Write this here')
+    expect(container.querySelector('.cm-teacherTag')).toBeNull()
+    expect(noteRows(container)[0].classList.contains('cm-teacherNoteAfter')).toBe(false)
+  })
+})
+
 describe("the tutor's pin spot before Drop pin", () => {
   it('shows a pending pin as a marker only: no note row, no button', async () => {
     const pending = { id: 'pending-pin', kind: 'pin', pending: true, from: pinAt, to: pinAt }

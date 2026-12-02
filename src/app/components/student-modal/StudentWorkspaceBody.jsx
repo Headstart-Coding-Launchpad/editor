@@ -9,7 +9,8 @@ import { getTaskActivity } from '../../../activities/registry.pure.js'
 import { getModuleHostedActivityUi } from '../../../activities/registry.js'
 import { readActivityAnswer, studentStateField } from '../../../activities/state.js'
 import { HIGHLIGHT_EMOJI_LABELS, HIGHLIGHT_EMOJI_OPTIONS } from './constants'
-import { PIN_NOTE_MAX, PIN_PRESETS } from '../../../shared/teacherHighlightsEditor'
+import { PIN_NOTE_MAX } from '../../../shared/teacherHighlightsEditor'
+import QuickNoteMenus from './QuickNoteMenus'
 import { readAnswerDraft } from '../../../shared/answerDrafts'
 import { getMirrorLineHintSets, getMirrorLockSets } from './mirrorLineHints'
 import { getInspectorConfig } from '../../../modules/html/inspector/config'
@@ -88,8 +89,8 @@ export default function StudentWorkspaceBody({
   iframeRef,
   canHighlight,
   pendingHighlight,
-  pinMode = false,
-  onPinModeChange,
+  // The module's code language (definition `language`): picks the ready messages.
+  codeLanguage = null,
   highlights,
   onMirrorSelectionChange,
   onMirrorPick,
@@ -99,6 +100,7 @@ export default function StudentWorkspaceBody({
   highlightNote,
   onHighlightNoteChange,
   onSendHighlight,
+  onSendQuickNote,
   onCancelHighlight,
   answerEditing = false,
   onEditAnswer,
@@ -171,71 +173,46 @@ export default function StudentWorkspaceBody({
     { enabled: mirror === 'code' && !isSessionSandbox }
   )
 
-  const modeButton = (pin, label) => (
-    <button
-      type="button"
-      className={pinMode === pin ? 'btn-primary' : 'btn-ghost-outline'}
-      style={s.composerChip}
-      aria-pressed={pinMode === pin}
-      onClick={() => onPinModeChange?.(pin)}
-    >
-      {label}
-    </button>
-  )
-  const canSend = !!pendingHighlight && (!pinMode || !!highlightNote.trim())
+  // One bar, no Highlight / Pin switch (sketch OK'd 2 Dec 2026): a tapped spot is a pin, dragged
+  // code a highlight. A ready message is sent at once; the tutor's own words need Send, and a pin
+  // needs words. Two fixed-height rows, so the code never moves.
+  const pinPending = pendingHighlight?.kind === 'pin'
+  const canSend = !!pendingHighlight && (!pinPending || !!highlightNote.trim())
   const highlightComposer = canHighlight && (
-    // Two fixed-height rows in both modes, so switching Highlight / Pin never moves the code.
     <div style={s.highlightComposer} data-testid="highlight-composer">
-      <div style={{ ...s.composerRow, gap: 6, overflowX: 'auto' }}>
-        <div style={s.highlightEmojiRow} role="group" aria-label="Highlight or pin">
-          {modeButton(false, 'Highlight')}
-          {modeButton(true, '📌 Pin')}
-        </div>
-        <div style={s.highlightEmojiRow} role="group" aria-label={pinMode ? 'Quick words' : 'Mark'}>
-          {pinMode
-            ? PIN_PRESETS.map((words) => (
-                <button
-                  key={words}
-                  type="button"
-                  className={highlightNote === words ? 'btn-primary' : 'btn-ghost-outline'}
-                  style={s.composerChip}
-                  onClick={() => onHighlightNoteChange(words)}
-                >
-                  {words}
-                </button>
-              ))
-            : HIGHLIGHT_EMOJI_OPTIONS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  style={{
-                    ...s.highlightEmojiBtn,
-                    ...(emoji === highlightEmoji ? s.highlightEmojiBtnActive : {}),
-                  }}
-                  aria-pressed={emoji === highlightEmoji}
-                  aria-label={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
-                  title={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
-                  onClick={() => onHighlightEmojiChange(emoji)}
-                >
-                  {emoji}
-                </button>
-              ))}
-        </div>
+      <div style={{ ...s.composerRow, overflowX: 'auto' }}>
+        <QuickNoteMenus
+          language={codeLanguage}
+          canSend={!!pendingHighlight}
+          onPick={onSendQuickNote}
+        />
       </div>
       <div style={s.composerRow}>
+        <div style={s.highlightEmojiRow} role="group" aria-label="Mark">
+          {HIGHLIGHT_EMOJI_OPTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              style={{
+                ...s.highlightEmojiBtn,
+                ...(emoji === highlightEmoji ? s.highlightEmojiBtnActive : {}),
+              }}
+              aria-pressed={emoji === highlightEmoji}
+              aria-label={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
+              title={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
+              onClick={() => onHighlightEmojiChange(emoji)}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
         <input
           type="text"
           style={s.highlightNoteInput}
-          aria-label={pinMode ? 'Pin words' : 'Highlight note'}
-          maxLength={pinMode ? PIN_NOTE_MAX : undefined}
+          aria-label="Your own words"
+          maxLength={PIN_NOTE_MAX}
           placeholder={
-            pinMode
-              ? pendingHighlight
-                ? 'Type or pick the words…'
-                : 'Click a spot, then type or pick…'
-              : pendingHighlight
-                ? 'Optional note…'
-                : 'Select code to highlight…'
+            pendingHighlight ? 'Or type your own words…' : 'Tap a spot or drag across the code…'
           }
           value={highlightNote}
           onChange={(e) => onHighlightNoteChange(e.target.value)}
@@ -249,7 +226,7 @@ export default function StudentWorkspaceBody({
           onClick={onSendHighlight}
           disabled={!canSend}
         >
-          {pinMode ? 'Drop pin' : 'Send Highlight'}
+          Send
         </button>
         {(pendingHighlight || highlightNote) && (
           <button className="btn-ghost-outline" style={s.composerBtn} onClick={onCancelHighlight}>
@@ -764,8 +741,6 @@ const s = {
     boxShadow: '0 0 0 2px rgba(37,99,235,0.15)',
   },
   composerBtn: { fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' },
-  // Row 1 must fit 597px, its width at 1366x768 (636px with composerBtn): no scrollbar there.
-  composerChip: { fontSize: 11.5, padding: '4px 6px', whiteSpace: 'nowrap' },
   composerRow: { display: 'flex', alignItems: 'center', gap: 8, height: 30, minWidth: 0 },
   highlightComposer: {
     display: 'flex',

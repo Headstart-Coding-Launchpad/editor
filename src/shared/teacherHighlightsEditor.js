@@ -5,14 +5,9 @@ import { ChangeSet, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { decodeFileKey } from './fileKeys'
 import { noteRowDOM, noteRowsExtension } from './noteRows'
+import { NOTE_SHAPES } from './tutorQuickNotes'
 
 export const PIN_NOTE_MAX = 80
-export const PIN_PRESETS = [
-  'Write this here',
-  'Look at this line',
-  'Check your spelling',
-  'Something is missing',
-]
 
 // The CodeMirror user-event types that are the student's own editing (see CodeEditor.jsx).
 export const USER_EDIT_EVENTS = ['input', 'delete', 'move', 'undo', 'redo']
@@ -57,20 +52,40 @@ export function mapThroughText(item, prevText, nextText) {
   return isPin(moved) || moved.from < moved.to ? moved : null
 }
 
-// A pin's caret; `pending` is the tutor's clicked spot before Drop pin (mirror only, no note).
+// A pin's caret; `pending` is the tutor's clicked spot before Send (mirror only, no note); `arrow`
+// ('In' / 'Out') adds an indent arrow by it.
 class PinWidget extends WidgetType {
-  constructor(pending) {
+  constructor(pending, arrow) {
     super()
     this.pending = !!pending
+    this.arrow = arrow ?? ''
   }
   eq(other) {
-    return other.pending === this.pending
+    return other.pending === this.pending && other.arrow === this.arrow
   }
   toDOM() {
     const caret = document.createElement('span')
     caret.className = this.pending ? 'cm-teacherPin cm-teacherPinPending' : 'cm-teacherPin'
+    if (this.arrow) caret.classList.add(`cm-teacherPin${this.arrow}`)
     caret.setAttribute('aria-hidden', 'true')
     return caret
+  }
+}
+
+// A ready message's tag after the line's code ("move in →"), so the child sees what to do.
+class TagWidget extends WidgetType {
+  constructor(text) {
+    super()
+    this.text = text
+  }
+  eq(other) {
+    return other.text === this.text
+  }
+  toDOM() {
+    const tag = Object.assign(document.createElement('span'), { className: 'cm-teacherTag' })
+    tag.textContent = this.text
+    tag.setAttribute('aria-hidden', 'true')
+    return tag
   }
 }
 
@@ -87,6 +102,7 @@ class NoteRowWidget extends WidgetType {
     const { id, emoji, note, from, to } = this.item
     const mark = emoji || (isPin(this.item) ? '📌' : '★')
     const { row, pill } = noteRowDOM(view, 'cm-teacherNote', mark, note, { from, to })
+    if (NOTE_SHAPES[emoji]?.after) row.classList.add('cm-teacherNoteAfter')
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'cm-teacherNoteGotIt'
@@ -112,8 +128,10 @@ function buildDecorations(doc, items) {
     const endsAtLineStart = h.to > h.from && doc.lineAt(h.to).from === h.to
     const first = doc.lineAt(h.from)
     const last = doc.lineAt(endsAtLineStart ? h.to - 1 : h.to)
+    const shape = h.pending ? null : NOTE_SHAPES[h.emoji]
     if (isPin(h)) {
-      ranges.push(Decoration.widget({ widget: new PinWidget(h.pending), side: 1 }).range(h.from))
+      const pin = new PinWidget(h.pending, shape?.pin)
+      ranges.push(Decoration.widget({ widget: pin, side: 1 }).range(h.from))
       if (h.pending) continue
     } else if (first.number === last.number) {
       ranges.push(Decoration.mark({ class: 'cm-teacherHighlight' }).range(h.from, h.to))
@@ -121,6 +139,9 @@ function buildDecorations(doc, items) {
       for (let n = first.number; n <= last.number; n++) {
         ranges.push(Decoration.line({ class: 'cm-teacherHighlightBand' }).range(doc.line(n).from))
       }
+    }
+    if (shape?.tag) {
+      ranges.push(Decoration.widget({ widget: new TagWidget(shape.tag), side: 1 }).range(last.to))
     }
     // Side 2: after a line hint's row (side 1) on the same line.
     ranges.push(
@@ -149,6 +170,27 @@ const teacherHighlightsTheme = EditorView.baseTheme({
     verticalAlign: 'text-bottom',
   },
   '.cm-teacherPinPending': { borderLeft: '3px solid #6222CC', boxShadow: '0 0 0 2px #ede9fe' },
+  // Indent arrows, drawn over the code without moving it: under the caret (in), before it (out).
+  '.cm-teacherPinIn, .cm-teacherPinOut': { position: 'relative' },
+  '.cm-teacherPinIn::after, .cm-teacherPinOut::after': {
+    position: 'absolute',
+    color: '#2563eb',
+    fontWeight: 700,
+    lineHeight: 1,
+    pointerEvents: 'none',
+  },
+  '.cm-teacherPinIn::after': { content: '"⟶"', left: '-0.6em', bottom: '-0.55em' },
+  '.cm-teacherPinOut::after': { content: '"⟵"', right: '0.2em', top: '0.1em' },
+  '.cm-teacherTag': {
+    marginLeft: '0.8em',
+    padding: '0 8px',
+    borderRadius: '999px',
+    background: '#2563eb',
+    color: '#fff',
+    font: '700 0.82em/1.5 var(--font-body, sans-serif)',
+    whiteSpace: 'nowrap',
+  },
+  '.cm-teacherNoteAfter': { borderTop: '2px dashed #16a34a', marginTop: '2px' },
   '.cm-teacherNote': { '--note-bg': '#dbeafe', '--note-line': blue, '--note-ink': '#1e3a8a' },
   '.cm-teacherNoteText:empty': { display: 'none' },
   '.cm-teacherNoteGotIt': {

@@ -350,83 +350,127 @@ describe('StudentModal', () => {
     expect(screen.getByRole('button', { name: 'Mark as great work' })).toBeInTheDocument()
   })
 
-  it('drops a pin where the tutor clicks, with picked words (Pin mode)', async () => {
+  // Fun moment (sketch OK'd 2 Dec 2026, "one toolbar, no Highlight / Pin switch"): the tutor taps
+  // a spot, then one ready message, and it is sent at once, in the words they say in class.
+  it('sends a ready message at once to the spot the tutor tapped, with no mode to pick first', async () => {
+    const { act } = await import('@testing-library/react')
+    const onAddHighlight = vi.fn()
+    const code = 'for turn in range(3):\nprint(turn)\n'
+    render(<StudentModal {...mkProps({ isLive: true, onAddHighlight }, { currentCode: code })} />)
+    expect(screen.queryByRole('button', { name: '📌 Pin' })).not.toBeInTheDocument()
+    // The student typing moves the mirror's cursor: that is not the tutor's tap.
+    act(() => editorSpy.onSelectionChange({ from: 2, to: 2 }))
+    fireEvent.click(screen.getByRole('button', { name: /Indent/ }))
+    expect(screen.getByRole('menuitem', { name: /Just indent this line/ })).toBeDisabled()
+    act(() => editorSpy.onPick(code.indexOf('turn)') + 1))
+    expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([
+      expect.objectContaining({ kind: 'pin' }),
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: /Just indent this line/ }))
+    expect(onAddHighlight).toHaveBeenCalledWith('student-1', {
+      file: expect.anything(),
+      from: code.indexOf('print'),
+      to: code.indexOf('print'),
+      emoji: '➡️',
+      note: 'Just indent this line',
+      kind: 'pin',
+    })
+    expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([])
+  })
+
+  it('highlights a dragged selection (the click that ends a drag is not a pin)', async () => {
     const { act } = await import('@testing-library/react')
     const onAddHighlight = vi.fn()
     render(<StudentModal {...mkProps({ isLive: true, onAddHighlight })} />)
-    fireEvent.click(screen.getByRole('button', { name: '📌 Pin' }))
-    const drop = screen.getByRole('button', { name: 'Drop pin' })
-    // The student typing moves the mirror's cursor: that is not the tutor's tap.
-    act(() => editorSpy.onSelectionChange({ from: 2, to: 2 }))
-    fireEvent.click(screen.getByRole('button', { name: 'Write this here' }))
-    expect(drop).toBeDisabled()
-    // The tutor's own tap or click on the mirror (mouse or touch) places it.
+    act(() => editorSpy.onSelectionChange({ from: 0, to: 5 }))
     act(() => editorSpy.onPick(5))
-    expect(screen.getByLabelText('Pin words')).toHaveAttribute('maxLength', '80')
-    fireEvent.click(drop)
+    expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: /Symbols/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Take that bracket out/ }))
     expect(onAddHighlight).toHaveBeenCalledWith('student-1', {
       file: expect.anything(),
-      from: 5,
+      from: 0,
       to: 5,
-      emoji: '📌',
-      note: 'Write this here',
-      kind: 'pin',
+      emoji: '🔣',
+      note: 'Take that bracket out',
     })
   })
 
-  it('marks the clicked pin spot in the mirror until Drop pin, Clear or a mode change', async () => {
+  it("sends the tutor's own words as a 📌 pin at a spot (words needed) or a marked highlight", async () => {
+    const { act } = await import('@testing-library/react')
+    const onAddHighlight = vi.fn()
+    render(<StudentModal {...mkProps({ isLive: true, onAddHighlight })} />)
+    const send = screen.getByRole('button', { name: 'Send' })
+    act(() => editorSpy.onPick(6))
+    expect(send).toBeDisabled()
+    const words = screen.getByLabelText('Your own words')
+    expect(words).toHaveAttribute('maxLength', '80')
+    fireEvent.change(words, { target: { value: 'Just add a comma' } })
+    fireEvent.click(send)
+    expect(onAddHighlight).toHaveBeenLastCalledWith(
+      'student-1',
+      expect.objectContaining({ from: 6, to: 6, emoji: '📌', kind: 'pin' })
+    )
+    act(() => editorSpy.onSelectionChange({ from: 0, to: 5 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a question about this' }))
+    expect(send).toBeEnabled()
+    fireEvent.click(send)
+    expect(onAddHighlight).toHaveBeenLastCalledWith('student-1', {
+      file: expect.anything(),
+      from: 0,
+      to: 5,
+      emoji: '❓',
+      note: null,
+    })
+  })
+
+  it('marks the tapped spot in the mirror until it is sent or cleared', async () => {
     const { act } = await import('@testing-library/react')
     render(<StudentModal {...mkProps({ isLive: true, onAddHighlight: vi.fn() })} />)
     const pending = () => editorSpy.highlights.filter((h) => h.pending)
-    fireEvent.click(screen.getByRole('button', { name: '📌 Pin' }))
-    expect(pending()).toEqual([])
     act(() => editorSpy.onPick(5))
     expect(pending()).toEqual([expect.objectContaining({ kind: 'pin', from: 5, to: 5 })])
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(pending()).toEqual([])
-    act(() => editorSpy.onPick(7))
-    fireEvent.click(screen.getByRole('button', { name: 'Highlight' }))
-    expect(pending()).toEqual([])
-    act(() => editorSpy.onPick(7))
-    fireEvent.click(screen.getByRole('button', { name: '📌 Pin' }))
-    act(() => editorSpy.onPick(7))
-    fireEvent.click(screen.getByRole('button', { name: 'Write this here' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Drop pin' }))
-    expect(pending()).toEqual([])
   })
 
-  it('drops the pin where the marker now is after the student typed before the spot', async () => {
+  it('sends the pin where the marker now is after the student typed before the spot', async () => {
     const { act } = await import('@testing-library/react')
     const onAddHighlight = vi.fn()
     const props = mkProps({ isLive: true, onAddHighlight })
     const { rerender } = render(<StudentModal {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: '📌 Pin' }))
     act(() => editorSpy.onPick(6))
-    fireEvent.click(screen.getByRole('button', { name: 'Write this here' }))
-    // The student types "# " at the start of the mirrored code before the tutor drops it.
+    // The student types "# " at the start of the mirrored code before the tutor sends it.
     const typed = { ...props.student, currentCode: '# print("hello")' }
     rerender(<StudentModal {...props} student={typed} />)
     expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([
       expect.objectContaining({ from: 8, to: 8 }),
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'Drop pin' }))
+    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Something is missing/ }))
     expect(onAddHighlight).toHaveBeenCalledWith(
       'student-1',
       expect.objectContaining({ from: 8, to: 8, kind: 'pin' })
     )
   })
 
-  it('keeps the highlight bar the same two fixed rows in Highlight and Pin mode', () => {
+  it('keeps the bar two fixed 30px rows', () => {
     render(<StudentModal {...mkProps({ isLive: true })} />)
-    const rows = () => [...screen.getByTestId('highlight-composer').children]
-    expect(screen.getByLabelText('Highlight note')).toHaveAttribute(
-      'placeholder',
-      'Select code to highlight…'
-    )
-    const highlightRows = rows().map((row) => row.style.height)
-    fireEvent.click(screen.getByRole('button', { name: '📌 Pin' }))
-    expect(rows().map((row) => row.style.height)).toEqual(highlightRows)
-    expect(highlightRows).toEqual(['30px', '30px'])
+    const rows = [...screen.getByTestId('highlight-composer').children]
+    expect(rows.map((row) => row.style.height)).toEqual(['30px', '30px'])
+  })
+
+  it('hides the loop and colon messages on an HTML task', async () => {
+    const lesson = {
+      type: 'html',
+      tasks: [
+        { id: 1, title: 'HTML', starterFiles: [{ name: 'index.html', content: '<p>Hi</p>' }] },
+      ],
+    }
+    render(<StudentModal {...mkProps({ isLive: true, lesson })} />)
+    fireEvent.click(screen.getByRole('button', { name: /Where it goes/ }))
+    expect(screen.getByRole('menuitem', { name: /Add it here/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Not inside the loop/ })).not.toBeInTheDocument()
   })
 
   it('forgets a selected range when the task changes before it is sent', async () => {
@@ -435,10 +479,10 @@ describe('StudentModal', () => {
     const props = mkProps({ isLive: true, lesson: twoTasks, onAddHighlight: vi.fn() })
     const { rerender } = render(<StudentModal {...props} />)
     act(() => editorSpy.onSelectionChange({ from: 0, to: 5 }))
-    expect(screen.getByRole('button', { name: 'Send Highlight' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
     rerender(<StudentModal {...props} session={{ ...ACTIVE_SESSION, currentTaskId: 2 }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Send Highlight' }))
-    expect(screen.getByRole('button', { name: 'Send Highlight' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
     expect(props.onAddHighlight).not.toHaveBeenCalled()
   })
 
