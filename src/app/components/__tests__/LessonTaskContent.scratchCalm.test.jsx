@@ -575,7 +575,8 @@ describe('a tutor reveals the solution on a Scratch task', () => {
         cs={{ inPersonalSandbox: false, completePreviewShown: 'teacher' }}
       />
     )
-  const stages = (complete) => [{ label: 'Starter', role: 'starter', blocks: null }, complete]
+  const stages = (complete) =>
+    [{ label: 'Starter', role: 'starter', blocks: null }, complete].filter(Boolean)
 
   it('shows the child the solution blocks in the reference panel', async () => {
     reveal({
@@ -588,18 +589,21 @@ describe('a tutor reveals the solution on a Scratch task', () => {
     expect(picture).toHaveAttribute('data-blocks', JSON.stringify(blocks))
   })
 
-  it("falls back to the task's completeBlocks when the authored Complete stage has none", async () => {
+  it('shows no panel for a task with completeBlocks but no Complete stage (nothing to reveal)', () => {
+    reveal({ ...baseProps.task, completeBlocks: blocks, codeStages: stages(undefined) })
+    expect(screen.queryByTestId('solution-blocks')).not.toBeInTheDocument()
+  })
+
+  it('shows no panel for a Complete stage whose state has no blocks', () => {
     reveal({
       ...baseProps.task,
-      completeBlocks: blocks,
-      codeStages: stages({ label: 'Answer', role: 'complete', markdown: 'Nice work.' }),
+      codeStages: stages({
+        label: 'Complete',
+        role: 'complete',
+        blocks: { blocks: { languageVersion: 0, blocks: [] } },
+      }),
     })
-    const panel = screen.getByLabelText('Answer stage reference')
-    expect(await within(panel).findByTestId('solution-blocks')).toHaveAttribute(
-      'data-blocks',
-      JSON.stringify(blocks)
-    )
-    expect(within(panel).getByText('Nice work.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Complete stage reference')).not.toBeInTheDocument()
   })
 
   it('shows no panel when there is nothing to draw', () => {

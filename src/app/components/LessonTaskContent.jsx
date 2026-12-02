@@ -517,19 +517,11 @@ export default function LessonTaskContent({
     cs.teacherLiveReferenceActive
       ? teacherLiveReferenceStageFrom(teacherLiveReferencePayload, lesson.type)
       : null
-  // A blocks module (Scratch) offers its stages, but the solution a tutor reveals is shown the child
-  // as still blocks in the same reference panel: the authored stage's, else the task's own.
-  const blocksReference = getModuleDefinition(lesson.type)?.capabilities.sandboxState === 'blocks'
-  const authoredStage = getCompleteStage(task)?.stage
-  const authoredCompleteStage =
-    blocksReference && !authoredStage?.blocks && task?.completeBlocks
-      ? {
-          label: 'Complete solution',
-          ...authoredStage,
-          role: 'complete',
-          blocks: task.completeBlocks,
-        }
-      : authoredStage
+  // A blocks module (Scratch) offers its stages, but the Complete stage a tutor reveals is shown the
+  // child as still blocks in the same reference panel (SupportStagePanel).
+  const blocksReference =
+    getModuleDefinition(lessonMod?.type ?? lesson.type)?.capabilities.sandboxState === 'blocks'
+  const authoredCompleteStage = getCompleteStage(task)?.stage
   const completeReferenceStage =
     !isSandbox &&
     !cs.inPersonalSandbox &&
@@ -808,8 +800,8 @@ export default function LessonTaskContent({
     cs.offeredSupportStageIndex != null || sentHintText ? false : !!displayCheckPassed
   const shouldShowFeedbackBanner =
     !quietActivityPass &&
-    // Accepting a stage offer (a reveal) puts the offer away, never the tutor's own hint.
-    (!cs.stagePromptAccepted || !!sentHintText) &&
+    // Accepting a stage offer puts the offer away; on a blocks module it never hides the tutor's own hint.
+    (!cs.stagePromptAccepted || (blocksReference && !!sentHintText)) &&
     !isSandbox &&
     !cs.inPersonalSandbox &&
     !isForcedTeacherLive &&

@@ -105,6 +105,7 @@ const scratchExporter = {
       },
     ]
     for (const picture of await renderScriptPictures(model, { notes })) {
+      if (!picture.png) continue
       files.push({ name: `${ctx.stem}_scripts_${part(picture.label)}.png`, data: picture.png })
     }
     for (const sprite of model.sprites) {

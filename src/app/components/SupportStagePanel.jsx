@@ -28,6 +28,13 @@ const CHANGE_VIEW_TEXT = {
 // Loaded only when a blocks module's Complete stage is shown (it brings Blockly in with it).
 const SolutionBlocksPicture = lazy(() => import('../../modules/scratch/SolutionBlocksPicture.jsx'))
 
+// Whether a blocks state (one sprite's, or several keyed by sprite) really has blocks to draw.
+function stateHasBlocks(state) {
+  if (!state || typeof state !== 'object') return false
+  if ((state.blocks?.blocks?.length ?? 0) > 0) return true
+  return Object.values(state).some((value) => (value?.blocks?.blocks?.length ?? 0) > 0)
+}
+
 function getLanguageLabel(lessonType) {
   return getModuleLabel(lessonType, 'stageReference') ?? 'Code'
 }
@@ -147,7 +154,7 @@ export default function SupportStagePanel({
   // A blocks module's Complete stage is shown as its blocks (still pictures), with any notes under.
   const showsBlocks = !!(
     task &&
-    stage?.blocks &&
+    stateHasBlocks(stage?.blocks) &&
     getStageRole(stage) === 'complete' &&
     stageReferenceFor(lessonType)?.markdown
   )

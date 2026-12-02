@@ -37,6 +37,16 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-02
+
+- **A tutor's Reveal solution (or auto-reveal) on a Scratch task now shows the child the answer.**
+  A Complete stage with `blocks` is drawn as still pictures of its scripts, one per sprite, in the
+  blue reference panel above the workspace ("Opened by your teacher"), with the stage's notes under
+  them. Before, the child saw nothing while the tutor's Student can see strip said they had. A task
+  with `completeBlocks` but no Complete stage in `codeStages` has nothing to reveal, so give it a
+  Complete stage to use Reveal solution.
+- Affects: scratch · Existing lessons: a Scratch task that relied on `completeBlocks` alone needs a Complete stage with blocks to be revealable · Resolves: none
+
 ## 2026-12-01
 
 - **Known limit: a tutor's Edit Blocks that reaches a child late lands on the screen they are on
