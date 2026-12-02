@@ -450,6 +450,7 @@ export default function StudentWorkspaceBody({
             teacherHighlights={highlights}
             lineHints={lineHints}
             lockedLines={lockedLines}
+            mirror
             peekBand={peekBandFor(student.currentCode ?? '')}
             runCounts={runCountsFor(student.currentCode ?? '')}
             variableLinks={variableLinks.editor}

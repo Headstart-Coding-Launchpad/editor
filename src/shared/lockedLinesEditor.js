@@ -32,6 +32,7 @@
 import {
   EditorSelection,
   EditorState,
+  Facet,
   Prec,
   StateEffect,
   StateField,
@@ -492,12 +493,16 @@ function hop(state, n, dir, column) {
 // On a values line a click selects a value whole (a second one goes inside) and moves go value
 // to value, then off the line. A click on a fully locked line hops to the nearest line that can
 // change; the arrows skip it, or go along it to its end or start, where Enter adds a line.
+// On for the tutor's mirror only (lockedLinesExtension({ mirror: true })); a child's own
+// temporarily read-only editor keeps the snapping.
+const mirrorFacet = Facet.define({ combine: (values) => values.some(Boolean) })
+
 const lockedSelectionFilter = EditorState.transactionFilter.of((tr) => {
   if (tr.docChanged || !tr.selection || !tr.isUserEvent('select')) return tr
   const state = tr.startState
-  // A read-only mirror (the tutor's view of a child's code) has nothing to edit: a click or drag
-  // there keeps the tutor's own selection, so a highlight or pin lands where they pointed.
-  if (state.readOnly && tr.isUserEvent('select.pointer')) return tr
+  // The tutor's mirror of a child's code has nothing to edit: a click, drag or arrow key keeps
+  // the tutor's own selection, so a highlight or pin lands where they pointed.
+  if (state.facet(mirrorFacet)) return tr
   const { head, empty } = tr.selection.main
   const line = empty && lockedLineAt(state, head)
   if (!line) return tr
@@ -850,8 +855,9 @@ const lockedTheme = EditorView.baseTheme({
 })
 
 /** The locked-lines extension: add it to an editor, then dispatch setLockedLineSets. */
-export function lockedLinesExtension() {
+export function lockedLinesExtension({ mirror = false } = {}) {
   return [
+    mirrorFacet.of(mirror),
     lockedLinesField,
     lockedEditFilter,
     zoneEditFilter,

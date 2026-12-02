@@ -200,18 +200,46 @@ describe('locked lines cursor', () => {
   })
 })
 
-describe('locked lines cursor in a read-only mirror (the tutor selecting in the student modal)', () => {
-  const VALUES = [[{ line: 1, target: valueSkeleton('x = 12345'), values: true }]]
-  const mirror = () =>
+describe('locked lines cursor in the tutor mirror', () => {
+  const NL = String.fromCharCode(10)
+  const DOC2 = ['x = 12345', 'y = 2', 'z = 3'].join(NL)
+  const SETS = [
+    [
+      { line: 1, target: valueSkeleton('x = 12345'), values: true },
+      { line: 2, target: 'y = 2' },
+    ],
+  ]
+  const make = ({ mirror, readOnly = true }) =>
     EditorState.create({
-      doc: ['x = 12345', 'y = 2'].join(String.fromCharCode(10)),
-      extensions: [EditorState.readOnly.of(true), lockedLinesExtension()],
-    }).update({ effects: setLockedLineSets.of(VALUES) }).state
+      doc: DOC2,
+      extensions: [EditorState.readOnly.of(readOnly), lockedLinesExtension({ mirror })],
+    }).update({ effects: setLockedLineSets.of(SETS) }).state
+  const move = (state, anchor, userEvent) =>
+    state.update({ selection: { anchor }, userEvent }).state.selection.main
 
-  it('leaves a click on a values line where it landed, never snapping to the value', () => {
-    const next = mirror().update({ selection: { anchor: 7 }, userEvent: 'select.pointer' }).state
-    expect(next.selection.main.from).toBe(7)
-    expect(next.selection.main.to).toBe(7)
+  it('leaves a click on a values line where it landed', () => {
+    const sel = move(make({ mirror: true }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([7, 7])
+  })
+
+  it('leaves a click on a fully locked line where it landed', () => {
+    const sel = move(make({ mirror: true }), 12, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([12, 12])
+  })
+
+  it('leaves a keyboard move alone, so the arrow keys never jump the tutor caret', () => {
+    const start = make({ mirror: true }).update({ selection: { anchor: 3 } }).state
+    expect(move(start, 12, 'select').head).toBe(12)
+  })
+
+  it('still snaps a click to the whole value in an editable editor', () => {
+    const sel = move(make({ mirror: false, readOnly: false }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([4, 9])
+  })
+
+  it('still snaps in a read-only editor that is not the tutor mirror', () => {
+    const sel = move(make({ mirror: false }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([4, 9])
   })
 })
 
