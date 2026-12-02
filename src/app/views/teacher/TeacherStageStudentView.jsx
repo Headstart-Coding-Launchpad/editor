@@ -73,6 +73,7 @@ export default function TeacherStageStudentView({
             key={`${task?.id}:${index}`}
             stage={stage}
             lessonType={definition?.type}
+            task={task}
             revealed
             calm={!!definition?.capabilities?.calmCodeScreen}
             changeBase={stageChangeBases(task, index, lessonTasks)}

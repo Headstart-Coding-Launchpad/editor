@@ -42,6 +42,7 @@ export function TargetedStageOfferPreview({ task, lessonType, incorrectCheckResu
         <SupportStagePanel
           stage={stage}
           lessonType={lessonType}
+          task={task}
           revealed
           sourceLabel={
             isReplacement

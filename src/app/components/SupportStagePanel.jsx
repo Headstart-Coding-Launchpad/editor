@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { MarkdownRenderer } from '../../shared/markdown'
 import { getModuleDefinition, getModuleLabel } from '../../modules/definitions'
-import { getLessonModule } from '../../modules/registry'
+import RenderErrorBoundary from './RenderErrorBoundary'
 import { getStageRole } from '../../shared/taskStages'
 import { chooseLockedLines } from '../../shared/lockedLines'
 import {
@@ -24,6 +24,9 @@ const CHANGE_VIEW_TEXT = {
   // A Support stage's fall-back: its own lines, which are only part of the program.
   excerptFallback: 'Here is all of this hint. Green lines are new, red lines go.',
 }
+
+// Loaded only when a blocks module's Complete stage is shown (it brings Blockly in with it).
+const SolutionBlocksPicture = lazy(() => import('../../modules/scratch/SolutionBlocksPicture.jsx'))
 
 function getLanguageLabel(lessonType) {
   return getModuleLabel(lessonType, 'stageReference') ?? 'Code'
@@ -141,12 +144,14 @@ export default function SupportStagePanel({
   }, [changeViewShown])
   useEffect(() => () => onChangeViewShownRef.current?.(false), [])
 
-  // A blocks module's Complete stage is shown as its blocks, read-only, by the module's own view.
-  const BlocksView =
-    stage?.blocks && getStageRole(stage) === 'complete' && stageReferenceFor(lessonType)?.markdown
-      ? getLessonModule(lessonType)?.TeacherLiveView
-      : null
-  if (!revealed || (!BlocksView && !text.trim())) return null
+  // A blocks module's Complete stage is shown as its blocks (still pictures), with any notes under.
+  const showsBlocks = !!(
+    task &&
+    stage?.blocks &&
+    getStageRole(stage) === 'complete' &&
+    stageReferenceFor(lessonType)?.markdown
+  )
+  if (!revealed || (!showsBlocks && !text.trim())) return null
   const hintsByLine = stageHintsByLine(stage, lessonType, lineHintsFor)
   const lockedIndexes =
     lockSets &&
@@ -220,7 +225,7 @@ export default function SupportStagePanel({
 
   return (
     <section
-      style={s.panel}
+      style={showsBlocks ? { ...s.panel, maxHeight: 340 } : s.panel}
       aria-label={`${title} stage reference`}
       onCopy={(e) => e.preventDefault()}
       onCut={(e) => e.preventDefault()}
@@ -243,14 +248,18 @@ export default function SupportStagePanel({
           </button>
         )}
       </div>
-      {BlocksView ? (
+      {showsBlocks ? (
         <div style={s.blocksView} data-testid="stage-blocks-view">
-          <BlocksView
-            task={task}
-            lesson={{ type: lessonType }}
-            readOnly
-            displayState={stage.blocks}
-          />
+          <RenderErrorBoundary variant="child" resetKey={task.id}>
+            <Suspense fallback={null}>
+              <SolutionBlocksPicture task={task} blocks={stage.blocks} />
+            </Suspense>
+          </RenderErrorBoundary>
+          {text.trim() && (
+            <div style={s.markdown}>
+              <MarkdownRenderer content={text} topicType={lessonType} disableCopy />
+            </div>
+          )}
         </div>
       ) : change ? (
         <div style={s.changeBody} data-testid="stage-change-view">
@@ -360,7 +369,7 @@ const s = {
     fontVariantLigatures: 'none',
     fontFeatureSettings: '"liga" 0, "calt" 0',
   },
-  blocksView: { height: 200, minHeight: 0, position: 'relative', background: '#f8fafc' },
+  blocksView: { minHeight: 0, overflow: 'auto', background: '#f8fafc' },
   markdown: { overflow: 'auto', padding: '10px 12px', background: '#f8fafc' },
   // The panel's own maxHeight caps it; the changes scroll inside, so a tablet keeps the editor.
   changeBody: {

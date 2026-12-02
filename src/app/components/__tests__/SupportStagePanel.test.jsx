@@ -1,7 +1,11 @@
 import React from 'react'
 import { createEvent, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import SupportStagePanel, { stageHintsByLine, stageToText } from '../SupportStagePanel'
+
+vi.mock('../../../modules/scratch/SolutionBlocksPicture.jsx', () => ({
+  default: () => <div data-testid="solution-blocks" />,
+}))
 
 describe('SupportStagePanel line hints', () => {
   it('shows each hint as faded text after its line', () => {
@@ -90,5 +94,40 @@ describe('stageToText', () => {
     expect(stageToText({ markdown: 'blocks' }, 'scratch')).toBe('blocks')
     expect(stageToText({ code: 'x' }, 'unknown-type')).toBe('')
     expect(stageToText(null, 'python')).toBe('')
+  })
+})
+
+describe('SupportStagePanel blocks stage (Scratch Complete)', () => {
+  const stage = { label: 'Complete', role: 'complete', blocks: { blocks: { blocks: [{}] } } }
+
+  it('draws the blocks, then any notes under them', async () => {
+    render(
+      <SupportStagePanel
+        stage={{ ...stage, markdown: 'Check the loop.' }}
+        lessonType="scratch"
+        task={{ id: 1 }}
+        revealed
+      />
+    )
+    expect(await screen.findByTestId('solution-blocks')).toBeInTheDocument()
+    expect(screen.getByText('Check the loop.')).toBeInTheDocument()
+  })
+
+  it('without a task it falls back to the text path and shows nothing for a notes-less stage', () => {
+    const { container } = render(<SupportStagePanel stage={stage} lessonType="scratch" revealed />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('a Support stage keeps its notes only, never drawn blocks', () => {
+    render(
+      <SupportStagePanel
+        stage={{ label: 'Hint', role: 'support', blocks: stage.blocks, markdown: 'Try a loop.' }}
+        lessonType="scratch"
+        task={{ id: 1 }}
+        revealed
+      />
+    )
+    expect(screen.queryByTestId('solution-blocks')).not.toBeInTheDocument()
+    expect(screen.getByText('Try a loop.')).toBeInTheDocument()
   })
 })

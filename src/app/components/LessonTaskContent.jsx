@@ -517,10 +517,19 @@ export default function LessonTaskContent({
     cs.teacherLiveReferenceActive
       ? teacherLiveReferenceStageFrom(teacherLiveReferencePayload, lesson.type)
       : null
-  const authoredCompleteStage = getCompleteStage(task)?.stage
   // A blocks module (Scratch) offers its stages, but the solution a tutor reveals is shown the child
-  // as read-only blocks in the same reference panel.
+  // as still blocks in the same reference panel: the authored stage's, else the task's own.
   const blocksReference = getModuleDefinition(lesson.type)?.capabilities.sandboxState === 'blocks'
+  const authoredStage = getCompleteStage(task)?.stage
+  const authoredCompleteStage =
+    blocksReference && !authoredStage?.blocks && task?.completeBlocks
+      ? {
+          label: 'Complete solution',
+          ...authoredStage,
+          role: 'complete',
+          blocks: task.completeBlocks,
+        }
+      : authoredStage
   const completeReferenceStage =
     !isSandbox &&
     !cs.inPersonalSandbox &&
@@ -533,20 +542,15 @@ export default function LessonTaskContent({
     cs.completePreviewShown &&
     (getModuleDefinition(lesson.type)?.capabilities.stageReveal === 'progressive' ||
       blocksReference) &&
-    (authoredCompleteStage ||
-      task?.completeCode ||
-      task?.completeFiles?.length ||
-      (blocksReference && task?.completeBlocks))
+    (authoredCompleteStage || task?.completeCode || task?.completeFiles?.length)
       ? (authoredCompleteStage ??
-        (blocksReference
-          ? { label: 'Complete solution', role: 'complete', blocks: task.completeBlocks }
-          : getModuleDefinition(lesson.type).wire.sandboxChannel === 'files'
-            ? {
-                label: 'Complete solution',
-                files: task.completeFiles ?? [],
-                entryFile: task.completeEntryFile ?? task.entryFile,
-              }
-            : { label: 'Complete solution', code: task.completeCode }))
+        (getModuleDefinition(lesson.type).wire.sandboxChannel === 'files'
+          ? {
+              label: 'Complete solution',
+              files: task.completeFiles ?? [],
+              entryFile: task.completeEntryFile ?? task.entryFile,
+            }
+          : { label: 'Complete solution', code: task.completeCode }))
       : null
   const targetedReferenceStage =
     !isSandbox &&

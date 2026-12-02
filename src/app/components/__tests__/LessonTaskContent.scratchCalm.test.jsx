@@ -7,6 +7,12 @@ vi.mock('../../../modules/registry', () => ({
   getLessonModule: vi.fn(),
 }))
 
+vi.mock('../../../modules/scratch/SolutionBlocksPicture.jsx', () => ({
+  default: ({ blocks }) => (
+    <div data-testid="solution-blocks" data-blocks={JSON.stringify(blocks)} />
+  ),
+}))
+
 vi.mock('../../../shared/useElementSize', () => ({
   useElementSize: vi.fn(),
 }))
@@ -555,28 +561,46 @@ describe('calm Scratch: review fixes', () => {
 
 describe('a tutor reveals the solution on a Scratch task', () => {
   const blocks = { blocks: { languageVersion: 0, blocks: [{ type: 'event_whenflagclicked' }] } }
-  const revealTask = {
-    ...baseProps.task,
-    codeStages: [
-      { label: 'Starter', role: 'starter', blocks: null },
-      { label: 'Complete', role: 'complete', blocks },
-    ],
-  }
-
-  it('shows the child the solution blocks read-only, in the reference panel', () => {
-    panelWidth(1334)
-    const LiveView = vi.fn(() => <div data-testid="solution-blocks" />)
-    getLessonModule.mockReturnValue({ ...SCRATCH_MODULE, TeacherLiveView: LiveView })
+  const reveal = (task) =>
     render(
       <LessonTaskContent
         {...baseProps}
-        task={revealTask}
+        task={task}
         cs={{ inPersonalSandbox: false, completePreviewShown: 'teacher' }}
       />
     )
+  const stages = (complete) => [{ label: 'Starter', role: 'starter', blocks: null }, complete]
+
+  it('shows the child the solution blocks in the reference panel', async () => {
+    reveal({
+      ...baseProps.task,
+      codeStages: stages({ label: 'Complete', role: 'complete', blocks }),
+    })
     const panel = screen.getByLabelText('Complete stage reference')
     expect(within(panel).getByText('Opened by your teacher')).toBeInTheDocument()
-    expect(within(panel).getByTestId('solution-blocks')).toBeInTheDocument()
-    expect(LiveView.mock.calls[0][0]).toMatchObject({ readOnly: true, displayState: blocks })
+    const picture = await within(panel).findByTestId('solution-blocks')
+    expect(picture).toHaveAttribute('data-blocks', JSON.stringify(blocks))
+  })
+
+  it("falls back to the task's completeBlocks when the authored Complete stage has none", async () => {
+    reveal({
+      ...baseProps.task,
+      completeBlocks: blocks,
+      codeStages: stages({ label: 'Answer', role: 'complete', markdown: 'Nice work.' }),
+    })
+    const panel = screen.getByLabelText('Answer stage reference')
+    expect(await within(panel).findByTestId('solution-blocks')).toHaveAttribute(
+      'data-blocks',
+      JSON.stringify(blocks)
+    )
+    expect(within(panel).getByText('Nice work.')).toBeInTheDocument()
+  })
+
+  it('shows no panel when there is nothing to draw', () => {
+    reveal({
+      ...baseProps.task,
+      codeStages: stages({ label: 'Complete', role: 'complete' }),
+    })
+    expect(screen.queryByLabelText('Complete stage reference')).not.toBeInTheDocument()
   })
 })
