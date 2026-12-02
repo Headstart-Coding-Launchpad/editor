@@ -8,6 +8,7 @@ import {
   lockedLinesExtension,
   setLockedLineSets,
 } from '../lockedLinesEditor.js'
+import { valueSkeleton } from '../lockedLines.js'
 
 // Per docs/TESTING.md the EditorView/DOM is not unit-tested: these drive the locked-lines
 // StateField and transaction filters through an EditorState. The 🔒 tag, the note tooltip,
@@ -196,6 +197,49 @@ describe('locked lines cursor', () => {
     expect(move(start, 8, 'select.pointer')).toBe(14)
     const allLocked = lockedState('b = 2', [[{ line: 1, target: 'b = 2' }]])
     expect(move(allLocked, 2, 'select.pointer')).toBe(2)
+  })
+})
+
+describe('locked lines cursor in the tutor mirror', () => {
+  const NL = String.fromCharCode(10)
+  const DOC2 = ['x = 12345', 'y = 2', 'z = 3'].join(NL)
+  const SETS = [
+    [
+      { line: 1, target: valueSkeleton('x = 12345'), values: true },
+      { line: 2, target: 'y = 2' },
+    ],
+  ]
+  const make = ({ mirror, readOnly = true }) =>
+    EditorState.create({
+      doc: DOC2,
+      extensions: [EditorState.readOnly.of(readOnly), lockedLinesExtension({ mirror })],
+    }).update({ effects: setLockedLineSets.of(SETS) }).state
+  const move = (state, anchor, userEvent) =>
+    state.update({ selection: { anchor }, userEvent }).state.selection.main
+
+  it('leaves a click on a values line where it landed', () => {
+    const sel = move(make({ mirror: true }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([7, 7])
+  })
+
+  it('leaves a click on a fully locked line where it landed', () => {
+    const sel = move(make({ mirror: true }), 12, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([12, 12])
+  })
+
+  it('leaves a keyboard move alone, so the arrow keys never jump the tutor caret', () => {
+    const start = make({ mirror: true }).update({ selection: { anchor: 3 } }).state
+    expect(move(start, 12, 'select').head).toBe(12)
+  })
+
+  it('still snaps a click to the whole value in an editable editor', () => {
+    const sel = move(make({ mirror: false, readOnly: false }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([4, 9])
+  })
+
+  it('still snaps in a read-only editor that is not the tutor mirror', () => {
+    const sel = move(make({ mirror: false }), 7, 'select.pointer')
+    expect([sel.from, sel.to]).toEqual([4, 9])
   })
 })
 

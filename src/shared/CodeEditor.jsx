@@ -167,6 +167,8 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
     // The set that fits the loaded text best is locked, re-anchored whenever the value is
     // replaced from outside — see ./lockedLinesEditor.js. Shown read-only too (tutor views).
     lockedLines = null,
+    // The tutor's mirror of a child's code: locked lines show, but clicks and keys never snap.
+    mirror = false,
     // The #@peek "stopped here" band (./peekBandEditor.js): `{ line, missed }` for the code as
     // it is now (getPeekBand in ./variablesPanel/variablesPanel.js), or null. Shown read-only too.
     peekBand = null,
@@ -306,7 +308,7 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
           teacherHighlightsField,
           errorLineField,
           lineHintsExtension(),
-          lockedLinesExtension(),
+          lockedLinesExtension({ mirror }),
           peekBandExtension(),
           runCountsExtension({ handlersRef: runCountHandlersRef }),
           variableLinksExtension({ onActiveRef: onVariableLinkActiveRef }),
