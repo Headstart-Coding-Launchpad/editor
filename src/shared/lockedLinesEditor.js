@@ -495,6 +495,9 @@ function hop(state, n, dir, column) {
 const lockedSelectionFilter = EditorState.transactionFilter.of((tr) => {
   if (tr.docChanged || !tr.selection || !tr.isUserEvent('select')) return tr
   const state = tr.startState
+  // A read-only mirror (the tutor's view of a child's code) has nothing to edit: a click or drag
+  // there keeps the tutor's own selection, so a highlight or pin lands where they pointed.
+  if (state.readOnly && tr.isUserEvent('select.pointer')) return tr
   const { head, empty } = tr.selection.main
   const line = empty && lockedLineAt(state, head)
   if (!line) return tr

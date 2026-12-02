@@ -8,6 +8,7 @@ import {
   lockedLinesExtension,
   setLockedLineSets,
 } from '../lockedLinesEditor.js'
+import { valueSkeleton } from '../lockedLines.js'
 
 // Per docs/TESTING.md the EditorView/DOM is not unit-tested: these drive the locked-lines
 // StateField and transaction filters through an EditorState. The 🔒 tag, the note tooltip,
@@ -196,6 +197,21 @@ describe('locked lines cursor', () => {
     expect(move(start, 8, 'select.pointer')).toBe(14)
     const allLocked = lockedState('b = 2', [[{ line: 1, target: 'b = 2' }]])
     expect(move(allLocked, 2, 'select.pointer')).toBe(2)
+  })
+})
+
+describe('locked lines cursor in a read-only mirror (the tutor selecting in the student modal)', () => {
+  const VALUES = [[{ line: 1, target: valueSkeleton('x = 12345'), values: true }]]
+  const mirror = () =>
+    EditorState.create({
+      doc: ['x = 12345', 'y = 2'].join(String.fromCharCode(10)),
+      extensions: [EditorState.readOnly.of(true), lockedLinesExtension()],
+    }).update({ effects: setLockedLineSets.of(VALUES) }).state
+
+  it('leaves a click on a values line where it landed, never snapping to the value', () => {
+    const next = mirror().update({ selection: { anchor: 7 }, userEvent: 'select.pointer' }).state
+    expect(next.selection.main.from).toBe(7)
+    expect(next.selection.main.to).toBe(7)
   })
 })
 
