@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { EXPLAINER_BLOCK_SCALE } from '../../shared/markdown/RealScratchBlocks.jsx'
 import { canDrawRealBlocks } from '../../shared/markdown/blocklyStack.js'
 
 // A Scratch Complete stage's blocks as still pictures (one per sprite with blocks): drawn once by
@@ -39,8 +40,8 @@ export default function SolutionBlocksPicture({ task, blocks }) {
           <img
             alt={`${picture.label} solution blocks`}
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(picture.svg)}`}
-            width={picture.width}
-            height={picture.height}
+            width={Math.round(picture.width * EXPLAINER_BLOCK_SCALE)}
+            height={Math.round(picture.height * EXPLAINER_BLOCK_SCALE)}
             style={s.img}
             draggable={false}
           />
