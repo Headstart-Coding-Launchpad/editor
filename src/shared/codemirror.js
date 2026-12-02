@@ -282,7 +282,7 @@ class LineHintRowWidget extends WidgetType {
   }
 }
 
-// Side 1: before a tutor note's row (side 2) on the same line.
+// Side 1: before any other block widget on the same line.
 const hintRow = (text) =>
   Decoration.widget({ widget: new LineHintRowWidget(text), block: true, side: 1 })
 const hintDecorations = EditorView.decorations.compute([lineHintsField], (state) =>

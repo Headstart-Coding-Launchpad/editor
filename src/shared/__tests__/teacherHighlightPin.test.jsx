@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { EditorView } from '@codemirror/view'
 import { CodeEditor } from '../CodeEditor'
-import { mapThroughText } from '../teacherHighlightsEditor'
+import { mapThroughText, packBubbles } from '../teacherHighlightsEditor'
 import { noteMarginLeft } from '../noteRows'
 
 const code = 'def cheer(player):\n    print("Well done " + player + "!")\n\n    return 10\n'
@@ -19,6 +19,106 @@ async function renderEditor(props) {
 
 const noteRows = (container) => [...container.querySelectorAll('.cm-teacherNote')]
 
+// Layout C2 (Ryan 2 Dec 16:33): each note is a small bubble floating over the line above its
+// spot, in a layer beside the code: no layout space, so the code never moves.
+describe('Fun moment: the note floats over the code and the code never moves', () => {
+  it('draws each note as a bubble outside the code lines, one per item, in its own layer', async () => {
+    const at = code.indexOf('player +')
+    const { container, view } = await renderEditor({
+      teacherHighlights: [
+        { id: 'h1', from: at, to: at + 6, emoji: '❓', note: 'Check this name' },
+        { id: 'p1', kind: 'pin', from: pinAt, to: pinAt, emoji: '📌', note: 'Write this here' },
+      ],
+    })
+    const bubbles = noteRows(container)
+    expect(bubbles).toHaveLength(2)
+    for (const bubble of bubbles) {
+      expect(view.contentDOM.contains(bubble)).toBe(false)
+      expect(bubble.closest('.cm-teacherBubbles')).toBeTruthy()
+    }
+    // No block rows between the code lines: one DOM line per document line.
+    expect(view.contentDOM.querySelectorAll('.cm-line')).toHaveLength(view.state.doc.lines)
+    expect(view.contentDOM.querySelector('.cm-noteRow')).toBeNull()
+  })
+
+  it('numbers 3 or more notes on one line, on the bubble and on the highlight', async () => {
+    const line = code.indexOf('print')
+    const items = [0, 7, 22].map((off, i) => ({
+      id: `h${i}`,
+      from: line + off,
+      to: line + off + 3,
+      emoji: '❓',
+      note: null,
+    }))
+    const { container } = await renderEditor({ teacherHighlights: items })
+    const nums = (sel) => [...container.querySelectorAll(sel)].map((n) => n.textContent)
+    expect(nums('.cm-teacherNote .cm-teacherBubbleNum')).toEqual(['1', '2', '3'])
+    expect(nums('.cm-teacherHighlightNum')).toEqual(['1', '2', '3'])
+  })
+
+  it('shrinks 7 or more notes on one line to the mark and button', async () => {
+    const line = code.indexOf('print')
+    const items = [...Array(7)].map((_, i) => ({
+      id: `h${i}`,
+      from: line + i * 4,
+      to: line + i * 4 + 2,
+      emoji: '❓',
+      note: 'Look here',
+    }))
+    const { container } = await renderEditor({ teacherHighlights: items })
+    const bubbles = noteRows(container)
+    expect(bubbles.every((b) => b.classList.contains('cm-teacherBubbleCompact'))).toBe(true)
+  })
+})
+
+describe('packBubbles (one row of bubbles over a line)', () => {
+  const opts = { minLeft: 40, maxRight: 600, gap: 6 }
+  it('puts each bubble over its own spot when they do not touch', () => {
+    expect(
+      packBubbles(
+        [
+          { x: 100, width: 80 },
+          { x: 300, width: 80 },
+        ],
+        opts
+      )
+    ).toEqual([
+      { left: 80, row: 0, arrow: 20 },
+      { left: 280, row: 0, arrow: 20 },
+    ])
+  })
+  it('packs close ones left to right with no overlap', () => {
+    const packed = packBubbles(
+      [
+        { x: 120, width: 80 },
+        { x: 100, width: 80 },
+      ],
+      opts
+    )
+    expect(packed[1].left).toBe(80)
+    expect(packed[0].left).toBe(80 + 80 + 6)
+    expect(packed[0].arrow).toBe(12) // its spot is left of the bubble: the arrow stays on it
+  })
+  it('slides the whole row left near the right edge', () => {
+    const packed = packBubbles(
+      [
+        { x: 560, width: 80 },
+        { x: 580, width: 80 },
+      ],
+      opts
+    )
+    expect(packed[1].left + 80).toBe(600)
+    expect(packed[1].left - (packed[0].left + 80)).toBe(6)
+  })
+  it('wraps to a second row when one row cannot hold them', () => {
+    const many = [...Array(8)].map((_, i) => ({ x: 60 + i * 10, width: 100 }))
+    const packed = packBubbles(many, opts)
+    expect(packed.filter((p) => p.row === 0).length).toBeLessThan(8)
+    expect(packed.some((p) => p.row === 1)).toBe(true)
+    for (const p of packed) expect(p.left + 100).toBeLessThanOrEqual(600)
+  })
+})
+
 describe('Fun moment: the tutor pins words right where the child types', () => {
   it('shows the pin note under its line, keeps it while the child types there, and Got it dismisses it', async () => {
     const onHighlightDismiss = vi.fn()
@@ -32,7 +132,7 @@ describe('Fun moment: the tutor pins words right where the child types', () => {
     }
     const { container, view } = await renderEditor({ teacherHighlights: [pin], onHighlightDismiss })
 
-    // The words are on screen (not a hover tooltip), in their own row after the pinned line.
+    // The words are on screen (not a hover tooltip), in a bubble by the pinned line.
     const [row] = noteRows(container)
     expect(row).toBeTruthy()
     expect(row.textContent).toContain('Write this here')
@@ -158,14 +258,15 @@ describe('Fun moment: a ready message shows the child what to do on their line',
 
   it('after this line: a dashed line under it, no tag', async () => {
     const container = await shapeOf('⤵️', 'Put it after this line')
-    expect(noteRows(container)[0].classList.contains('cm-teacherNoteAfter')).toBe(true)
+    const line = container.querySelector('.cm-teacherAfterLine')
+    expect(line.textContent).toContain('print("Well done "')
     expect(container.querySelector('.cm-teacherTag')).toBeNull()
   })
 
   it('a plain pin or highlight has no tag (old notes look as before)', async () => {
     const container = await shapeOf('📌', 'Write this here')
     expect(container.querySelector('.cm-teacherTag')).toBeNull()
-    expect(noteRows(container)[0].classList.contains('cm-teacherNoteAfter')).toBe(false)
+    expect(container.querySelector('.cm-teacherAfterLine')).toBeNull()
   })
 })
 

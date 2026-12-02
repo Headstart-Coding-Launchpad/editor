@@ -30,6 +30,7 @@ const GROUPS = [
   },
   {
     label: 'Where it goes',
+    short: 'Where',
     icon: '📍',
     notes: [
       { words: 'Add it here', emoji: '✍️' },
@@ -41,6 +42,7 @@ const GROUPS = [
   },
   {
     label: 'Spaces & spelling',
+    short: 'Spaces',
     icon: '🔤',
     notes: [
       { words: 'Start a new line here' },

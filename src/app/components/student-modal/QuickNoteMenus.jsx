@@ -52,11 +52,16 @@ export default function QuickNoteMenus({ language, canSend, onPick }) {
           type="button"
           className={openLabel === group.label ? 'btn-primary' : 'btn-ghost-outline'}
           style={s.chip}
+          aria-label={group.label}
           aria-haspopup="menu"
           aria-expanded={openLabel === group.label}
           onClick={() => setOpenLabel((label) => (label === group.label ? null : group.label))}
         >
-          <span aria-hidden="true">{group.icon}</span> {group.label} ▾
+          <span aria-hidden="true">
+            {group.icon} <span className="quick-note-long">{group.label}</span>
+            {group.short && <span className="quick-note-short">{group.short}</span>}
+            <span className="quick-note-caret"> ▾</span>
+          </span>
         </button>
       ))}
       {open && (

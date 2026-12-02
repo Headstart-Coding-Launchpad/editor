@@ -59,7 +59,7 @@ describe('hint rows', () => {
     expect(rows(view).filter((r) => r.classList.contains('cm-lineHintRow'))).toHaveLength(2)
   })
 
-  it('shows the hint first, then the tutor note, on a line with both', () => {
+  it('keeps the hint row on a line with a tutor note, whose bubble floats outside the rows', () => {
     const view = makeView([{ line: 3, text: 'Draw a big sun here' }])
     const at = view.state.doc.line(3).to
     view.dispatch({
@@ -67,12 +67,10 @@ describe('hint rows', () => {
         { id: 'p1', kind: 'pin', from: at, to: at, note: 'Look at this line' },
       ]),
     })
-    const [hint, note] = [
-      codeLine(view, 3).nextElementSibling,
-      codeLine(view, 3).nextElementSibling?.nextElementSibling,
-    ]
+    const hint = codeLine(view, 3).nextElementSibling
     expect(hint.classList.contains('cm-lineHintRow')).toBe(true)
-    expect(note.classList.contains('cm-teacherNote')).toBe(true)
+    expect(hint.nextElementSibling?.classList.contains('cm-teacherNote')).toBeFalsy()
+    expect(view.scrollDOM.querySelector('.cm-teacherBubbles .cm-teacherNote')).toBeTruthy()
   })
 
   it('a tap on the hint puts the caret on its line', () => {
