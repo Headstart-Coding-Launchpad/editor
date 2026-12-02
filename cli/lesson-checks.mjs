@@ -112,6 +112,9 @@ function plainReason(reason, numberOf) {
   if (/calls input\(\)/.test(r)) {
     return 'the code asks the child to type something, which the checker cannot guess'
   }
+  if (/child's predictions/.test(r)) {
+    return "the checks mark the child's predictions, which the checker cannot make"
+  }
   if (/predict mode/.test(r)) return 'Run stays locked until the child fills in their predictions'
   if (/earlier lesson/.test(r)) {
     return "the starting code is the child's own work from an earlier lesson"

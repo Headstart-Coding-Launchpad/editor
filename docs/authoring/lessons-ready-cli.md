@@ -28,7 +28,10 @@ A lesson with anything not checked is never reported as `ready`.
    - **`setupCode` must run clean** (no "This task's setup has a problem");
    - a task with no check: its complete code must run without an error;
    - **each Support stage must not pass** (one that does hands the child the answer when it is offered or taken over). Run-and-read tasks and tasks with no check skip this;
-   - **each authored hint** (on a check or a feedback check) is looked for in the banner after each run. A hint no run showed is listed as not checked.
+   - **each authored hint** (on a check or a feedback check) is looked for in the banner after each run. A hint no run showed is listed as not checked;
+   - **a Python task with `tests`** is run by pressing **Run Tests**, as the child does: each test answers `input()` itself, and the verdict is the check banner or, with no `check`, the test badges ("Pass Ava", "Check Ben"; all must pass). The starter must not pass and the complete code must;
+   - **a Python submit-mode task** is judged by pressing **Submit** (the checks read the code; nothing runs, so `setupCode` is not judged). A submit task with no check has nothing to judge: the tutor marks it;
+   - **a predict-mode task whose Run waits for predictions** is run with the lock open, as once the child's predictions are in, when no completion check marks them. A task with a `variables_predicted`, `types_predicted` or `runs_predicted` completion check, or run-count boxes with no name-tag panel, stays not checked.
 4. **Scratch tasks** are judged on each stage's blocks without a run, as the classroom judges block checks: the starter must not pass, each complete stage must pass and each Support stage with blocks must not pass (the shared stage verification `lessons test-checks` uses). Run-time checks (`sprite_property`…) are not checked.
 5. **`code_arrange` tasks** (Python and Turtle) run in the browser as the host module's code task, as the classroom runs an arrangement through that module's Run and checks: **the model arrangement** (every blank holding its own tile, or every line at its authored depth) must pass, or run without an error when the task has no check. In indent mode **the start depths** must not pass (a child could otherwise finish without moving a line). An arrangement whose only check is `run_attempted` without `requireSuccess` passes on any run: its model arrangement must only run without an error. **Each Support stage** must not pass, as on a code task. A slot board can't Run until every blank is filled, so it has no starter run; a check's hint is then shown by no run and is listed as not checked.
 6. **Graded quizzes** (multiple choice, match, fill in the gaps, click the lines) are marked with the quiz's own grader, as the classroom marks a submitted answer: **the model answer must pass** (read back as a stored answer is, so an answer naming an option the quiz no longer offers fails) and **a blank answer must not**. A numeric answer (`value: 1` for option id `"1"`) is read as the text a child's pick stores. A fill-in-the-gaps quiz with more blanks than `___` gaps in its text fails (a child can never fill them all). Polls, confidence ratings and short answers with no check are ungraded: nothing to judge.
@@ -40,9 +43,9 @@ Each of these is reported as not checked, with its reason:
 - activities, and short-answer quizzes with a check (a typed answer is not guessed);
 - HTML `code_arrange` tasks (HTML is a frozen module);
 - Arcade and Electronics tasks; HTML, Filesystem and Desktop tasks (frozen modules);
-- Python `tests` (Run Tests) and submit-mode tasks;
+- Turtle `tests` and submit-mode tasks, and `code_arrange` tasks with either (no Run Tests or Submit button there);
 - code that calls `input()`, unless you give the answers with `--inputs`;
-- predict-mode tasks whose Run waits for the child's predictions;
+- predict-mode tasks whose checks mark the child's predictions, and run-count predictions on a task with no name-tag panel;
 - `carryCodeFromLesson` starters (the child's own work from an earlier lesson).
 
 Never looked at: Topic Library links (use `lessons preflight`), tutor views and live sessions, how the lesson reads or looks (use `lessons screenshot`), Starter stages after the first and Python or Turtle Complete stages after the first, quiz feedback and hints, and `code_arrange` arrangements other than the model one (wrong tiles, tile hints).

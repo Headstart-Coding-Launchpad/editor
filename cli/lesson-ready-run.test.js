@@ -40,6 +40,16 @@ describe('readShotVerdict reads the real check banner and output panel', () => {
     expect(read()).toMatchObject({ verdict: 'failed', hintShown: 'Try a loop.' })
   })
 
+  it('reads Run Tests badges when no banner shows (a tests task with no check)', () => {
+    const badges = (...words) =>
+      h('div', { 'data-testid': 'test-results' }, ...words.map((w) => h('span', { key: w }, w)))
+    render(badges('Pass Ava', 'Check Ben'))
+    expect(read()).toMatchObject({ verdict: 'failed', hintShown: null })
+    cleanup()
+    render(badges('Pass Ava', 'Pass Ben'))
+    expect(read().verdict).toBe('passed')
+  })
+
   it('has no verdict without a banner', () => {
     render(h('div', { role: 'status' }, 'Getting Python ready…'))
     expect(read().verdict).toBeNull()
