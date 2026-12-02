@@ -651,6 +651,10 @@ describe('planTask', () => {
       ['complete', 'pass', 'submit'],
     ])
     expect(plan.setup).toBe(false)
+    // Submit runs nothing, so "runs without an error" is never claimed from it.
+    const attempted = { ...submit, check: { type: 'run_attempted' } }
+    const runs = planTask(pythonLesson([attempted]), attempted).runs
+    expect(runs.find((r) => r.expect === 'runs_clean').skip).toMatch(/Submit runs nothing/)
     const unchecked = { ...submit, check: undefined }
     expect(planTask(pythonLesson([unchecked]), unchecked)).toMatchObject({
       status: 'nothing_to_run',

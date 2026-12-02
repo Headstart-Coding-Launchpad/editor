@@ -291,6 +291,8 @@ function openPredictLock(task, run) {
   return { unlockPredict: true, note: [run.note, UNLOCK_NOTE].filter(Boolean).join('; ') }
 }
 
+const SUBMIT_RUNS_NOTHING = 'Submit runs nothing, so whether the code runs clean is not judged'
+
 // The button a task's runs press: Submit on a submit-mode task, Run Tests on a task with tests,
 // else Run (null). A module has them when its definition has the task field (Python's code row,
 // src/modules/python/StudentWorkspace.jsx; Turtle has neither); null when it has not.
@@ -314,6 +316,7 @@ function codeRun(task, role, code, expect, extra = {}, { inputs: taskInputs, pre
   const run = { role, key: role, code, expect, ...(press ? { press } : {}), ...extra }
   if (run.skip != null || code == null) return run
   // Run Tests answers input() from each test and has no predict lock; Submit runs nothing.
+  if (press === 'submit' && expect === 'runs_clean') run.skip = SUBMIT_RUNS_NOTHING
   if (press) return run
   const answers = answersFor(taskInputs, role)
   if (answers) run.inputs = answers
