@@ -246,10 +246,9 @@ export default function StudentModal({
   // ({ at: 'student:task', key }), so it never carries over to the next student or task.
   const [canSeePreview, setCanSeePreview] = useState(null)
 
-  // Teacher highlight: select a range in the mirrored view, tag it, send it. In Pin mode a click
-  // marks a spot instead (from === to) and the note is required.
+  // Teacher highlight: drag across the mirrored code to highlight, tap a spot to pin (the mirror's
+  // latest selection tells a tap from the click that ends a drag). A pin needs words.
   const [pendingHighlight, setPendingHighlight] = useState(null) // {from, to, kind?} | null
-  // The mirror's latest selection: the click that ends a drag is not a tap on a spot.
   const mirrorSelectionRef = useRef(null)
   const [highlightEmoji, setHighlightEmoji] = useState(HIGHLIGHT_EMOJI_OPTIONS[0])
   const [highlightNote, setHighlightNote] = useState('')
@@ -501,9 +500,8 @@ export default function StudentModal({
   const pendingAt = () => `${student.anonymousId}|${session?.currentTaskId}|${activeFile}`
   const pending = (from, to) => ({ from, to, at: pendingAt(), text: mirroredText })
 
-  // Dragged code is a highlight; an empty selection drops a range (a pin stays). Only the tutor's
-  // own selecting counts: the student's typing only maps the mirror's old selection (a range
-  // already sent must not come back), and the pending range follows the code by itself.
+  // An empty selection drops a range (a pin stays). Only the tutor's own selecting counts: typing
+  // only maps the old selection (a sent range must not come back); pending follows the code.
   function handleMirrorSelectionChange({ from, to }, { user = true } = {}) {
     if (!user) return
     mirrorSelectionRef.current = { from, to }
@@ -511,17 +509,10 @@ export default function StudentModal({
     else setPendingHighlight((p) => (p?.kind === 'pin' ? p : null))
   }
 
-  // A pin: only the tutor's own click or tap on the mirror places it, not the click that ends a
-  // drag (it lands on the range). A tap elsewhere wins even before the touch selection arrives.
+  // The click ending a drag lands on its range; a tap elsewhere pins before touch's selection.
   function handleMirrorPick(pos) {
-    const selection = mirrorSelectionRef.current
-    if (
-      selection &&
-      selection.from !== selection.to &&
-      pos >= selection.from &&
-      pos <= selection.to
-    )
-      return
+    const range = mirrorSelectionRef.current
+    if (range && range.from < range.to && pos >= range.from && pos <= range.to) return
     setPendingHighlight({ ...pending(pos, pos), kind: 'pin' })
   }
 
@@ -539,11 +530,6 @@ export default function StudentModal({
     const { from, to } = livePending
     if (isPinSpot) sendHighlight({ from, to, emoji: '📌', note, kind: 'pin' })
     else sendHighlight({ from, to, emoji: highlightEmoji, note })
-  }
-
-  // A ready message, sent at once where it belongs (src/shared/tutorQuickNotes.js).
-  function handleSendQuickNote(quickNote) {
-    if (livePending) sendHighlight(placeQuickNote(mirroredText, livePending, quickNote))
   }
 
   function handleCancelHighlight() {
@@ -2072,7 +2058,10 @@ export default function StudentModal({
                       highlightNote={highlightNote}
                       onHighlightNoteChange={setHighlightNote}
                       onSendHighlight={handleSendHighlight}
-                      onSendQuickNote={handleSendQuickNote}
+                      onSendQuickNote={(quickNote) =>
+                        livePending &&
+                        sendHighlight(placeQuickNote(mirroredText, livePending, quickNote))
+                      }
                       onCancelHighlight={handleCancelHighlight}
                       answerEditing={supportsAnswerEdit && answerEditing}
                       onEditAnswer={(payload) =>
