@@ -19,6 +19,7 @@ import { assembleCodeArrangement, buildSolutionSlotState } from '../src/shared/c
 import { isIndentArrangeTask } from '../src/shared/codeArrangeIndent.js'
 import { formatStageLabel, getStageRole } from '../src/shared/taskStages.js'
 import {
+  FEEDBACK_TIMING,
   completionToleratesRunError,
   isRunAttemptedCheck,
   normalizeChecks,
@@ -252,7 +253,8 @@ function authoredHints(task) {
   })
   normalizeFeedbackChecks(task).forEach((c, i) => {
     if (typeof c.hint === 'string' && c.hint.trim()) {
-      hints.push({ source: `feedbackChecks[${i}]`, index: i, hint: c.hint })
+      const idle = c.show === FEEDBACK_TIMING.ON_IDLE
+      hints.push({ source: `feedbackChecks[${i}]`, index: i, hint: c.hint, idle })
     }
   })
   return hints
@@ -278,14 +280,17 @@ const PREDICTIONS_SKIP =
   "predict mode: the checks mark the child's predictions, which are not made up"
 const UNLOCK_NOTE = 'predict mode: Run opened as once the predictions are in (no check marks them)'
 
+// On a task with tests neither button shows these: Run Tests marks the tests alone
+// (useStudentCodeState handleRunTests) and Run judges nothing (runJudge.js hasTests). An on-idle
+// feedback hint is not one of them: it shows while the child types.
+const NEVER_SHOWN = 'never_shown'
+const TESTS_HIDE_HINT = 'a task with tests never shows this hint: not on Run Tests, not on Run'
+
 // Predict mode's lock only waits for every box to hold something (getPredictRunLock), so when no
 // completion check marks the predictions the run is made with it open: the copy's
 // showVariables.lockRun: false (lesson-ready-run.mjs runTaskCopy) opens both locks. A task with
 // no name-tag panel would gain one from that, so it stays to be checked by hand.
 function openPredictLock(task, run) {
-  if (normalizeChecks(task.check).some((c) => PREDICTION_CHECKS.has(c?.type))) {
-    return { skip: PREDICTIONS_SKIP }
-  }
   const panel = task.showVariables
   if (!panel || typeof panel !== 'object' || Array.isArray(panel)) return { skip: LOCK_SKIP }
   return { unlockPredict: true, note: [run.note, UNLOCK_NOTE].filter(Boolean).join('; ') }
@@ -320,7 +325,10 @@ function codeRun(task, role, code, expect, extra = {}, { inputs: taskInputs, pre
   if (press) return run
   const answers = answersFor(taskInputs, role)
   if (answers) run.inputs = answers
-  if (!answers && (codeCallsInput(code) || codeCallsInput(getTaskSetupCode(task)))) {
+  // Locked or not, a Run with nothing predicted fails a check that marks the predictions.
+  if (normalizeChecks(task.check).some((c) => PREDICTION_CHECKS.has(c?.type))) {
+    run.skip = PREDICTIONS_SKIP
+  } else if (!answers && (codeCallsInput(code) || codeCallsInput(getTaskSetupCode(task)))) {
     run.skip = INPUT_SKIP
   } else if (getPredictRunLock(task, null) || getRunCountLock(task, null, code)) {
     Object.assign(run, openPredictLock(task, run))
@@ -416,7 +424,9 @@ export function planTask(lesson, task, { inputs = null } = {}) {
     runs.push(codeRun(task, 'starter', starter.code, 'runs', starterExtra, ctx))
   }
   if (hasCheck && !runAndRead) runs.push(...supportRuns(task, ctx))
-  const hints = authoredHints(task).map(({ index: _index, ...h }) => h)
+  const hints = authoredHints(task).map(({ index: _index, idle, ...h }) =>
+    tests && !idle ? { ...h, neverShown: TESTS_HIDE_HINT } : h
+  )
   // Submit runs nothing, so its setup never runs.
   return { ...base, setup: setupCode != null && press !== 'submit', runs, hints }
 }
@@ -493,7 +503,7 @@ function planArrangeTask(task, base, ctx) {
       : codeRun(task, 'complete', model, expect, extra, ctx)
   )
   if (hasCheck && !runAndRead) runs.push(...supportRuns(task, ctx))
-  const hints = authoredHints(task).map(({ index: _index, ...h }) => h)
+  const hints = authoredHints(task).map(({ index: _index, idle: _idle, ...h }) => h)
   return { ...base, setup: getTaskSetupCode(task) != null, runs, hints }
 }
 
@@ -638,7 +648,7 @@ function planBlocksTask(task, base) {
   }
   // A completion check's hint shows when a stage the child could be on fails it; a feedback
   // check's when it fires.
-  const hints = authoredHints(task).map(({ index, ...h }) => {
+  const hints = authoredHints(task).map(({ index, idle: _idle, ...h }) => {
     const shows = h.source.startsWith('check')
       ? (s) => s.kind !== 'complete' && s.completion?.checks[index]?.result === 'fail'
       : (s) => s.feedback?.[index]?.result === 'fires'
@@ -796,7 +806,9 @@ export function judgeTask(plan, results = {}) {
           : { name: 'setup runs clean', status: NOT_CHECKED, reason: 'no run finished' }
     )
   }
-  const hintReports = hints.map((h) => {
+  const hintReports = hints.map(({ neverShown, ...h }) => {
+    // Known from how the app works, so noted rather than left unchecked.
+    if (neverShown) return { ...h, status: NEVER_SHOWN, reason: neverShown }
     const seenIn = runs
       .filter((r) => !r.skip && hintSeen(results[runKey(r)]?.hintShown, h.hint))
       .map(runKey)
@@ -806,7 +818,7 @@ export function judgeTask(plan, results = {}) {
   })
   const status = rollUp([
     ...checks.map((c) => c.status),
-    ...hintReports.map((h) => (h.status === 'shown' ? PASS : NOT_CHECKED)),
+    ...hintReports.map((h) => (h.status === NOT_CHECKED ? NOT_CHECKED : PASS)),
   ])
   return { ...base, status, checks, hints: hintReports }
 }
@@ -883,6 +895,14 @@ export function formatReadySummary(report) {
   for (const t of report.tasks.filter((x) => x.status === FAIL)) {
     for (const c of t.checks.filter((x) => x.status === FAIL)) {
       lines.push(`  ${taskLabel(t)}: FAIL ${c.name}: ${c.detail}`)
+    }
+  }
+  for (const t of report.tasks) {
+    const hidden = t.hints.filter((h) => h.status === NEVER_SHOWN)
+    if (hidden.length) {
+      lines.push(
+        `  ${taskLabel(t)}: note, ${hidden.length} hint(s) no child will see: ${hidden[0].reason}`
+      )
     }
   }
   const notChecked = report.tasks.filter((x) => x.status === NOT_CHECKED)

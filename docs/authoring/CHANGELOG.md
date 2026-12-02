@@ -52,8 +52,9 @@ Entries written before 2026-09-29 are not tagged.
   Python submit-mode task is judged by pressing Submit; one with no check has nothing to judge
   (the tutor marks it). A predict-mode task whose Run waits for predictions is run with the lock
   open, as once the predictions are in, unless a completion check marks the predictions
-  (`variables_predicted`, `types_predicted`, `runs_predicted`): those stay not checked. No new
-  lesson fields. See [lessons-ready-cli.md](lessons-ready-cli.md).
+  (`variables_predicted`, `types_predicted`, `runs_predicted`): those stay not checked, locked
+  or not. Check hints and after-run feedback hints on a task with `tests` are noted as
+  `never_shown` (the app shows them on neither Run Tests nor Run). No new lesson fields. See [lessons-ready-cli.md](lessons-ready-cli.md).
 - Affects: cli, python, turtle · Existing lessons: no changes needed; a Run Tests or Submit task
   whose starter already passes, or whose complete code fails, is now reported as a failure ·
   Resolves: none (Deep Review C1, 10 Nov 2026)

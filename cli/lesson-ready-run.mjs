@@ -179,9 +179,9 @@ async function findButton(page, label) {
 }
 
 // Presses Run (or `press`: Run Tests) and answers each input() question from `answers`, in
-// order, until the run ends. A question past the answers given stops the run as not checked:
+// order, until the run ends (60 seconds, or that for each of Run Tests' `tests`). A question past the answers given stops the run as not checked:
 // nothing is made up. Run Tests answers from each test itself; Run shows Stop while it runs.
-async function runAnswering(page, answers, press = null) {
+export async function runAnswering(page, answers, press = null, tests = 1) {
   const run = page
     .locator('[data-highlight-target~="run"], [data-highlight-target~="green_flag"]')
     .first()
@@ -207,9 +207,10 @@ async function runAnswering(page, answers, press = null) {
     await page.waitForTimeout(100)
   }
   let next = 0
-  const deadline = Date.now() + 60_000
+  const seconds = 60 * (press === 'tests' ? Math.max(1, tests) : 1)
+  const deadline = Date.now() + seconds * 1000
   while (await running()) {
-    if (Date.now() > deadline) throw new Error('the run did not finish within 60 seconds')
+    if (Date.now() > deadline) throw new Error(`the run did not finish within ${seconds} seconds`)
     if (await field.isVisible().catch(() => false)) {
       if (next >= answers.length) {
         throw new Error(
@@ -233,7 +234,7 @@ async function runAnswering(page, answers, press = null) {
     })
 }
 
-async function runOne(page, base, key, { expectVerdict, inputs = [], press = null }) {
+async function runOne(page, base, key, { expectVerdict, inputs = [], press = null, tests }) {
   const errors = []
   const onError = (e) => errors.push(e.message.split('\n')[0])
   page.on('pageerror', onError)
@@ -255,7 +256,7 @@ async function runOne(page, base, key, { expectVerdict, inputs = [], press = nul
       })
     // Submit runs nothing: its checks read the code and show the banner at once.
     if (press === 'submit') await (await findButton(page, 'Submit')).click({ timeout: 6000 })
-    else await runAnswering(page, inputs, press)
+    else await runAnswering(page, inputs, press, tests)
     // The check banner follows the end of the run.
     const seen = await waitForVerdict(page, expectVerdict ? 5000 : 800)
     return { status: 'done', ...seen, ...(errors.length ? { pageErrors: errors.slice(0, 5) } : {}) }
@@ -301,6 +302,7 @@ export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
         expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
         inputs: run.inputs ?? [],
         press: run.press ?? null,
+        tests: variants[key].task.tests?.length,
       })
       ;(results[plan.id] ??= {})[runKey(run)] = result
       const said =

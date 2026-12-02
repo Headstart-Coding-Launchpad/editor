@@ -1,8 +1,14 @@
 import { createElement as h } from 'react'
 import { render, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
-import { RUN_ERROR, guardDecision, readShotVerdict, runTaskCopy } from './lesson-ready-run.mjs'
+import {
+  RUN_ERROR,
+  guardDecision,
+  readShotVerdict,
+  runAnswering,
+  runTaskCopy,
+} from './lesson-ready-run.mjs'
 import { getTaskFormat } from '../src/activities/registry.pure.js'
 import CheckFeedbackBanner from '../src/app/components/CheckFeedbackBanner.jsx'
 import OutputPanel from '../src/app/components/OutputPanel.jsx'
@@ -131,6 +137,42 @@ describe('runTaskCopy', () => {
     const open = runTaskCopy(lesson, 8, 'x = 3\n', { unlockPredict: true })
     expect(getPredictRunLock(open, null)).toBeNull()
     expect(open.showVariables).toMatchObject({ mode: 'predict', predict: ['x'], lockRun: false })
+  })
+})
+
+describe('runAnswering: how long a run is waited for', () => {
+  // A page whose run lasts `ms` on a fake clock: the Run button says Stop until then.
+  function pageRunningFor(ms) {
+    vi.useFakeTimers()
+    const end = Date.now() + ms
+    const one = {
+      waitFor: async () => {},
+      click: async () => {},
+      isVisible: async () => false,
+      evaluate: async () => '',
+      textContent: async () => (Date.now() < end ? 'Stop' : 'Run'),
+    }
+    const locator = () => ({ first: () => one })
+    return {
+      locator,
+      getByRole: locator,
+      getByPlaceholder: locator,
+      waitForTimeout: async (n) => void vi.advanceTimersByTime(n),
+    }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('allows 60 seconds for each test one Run Tests press runs', async () => {
+    await expect(runAnswering(pageRunningFor(150_000), [], 'tests', 3)).resolves.toBeUndefined()
+    await expect(runAnswering(pageRunningFor(150_000), [], 'tests', 2)).rejects.toThrow(
+      'did not finish within 120 seconds'
+    )
+  })
+
+  it('allows 60 seconds for one Run', async () => {
+    await expect(runAnswering(pageRunningFor(70_000), [])).rejects.toThrow(
+      'did not finish within 60 seconds'
+    )
   })
 })
 

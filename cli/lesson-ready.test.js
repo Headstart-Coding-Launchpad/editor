@@ -582,6 +582,69 @@ describe('planTask', () => {
     }
   })
 
+  it('never runs a Run task whose checks mark the predictions, even with Run unlocked', () => {
+    for (const type of ['variables_predicted', 'types_predicted', 'runs_predicted']) {
+      const marked = {
+        ...predict,
+        showVariables: { ...predict.showVariables, lockRun: false },
+        check: [printTask.check, { type }],
+      }
+      const plan = planTask(pythonLesson([marked]), marked)
+      expect(plan.runs.length).toBeGreaterThan(0)
+      expect(plan.runs.every((r) => /child's predictions|mark the child/.test(r.skip))).toBe(true)
+      expect(judgeTask(plan, {}).status).toBe('not_checked')
+    }
+  })
+
+  // Neither Run Tests nor Run on a task with tests shows a task.check or after-run feedback hint
+  // (useStudentCodeState handleRunTests, runJudge.js hasTests).
+  it('notes, without blocking ready, hints a Run Tests task can never show', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      tests: [{ id: 't1', inputs: [], check: printTask.check }],
+      feedbackChecks: [
+        { type: 'code', operator: 'contains', value: 'while', hint: 'No loop needed.' },
+      ],
+    }
+    const lesson = pythonLesson([tests])
+    const task = judgeTask(planTask(lesson, tests), {
+      starter: done('failed'),
+      complete: done('passed'),
+    })
+    expect(task.status).toBe('pass')
+    expect(task.hints.map((h) => [h.source, h.status])).toEqual([
+      ['check[0]', 'never_shown'],
+      ['feedbackChecks[0]', 'never_shown'],
+    ])
+    expect(task.hints[0].reason).toMatch(/Run Tests/)
+    const report = buildReadyReport({
+      lesson,
+      validation: validateAsPublished(lesson),
+      assets: { status: 'pass', checked: 0, broken: [], notChecked: [] },
+      tasks: [task],
+    })
+    expect(report.result).toBe('ready')
+    expect(formatReadySummary(report).join(' | ')).toMatch(/Task 5 .*2 hint\(s\) no child will see/)
+  })
+
+  it('still looks for an on-idle hint on a Run Tests task (it shows while the child types)', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      tests: [{ id: 't1', inputs: [], check: printTask.check }],
+      feedbackChecks: [
+        { type: 'code', operator: 'contains', value: 'while', hint: 'No loop.', show: 'on_idle' },
+      ],
+    }
+    const task = judgeTask(planTask(pythonLesson([tests]), tests), {
+      starter: done('failed'),
+      complete: done('passed'),
+    })
+    expect(task.hints.find((h) => h.hint === 'No loop.').status).toBe('not_checked')
+    expect(task.status).toBe('not_checked')
+  })
+
   it('leaves run-count predictions with no name-tag panel to be checked by hand', () => {
     const counts = {
       ...printTask,
