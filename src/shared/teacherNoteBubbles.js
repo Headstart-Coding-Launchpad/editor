@@ -64,7 +64,7 @@ class Bubbles {
     // (a mouse press, or Enter/Space: a click with detail 0).
     this.layer.addEventListener('mousedown', (event) => {
       event.preventDefault()
-      this.press(event, true)
+      this.press(event, event.button === 0)
     })
     this.layer.addEventListener('click', (event) => this.press(event, event.detail === 0))
     this.draw()
@@ -118,9 +118,15 @@ class Bubbles {
       return { bubble, marker: num ? el('span', 'cm-teacherHighlightNum', String(num)) : null }
     }
     this.cache = cache
-    this.layer.replaceChildren(
-      ...this.entries.flatMap(({ bubble, marker }) => (marker ? [bubble, marker] : [bubble]))
+    // Only what changed is moved, so a focused button is never taken out of the page.
+    const want = this.entries.flatMap(({ bubble, marker }) =>
+      marker ? [bubble, marker] : [bubble]
     )
+    for (const node of [...this.layer.children]) if (!want.includes(node)) node.remove()
+    want.forEach((node, i) => {
+      const here = this.layer.children[i]
+      if (here !== node) this.layer.insertBefore(node, here ?? null)
+    })
     this.measure()
   }
 
@@ -145,10 +151,15 @@ class Bubbles {
     const coarse = !!window.matchMedia?.('(pointer: coarse)').matches
     const max = state.doc.length
     // What a bubble must not cover: every note's highlight or spot, the ready-message tags, the
-    // line the child's cursor is on, and bubbles already placed.
-    const taken = [...view.contentDOM.querySelectorAll('.cm-teacherTag')].map((t) =>
+    // rows between lines (a lesson hint, a peek band) and boxes in the code (run counts), the
+    // line the child's cursor is on, bubbles already placed, and anything out of view.
+    const blocks = '.cm-teacherTag, .cm-content > :not(.cm-line), .cm-line input, .cm-line button'
+    const taken = [...view.dom.querySelectorAll(blocks)].map((t) =>
       toLocal(t.getBoundingClientRect())
     )
+    const [viewTop, viewBottom] = [scroller.scrollTop, scroller.scrollTop + scroller.clientHeight]
+    // On touch a button's hit area reaches past the bubble (see the theme): keep that clear too.
+    const reach = coarse ? 8 : 0
     const cursor = !state.readOnly && view.coordsAtPos(state.selection.main.head)
     if (cursor) taken.push({ ...toLocal(cursor), left: -1e6, right: 1e6 })
     const rows = new Map()
@@ -174,21 +185,25 @@ class Bubbles {
       rows.get(key).list.push(entry)
       entry.place = { x, width, height, mark: spot }
     }
-    const overlaps = (a) =>
-      a.top < 0 ||
-      taken.some(
-        (b) =>
-          a.left < b.right - 1 &&
-          b.left < a.right - 1 &&
-          a.top < b.bottom - 1 &&
-          b.top < a.bottom - 1
-      )
+    // Against another bubble, both touch hit areas count (each reaches `reach` up and down).
+    const overlaps = (r) =>
+      r.top < viewTop ||
+      r.bottom > viewBottom ||
+      taken.some((b) => {
+        const pad = b.bubble ? 2 * reach : 0
+        return (
+          r.left < b.right - 1 &&
+          b.left < r.right - 1 &&
+          r.top < b.bottom + pad - 1 &&
+          b.top - pad < r.bottom - 1
+        )
+      })
     for (const { spot, list } of [...rows.values()].sort((a, b) => a.spot.top - b.spot.top)) {
       const packed = packBubbles(
         list.map((e) => e.place),
         { minLeft, maxRight, gap: coarse ? 14 : 6 }
       )
-      const step = Math.max(...list.map((e) => e.place.height)) + 3
+      const step = Math.max(...list.map((e) => e.place.height)) + 3 + 2 * reach
       // Where it was last time while that still covers nothing (a Got it elsewhere moves no other
       // bubble), else above the line (over the line before), else below it, else further up.
       const sides = [0, 1, 2, 3].map((lift) => ({ below: false, lift }))
@@ -210,7 +225,8 @@ class Bubbles {
       const choice = options.reduce((best, o) => (clashes(o) < clashes(best) ? o : best))
       list.forEach((e, i) => {
         Object.assign(e, { place: choice[i], side: choice[i].side })
-        taken.push(choice[i].rect)
+        const { rect } = choice[i]
+        taken.push({ ...rect, bubble: true })
       })
     }
     return this.entries.map((e) => e.place)
@@ -300,7 +316,7 @@ const bubblesTheme = EditorView.baseTheme({
   },
   // A 44px tap target on touch, without a taller bubble: the button's hit area reaches out.
   '@media (pointer: coarse)': {
-    '.cm-teacherNoteGotIt::after': { content: '""', position: 'absolute', inset: '-10px -6px' },
+    '.cm-teacherNoteGotIt::after': { content: '""', position: 'absolute', inset: '-8px -4px' },
   },
 })
 

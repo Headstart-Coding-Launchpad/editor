@@ -46,6 +46,13 @@ describe('placeQuickNote (where a ready message lands)', () => {
     ).toMatchObject({ from: at('score'), kind: 'pin', emoji: '⬅️' })
   })
 
+  it('finds line 1 when the code starts with a blank line', () => {
+    const text = 'XXprint(1)'.replace('XX', String.fromCharCode(10))
+    expect(
+      placeQuickNote(text, { from: 0, to: 0 }, findQuickNote('Just indent this line'))
+    ).toMatchObject({ from: 0 })
+  })
+
   it('puts "after this line" at the end of the last line picked', () => {
     const range = { from: at('for'), to: at('print') } // ends at the start of line 3
     expect(placeQuickNote(code, range, findQuickNote('Put it after this line'))).toMatchObject({

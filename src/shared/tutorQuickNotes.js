@@ -90,7 +90,7 @@ export const findQuickNote = (words) =>
  * is a pin on its line; else a spot is a pin and a range a highlight. The teacherHighlights entry.
  */
 export function placeQuickNote(text, { from, to }, { words, emoji, line }) {
-  const lineStart = (pos) => text.lastIndexOf('\n', pos - 1) + 1
+  const lineStart = (pos) => (pos <= 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1)
   let at = from === to ? from : null
   if (line === 'start') {
     const start = lineStart(from)

@@ -56,6 +56,19 @@ describe('Fun moment: the note floats over the code and the code never moves', (
     expect(nums('.cm-teacherHighlightNum')).toEqual(['1', '2', '3'])
   })
 
+  it('keeps a focused Got it focused while the code changes, and ignores a right-click', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const onHighlightDismiss = vi.fn()
+    const pin = { id: 'p1', kind: 'pin', from: pinAt, to: pinAt, note: 'Write this here' }
+    const { container, view } = await renderEditor({ teacherHighlights: [pin], onHighlightDismiss })
+    const button = noteRows(container)[0].querySelector('button')
+    button.focus()
+    view.dispatch({ changes: { from: 0, insert: '# hi\n' } })
+    expect(document.activeElement).toBe(button)
+    fireEvent.mouseDown(button, { button: 2 })
+    expect(onHighlightDismiss).not.toHaveBeenCalled()
+  })
+
   it('shrinks 7 or more notes on one line to the mark and button', async () => {
     const line = code.indexOf('print')
     const items = [...Array(7)].map((_, i) => ({

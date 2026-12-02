@@ -317,7 +317,7 @@ describe('CodeEditor teacher highlights', () => {
 })
 
 describe('CodeEditor onPick and onSelectionChange (tutor pin spot)', () => {
-  it('reports a click or tap position through onPick, and only from/to to onSelectionChange', async () => {
+  it('reports a click or tap position through onPick, and from/to with a user flag to onSelectionChange', async () => {
     const { render, fireEvent } = await import('@testing-library/react')
     const onPick = vi.fn()
     const onSelectionChange = vi.fn()
@@ -337,7 +337,9 @@ def"
     // A selection set from code (a remote or programmatic change) is never a pick.
     view.dispatch({ selection: { anchor: 2 } })
     expect(onPick).toHaveBeenCalledTimes(1)
-    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 2, to: 2 })
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 2, to: 2 }, { user: false })
+    view.dispatch({ selection: { anchor: 1, head: 3 }, userEvent: 'select.pointer' })
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ from: 1, to: 3 }, { user: true })
   })
 })
 

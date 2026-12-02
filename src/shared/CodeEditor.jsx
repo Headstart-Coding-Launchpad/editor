@@ -341,7 +341,9 @@ export const CodeEditor = React.forwardRef(function CodeEditor(
             }
             if (update.docChanged || update.selectionSet) {
               const selection = update.state.selection.main
-              onSelectionChangeRef.current?.({ from: selection.from, to: selection.to })
+              // `user`: the user picked it (a click, drag or keys), not a mapping through an edit.
+              const user = update.transactions.some((tr) => tr.isUserEvent('select'))
+              onSelectionChangeRef.current?.({ from: selection.from, to: selection.to }, { user })
             }
           }),
           EditorView.domEventHandlers({

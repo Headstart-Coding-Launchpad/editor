@@ -378,6 +378,25 @@ describe('StudentModal', () => {
     expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([])
   })
 
+  it('pins a tap away from an old range at once (a touch selection arrives after the tap)', async () => {
+    const { act } = await import('@testing-library/react')
+    render(<StudentModal {...mkProps({ isLive: true, onAddHighlight: vi.fn() })} />)
+    act(() => editorSpy.onSelectionChange({ from: 0, to: 5 }))
+    act(() => editorSpy.onPick(10))
+    expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([
+      expect.objectContaining({ kind: 'pin', from: 10 }),
+    ])
+  })
+
+  it('does not bring a sent range back when the student types (the mirror only maps it)', async () => {
+    const { act } = await import('@testing-library/react')
+    render(<StudentModal {...mkProps({ isLive: true, onAddHighlight: vi.fn() })} />)
+    act(() => editorSpy.onSelectionChange({ from: 0, to: 5 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    act(() => editorSpy.onSelectionChange({ from: 1, to: 6 }, { user: false }))
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+  })
+
   it('highlights a dragged selection (the click that ends a drag is not a pin)', async () => {
     const { act } = await import('@testing-library/react')
     const onAddHighlight = vi.fn()

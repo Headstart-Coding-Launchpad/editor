@@ -501,17 +501,27 @@ export default function StudentModal({
   const pendingAt = () => `${student.anonymousId}|${session?.currentTaskId}|${activeFile}`
   const pending = (from, to) => ({ from, to, at: pendingAt(), text: mirroredText })
 
-  // Dragged code is a highlight; an empty selection drops a range (a pin stays).
-  function handleMirrorSelectionChange({ from, to }) {
+  // Dragged code is a highlight; an empty selection drops a range (a pin stays). Only the tutor's
+  // own selecting counts: the student's typing only maps the mirror's old selection (a range
+  // already sent must not come back), and the pending range follows the code by itself.
+  function handleMirrorSelectionChange({ from, to }, { user = true } = {}) {
+    if (!user) return
     mirrorSelectionRef.current = { from, to }
     if (from !== to) setPendingHighlight(pending(from, to))
     else setPendingHighlight((p) => (p?.kind === 'pin' ? p : null))
   }
 
-  // A pin: only the tutor's own click or tap on the mirror, with nothing selected, places it.
+  // A pin: only the tutor's own click or tap on the mirror places it, not the click that ends a
+  // drag (it lands on the range). A tap elsewhere wins even before the touch selection arrives.
   function handleMirrorPick(pos) {
     const selection = mirrorSelectionRef.current
-    if (selection && selection.from !== selection.to) return
+    if (
+      selection &&
+      selection.from !== selection.to &&
+      pos >= selection.from &&
+      pos <= selection.to
+    )
+      return
     setPendingHighlight({ ...pending(pos, pos), kind: 'pin' })
   }
 

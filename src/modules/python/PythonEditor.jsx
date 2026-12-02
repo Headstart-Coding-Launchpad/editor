@@ -158,7 +158,8 @@ export default function PythonEditor({
         language="python"
         readOnly={readOnly}
         onChange={onChange}
-        onSelectionChange={onSelectionChange}
+        // The selection only: CodeEditor's second argument ({ user }) is not a file name.
+        onSelectionChange={onSelectionChange && ((selection) => onSelectionChange(selection))}
         onActivity={onActivity}
         remoteSelection={remoteSelection}
         teacherHighlights={teacherHighlights}
