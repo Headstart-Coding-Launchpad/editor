@@ -9,7 +9,7 @@ import {
   parseScratchBlocksState,
 } from '../jsonWorkspace.js'
 import { getStartingBackdrop } from '../startingBackdrop.js'
-import { initSpriteStates, isSpriteRemovable, mergeAddedSpriteAssets } from '../spriteData.js'
+import { initSpriteStates, mergeAddedSpriteAssets } from '../spriteData.js'
 import { applySavedSprites, readSavedStage } from '../savedStage.js'
 
 export const STAGE_STATE_KEY = '__stage__'
@@ -32,9 +32,7 @@ export function resolveScratchProject(task, rawState, spriteState = null) {
   const saved = readSavedStage(meta, task?.id)
   const removed = new Set(saved?.removedSprites ?? [])
   let sprites = [
-    ...getScratchTaskSprites(task).filter(
-      (sp) => !(removed.has(sp.id) && isSpriteRemovable(sp, task))
-    ),
+    ...getScratchTaskSprites(task).filter((sp) => !removed.has(sp.id)),
     ...(meta?.addedSprites ?? []),
   ]
   if (meta?.addedCostumes || meta?.addedSounds) {

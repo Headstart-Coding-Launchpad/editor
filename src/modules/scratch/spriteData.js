@@ -1,6 +1,6 @@
 // Pure sprite data for the Scratch workspace: starting sprite states, which sprites a student may
 // remove, and student-added costumes, sounds and variables (saved under `__meta__`). No Blockly,
-// no DOM: the export model (export/projectModel.js) uses it too. ScratchWorkspace re-exports it.
+// no DOM: the export model (export/projectModel.js) uses it too. Import it from here.
 import { resolveSpriteSounds, uniqueItemName } from './scratchSounds.js'
 
 // A sprite is removable when the task explicitly allows it (`allowRemoveSprite`) and the

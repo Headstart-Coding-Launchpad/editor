@@ -881,6 +881,8 @@ export default function ScratchWorkspace({
     const live = externalSpriteState || (readOnly && runtimeAwayRef?.current)
     if (!live || mirroredRef.current) return
     saveRuntimeRef.current?.()
+    // The save flushed as mirroring starts must have the stage as it is now.
+    if (statusRef.current === 'ready') ownStageRef.current = currentSavedStage()
     mirroredRef.current = true
   }, [externalSpriteState, readOnly, runtimeAwayRef])
   const calmOn = !!calm
@@ -1511,30 +1513,27 @@ export default function ScratchWorkspace({
       // (savedStage.js). A mirror of a broadcast shows someone else's stage: keep the child's own.
       if (!mirroredRef.current) ownStageRef.current = currentSavedStage()
       const stage = ownStageRef.current
-      if (
-        addedSprites.length ||
-        addedBackdrops.length ||
-        createdVars.length ||
-        hasAddedAssets ||
-        stage
-      ) {
+      // A stage alone writes no variable values: they carry to the next task unchecked.
+      if (addedSprites.length || addedBackdrops.length || createdVars.length || hasAddedAssets) {
         states.__meta__ = {
           addedSprites,
           addedBackdrops,
           createdVariables: createdVars,
           variableValues: { ...variableRuntimeRef.current },
           ...(hasAddedAssets ? { addedCostumes, addedSounds } : {}),
-          ...(stage ? { stage } : {}),
         }
       }
+      if (stage) states.__meta__ = { ...states.__meta__, stage }
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
       onStateChangeRef.current?.(states)
     } catch {}
   }, [])
 
+  // Only a child's own work (it has a runtimeKey): never the Builder's starter or stage blocks.
   function currentSavedStage() {
     const t = taskRef.current
+    if (!runtimeKeyRef.current) return null
     return collectSavedStage({
       taskId: t?.id,
       authoredSpriteIds: (t?.sprites?.length > 0 ? t.sprites : DEFAULT_SPRITES).map((sp) => sp.id),
@@ -1547,12 +1546,11 @@ export default function ScratchWorkspace({
 
   // A stage change (sprite dragged or edited, a run ended or stopped, a key script moved one)
   // is saved on the same debounce as a block edit, and flushed with it on leaving. Never during
-  // a green-flag run: its end saves once.
+  // a green-flag run (its end saves once), and a save already waiting is never pushed back.
   function scheduleStageSave() {
     if (readOnlyRef.current || mirroredRef.current || runningRef.current) return
-    if (statusRef.current !== 'ready') return
+    if (statusRef.current !== 'ready' || pendingSyncRef.current) return
     pendingSyncRef.current = true
-    clearTimeout(syncTimerRef.current)
     syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
   }
 
@@ -1748,19 +1746,12 @@ export default function ScratchWorkspace({
     setSpriteStates(nextStates)
   }
 
-  // Starter sprites the child removed before a reload stay removed (only while the task still
-  // lets them be removed). Before any workspace is injected, so none is made for them.
+  // Starter sprites the child removed stay removed after a reload. Before any workspace is
+  // injected, so none is made for them.
   function dropRemovedSprites(ids) {
-    const gone = new Set(
-      ids.filter((id) =>
-        isSpriteRemovable(
-          spritesRef.current.find((sp) => sp.id === id),
-          task
-        )
-      )
-    )
-    if (!gone.size) return
+    const gone = new Set(ids)
     const remaining = spritesRef.current.filter((sp) => !gone.has(sp.id))
+    if (remaining.length === spritesRef.current.length) return
     setSprites(remaining)
     const nextStates = { ...spriteStatesRef.current }
     for (const id of gone) delete nextStates[id]
@@ -1769,13 +1760,21 @@ export default function ScratchWorkspace({
     const fallback =
       getSelectableScratchSprites(remaining, respectStudentEditable)[0]?.id ??
       (task?.enableStageCode ? '__stage__' : null)
-    setInternalSelectedSpriteId((id) => (gone.has(id) ? fallback : id))
+    if (controlledSpriteId !== null) {
+      if (gone.has(controlledSpriteId)) onSpriteSelect?.(fallback)
+    } else setInternalSelectedSpriteId((id) => (gone.has(id) ? fallback : id))
   }
 
-  // A tutor's read-only view with no live positions yet shows the saved stage of newer work.
+  // A tutor's read-only view with no live positions shows the saved stage when newer work brings
+  // a different one (never mid-run, so a tutor's own Run there is not snapped back).
+  const shownStageRef = useRef(null)
   function showSavedStage(meta) {
+    const key = JSON.stringify(meta?.stage ?? null)
+    if (key === shownStageRef.current || runningRef.current) return
+    shownStageRef.current = key
     const saved = readSavedStage(meta, task?.id)
     const next = applySavedSprites(initSpriteStates(spritesRef.current), saved?.sprites)
+    for (const id of saved?.removedSprites ?? []) delete next[id]
     spriteStatesRef.current = next
     setSpriteStates(next)
     const name =
@@ -2079,6 +2078,7 @@ export default function ScratchWorkspace({
         // The stage as saved with this task's work (a round trip's memory, fresher, wins).
         const savedStage = readSavedStage(meta, task?.id)
         ownStageRef.current = savedStage ? meta.stage : null // kept if it opens mirroring
+        shownStageRef.current = JSON.stringify(meta?.stage ?? null)
         const savedBackdrop =
           savedStage?.backdropName &&
           [...backdrops, ...(meta?.addedBackdrops ?? [])].some(

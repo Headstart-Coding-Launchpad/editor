@@ -71,7 +71,7 @@ describe('the stage survives a reload', () => {
   it('after a Run and a reload the sprite is where the program left it, on its backdrop', async () => {
     const save = vi.fn()
     const first = render(
-      <ScratchWorkspace task={task} initialStates={program} onStateChange={save} />
+      <ScratchWorkspace task={task} initialStates={program} onStateChange={save} runtimeKey="r1" />
     )
     await ready(first.container)
     fireEvent.click(first.getAllByLabelText('Run')[0])
@@ -90,7 +90,9 @@ describe('the stage survives a reload', () => {
 
     // The reload: a new workspace from the saved work. Its next save still has the beach.
     const again = vi.fn()
-    const r = render(<ScratchWorkspace task={task} initialStates={saved} onStateChange={again} />)
+    const r = render(
+      <ScratchWorkspace task={task} initialStates={saved} onStateChange={again} runtimeKey="r2" />
+    )
     await ready(r.container)
     await waitFor(() => expect(numbers(r.container).slice(0, 2)).toEqual(['55', '-30']))
     fireEvent.change(r.container.querySelector('input[type="number"]'), {
@@ -105,7 +107,9 @@ describe('the stage survives a reload', () => {
 
   it('keeps a sprite moved by hand, saved as the workspace closes', async () => {
     const save = vi.fn()
-    const first = render(<ScratchWorkspace task={task} initialStates={{}} onStateChange={save} />)
+    const first = render(
+      <ScratchWorkspace task={task} initialStates={{}} onStateChange={save} runtimeKey="r3" />
+    )
     await ready(first.container)
     fireEvent.change(first.container.querySelector('input[type="number"]'), {
       target: { value: '-120' },
@@ -113,6 +117,8 @@ describe('the stage survives a reload', () => {
     act(() => first.unmount())
     const saved = lastSave(save)
     expect(saved.__meta__.stage.sprites.a).toMatchObject({ x: -120, y: 20 })
+    // A stage alone carries no variable values to another task.
+    expect(saved.__meta__.variableValues).toBeUndefined()
 
     const r = render(<ScratchWorkspace task={task} initialStates={saved} />)
     await ready(r.container)
@@ -121,7 +127,9 @@ describe('the stage survives a reload', () => {
 
   it('an old save with no stage loads as before, and an untouched stage saves nothing new', async () => {
     const save = vi.fn()
-    const r = render(<ScratchWorkspace task={task} initialStates={program} onStateChange={save} />)
+    const r = render(
+      <ScratchWorkspace task={task} initialStates={program} onStateChange={save} runtimeKey="r4" />
+    )
     await ready(r.container)
     expect(numbers(r.container).slice(0, 2)).toEqual(['10', '20'])
     // Pressing Stop with nothing moved saves no stage.
@@ -151,7 +159,12 @@ describe('the stage survives a reload', () => {
     const saved = { __meta__: { stage: { taskId: 't1', removedSprites: ['b'] } } }
     const save = vi.fn()
     const r = render(
-      <ScratchWorkspace task={twoSprites} initialStates={saved} onStateChange={save} />
+      <ScratchWorkspace
+        task={twoSprites}
+        initialStates={saved}
+        onStateChange={save}
+        runtimeKey="r5"
+      />
     )
     await ready(r.container)
     expect(r.container.textContent).toContain('Ant')
@@ -168,8 +181,23 @@ describe('the stage survives a reload', () => {
     const r = render(<ScratchWorkspace {...props} externalState={saved} />)
     await ready(r.container)
     await waitFor(() => expect(numbers(r.container).slice(0, 2)).toEqual(['-70', '40']))
+    // Newer saved work with the sprite somewhere else, still no live positions.
+    const newer = { ...saved, __meta__: { stage: { taskId: 't1', sprites: { a: { x: -20 } } } } }
+    r.rerender(<ScratchWorkspace {...props} externalState={newer} />)
+    await waitFor(() => expect(numbers(r.container).slice(0, 2)).toEqual(['-20', '20']))
     const live = { spriteStates: { a: { x: 5, y: 6, direction: 90, size: 100, visible: true } } }
     r.rerender(<ScratchWorkspace {...props} externalState={saved} externalSpriteState={live} />)
     await waitFor(() => expect(numbers(r.container).slice(0, 2)).toEqual(['5', '6']))
+  }, 60000)
+
+  it('a Builder editor (no runtimeKey) never saves a stage into authored blocks', async () => {
+    const save = vi.fn()
+    const r = render(<ScratchWorkspace task={task} initialStates={{}} onStateChange={save} />)
+    await ready(r.container)
+    fireEvent.change(r.container.querySelector('input[type="number"]'), {
+      target: { value: '-120' },
+    })
+    act(() => r.unmount())
+    expect(save.mock.calls.every(([states]) => !states.__meta__?.stage)).toBe(true)
   }, 60000)
 })
