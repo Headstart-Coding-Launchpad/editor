@@ -379,6 +379,18 @@ describe('Calm code screen: the hint shows in every layout', () => {
   })
 })
 
+describe('Calm code screen: a tutor hint after a stage offer is accepted', () => {
+  it('is put away with the offer on a Python task, as before', () => {
+    render(
+      <LessonTaskContent
+        {...baseProps}
+        cs={csAt({ teacherHint: { text: 'Try circle(', at: 5 }, stagePromptAccepted: true })}
+      />
+    )
+    expect(screen.queryByText('Try circle(')).not.toBeInTheDocument()
+  })
+})
+
 describe('Calm code screen: a reference the tutor opened', () => {
   it('keeps its "Opened by your teacher" label in the What to change box and never folds on a pass', () => {
     // The tutor opening the Complete stage (reveal_stage_N, auto-reveal) marks the preview 'teacher'.

@@ -517,6 +517,10 @@ export default function LessonTaskContent({
     cs.teacherLiveReferenceActive
       ? teacherLiveReferenceStageFrom(teacherLiveReferencePayload, lesson.type)
       : null
+  // A blocks module (Scratch) offers its stages, but the Complete stage a tutor reveals is shown the
+  // child as still blocks in the same reference panel (SupportStagePanel).
+  const blocksReference =
+    getModuleDefinition(lessonMod?.type ?? lesson.type)?.capabilities.sandboxState === 'blocks'
   const authoredCompleteStage = getCompleteStage(task)?.stage
   const completeReferenceStage =
     !isSandbox &&
@@ -528,7 +532,8 @@ export default function LessonTaskContent({
     !isForcedTeacherLive &&
     !isTeacherEditing &&
     cs.completePreviewShown &&
-    getModuleDefinition(lesson.type)?.capabilities.stageReveal === 'progressive' &&
+    (getModuleDefinition(lesson.type)?.capabilities.stageReveal === 'progressive' ||
+      blocksReference) &&
     (authoredCompleteStage || task?.completeCode || task?.completeFiles?.length)
       ? (authoredCompleteStage ??
         (getModuleDefinition(lesson.type).wire.sandboxChannel === 'files'
@@ -795,7 +800,8 @@ export default function LessonTaskContent({
     cs.offeredSupportStageIndex != null || sentHintText ? false : !!displayCheckPassed
   const shouldShowFeedbackBanner =
     !quietActivityPass &&
-    !cs.stagePromptAccepted &&
+    // Accepting a stage offer puts the offer away; on a blocks module it never hides the tutor's own hint.
+    (!cs.stagePromptAccepted || (blocksReference && !!sentHintText)) &&
     !isSandbox &&
     !cs.inPersonalSandbox &&
     !isForcedTeacherLive &&
@@ -981,6 +987,7 @@ export default function LessonTaskContent({
               lineHintsFor={lineHintsFor}
               lockSets={getTaskLockSets(task)}
               lessonType={lesson.type}
+              task={task}
               revealed={shownReference.revealed}
               sourceLabel={shownReference.sourceLabel}
             />

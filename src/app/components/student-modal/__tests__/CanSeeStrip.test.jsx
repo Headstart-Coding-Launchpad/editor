@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import StudentModal from '../../StudentModal'
+import CanSeeStrip from '../CanSeeStrip'
 import { studentCanSee } from '../studentCanSee'
 
 // The "Student can see" strip (sketch OK'd 10 Nov 2026): one line under the tutor's action
@@ -14,6 +15,9 @@ vi.mock('../../../../shared/CodeEditor', () => ({
 vi.mock('../../../../modules/scratch/ScratchWorkspace.jsx', () => ({
   default: () => <div data-testid="scratch-workspace" />,
   SPRITE_TYPES: [],
+}))
+vi.mock('../../../../modules/scratch/SolutionBlocksPicture.jsx', () => ({
+  default: () => <div data-testid="solution-blocks" />,
 }))
 vi.mock('../../IframePreview', () => ({ default: () => <div data-testid="iframe-preview" /> }))
 vi.mock('../../OutputPanel', () => ({
@@ -282,5 +286,24 @@ describe('studentCanSee', () => {
     expect(studentCanSee({ task: TASK, supportsCopyCode: false, supportsStages: false })).toEqual(
       []
     )
+  })
+})
+
+describe('CanSeeStrip on a Scratch task', () => {
+  it("previews the Complete stage as the solution blocks the child's panel draws", async () => {
+    const stage = { role: 'complete', label: 'Complete', blocks: { blocks: { blocks: [{}] } } }
+    render(
+      <CanSeeStrip
+        items={[{ key: 'complete', on: true, by: 'tutor', at: AT_1432, stageIndex: 1, stage }]}
+        studentName="Sam"
+        task={{ id: 5, codeStages: [{ role: 'starter' }, stage] }}
+        lessonType="scratch"
+        lessonTasks={[]}
+        openKey="complete"
+        onOpenChange={() => {}}
+      />
+    )
+    const preview = screen.getByTestId('can-see-preview')
+    expect(await within(preview).findByTestId('solution-blocks')).toBeInTheDocument()
   })
 })

@@ -21,10 +21,12 @@ function contextFor(model, sprite) {
 }
 
 /**
- * [{ name, svg, png }] for every sprite (and the Stage) with blocks. `label(sprite)` names the
- * file part. Failures are noted and skipped.
+ * [{ id, label, scripts, svg, png, width, height }] for every sprite (and the Stage) with blocks,
+ * `label` being its name and `scripts` its number of top-level scripts. A drawing that fails is
+ * noted in `notes` and skipped. `png: false` skips the PNG (`png` is then null), for a picture
+ * shown on screen.
  */
-export async function renderScriptPictures(model, { notes = [] } = {}) {
+export async function renderScriptPictures(model, { notes = [], png: wantPng = true } = {}) {
   const { Blockly } = await loadBlocklyModules()
   try {
     await document.fonts?.load("600 12px 'Quicksand'")
@@ -57,8 +59,18 @@ export async function renderScriptPictures(model, { notes = [] } = {}) {
         const warnings = []
         const { svg, width, height } = await workspaceToSvg(ws, { warnings })
         if (width > 0 && height > 0) {
-          const png = await svgToPngBytes(svg, width, height, { scale: 2, background: '#ffffff' })
-          pictures.push({ label: job.label, svg, png })
+          const png = wantPng
+            ? await svgToPngBytes(svg, width, height, { scale: 2, background: '#ffffff' })
+            : null
+          pictures.push({
+            id: job.sprite?.id ?? 'stage',
+            label: job.label,
+            scripts: job.state.blocks.blocks.length,
+            svg,
+            png,
+            width,
+            height,
+          })
         }
       } catch (error) {
         notes.push(`Couldn't draw ${job.label}'s scripts (${error.message}).`)

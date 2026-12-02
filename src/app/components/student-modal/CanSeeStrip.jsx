@@ -164,6 +164,7 @@ export default function CanSeeStrip({
                 key={`${task?.id}:${open.stageIndex}`}
                 stage={open.stage}
                 lessonType={lessonType}
+                task={task}
                 revealed
                 // As the student's own screen draws it: the calm "What to change" box (Python).
                 calm={!!getModuleDefinition(lessonType)?.capabilities?.calmCodeScreen}
