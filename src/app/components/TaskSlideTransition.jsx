@@ -11,9 +11,7 @@ class BeforeSwap extends React.Component {
     if (previous.swapKey !== this.props.swapKey) this.props.onBeforeSwap()
     return null
   }
-
   componentDidUpdate() {} // React requires it beside getSnapshotBeforeUpdate
-
   render() {
     return null
   }
@@ -35,16 +33,14 @@ export function getTaskSlideDirection(previousOrder, nextOrder) {
 }
 
 /**
- * Slides the new task in when `transitionKey` changes, with the previous task sliding out as a
- * picture of itself (panelPicture.js). The old task's React tree is never mounted again: a second
- * live copy held stale callbacks that could save, check or complete onto the new task.
+ * Slides the new task in when `transitionKey` changes, with a picture of the previous task
+ * sliding out (panelPicture.js): its React tree is never mounted again, so it can't act.
  * `order` is the task's position in the lesson (its flat index): moving forward, the new task
  * enters from the right and the old one leaves to the left; moving back, the reverse.
  */
 export default function TaskSlideTransition({ transitionKey, order, children, style }) {
   const previousRenderRef = useRef({ key: transitionKey, order })
   const panelRef = useRef(null)
-  const pictureRef = useRef(null)
   const [leavingRender, setLeavingRender] = useState(null)
   const [direction, setDirection] = useState('forward')
   // The entering panel travels in from off to one side, so the viewport clips while it's
@@ -69,11 +65,7 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
 
     const nextDirection = getTaskSlideDirection(previousRenderRef.current.order, order)
     setDirection(nextDirection)
-    setLeavingRender({
-      key: previousRenderRef.current.key,
-      direction: nextDirection,
-      show: pictureRef.current,
-    })
+    setLeavingRender({ ...previousRenderRef.current, direction: nextDirection })
     setSliding(true)
     previousRenderRef.current = { key: transitionKey, order }
 
@@ -99,7 +91,7 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
     >
       <BeforeSwap
         swapKey={transitionKey}
-        onBeforeSwap={() => (pictureRef.current = takePicture(panelRef.current))}
+        onBeforeSwap={() => (previousRenderRef.current.show = takePicture(panelRef.current))}
       />
       {leavingRender && (
         <div

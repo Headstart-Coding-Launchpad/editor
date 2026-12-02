@@ -1,11 +1,7 @@
 const animationKey = (a) => `${a.animationName} ${a.effect?.pseudoElement ?? ''}`
 
-/**
- * A static copy of what a panel shows right now. DOM only, with no React tree, so nothing in it
- * can run an effect, a timer or a callback. Returns the ref callback that shows it in an empty node.
- * A copied iframe loads its page again (a sandboxed page can't be read from outside); the app has
- * no listener for it, and it may not open dialogs.
- */
+// A static DOM copy of what a panel shows now (no React tree: no effects, timers or callbacks),
+// returned as the ref callback that shows it. A copied iframe loads its page again, without dialogs.
 export function takePicture(panel) {
   const originals = [...panel.querySelectorAll('*')]
   const copy = panel.cloneNode(true)
@@ -30,7 +26,6 @@ export function takePicture(panel) {
     key: animationKey(a),
     time: a.currentTime,
   }))
-
   return function showPicture(node) {
     if (!node) return
     node.setAttribute('inert', '')

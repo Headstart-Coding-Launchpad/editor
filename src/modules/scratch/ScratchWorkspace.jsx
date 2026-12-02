@@ -1240,9 +1240,8 @@ export default function ScratchWorkspace({
 
   // ── Blockly dropdown context (lazy — only read when dropdowns open) ──────────
   // Each injected workspace reads this instance's context through
-  // setWorkspaceBlocklyContext, so a second mounted editor (e.g. the leaving panel of a
-  // task slide transition) can't swap in its own costumes or sprites. The globals are
-  // kept as the fallback for fields that aren't on a registered workspace.
+  // setWorkspaceBlocklyContext, so a second mounted editor can't swap in its own costumes
+  // or sprites. The globals are the fallback for fields not on a registered workspace.
   const dropdownSprites = useMemo(
     () => sprites.map((sp) => ({ ...sp, thumbUrl: spriteDropdownThumbUrl(sp, assetsPath) })),
     [sprites, assetsPath]

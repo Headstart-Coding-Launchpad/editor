@@ -104,7 +104,6 @@ export default function CodeArrangeTaskContainer({
   const isLiveMirror = isForcedTeacherLive || isTeacherEditing
   const taskId = isViewingPrev ? viewingTaskId : currentTaskId
   const readOnly = isViewingPrev || isLiveMirror
-  // No saves, live mirroring, assembled-code pushes or remote Runs.
   const detached = readOnly
   const [slotState, setSlotState] = useState({})
   // The latest arrangement, ahead of the re-render: a reset or teacher edit applied earlier in

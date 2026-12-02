@@ -1449,8 +1449,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             <CheckConditionsPanel check={task.check} taskTitle={task.title} />
           )}
           {/* The task's instructions, under the answer (the class reads them on the presentation
-              window). Only the explainer slides: it's presentational, so the leaving copy is an inert
-              snapshot. The editor, broadcast and panels below have side effects and swap in place. */}
+              window). Only the explainer slides; the editor and panels below swap in place. */}
           {task?.explainer && !isInSandbox && !isHostedActivityTask(task) && !isInformationTask && (
             <TaskSlideTransition
               transitionKey={`teacher-explainer-${displayTaskId}`}
