@@ -5,11 +5,8 @@ import {
   wrapScratchBubbleText,
   isSpriteCheckable,
   filterCheckableSpriteWorkspaces,
-  isSpriteRemovable,
-  isValidNewVariableName,
   computeBlockScale,
   computeStageScale,
-  cloneSpriteStates,
   evalSingleCheckPartial,
   blockPlacedCheckHasFailed,
   routeWorkspaceEdit,
@@ -18,6 +15,7 @@ import {
   revealBlocksBesideFlyout,
   SCRATCH_COMPACT_BREAKPOINT,
 } from '../ScratchWorkspace'
+import { cloneSpriteStates, isSpriteRemovable, isValidNewVariableName } from '../spriteData.js'
 import { FEEDBACK_TIMING, evaluateCheckWithCustomFeedback } from '../../checks'
 
 // Workspace stub where blocks form named chains, for blocks_in_order checks.

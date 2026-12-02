@@ -7,6 +7,19 @@ import {
 import { useElementSize } from '../../shared/useElementSize.js'
 import { rememberRuntime, recallRuntime } from './runtimeMemory.js'
 import { useFlushPendingSave } from './useFlushPendingSave.js'
+import { applySavedSprites, collectSavedStage, readSavedStage } from './savedStage.js'
+import {
+  addCostumeToSprite,
+  addSoundToSprite,
+  cloneSpriteStates,
+  collectAddedSpriteAssets,
+  initSpriteStates,
+  isSpriteRemovable,
+  isValidNewVariableName,
+  libraryCostumeOptions,
+  mergeAddedSpriteAssets,
+  defaultSpriteState,
+} from './spriteData.js'
 import { BadgeSignalsContext } from '../../shared/badgeSignalsContext.js'
 import { isBlocklyFieldIntermediateChange, isBlocklyUserEdit } from '../../badges/signals.js'
 import {
@@ -67,7 +80,6 @@ import {
   playScratchSound,
   preloadSoundUrl,
   resolveSpriteSounds,
-  uniqueItemName,
 } from './scratchSounds.js'
 import { CostumesTab, SoundsTab } from './CostumesSoundsPanel.jsx'
 import AddPickerPopover from './AddPickerPopover.jsx'
@@ -232,113 +244,6 @@ export function filterCheckableSpriteWorkspaces(spriteWorkspaces) {
 // Stands in for a sprite with no Blockly workspace: it runs nothing but can still be targeted.
 const NO_BLOCKS = { getBlocksByType: () => [] }
 
-// A sprite is removable when the task explicitly allows it (`allowRemoveSprite`) and the
-// sprite itself is either student-added, or the task additionally opts every sprite in via
-// `allowRemoveStarterSprites` — used by the freeform Playground, which has no author-placed
-// "starter code" sprites to protect. Kept as a pure export, exercised without mounting the
-// full Blockly-backed workspace, mirroring isSpriteCheckable above.
-export function isSpriteRemovable(sprite, task) {
-  if (!task?.allowRemoveSprite) return false
-  if (task?.allowRemoveStarterSprites) return true
-  return sprite?.studentAdded === true
-}
-
-// Student-added costumes/sounds on any sprite (task flags allowAddCostume / allowAddSound) are
-// tagged `studentAdded: true` inside the sprite's own list. A student-added *sprite* already
-// carries its whole lists in `__meta__.addedSprites`; for authored sprites only the added
-// entries are saved, under `__meta__.addedCostumes` / `addedSounds` keyed by sprite id.
-export function collectAddedSpriteAssets(sprites) {
-  const addedCostumes = {}
-  const addedSounds = {}
-  for (const sp of sprites ?? []) {
-    if (sp.studentAdded) continue
-    const costumes = (sp.costumes ?? []).filter((c) => c.studentAdded)
-    const sounds = (sp.sounds ?? []).filter((snd) => snd.studentAdded)
-    if (costumes.length) addedCostumes[sp.id] = costumes
-    if (sounds.length) addedSounds[sp.id] = sounds
-  }
-  return { addedCostumes, addedSounds }
-}
-
-// Re-applies saved costume/sound additions to authored sprites. Idempotent: entries already
-// marked studentAdded are replaced, not duplicated, and the same array is returned when
-// nothing changes (so a live mirror re-applying every push doesn't churn `sprites`).
-export function mergeAddedSpriteAssets(sprites, addedCostumes, addedSounds) {
-  let changed = false
-  const next = (sprites ?? []).map((sp) => {
-    const costumes = addedCostumes?.[sp.id]
-    const sounds = addedSounds?.[sp.id]
-    if (sp.studentAdded || (!costumes?.length && !sounds?.length)) return sp
-    const updated = { ...sp }
-    if (costumes?.length) {
-      updated.costumes = [...(sp.costumes ?? []).filter((c) => !c.studentAdded), ...costumes]
-    }
-    if (sounds?.length) {
-      updated.sounds = [
-        ...resolveSpriteSounds({ sounds: (sp.sounds ?? []).filter((x) => !x.studentAdded) }),
-        ...sounds,
-      ]
-    }
-    if (
-      JSON.stringify(updated.costumes) === JSON.stringify(sp.costumes) &&
-      JSON.stringify(updated.sounds) === JSON.stringify(sp.sounds)
-    )
-      return sp
-    changed = true
-    return updated
-  })
-  return changed ? next : sprites
-}
-
-// Adds one costume to a sprite's list. A sprite drawn from its emoji or shape with no
-// costumes first gets a plain "costume1" standing for that look (a costume with neither
-// image nor emoji draws the sprite's own emoji/shape), so the original stays selectable.
-export function addCostumeToSprite(sprite, costume) {
-  const base = sprite.costumes?.length
-    ? sprite.costumes
-    : [{ name: 'costume1', studentAdded: true }]
-  const added = { ...costume, name: uniqueItemName(costume.name, base), studentAdded: true }
-  return { sprite: { ...sprite, costumes: [...base, added] }, costume: added }
-}
-
-export function addSoundToSprite(sprite, sound) {
-  const base = resolveSpriteSounds(sprite)
-  const added = { ...sound, name: uniqueItemName(sound.name, base), studentAdded: true }
-  return { ...sprite, sounds: [...base, added] }
-}
-
-// Every costume in the admin sprite library, flattened for the Costumes tab's "Add" view.
-// A library sprite with no costumes contributes its emoji (shape-only sprites have nothing
-// a costume can carry, so they are skipped).
-export function libraryCostumeOptions(spritePresets) {
-  const options = []
-  for (const preset of spritePresets ?? []) {
-    if (preset.costumes?.length) {
-      preset.costumes.forEach((c, i) => {
-        if (!c?.image && !c?.emoji) return
-        options.push({
-          key: `${preset.id}:${i}`,
-          name: c.name || preset.name,
-          ...(c.image ? { image: c.image } : { emoji: c.emoji }),
-        })
-      })
-    } else if (preset.emoji) {
-      options.push({ key: preset.id, name: preset.name, emoji: preset.emoji })
-    }
-  }
-  return options
-}
-
-// A student-typed variable name must be non-empty and must not collide (case-insensitively)
-// with an existing author-defined or already-created variable — collisions would let a
-// student variable accidentally satisfy a `variable_equals`/`variable_compare` check that
-// targets an author-known name.
-export function isValidNewVariableName(name, existingVariables = []) {
-  const trimmed = String(name ?? '').trim()
-  if (!trimmed) return false
-  return !(existingVariables ?? []).some((v) => v.name.toLowerCase() === trimmed.toLowerCase())
-}
-
 /**
  * Routes a non-UI Blockly workspace change to the work it should trigger. Every change syncs
  * the workspace (so a watching teacher sees typing as it happens); a brand-new block syncs
@@ -363,38 +268,6 @@ const ROT_STYLES = [
   { val: 'left-right', icon: '↔', title: 'Flip left-right only' },
   { val: "don't rotate", icon: '↑', title: "Don't rotate" },
 ]
-
-function defaultSpriteState(sp) {
-  return {
-    x: sp.x ?? 0,
-    y: sp.y ?? 0,
-    size: sp.size ?? 100,
-    direction: sp.direction ?? 90,
-    visible: sp.visible ?? true,
-    bubble: '',
-    bubbleType: 'say',
-    rotationStyle: sp.rotationStyle ?? 'all around',
-    costume: sp.costume ?? sp.costumes?.[0]?.name ?? null,
-  }
-}
-
-export function initSpriteStates(sprites) {
-  const out = {}
-  for (const sp of sprites) out[sp.id] = defaultSpriteState(sp)
-  return out
-}
-
-// A snapshot for sprite_property_delta/sprite_property_changed checks must survive the run
-// that follows it unchanged. Run-block handlers (see scratch.js's motion/looks cases) mutate
-// each sprite's state object in place (e.g. `state.x += steps`) before eventually replacing it
-// via onUpdate — so a shallow `{ ...spriteStatesRef.current }` copy still shares every sprite's
-// state object with the live run and gets mutated right along with it, making every delta/changed
-// check compare a state against itself. Clone one level deeper so the snapshot is untouched.
-export function cloneSpriteStates(states) {
-  const out = {}
-  for (const [id, state] of Object.entries(states)) out[id] = { ...state }
-  return out
-}
 
 // ── Canvas drawing ────────────────────────────────────────────────────────────
 
@@ -1156,6 +1029,10 @@ export default function ScratchWorkspace({
   const spritesRef = useRef(sprites)
   const backdropsRef = useRef(backdrops)
   const createdVariablesRef = useRef(createdVariables)
+  const taskRef = useRef(task)
+  const readOnlyRef = useRef(readOnly)
+  // The child's own stage as last saved: a save while mirroring a broadcast keeps it.
+  const ownStageRef = useRef(null)
   const spriteAddWrapRef = useRef(null)
   const backdropAddWrapRef = useRef(null)
 
@@ -1342,6 +1219,8 @@ export default function ScratchWorkspace({
   spritesRef.current = sprites
   backdropsRef.current = backdrops
   createdVariablesRef.current = createdVariables
+  taskRef.current = task
+  readOnlyRef.current = readOnly
 
   statusRef.current = status
   runningRef.current = running
@@ -1628,13 +1507,24 @@ export default function ScratchWorkspace({
       const { addedCostumes, addedSounds } = collectAddedSpriteAssets(spritesRef.current)
       const hasAddedAssets =
         Object.keys(addedCostumes).length > 0 || Object.keys(addedSounds).length > 0
-      if (addedSprites.length || addedBackdrops.length || createdVars.length || hasAddedAssets) {
+      // Where the sprites stand, their looks, the backdrop and removed starter sprites
+      // (savedStage.js). A mirror of a broadcast shows someone else's stage: keep the child's own.
+      if (!mirroredRef.current) ownStageRef.current = currentSavedStage()
+      const stage = ownStageRef.current
+      if (
+        addedSprites.length ||
+        addedBackdrops.length ||
+        createdVars.length ||
+        hasAddedAssets ||
+        stage
+      ) {
         states.__meta__ = {
           addedSprites,
           addedBackdrops,
           createdVariables: createdVars,
           variableValues: { ...variableRuntimeRef.current },
           ...(hasAddedAssets ? { addedCostumes, addedSounds } : {}),
+          ...(stage ? { stage } : {}),
         }
       }
       pendingSyncRef.current = false
@@ -1642,6 +1532,29 @@ export default function ScratchWorkspace({
       onStateChangeRef.current?.(states)
     } catch {}
   }, [])
+
+  function currentSavedStage() {
+    const t = taskRef.current
+    return collectSavedStage({
+      taskId: t?.id,
+      authoredSpriteIds: (t?.sprites?.length > 0 ? t.sprites : DEFAULT_SPRITES).map((sp) => sp.id),
+      spriteStates: spriteStatesRef.current,
+      defaults: initSpriteStates(spritesRef.current),
+      backdropName: backdropNameRef.current,
+      startingBackdropName: getStartingBackdropName(t?.backdrops ?? []),
+    })
+  }
+
+  // A stage change (sprite dragged or edited, a run ended or stopped, a key script moved one)
+  // is saved on the same debounce as a block edit, and flushed with it on leaving. Never during
+  // a green-flag run: its end saves once.
+  function scheduleStageSave() {
+    if (readOnlyRef.current || mirroredRef.current || runningRef.current) return
+    if (statusRef.current !== 'ready') return
+    pendingSyncRef.current = true
+    clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+  }
 
   // Persists a student sprite/backdrop addition or variable creation immediately, rather than
   // waiting for the next Blockly block-change event (a freshly-added sprite/backdrop/variable
@@ -1744,6 +1657,7 @@ export default function ScratchWorkspace({
     spriteStatesRef.current = nextStates
     setSpriteStates(nextStates)
     reportSpriteStates()
+    scheduleStageSave()
   }
 
   function updateSpriteStateOverride(id, updates) {
@@ -1821,15 +1735,55 @@ export default function ScratchWorkspace({
   // the "ensure workspaces" effect below, keyed off `sprites`.
   // `remembered`: positions from before a round trip. With added sprites the tutor is told (their
   // defaults would otherwise be the last the tutor heard); alone it is not a student change.
-  function restoreSprites(addedSprites = [], remembered) {
-    if (!addedSprites.length && !remembered) return
+  // `saved`: the saved stage's sprites (savedStage.js), under any remembered ones.
+  function restoreSprites(addedSprites = [], remembered, saved) {
+    if (!addedSprites.length && !remembered && !saved) return
     if (addedSprites.length) setSprites((prev) => [...prev, ...addedSprites])
-    const nextStates = { ...spriteStatesRef.current }
+    let nextStates = { ...spriteStatesRef.current }
     for (const sp of addedSprites) nextStates[sp.id] = defaultSpriteState(sp)
+    nextStates = applySavedSprites(nextStates, saved)
     for (const id of Object.keys(nextStates)) nextStates[id] = remembered?.[id] ?? nextStates[id]
     if (addedSprites.length) return commitSpriteStates(nextStates)
     spriteStatesRef.current = nextStates
     setSpriteStates(nextStates)
+  }
+
+  // Starter sprites the child removed before a reload stay removed (only while the task still
+  // lets them be removed). Before any workspace is injected, so none is made for them.
+  function dropRemovedSprites(ids) {
+    const gone = new Set(
+      ids.filter((id) =>
+        isSpriteRemovable(
+          spritesRef.current.find((sp) => sp.id === id),
+          task
+        )
+      )
+    )
+    if (!gone.size) return
+    const remaining = spritesRef.current.filter((sp) => !gone.has(sp.id))
+    setSprites(remaining)
+    const nextStates = { ...spriteStatesRef.current }
+    for (const id of gone) delete nextStates[id]
+    spriteStatesRef.current = nextStates
+    setSpriteStates(nextStates)
+    const fallback =
+      getSelectableScratchSprites(remaining, respectStudentEditable)[0]?.id ??
+      (task?.enableStageCode ? '__stage__' : null)
+    setInternalSelectedSpriteId((id) => (gone.has(id) ? fallback : id))
+  }
+
+  // A tutor's read-only view with no live positions yet shows the saved stage of newer work.
+  function showSavedStage(meta) {
+    const saved = readSavedStage(meta, task?.id)
+    const next = applySavedSprites(initSpriteStates(spritesRef.current), saved?.sprites)
+    spriteStatesRef.current = next
+    setSpriteStates(next)
+    const name =
+      saved?.backdropName && backdropsRef.current.some((b) => b?.name === saved.backdropName)
+        ? saved.backdropName
+        : getStartingBackdropName(backdropsRef.current)
+    backdropNameRef.current = name
+    setBackdropName(name)
   }
 
   // ── Student "Add sprite"/"Add backdrop" pickers, and "Make a Variable" ──────
@@ -2122,9 +2076,22 @@ export default function ScratchWorkspace({
         const meta = normInitStates?.__meta__ ?? null
         const own = !mirroredRef.current && runtimeKeyRef.current
         const seen = own ? recallRuntime(own, task) : null
+        // The stage as saved with this task's work (a round trip's memory, fresher, wins).
+        const savedStage = readSavedStage(meta, task?.id)
+        ownStageRef.current = savedStage ? meta.stage : null // kept if it opens mirroring
+        const savedBackdrop =
+          savedStage?.backdropName &&
+          [...backdrops, ...(meta?.addedBackdrops ?? [])].some(
+            (b) => b?.name === savedStage.backdropName
+          )
+            ? savedStage.backdropName
+            : null
         if (seen) backdropNameRef.current = seen.backdropName
+        else if (savedBackdrop) backdropNameRef.current = savedBackdrop
         flushSync(() => {
-          restoreSprites(meta?.addedSprites, seen?.spriteStates)
+          if (savedStage?.removedSprites.length) dropRemovedSprites(savedStage.removedSprites)
+          restoreSprites(meta?.addedSprites, seen?.spriteStates, savedStage?.sprites)
+          if (!seen && savedBackdrop) setBackdropName(savedBackdrop)
           if (!meta) return
           if (meta.addedCostumes || meta.addedSounds)
             setSprites((prev) => mergeAddedSpriteAssets(prev, meta.addedCostumes, meta.addedSounds))
@@ -2164,6 +2131,9 @@ export default function ScratchWorkspace({
           setBackdropName(seen.backdropName)
           variableRuntimeRef.current = { ...seen.variableValues }
           setVariableValues({ ...seen.variableValues })
+        } else if (savedStage) {
+          preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
+          for (const id of Object.keys(savedStage.sprites)) refreshSpriteToolbox(id)
         }
       } catch (err) {
         console.error('Scratch init error:', err)
@@ -2407,6 +2377,9 @@ export default function ScratchWorkspace({
     }
     if (normExtStates === lastEmittedStateRef.current) return
     if (addLoadedMeta(normExtStates)) return setMetaPass((pass) => pass + 1)
+    // A tutor watching with no live positions yet (never a child's own mirror: it keeps theirs).
+    if (readOnly && watchView && !externalSpriteState?.spriteStates)
+      showSavedStage(normExtStates.__meta__)
     try {
       suppressChangeRef.current = true
       for (const [id, state] of Object.entries(normExtStates)) {
@@ -2697,6 +2670,7 @@ export default function ScratchWorkspace({
     signal.onBackdropChange = (name) => {
       backdropNameRef.current = name
       setBackdropName(name)
+      scheduleStageSave() // a key script's change; a green-flag run's is saved as it ends
     }
     signal.ask = (q) =>
       new Promise((resolve) => {
@@ -2905,6 +2879,7 @@ export default function ScratchWorkspace({
       setRunning(false)
       if (scratchChecks.length > 0 && hasAfterRunCheck) evaluateAfterRunChecks(signal)
     }
+    scheduleStageSave()
   }
 
   // ── Stop all active runs (green flag + key events) ────────────────────────────
@@ -3044,6 +3019,7 @@ export default function ScratchWorkspace({
     setAskPrompt(null)
     askResolveRef.current?.('')
     askResolveRef.current = null
+    scheduleStageSave()
   }
 
   function handleResetStage() {

@@ -1,15 +1,16 @@
 // The student's Scratch project as the workspace shows it, from the task and the saved state:
 // authored sprites plus student-added ones (`__meta__.addedSprites`, added costumes and sounds),
 // backdrops, variables, each sprite's blocks and where each sprite is. Shared by the .sb3, the
-// pictures and the share link (see ../exportWork.js). Browser bundle (uses the workspace's own
-// helpers), no DOM.
+// pictures and the share link (see ../exportWork.js). Browser bundle (uses the workspace's sprite
+// data helpers, ../spriteData.js), no DOM.
 import {
   getScratchTaskSprites,
   keyScratchSpriteStates,
   parseScratchBlocksState,
 } from '../jsonWorkspace.js'
 import { getStartingBackdrop } from '../startingBackdrop.js'
-import { initSpriteStates, mergeAddedSpriteAssets } from '../ScratchWorkspace.jsx'
+import { initSpriteStates, isSpriteRemovable, mergeAddedSpriteAssets } from '../spriteData.js'
+import { applySavedSprites, readSavedStage } from '../savedStage.js'
 
 export const STAGE_STATE_KEY = '__stage__'
 export const META_STATE_KEY = '__meta__'
@@ -21,12 +22,21 @@ function variableName(entry) {
 /**
  * { sprites, backdrops, variables, blocksBySprite, stageBlocks, spriteStates, backdropName,
  *   cloneStates }. `spriteState` is the live runtime snapshot (currentSpriteState) when the
- * tutor has one; without it every sprite stands where the task puts it.
+ * tutor has one; without it every sprite stands where the saved work left it (else where the
+ * task puts it).
  */
 export function resolveScratchProject(task, rawState, spriteState = null) {
   const parsed = parseSafe(rawState)
   const meta = parsed?.[META_STATE_KEY] ?? null
-  let sprites = [...getScratchTaskSprites(task), ...(meta?.addedSprites ?? [])]
+  // The stage as saved (../savedStage.js): removed starter sprites, positions and backdrop.
+  const saved = readSavedStage(meta, task?.id)
+  const removed = new Set(saved?.removedSprites ?? [])
+  let sprites = [
+    ...getScratchTaskSprites(task).filter(
+      (sp) => !(removed.has(sp.id) && isSpriteRemovable(sp, task))
+    ),
+    ...(meta?.addedSprites ?? []),
+  ]
   if (meta?.addedCostumes || meta?.addedSounds) {
     sprites = mergeAddedSpriteAssets(sprites, meta.addedCostumes, meta.addedSounds)
   }
@@ -47,13 +57,20 @@ export function resolveScratchProject(task, rawState, spriteState = null) {
     })
   }
 
-  const defaults = initSpriteStates(sprites)
+  const defaults = applySavedSprites(initSpriteStates(sprites), saved?.sprites)
   const live = spriteState?.spriteStates ?? {}
   const spriteStates = Object.fromEntries(
     sprites.map((sp) => [sp.id, { ...defaults[sp.id], ...(live[sp.id] ?? {}) }])
   )
+  const savedBackdrop = backdrops.some((b) => b?.name === saved?.backdropName)
+    ? saved.backdropName
+    : null
   const backdropName =
-    spriteState?.backdropName ?? getStartingBackdrop(backdrops)?.name ?? backdrops[0]?.name ?? null
+    spriteState?.backdropName ??
+    savedBackdrop ??
+    getStartingBackdrop(backdrops)?.name ??
+    backdrops[0]?.name ??
+    null
 
   return {
     sprites,

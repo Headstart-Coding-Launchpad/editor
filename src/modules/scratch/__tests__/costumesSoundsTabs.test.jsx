@@ -16,7 +16,7 @@ import {
   collectAddedSpriteAssets,
   libraryCostumeOptions,
   mergeAddedSpriteAssets,
-} from '../ScratchWorkspace'
+} from '../spriteData.js'
 import { CostumesTab, SoundsTab } from '../CostumesSoundsPanel.jsx'
 import { DEFAULT_SPRITE_SOUNDS, SYNTH_SOUNDS } from '../scratchSounds.js'
 
