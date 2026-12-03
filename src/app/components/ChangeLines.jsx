@@ -1,22 +1,22 @@
 // The rows of a change view (src/shared/stageChange.js): a Complete stage's changes and the Copy
-// the Code panel's anchored lines. Colour is never the only cue: each row has a sign (+, -, ±, →)
-// and a word (Add, Remove, Indent, after this line), and a screen-reader label ("added: …",
-// "removed: …", "unchanged anchor: …"). Long lines wrap, so the sign and word stay in view.
-// A line that only gains text, or has a small swap (request 135, pairInlineRows), is one row with
-// only the changed part marked: added text green, bold and underlined; removed text red and
-// struck through; the rest of the line dimmed.
+// the Code panel's anchored lines. Colour is never the only cue: each row has a word, a filled pill
+// (Add, Change, Remove, Indent; no +, -, ± or → signs, Ryan 3 Dec 2026), or the anchor's quiet
+// "after this line", and a screen-reader label ("added: …", "unchanged anchor: …"). Long lines
+// wrap, so the word stays in view. A line that only gains text, or has a small swap (request 135,
+// pairInlineRows), is one Add or Change row with only the changed part marked: added text green,
+// bold and underlined; removed text red and struck through; the rest of the line dimmed.
 
 import { useMemo } from 'react'
 import { pairInlineRows } from '../../shared/stageChange'
 
 const ROW_KINDS = {
-  add: { sign: '+', tag: 'Add', label: 'added' },
-  remove: { sign: '-', tag: 'Remove', label: 'removed' },
+  add: { tag: 'Add', label: 'added' },
+  remove: { tag: 'Remove', label: 'removed' },
   // A line with a small swap inside it (inline only).
-  change: { sign: '±', tag: null, label: 'changed' },
-  indent: { sign: '→', tag: 'Indent', label: 'indent changed' },
-  same: { sign: '', tag: null, label: 'unchanged' },
-  anchor: { sign: '', tag: null, label: 'unchanged anchor' },
+  change: { tag: 'Change', label: 'changed' },
+  indent: { tag: 'Indent', label: 'indent changed' },
+  same: { tag: null, label: 'unchanged' },
+  anchor: { tag: null, label: 'unchanged anchor' },
 }
 
 // One label per row; the pieces themselves are hidden from screen readers. Each changed piece is
@@ -47,19 +47,9 @@ function ChangeRow({ type, text, tag, locked = false, hint = null, inline = null
   const kind = ROW_KINDS[type] ?? ROW_KINDS.same
   const base = inline ? inlineLabel(inline, text) : `${kind.label}: ${text.trim()}`
   const label = `${base}${locked ? ', locked' : ''}${hint ? `, hint: ${hint}` : ''}`
-  // A changed line says both words, Remove then Add, as far as it has each.
-  const tags = inline
-    ? [
-        inline.pieces.some((p) => p.type === 'remove') && 'remove',
-        inline.pieces.some((p) => p.type === 'add') && 'add',
-      ].filter(Boolean)
-    : null
   const shownTag = tag ?? kind.tag
   return (
     <div role="listitem" aria-label={label} style={s.row(type)}>
-      <span aria-hidden="true" style={s.sign(type)}>
-        {kind.sign}
-      </span>
       <span aria-hidden="true" style={s.text(type, !!inline)}>
         {inline ? <InlinePieces pieces={inline.pieces} /> : text === '' ? ' ' : text}
         {locked && (
@@ -73,16 +63,8 @@ function ChangeRow({ type, text, tag, locked = false, hint = null, inline = null
           </span>
         )}
       </span>
-      {tags ? (
-        <span aria-hidden="true" style={s.tags}>
-          {tags.map((tagType) => (
-            <span key={tagType} style={s.tag(tagType)}>
-              {ROW_KINDS[tagType].tag}
-            </span>
-          ))}
-        </span>
-      ) : shownTag ? (
-        <span aria-hidden="true" style={s.tag(type)}>
+      {shownTag ? (
+        <span aria-hidden="true" style={type === 'anchor' ? s.anchorTag : s.pill(type)}>
           {shownTag}
         </span>
       ) : (
@@ -93,6 +75,7 @@ function ChangeRow({ type, text, tag, locked = false, hint = null, inline = null
 }
 
 function AnchorRows({ anchor }) {
+  if (!anchor) return null
   const words = anchor.position === 'before' ? 'before this line' : 'after this line'
   const plural = anchor.position === 'before' ? 'before these lines' : 'after these lines'
   return anchor.lines.map((text, index) => (
@@ -123,26 +106,27 @@ function IndentNote({ indent }) {
       <div style={s.indentTitle}>{indentNoteTitle(indent)}</div>
       <div role="list">
         {indent.lines.map((text, index) => (
-          <ChangeRow key={index} type="indent" text={text} tag="" />
+          <ChangeRow key={index} type="indent" text={text} />
         ))}
       </div>
     </div>
   )
 }
 
-/** One change: its anchor line(s), its added / removed lines, and any indent note. */
-export function ChangeHunk({ anchor = null, rows = [], indent = null }) {
+/** One change: its anchor line(s), its added / removed lines, and any indent note. `beside`: the
+ * line on the other side of the new lines (copyAnchorRows), so they read as slotting in between. */
+export function ChangeHunk({ anchor = null, rows = [], indent = null, beside = null }) {
   const paired = useMemo(() => pairInlineRows(rows), [rows])
-  const anchorRows = anchor ? <AnchorRows anchor={anchor} /> : null
+  const [above, below] = anchor?.position === 'before' ? [beside, anchor] : [anchor, beside]
   return (
     <div style={s.hunk}>
       {rows.length > 0 || anchor ? (
         <div role="list">
-          {anchor?.position !== 'before' && anchorRows}
+          <AnchorRows anchor={above} />
           {paired.map((row, index) => (
             <ChangeRow key={index} type={row.type} text={row.text} inline={row.inline ?? null} />
           ))}
-          {anchor?.position === 'before' && anchorRows}
+          <AnchorRows anchor={below} />
         </div>
       ) : null}
       {indent && <IndentNote indent={indent} />}
@@ -171,11 +155,12 @@ export function FullChangeRows({ rows }) {
   )
 }
 
+// `tag`: the pill's fill, white text on it at 4.5:1 or more. Indent is violet, apart from Change.
 const ROW_COLOURS = {
   add: { bg: '#dcfce7', bar: '#16a34a', tag: '#15803d' },
   remove: { bg: '#fee2e2', bar: '#dc2626', tag: '#b91c1c' },
-  change: { bg: '#f0fdf4', bar: '#14532d', tag: '#15803d' },
-  indent: { bg: '#fef9c3', bar: '#ca8a04', tag: '#854d0e' },
+  change: { bg: '#fef3c7', bar: '#d97706', tag: '#b45309' },
+  indent: { bg: '#f3e8ff', bar: '#7c3aed', tag: '#6d28d9' },
   same: { bg: 'transparent', bar: 'transparent', tag: '#475569' },
   anchor: { bg: 'transparent', bar: 'transparent', tag: '#1d4ed8' },
 }
@@ -184,27 +169,17 @@ const s = {
   hunk: { display: 'flex', flexDirection: 'column', gap: 6 },
   row: (type) => ({
     display: 'grid',
-    gridTemplateColumns: '1.4em minmax(0, 1fr) auto',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
     alignItems: 'start',
-    columnGap: 6,
-    padding: type === 'change' ? '2px 10px 2px 5px' : '2px 10px 2px 7px',
+    columnGap: 8,
+    padding: '2px 8px 2px 10px',
     background: ROW_COLOURS[type]?.bg,
-    // A changed line (±) has a heavier double bar, so it never reads as a plain line in grey.
-    borderLeft:
-      type === 'change'
-        ? `5px double ${ROW_COLOURS.change.bar}`
-        : `3px solid ${ROW_COLOURS[type]?.bar}`,
+    borderLeft: `4px solid ${ROW_COLOURS[type]?.bar}`,
     fontFamily: 'var(--font-code)',
     fontVariantLigatures: 'none',
     fontFeatureSettings: '"liga" 0, "calt" 0',
     fontSize: 14,
     lineHeight: 1.5,
-  }),
-  sign: (type) => ({
-    color: ROW_COLOURS[type]?.tag,
-    fontWeight: 700,
-    textAlign: 'center',
-    ...(type === 'change' ? { fontWeight: 800, fontSize: '1.15em', lineHeight: 1.3 } : null),
   }),
   text: (type, inline = false) => ({
     whiteSpace: 'pre-wrap',
@@ -236,17 +211,28 @@ const s = {
       marginRight: 2,
     },
   },
-  tags: { display: 'flex', gap: 8, alignSelf: 'center' },
-  // Plain words in the row's colour, not filled pills: a pill read as a button (tutor-tabs
-  // sketch, OK'd 16 Nov 2026).
-  tag: (type) => ({
+  // The anchor's quiet words; the change words are filled pills (sketch OK'd 3 Dec 2026).
+  anchorTag: {
     alignSelf: 'center',
     fontFamily: 'var(--font-body)',
     fontSize: '0.75rem',
     fontWeight: 600,
-    lineHeight: 1.3,
     whiteSpace: 'nowrap',
-    color: ROW_COLOURS[type]?.tag,
+    color: ROW_COLOURS.anchor.tag,
+  },
+  pill: (type) => ({
+    alignSelf: 'center',
+    padding: '1px 11px',
+    borderRadius: 999,
+    background: ROW_COLOURS[type]?.tag,
+    color: '#ffffff',
+    fontFamily: 'var(--font-body)',
+    fontSize: '0.72rem',
+    fontWeight: 800,
+    letterSpacing: '0.04em',
+    textTransform: 'uppercase',
+    lineHeight: 1.4,
+    whiteSpace: 'nowrap',
   }),
   // As SupportStagePanel's whole-program view writes them.
   lockedTag: {
@@ -267,15 +253,15 @@ const s = {
   indentNote: {
     margin: '0 10px',
     padding: '6px 0 6px',
-    border: '1px solid #facc15',
+    border: '1px solid #c4b5fd',
     borderRadius: 8,
-    background: '#fefce8',
+    background: '#faf5ff',
   },
   indentTitle: {
     padding: '0 10px 4px',
     fontFamily: 'var(--font-body)',
     fontWeight: 700,
     fontSize: '0.85rem',
-    color: '#854d0e',
+    color: '#6d28d9',
   },
 }
