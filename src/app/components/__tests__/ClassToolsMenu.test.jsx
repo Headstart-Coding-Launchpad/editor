@@ -153,6 +153,11 @@ describe('Class tools menu', () => {
     pick('⭐ Rate')
     const dialog = screen.getByRole('dialog', { name: /Rate this task/ })
     expect(dialog).toContainElement(document.activeElement)
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    pick('⭐ Rate')
+    expect(screen.getByRole('dialog', { name: /Rate this task/ })).toContainElement(
+      document.activeElement
+    )
   })
 
   it('closes the menu and an open tool on a click outside', () => {

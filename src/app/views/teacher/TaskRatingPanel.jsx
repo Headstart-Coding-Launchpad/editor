@@ -51,8 +51,7 @@ export default function TaskRatingPanel({
     setWhatDidntWork(existingRating?.whatDidntWork ?? '')
   }, [taskId, existingRating])
 
-  // Anchor below the button, clamped inside the viewport so it still fits when the
-  // top bar wraps at narrow widths and the button lands near the left edge.
+  // Anchor below the button, clamped inside the viewport (the top bar wraps at narrow widths).
   useLayoutEffect(() => {
     if (!open) return
     function place() {
@@ -74,6 +73,7 @@ export default function TaskRatingPanel({
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
+      setPosition(null) // Unplaced again, so the next open focuses it too.
     }
   }, [open, anchorRef])
 

@@ -969,7 +969,9 @@ select {
 
 /* ...and the pinned "Other Student — name" there shows whole. */
 [data-two-rows] [data-testid='top-bar-name'] {
-  max-width: none !important;
+  max-width: 100% !important;
+  min-width: 0;
+  flex-shrink: 1 !important;
 }
 
 /* StudentBarControls: one row that never wraps (the top bar keeps a fixed height): the task dots
