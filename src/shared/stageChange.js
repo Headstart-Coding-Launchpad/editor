@@ -663,12 +663,10 @@ function shiftIndent(items, shift) {
 }
 
 /**
- * The Copy the Code panel's anchored look (`copyAfter` / `copyBefore`): { anchor, rows } with the
- * typed lines as adds, or null when neither field names a line (the panel looks as today).
- * `copyAfter` wins when both are set (the validator flags that). With `starter` (the task's
- * starter code, starterCodeOf), a typed line that only extends the anchor line, or the starter
- * line on the typed side of it (right after a copyAfter, right before a copyBefore), shows only
- * the extension (an 'add' row with `inline`); any other line stays all green.
+ * The Copy the Code panel's anchored look: { anchor, rows } with the typed lines as adds, or null
+ * with no `copyAfter` / `copyBefore` (after wins). The anchor takes its indent from `starter`
+ * (starterCodeOf) when its matches agree. A typed line that only extends it, or the starter line
+ * beside it on the typed side, shows only the extension (an 'add' row with `inline`).
  */
 export function copyAnchorRows({ code, after, before, starter = '' }) {
   const named = (value) => typeof value === 'string' && value.trim() !== ''
@@ -687,8 +685,10 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
       .filter((inline) => inline?.kind === 'insert')
     return found.length === 1 ? found[0] : null
   }
+  const same = new Set(cleanCodeLines(starter).filter((l) => l.trim() === anchorText.trim()))
+  const shown = same.size === 1 ? [...same][0] : anchorText
   return {
-    anchor: { lines: [anchorText], position },
+    anchor: { lines: [shown], position },
     rows: typed.map((text) => {
       const inline = extension(text)
       return inline ? { type: 'add', text, inline } : { type: 'add', text }

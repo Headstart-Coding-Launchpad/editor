@@ -37,6 +37,16 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-03
+
+- **The `copyAfter` / `copyBefore` place line now shows at its indentation in the starter code.**
+  Before, a `copyAfter` written without leading spaces showed at the left edge, so the `copyCode`
+  lines looked nested under it. When the text matches one starter line (or several indented alike),
+  that starter line is shown; otherwise the text shows as written. `copyCode` lines still show as
+  written, so they need the indentation they have in the program.
+- Affects: python, turtle, arcade · Existing lessons: no changes needed unless a `copyCode` was
+  written without its indentation · Resolves: none
+
 ## 2026-12-02
 
 - **A tutor's Reveal solution (or auto-reveal) on a Scratch task now shows the child the answer.**

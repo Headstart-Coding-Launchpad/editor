@@ -270,3 +270,54 @@ describe('copyAnchorRows with the starter', () => {
     })
   })
 })
+
+describe('copyAnchorRows anchor indentation', () => {
+  const starter = [
+    'def chart(names):',
+    '    totals = []',
+    '    for name in names:',
+    '        total = len(name)',
+    '        totals.append(total)',
+    '        print(total)',
+    '    for name in names:',
+    '        print(name)',
+    '    if names:',
+    '        print(name)',
+    'print(total)',
+    '',
+  ].join('\n')
+  const anchorLines = (fields) =>
+    copyAnchorRows({ code: '    plt.show()', starter, ...fields }).anchor
+
+  it('shows the one matching starter line with its real indentation, after and before', () => {
+    expect(anchorLines({ after: 'totals.append(total)' })).toEqual({
+      lines: ['        totals.append(total)'],
+      position: 'after',
+    })
+    expect(anchorLines({ before: '  totals = []  ' }).lines).toEqual(['    totals = []'])
+  })
+
+  it('uses the indent that several matching lines share', () => {
+    expect(anchorLines({ after: 'print(name)' }).lines).toEqual(['        print(name)'])
+    expect(anchorLines({ after: 'for name in names:' }).lines).toEqual(['    for name in names:'])
+  })
+
+  it('keeps the author’s text with no match, or matches at different indents', () => {
+    expect(anchorLines({ after: 'plt.title(question)' }).lines).toEqual(['plt.title(question)'])
+    expect(anchorLines({ after: 'print(total)' }).lines).toEqual(['print(total)'])
+  })
+
+  it('leaves the typed rows as written and still marks an extension', () => {
+    const anchored = copyAnchorRows({
+      code: '        totals.append(total, 1)\n    plt.show()',
+      after: 'total = len(name)',
+      starter,
+    })
+    expect(anchored.anchor.lines).toEqual(['        total = len(name)'])
+    expect(anchored.rows.map((row) => row.text)).toEqual([
+      '        totals.append(total, 1)',
+      '    plt.show()',
+    ])
+    expect(anchored.rows[0].inline.kind).toBe('insert')
+  })
+})
