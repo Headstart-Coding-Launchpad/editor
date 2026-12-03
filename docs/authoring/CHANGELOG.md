@@ -39,6 +39,27 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **Falling words is kinder after a miss and no longer takes points off.** A missed token costs no
+  points (it cost 5); instead each miss slows the game by a quarter, up to 1.75 times slower (new
+  tokens and the ones on screen), and each cleared token eases it a tenth back. The task still
+  passes when the round runs out, so no lesson's pass changes; scores from now on read a little
+  higher than older ones with misses. The round result gains `gotByWord` and `missedByWord`
+  (counts per `words` entry), which the tutor sees live as Missed / Got / Not seen yet, and the
+  card reads `8 got · 4 missed` with the missed words. Lesson text that says a miss loses points
+  should drop that line. See [keyboard.md](activities/keyboard.md#falling-words-falling_words).
+- Affects: keyboard · Existing lessons: no changes needed (reword any text saying a miss costs
+  points) · Resolves: none
+
+- **Side-quests are not offered in a live lesson only one student has joined.** They appear when a
+  second student joins; solo practice is unchanged. See
+  [Side-quests](AUTHORING_GUIDE.md#side-quests).
+- Affects: python, turtle, html · Existing lessons: no changes needed · Resolves: none
+
+- **Two new tutor-only badges:** 🌟 Recap Hero (`recap_hero`) and 💭 Understanding the Explainer
+  (`understanding_the_explainer`). Awarded by hand only, never suggested; see
+  [badges.md](badges.md).
+- Affects: badges · Existing lessons: no changes needed · Resolves: none
+
 - **The change boxes say each change as a word in a filled pill, and the Copy code box shows both
   neighbours.** Rows lose their `+`, `-`, `±` and `→` signs: **Add** (green), **Change** (one amber
   row for a small swap inside a line, in place of **Remove** and **Add**), **Remove** (red) and

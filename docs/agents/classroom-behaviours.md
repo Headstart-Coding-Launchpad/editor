@@ -483,6 +483,9 @@ students who have passed it while the class waits. Python, Turtle and HTML
   (`cs.checkPassed`, a tutor override counts), the student is on that task (live: the class's
   current task, not looking back; solo: any passed task), not in the personal sandbox, a teacher
   broadcast, the solo explainer/completion slides, the presentation window or a non-code task.
+  A real live lesson also needs at least two joined students (`session.students` entries; Ryan,
+  3 Dec 2026): a class of one is offered none, a second student joining brings them, and one
+  already open stays open (`useSideQuests` keeps it while only the class size gate fails).
 - **Prompt.** `SideQuestPrompt` is a bar above the workspace: "🎉 You've finished! Try a
   side-quest" with one button per side-quest (✓ once marked done; 15px text, 44px buttons).
 - **Bonus quest card** (sketch option C, Ryan 2026-11-06). `SideQuestOffer` /

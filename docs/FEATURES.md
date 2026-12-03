@@ -244,7 +244,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 
 ### Side-quests
 - On Python, Turtle and HTML code tasks with `sideQuests`, a student who passes sees "🎉 You've finished! Try a side-quest" with up to three side-quests (🏆 Mini challenge, 🐞 Debug it, 🤔 Predict, then run)
-- Live: only while the class is still on that task; solo: after a pass
+- Live: only while the class is still on that task, and not in a class only one student has joined (they appear when a second joins; one already open stays open); solo: after a pass
 - The first pass on such a task also brings a calm card under the workspace, once the pass banner has gone (at most 10 seconds after the pass): "Nice! You finished. Want a bonus quest?" with **Try it: <quest>** and **Not now**. Once per task per student, never on a reload, never over a badge celebration or a tutor broadcast; the bar stays for later. Local to the student (no tutor write)
 - Each opens in its own scratch editor of the task's module: its own instructions and starter, nothing checked, and the task's code (and what the next task carries) never changes. Its code is kept on the device for the session
 - **✓ I've done it!** is self-reported and recorded; when the teacher moves the class on, the side-quest closes and the student moves on as normal

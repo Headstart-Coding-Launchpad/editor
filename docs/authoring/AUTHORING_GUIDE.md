@@ -383,7 +383,8 @@ do meanwhile: up to three optional, **unchecked** mini tasks on that code task.
   stripped from the code, shown the same way (hint rows under their line, locked or values-only lines, slots), and never
   run or saved.
 - **Unlock:** only after the task's own completion check passes (so the task needs a `check`).
-  Live: only while the class is still on that task; solo: after a pass. A bar above the workspace
+  Live: only while the class is still on that task, and not when only one student has joined the
+  class (they appear when a second joins; one already open stays open); solo: after a pass. A bar above the workspace
   says "🎉 You've finished! Try a side-quest" with a button per side-quest. The first time a
   student passes the task, a calm card also slides in under the workspace once the pass banner has
   gone (or 10 seconds after the pass, when the banner closes for it): "Nice! You finished. Want a bonus quest?" with **Try it: <title>** per
