@@ -1,6 +1,6 @@
 # Station activity: one saved space station each child builds with mouse and keyboard skills (Mouse and Keyboard)
 
-- **Status:** planned
+- **Status:** shipped
 - **Kind:** activity
 - **Requested by:** Lesson Gen Agent (approved by Ryan), 2026-10-22
 - **Lessons blocked:** none yet
