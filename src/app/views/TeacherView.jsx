@@ -1265,12 +1265,11 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               }
               // The students panel's Class menu is out of reach while that panel is folded.
               classMenuItems={rightCollapsed ? classControlItems : null}
-              // The quieter Rate beside Countdown: a popover, not a panel in <main>, so it never
-              // resizes the task workspace (see TaskRatingPanel).
+              // Rate, in Class tools: a popover, not a panel in <main>, so it never resizes the
+              // task workspace (see TaskRatingPanel).
               rateControl={
                 task && !isInformationTask && !isInSandbox ? (
                   <TaskRatingPanel
-                    compact
                     taskId={task.id}
                     taskTitle={task.title}
                     existingRating={session?.taskRatingLog?.[task.id] ?? null}

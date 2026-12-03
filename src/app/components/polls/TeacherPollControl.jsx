@@ -14,7 +14,7 @@ import { rightAlignedPopoverShift } from '../../../shared/popoverPosition'
 const EMPTY_DRAFT = () => ({ question: '', options: ['', ''], keepPrivate: false })
 
 /**
- * The teacher's 📊 Poll button and popover (top bar, TeacherSessionControls). With no poll on
+ * The teacher's 📊 Poll popover, opened from Class tools (ClassToolsMenu). With no poll on
  * screen it shows the form (a question and 2–6 options); with one it shows the live tally:
  * counts, who chose each option and who hasn't answered, plus Close poll, Show results to the
  * class, Remove from screens and New poll. Every poll is kept for the session report.
@@ -25,8 +25,9 @@ export default function TeacherPollControl({
   onClosePoll,
   onSetShowResults,
   onDismiss,
+  open,
+  onClose,
 }) {
-  const [open, setOpen] = useState(false)
   const [composing, setComposing] = useState(false)
   const [draft, setDraft] = useState(EMPTY_DRAFT)
   const [error, setError] = useState(null)
@@ -44,11 +45,11 @@ export default function TeacherPollControl({
   useEffect(() => {
     if (!open) return
     function onDown(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) onClose()
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  }, [open, onClose])
 
   useLayoutEffect(() => {
     if (!open) return undefined
@@ -99,22 +100,8 @@ export default function TeacherPollControl({
     })
   }
 
-  const buttonLabel = activePoll
-    ? activePoll.status === 'open'
-      ? `📊 Poll (${tally?.respondedCount ?? 0}/${tally?.total ?? 0})`
-      : '📊 Poll (closed)'
-    : '📊 Poll'
-
   return (
     <div ref={wrapRef} style={sWrap}>
-      <button
-        className="btn-ghost teacher-session-controls__action"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        title="Ask the class a quick question"
-      >
-        {buttonLabel}
-      </button>
       {open && (
         <div
           ref={panelRef}
