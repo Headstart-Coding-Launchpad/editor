@@ -1,4 +1,3 @@
-// Idea tabs' one gate, child and tutor side (not in copyIdeas.js: the module definitions import it).
 import { getModuleDefinition } from '../modules/definitions.js'
 import { isActivityTask } from '../activities/resolve.js'
 import { COPY_IDEAS_LIMITS, hasCopyText } from './copyIdeas.js'

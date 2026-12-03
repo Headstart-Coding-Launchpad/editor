@@ -13,10 +13,8 @@ import { firstAddedLine } from './whatToChange'
 // only the extension (request 135), and its line on the other side shows too (copyAnchorRows).
 // `calm` (the Python calm code screen): the lines show in the one "What to change" box
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
-// `ideas` (copyIdeasOf, in place of `code`): the same box on any screen, a tab per idea showing
-// its own change (a small swap of the line beside the place line is a Change row); the open tab
-// is this screen's own, never stored (Ryan 3 Dec 2026), kept here through a re-layout (a tablet
-// turned round remounts the box) under `rememberAs` (lesson:task, and student for a tutor).
+// `ideas` (copyIdeasOf, in place of `code`): a tab per idea. The open tab is never stored; it is
+// kept through a re-layout under `rememberAs` (lesson:task, and student for a tutor).
 const pickedIdeas = new Map()
 
 export default function CopyCodePanel({
@@ -54,7 +52,6 @@ export default function CopyCodePanel({
     const preview = anchored
       ? firstAddedLine(anchored.rows, swaps)
       : (text.split('\n').find((line) => line.trim()) ?? '').trim()
-    // An idea's change is the panel of its tab; without ideas the div is only a wrapper.
     const panel = ideas && {
       role: 'tabpanel',
       id: `${tabsId}-tabpanel-${index}`,

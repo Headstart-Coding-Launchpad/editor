@@ -769,7 +769,6 @@ export default function StudentModal({
   const completeStage =
     !isInformation && !isQuizLike && supportsStageReveal ? getCompleteStage(task) : null
   const revealedSupportStages = session?.supportRevealLog?.[student.anonymousId]?.[task?.id] ?? {}
-  // The task as the student sees it: a tutor's Type this out (even an empty one) replaces ideas.
   const copyOverrides = [
     session?.copyCodeOverrides,
     session?.students?.[student.anonymousId]?.copyCodeOverrides,

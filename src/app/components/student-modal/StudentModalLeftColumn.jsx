@@ -76,8 +76,7 @@ export default function StudentModalLeftColumn({
         <div style={s.copy} data-testid="student-modal-copy-code">
           <span style={{ ...s.tag, background: '#166534' }}>student can open this</span>
           {ideas ? (
-            // The child's own box, its tabs to click through (which one the child has open is
-            // theirs, never synced).
+            // The child's own box; which tab the child has open is never synced.
             <CopyCodePanel ideas={ideas} starter={starterCodeOf(task)} rememberAs={ideasKey} />
           ) : (
             <>

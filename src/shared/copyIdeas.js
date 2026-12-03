@@ -1,8 +1,6 @@
-// Idea tabs (Ryan 3 Dec 2026): a make it your own task's `copyIdeas`, 2 to 4 ideas
-// `{ emoji, title, copyCode, copyAfter?, copyBefore? }`, each a tab in the What to change box
-// showing its own change as copyCode would. Which tab is open stays on the child's screen: it is
-// never stored, checked or counted. Python only (copyIdeasOf.js shows them). See
-// docs/authoring/python-tasks.md.
+// Idea tabs (Ryan 3 Dec 2026): `copyIdeas`, 2 to 4 `{ emoji, title, copyCode, copyAfter? }` tabs.
+// The open tab is never stored or checked. Python only; see docs/authoring/python-tasks.md.
+// (`copyBefore` places an idea too; copyIdeasOf.js decides when tabs show.)
 export const COPY_IDEAS_LIMITS = { min: 2, max: 4, title: 24 }
 export const COPY_IDEA_FIELDS = ['emoji', 'title', 'copyCode', 'copyAfter', 'copyBefore']
 
