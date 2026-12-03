@@ -32,6 +32,7 @@
 // Ryan OK 3 Dec 2026: 'yes logo size' (slim two-row phone bar and logo review fixes: 217289 -> 217439).
 // Ryan OK 3 Dec 2026: 'Yes feedback size' (kinder falling words, tutor got/missed words, side quests,
 // two tutor badges: 217197 -> 217276).
+// Ryan OK 3 Dec 2026: 'Yes file size' (playground Open file and Save file: 217518 -> 217726).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
