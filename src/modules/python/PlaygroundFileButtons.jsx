@@ -5,9 +5,8 @@ import { starterCodeOf } from '../moduleContract'
 import { pyFileName, readPyFile } from './playgroundFile'
 
 // The Python playground's Open file and Save file, before Blocks in the code row (sketch "Open a
-// .py file", Ryan OK 3 Dec 2026). Opening over code on the page asks first; an empty or untouched
-// starter page opens at once. Opening clears the old run. Save file keeps the opened file's name.
-// A tight row (a phone) has one File button instead, its choices in a dialog, so Run stays put.
+// .py file", Ryan OK 3 Dec 2026). Opening over the child's code asks first, and clears the old
+// run. Save keeps the opened name. A phone row has one File button, its choices in a dialog.
 export default function PlaygroundFileButtons({ cs, task, short, tight }) {
   const inputRef = useRef(null)
   const panelRef = useRef(null)
@@ -37,7 +36,8 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
       if (event.key !== 'Tab') return
       event.preventDefault()
       const buttons = [...panelRef.current.querySelectorAll('button:not(:disabled)')]
-      const at = buttons.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1)
+      const here = buttons.indexOf(document.activeElement)
+      const at = here < 0 && event.shiftKey ? -1 : here + (event.shiftKey ? -1 : 1)
       buttons.at(at % buttons.length)?.focus()
     }
     document.addEventListener('keydown', onKey)
@@ -76,7 +76,6 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
     : ask?.error
       ? `Can't open ${ask.name}`
       : `Open ${ask?.name}?`
-  // [name, label, action]
   const rowButtons = tight
     ? [['File', 'File', () => setAsk({ menu: true, opener: document.activeElement })]]
     : [
@@ -117,9 +116,11 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
             onClick={(event) => event.target === event.currentTarget && close()}
           >
             <div ref={panelRef} style={s.panel}>
-              <h2 id="playground-file-title" style={s.title}>
-                {title}
-              </h2>
+              <div>
+                <h2 id="playground-file-title" style={s.title}>
+                  {title}
+                </h2>
+              </div>
               {!ask.menu && <p style={s.text}>{ask.error ?? REPLACE_NOTE}</p>}
               <div style={s.actions}>
                 {choices.map(([label, onClick, main, disabled]) => (
@@ -147,7 +148,6 @@ const REPLACE_NOTE =
   'It will replace the code on this page.\nSave yours first if you want to keep it.'
 
 const s = {
-  // te-modal-backdrop centres the panel; this keeps it above the playground's bars.
   overlay: { zIndex: 1200, padding: 16, overflowWrap: 'anywhere' },
   panel: { background: 'var(--ui-surface, #fff)', width: 'min(500px, 100%)', overflow: 'hidden' },
   title: { margin: 0, padding: '14px 22px', fontSize: '1.15rem' },

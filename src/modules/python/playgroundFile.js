@@ -16,7 +16,7 @@ export async function readPyFile(file) {
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
-    text = new TextDecoder('windows-1252').decode(bytes)
+    text = new TextDecoder('windows-1252').decode(bytes).replace(/^ï»¿/, '')
   }
   if (text.includes('\0')) return { error: `${name} doesn't look like Python code.` }
   return { code: text.replace(/\r\n?/g, '\n') }
