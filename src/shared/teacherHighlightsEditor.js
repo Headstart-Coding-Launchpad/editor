@@ -46,13 +46,20 @@ export function minimalReplace(current, next) {
 
 /**
  * The smallest changes turning `current` into `next`, one per place the text differs (a line
- * diff, each differing run then trimmed to its changed characters). Two edits in one update
- * (a child's debounced write) must not become one span between them: the tutor's cursor, pin
- * or highlight on the untouched lines between would collapse into it.
+ * diff; each differing run, or each of its lines when both sides have as many, then trimmed to
+ * its changed characters). Two edits in one update (a child's debounced write) must not become
+ * one span between them: the tutor's cursor, pin or highlight on the untouched lines between
+ * would collapse into it.
  */
 export function replaceChanges(current, next) {
   if (current === next) return []
-  const split = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? []
+  // Every line ends in a newline, the last one in a borrowed one, so that it still equals the
+  // same line elsewhere; "inside" then moves a change at the very end back inside `current`.
+  const split = (text) => `${text}\n`.match(/[^\n]*\n/g)
+  const inside = ({ from, to, insert }) =>
+    to <= current.length
+      ? { from, to, insert }
+      : { from: from - 1, to: to - 1, insert: insert && `\n${insert.slice(0, -1)}` }
   const a = split(current)
   const b = split(next)
   let head = 0
@@ -64,7 +71,7 @@ export function replaceChanges(current, next) {
   const from = a.slice(0, head).join('').length
   const midA = a.slice(head, a.length - tail)
   const midB = b.slice(head, b.length - tail)
-  const whole = () => [shifted(minimalReplace(midA.join(''), midB.join('')), from)]
+  const whole = () => [inside(shifted(minimalReplace(midA.join(''), midB.join('')), from))]
   if (midA.length * midB.length > 250000) return whole()
   // lcs[i][j]: lines kept between midA[i..] and midB[j..].
   const lcs = Array.from({ length: midA.length + 1 }, () => new Array(midB.length + 1).fill(0))
@@ -91,10 +98,17 @@ export function replaceChanges(current, next) {
         at += midA[i++].length
       else j++
     }
-    const change = minimalReplace(midA.slice(i0, i).join(''), midB.slice(j0, j).join(''))
-    if (change.from !== change.to || change.insert) changes.push(shifted(change, at0))
+    let before = midA.slice(i0, i)
+    let after = midB.slice(j0, j)
+    if (before.length !== after.length) [before, after] = [[before.join('')], [after.join('')]]
+    let lineAt = at0
+    before.forEach((line, k) => {
+      const change = minimalReplace(line, after[k])
+      if (change.from !== change.to || change.insert) changes.push(shifted(change, lineAt))
+      lineAt += line.length
+    })
   }
-  return changes
+  return changes.map(inside)
 }
 
 const shifted = (change, by) => ({ ...change, from: change.from + by, to: change.to + by })

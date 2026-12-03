@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { EditorState } from '@codemirror/state'
+import { ChangeSet, EditorState, Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import {
   CodeEditor,
@@ -10,6 +10,7 @@ import {
   typedCharsInUpdate,
 } from '../CodeEditor'
 import {
+  mapThroughText,
   minimalReplace,
   replaceChanges,
   setTeacherHighlights,
@@ -245,6 +246,39 @@ describe('replaceChanges', () => {
       { from: 23, to: 23, insert: '?' },
     ])
     expect(replaceChanges('same', 'same')).toEqual([])
+  })
+
+  // Where a pin on the untouched (or only re-indented, or appended-to) code ends up.
+  it.each([
+    ['a line appended below', 'x = 1\nprint(x)', 'x = 10\nprint(x)\nprint(2)', 8, 9],
+    ['the last line deleted', 'x = 1\nprint(x)\nfoo', 'x = 10\nprint(x)', 8, 9],
+    ['two adjacent lines edited', 'a = 1\nprint(a)\nz', 'a = 12\nprint(a) # hi\nz', 8, 9],
+    [
+      'a block indented',
+      'if x:\n    pass\na()\nb()\nc()',
+      'if x:\n    pass\n    a()\n    b()\n    c()',
+      19,
+      27,
+    ],
+  ])('keeps a pin on its code with %s', (_, current, next, from, moved) => {
+    const pin = { kind: 'pin', from, to: from }
+    expect(mapThroughText(pin, current, next).from).toBe(moved)
+  })
+
+  it('always turns the current text into exactly the next one', () => {
+    let seed = 1
+    const random = (n) => (seed = (seed * 48271) % 2147483647) % n
+    const parts = ['a', 'b', ' ', '    ', '\n', '\n', 'print(a)\n']
+    const text = () =>
+      Array.from({ length: random(14) }, () => parts[random(parts.length)]).join('')
+    const long = (tag) => Array.from({ length: 600 }, (_, i) => `${tag}${i}`).join('\n')
+    const pairs = Array.from({ length: 3000 }, () => [text(), text()])
+    // Past the line diff's size limit, where it falls back to one change.
+    pairs.push([long('a'), long('b')], [`k\n${long('a')}`, `k\n${long('b')}\nz`])
+    for (const [current, next] of pairs) {
+      const changes = ChangeSet.of(replaceChanges(current, next), current.length)
+      expect(changes.apply(Text.of(current.split('\n'))).toString()).toBe(next)
+    }
   })
 })
 
