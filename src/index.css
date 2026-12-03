@@ -428,6 +428,16 @@ select {
   box-shadow: none !important;
 }
 
+/* Wrapped tabs take height of their own: the box grows for them and always keeps room for
+   several lines of the change underneath (on a phone it had one). */
+section:has(> .ui-tabs--ideas) {
+  max-height: min(440px, 70vh) !important;
+}
+
+.ui-tabs--ideas + div {
+  min-height: 132px;
+}
+
 .ui-tab--idea {
   display: inline-flex;
   align-items: center;
