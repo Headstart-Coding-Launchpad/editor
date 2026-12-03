@@ -619,6 +619,15 @@ Do not use lesson stages, `taskType: draft` or `type: draft`, intended-type fiel
 
 `version`, `intentLastChangedAt`, and `taskLastChangedAt` are LaunchPad-managed. Callers must not set them. The CLI and Builder use last-writer-wins writes: the latest accepted save replaces the previous lesson state. A material save increments `version`; a no-op save leaves `version` and all timestamps unchanged. `intentLastChangedAt` changes only when `intent` changes, while `taskLastChangedAt` changes only when learner-facing task content or configuration changes.
 
+### What changed since last time (`lessons changes`)
+
+```bash
+node cli/cli.mjs lessons changes --since 2026-11-30          # entries dated after that day
+node cli/cli.mjs lessons changes --since cefd3032 --json     # added or edited since that commit
+```
+
+Reads [CHANGELOG.md](CHANGELOG.md) beside the CLI; offline, no sign-in, writes nothing. Run it before authoring, passing the commit you last read (`git rev-parse HEAD` in the platform folder): a date skips entries added later that same day. `--json` is an array, newest first, of `date`, `title`, `body`, `affects`, `existingLessons`, `resolves` (the tag fields are `null` on untagged old entries).
+
 ### Topic planning
 
 Use task-level `topicLinks` as plain IDs while authoring. If an ID does not exist in the current Firestore Topic Library, describe it once at lesson level:
