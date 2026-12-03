@@ -39,6 +39,16 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **Idea tabs for make it your own tasks (`copyIdeas`, Python).** Give a task 2 to 4 ideas, each
+  `{ emoji, title, copyCode, copyAfter or copyBefore }`, and the "What to change" box shows a tab
+  per idea under "Pick one idea (or try them all)", each with its own change, so the choices need
+  no comment lines in the code. In an idea, a small swap of the starter line right next to the
+  place line shows as one **Change** row. Which tab is open is the child's own; checks are
+  unchanged. Not with `copyCode`; ignored, with a warning, outside Python. The tutor sees the same
+  tabs. See [python-tasks.md](python-tasks.md#idea-tabs-copyideas).
+- Affects: python, builder, cli · Existing lessons: no changes needed (a make it your own task
+  can move its comment ideas into `copyIdeas`) · Resolves: none
+
 - **Falling words is kinder after a miss and no longer takes points off.** A missed token costs no
   points (it cost 5); instead each miss slows the game by a quarter, up to 1.75 times slower (new
   tokens and the ones on screen), and each cleared token eases it a tenth back. The task still

@@ -671,8 +671,10 @@ function shiftIndent(items, shift) {
  * position), so they read as slotting in between; left out when the anchor names no one starter
  * line, at the start or end of the code, or when a typed line repeats or extends either line (a
  * new line like one of them, `colour = "pink"` under `colour = "orange"`, keeps it).
+ * `swaps` (idea tabs): a typed line swapping a small piece of that starter line beside the
+ * anchor replaces it, one 'change' row, and the starter line past it is `beside`.
  */
-export function copyAnchorRows({ code, after, before, starter = '' }) {
+export function copyAnchorRows({ code, after, before, starter = '', swaps = false }) {
   const named = (value) => typeof value === 'string' && value.trim() !== ''
   const position = named(after) ? 'after' : named(before) ? 'before' : null
   if (!position) return null
@@ -681,7 +683,10 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
     .split(/\r?\n/)
     .map((line) => line.replace(/\s+$/, ''))
   while (typed.length && typed.at(-1) === '') typed.pop()
-  const candidates = extensionCandidates(starter, anchorText, position)
+  const [own, near, beyond] = extensionCandidates(starter, anchorText, position)
+  const candidates = [own, near].filter((line) => line !== undefined)
+  const swapOf = (text) => (swaps && near ? inlineLineChange(near, text) : null)
+  const swapAt = typed.findIndex((text) => swapOf(text)?.kind === 'change')
   const extension = (text) => {
     if (!candidates.length || !text.trim()) return null
     const found = candidates
@@ -695,10 +700,14 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
     typed.some(
       (t) => t.trim() === line.trim() || inlineLineChange(line.trim(), t.trim())?.kind === 'insert'
     )
-  const beside = candidates.length === 2 && !candidates.some(touches) ? candidates[1] : null
+  const beside =
+    swapAt >= 0
+      ? beyond && !touches(beyond) && beyond
+      : candidates.length === 2 && !candidates.some(touches) && near
   return {
     anchor: { lines: [shown], position },
-    rows: typed.map((text) => {
+    rows: typed.map((text, at) => {
+      if (at === swapAt) return { type: 'change', text, inline: swapOf(text) }
       const inline = extension(text)
       return inline ? { type: 'add', text, inline } : { type: 'add', text }
     }),
@@ -709,13 +718,13 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
 }
 
 // The starter lines a typed line may extend: the anchor line (when its text names one line) and
-// the next non-blank line on the side the typed lines go.
+// the next non-blank line on the side the typed lines go; then the line past that one.
 function extensionCandidates(starter, anchorText, position) {
   const lines = cleanCodeLines(starter).filter((line) => line.trim())
   const key = anchorText.trim()
   const matches = lines.flatMap((line, at) => (line.trim() === key ? [at] : []))
   if (matches.length !== 1) return []
   const at = matches[0]
-  const next = lines[position === 'after' ? at + 1 : at - 1]
-  return next === undefined ? [lines[at]] : [lines[at], next]
+  const step = position === 'after' ? 1 : -1
+  return [lines[at], lines[at + step], lines[at + 2 * step]].filter((line) => line !== undefined)
 }

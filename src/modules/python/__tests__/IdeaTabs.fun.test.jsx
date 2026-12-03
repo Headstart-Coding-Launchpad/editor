@@ -120,12 +120,26 @@ describe('Fun moment: pick an idea tab and see its change', () => {
       'true'
     )
     const labels = rowLabels()
-    expect(labels.some((label) => label.startsWith('changed:') && label.includes('spaceship'))).toBe(
-      true
-    )
+    expect(
+      labels.some((label) => label.startsWith('changed:') && label.includes('spaceship'))
+    ).toBe(true)
     expect(labels.some((label) => label.includes('midnightblue'))).toBe(false)
+    // It replaces the rocket line, so the line past it places it: "before this line".
+    expect(labels).toContain('unchanged anchor: new = input("Pick a new colour: ")')
     expect(screen.getByTestId('code').textContent).toBe(STARTER)
     expect(screen.queryByText(/wrong|not quite|try again/i)).toBeNull()
+  })
+
+  it('the picked idea stays open when the box is drawn again (a tablet turned round)', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<Harness />)
+    await user.click(within(box()).getByRole('tab', { name: /Another picture/ }))
+    unmount()
+    render(<Harness />)
+    expect(within(box()).getByRole('tab', { name: /Another picture/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
   })
 
   it('the arrow keys move between the tabs (one Tab stop for the group)', async () => {
@@ -133,13 +147,13 @@ describe('Fun moment: pick an idea tab and see its change', () => {
     render(<Harness />)
     const tabs = within(box()).getAllByRole('tab')
     expect(tabs.filter((tab) => tab.tabIndex === 0)).toHaveLength(1)
-    tabs[0].focus()
+    await user.click(tabs[0])
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(within(box()).getByRole('tab', { name: /third colour/ })).toHaveAttribute(
       'aria-selected',
       'true'
     )
-    expect(rowLabels()).toContain('added: print("third")')
+    expect(within(box()).getByRole('tabpanel')).toHaveTextContent('print("third")')
   })
 
   it("the task's own copyCode (or a tutor's Type this out text) wins: no tabs", () => {

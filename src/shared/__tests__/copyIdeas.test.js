@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { copyIdeasOf } from '../copyIdeas.js'
 import { validateStageChange } from '../stageChangeValidation.js'
+import { copyAnchorRows } from '../stageChange.js'
 import { taskKeyCode } from '../../modules/python/keyRow.js'
 import { givenCodeOf } from '../emojiInCode.js'
 
@@ -15,7 +16,10 @@ function run(task, options = { changeView: true }) {
 
 const starter = { label: 'Starter', role: 'starter', code: 'size = 100\nsize -= step' }
 const idea = (title, copyCode, extra = {}) => ({ emoji: '🚀', title, copyCode, ...extra })
-const two = [idea('Bigger', 'size = 200'), idea('Spin', 'turn += 10', { copyAfter: 'size -= step' })]
+const two = [
+  idea('Bigger', 'size = 200'),
+  idea('Spin', 'turn += 10', { copyAfter: 'size -= step' }),
+]
 
 describe('copyIdeasOf', () => {
   it('gives the ideas with code to show, at most 4, or null', () => {
@@ -82,5 +86,28 @@ describe('validateStageChange: copyIdeas', () => {
       errors: [],
       warnings: ['Task 1 copyIdeas works in Python lessons only; it is ignored'],
     })
+  })
+})
+
+describe('copyAnchorRows swaps (an idea that changes a line)', () => {
+  const code = [
+    'from stage import *',
+    'pic = load_image("rocket")',
+    'new = input("Colour? ")',
+  ].join('\n')
+  const typed = { code: 'pic = load_image("spaceship")', after: 'from stage import *' }
+
+  it('a small swap of the line beside the place line is one Change row, placed by the next', () => {
+    const rows = copyAnchorRows({ ...typed, starter: code, swaps: true })
+    expect(rows.rows).toEqual([
+      expect.objectContaining({ type: 'change', text: 'pic = load_image("spaceship")' }),
+    ])
+    expect(rows.beside).toEqual({ lines: ['new = input("Colour? ")'], position: 'before' })
+  })
+
+  it('without swaps (copyCode, existing lessons) it stays a new line, as before', () => {
+    const rows = copyAnchorRows({ ...typed, starter: code })
+    expect(rows.rows).toEqual([{ type: 'add', text: 'pic = load_image("spaceship")' }])
+    expect(rows.beside).toEqual({ lines: ['pic = load_image("rocket")'], position: 'before' })
   })
 })

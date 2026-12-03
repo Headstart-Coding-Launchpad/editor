@@ -1,3 +1,4 @@
+import { copyIdeasOf, hasCopyText } from '../../shared/copyIdeas'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Banner from '../../shared/Banner'
 import { getLessonModule } from '../../modules/registry'
@@ -909,8 +910,7 @@ export default function LessonTaskContent({
   ) : null
 
   const hintTone = failSettled ? 'nudge' : hintToneNow
-  const hasGreenLine =
-    anyChangeViewOnScreen || (typeof task?.copyCode === 'string' && !!task.copyCode.trim())
+  const hasGreenLine = anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task)
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
     ? 'Have a go, then tap Run to see what happens.'

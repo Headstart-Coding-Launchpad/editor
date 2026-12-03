@@ -200,8 +200,8 @@ export function codeHasNewEmoji(work, language, given = []) {
 
 /**
  * The code a task gives the student, as works for codeHasNewEmoji: every code stage (starter,
- * support, complete; `code` or `files`), the legacy starterCode / starterFiles, the copyCode, and
- * `extra` (e.g. the tutor's sandbox code).
+ * support, complete; `code` or `files`), the legacy starterCode / starterFiles, the copyCode (and
+ * copyIdeas) and `extra` (e.g. the tutor's sandbox code).
  */
 export function givenCodeOf(task, extra = []) {
   const given = []
@@ -215,6 +215,7 @@ export function givenCodeOf(task, extra = []) {
   add(task?.starterCode)
   add(task?.starterFiles)
   add(task?.copyCode)
+  for (const idea of Array.isArray(task?.copyIdeas) ? task.copyIdeas : []) add(idea?.copyCode)
   for (const work of extra) add(work)
   return given
 }

@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 import { getCodeLanguageLabel } from '../../shared/codeLanguages'
 import { copyAnchorRows } from '../../shared/stageChange'
 import { ChangeHunk } from './ChangeLines'
+import PanelTabs from './PanelTabs'
 import WhatToChangeBox from './WhatToChangeBox'
 import { firstAddedLine } from './whatToChange'
 
@@ -12,6 +13,12 @@ import { firstAddedLine } from './whatToChange'
 // only the extension (request 135), and its line on the other side shows too (copyAnchorRows).
 // `calm` (the Python calm code screen): the lines show in the one "What to change" box
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
+// `ideas` (copyIdeasOf, in place of `code`): the same box on any screen, a tab per idea showing
+// its own change (a small swap of the line beside the place line is a Change row); the open tab
+// is this screen's own, never stored (Ryan 3 Dec 2026), kept here through a re-layout (a tablet
+// turned round remounts the box).
+const pickedIdeas = new Map()
+
 export default function CopyCodePanel({
   code,
   language = 'python',
@@ -21,30 +28,67 @@ export default function CopyCodePanel({
   calm = false,
   folded = false,
   onToggleFolded,
+  ideas = null,
 }) {
-  const text = typeof code === 'string' ? code : ''
+  const ideasKey = ideas?.map((item) => item.title).join('|')
+  const [picked, setPicked] = useState(() => pickedIdeas.get(ideasKey) ?? 0)
+  const tabsId = useId()
+  const index = ideas ? Math.min(picked, ideas.length - 1) : 0
+  const idea = ideas?.[index]
+  const [shown, at, until] = idea
+    ? [idea.copyCode, idea.copyAfter, idea.copyBefore]
+    : [code, after, before]
+  const text = typeof shown === 'string' ? shown : ''
   const anchored = useMemo(
-    () => copyAnchorRows({ code: text, after, before, starter }),
-    [text, after, before, starter]
+    () => copyAnchorRows({ code: text, after: at, before: until, starter, swaps: !!ideas }),
+    [text, at, until, starter, ideas]
   )
 
   if (!text.trim()) return null
 
   const languageLabel = getCodeLanguageLabel(language)
 
-  if (calm) {
+  if (calm || ideas) {
     const preview = anchored
       ? firstAddedLine(anchored.rows)
       : (text.split('\n').find((line) => line.trim()) ?? '').trim()
+    // An idea's change is the panel of its tab; without ideas the div is only a wrapper.
+    const panel = ideas && {
+      role: 'tabpanel',
+      id: `${tabsId}-tabpanel-${index}`,
+      'aria-labelledby': `${tabsId}-tab-${index}`,
+    }
+    const tabs = ideas && (
+      <PanelTabs
+        tabs={ideas.map((item, i) => ({
+          id: String(i),
+          label: `${item.emoji ?? ''} ${item.title}`.trim(),
+        }))}
+        activeId={String(index)}
+        onChange={(id) => setPicked(pickedIdeas.set(ideasKey, Number(id)).get(ideasKey))}
+        label="Ideas"
+        idPrefix={tabsId}
+        className="ui-tabs--ideas"
+        tabClassName="ui-tab--idea"
+      />
+    )
     return (
-      <WhatToChangeBox folded={folded} onToggle={onToggleFolded} preview={preview}>
-        {anchored ? (
-          <ChangeHunk {...anchored} />
-        ) : (
-          <pre style={s.calmPre}>
-            <code style={s.code}>{text}</code>
-          </pre>
-        )}
+      <WhatToChangeBox
+        folded={calm ? folded : undefined}
+        onToggle={calm ? onToggleFolded : undefined}
+        preview={preview}
+        headerAction={ideas && <span style={s.pick}>Pick one idea (or try them all)</span>}
+        tabs={tabs}
+      >
+        <div {...panel}>
+          {anchored ? (
+            <ChangeHunk {...anchored} />
+          ) : (
+            <pre style={s.calmPre}>
+              <code style={s.code}>{text}</code>
+            </pre>
+          )}
+        </div>
       </WhatToChangeBox>
     )
   }
@@ -126,6 +170,7 @@ const s = {
     color: '#111827',
   },
   anchored: { minHeight: 0, overflow: 'auto', padding: '8px 0' },
+  pick: { marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: '#1e3a8a', textAlign: 'right' },
   code: {
     fontFamily: 'var(--font-code)',
     fontVariantLigatures: 'none',

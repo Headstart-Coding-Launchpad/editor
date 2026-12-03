@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import CopyCodePanel from '../CopyCodePanel'
 import SupportStagePanel from '../SupportStagePanel'
 import { stageChangeBases } from '../../../shared/stageChange'
+import { copyIdeasOf } from '../../../shared/copyIdeas'
 import { starterCodeOf } from '../../../modules/moduleContract'
 import { getModuleDefinition } from '../../../modules/definitions'
 import { useLatestRef } from '../../hooks/useLatestRef'
@@ -20,6 +21,7 @@ function itemText(item) {
   const who = item.by === 'tutor' ? 'opened by you' : 'opened by student'
   const detail = time ? `${who} ${time}` : who
   // Copy code is the task's configured Type this out code, not proof it reached the screen.
+  if (item.key === 'copy' && item.ideas) return { main: `Idea tabs: ${item.ideas}` }
   if (item.key === 'copy') return { main: `Copy code: ${item.on ? 'set' : 'off'}` }
   if (item.key === 'support') {
     return item.on ? { main: `Support ${item.number}`, detail } : { main: 'Support: none' }
@@ -128,7 +130,9 @@ export default function CanSeeStrip({
           <div style={s.popoverHeader}>
             <span>
               {open.key === 'copy'
-                ? 'Copy code'
+                ? open.ideas
+                  ? 'Idea tabs'
+                  : 'Copy code'
                 : open.key === 'support'
                   ? `Support ${open.number} (hint)`
                   : 'Complete (answer)'}{' '}
@@ -157,6 +161,7 @@ export default function CanSeeStrip({
                 after={task?.copyAfter}
                 before={task?.copyBefore}
                 starter={starterCodeOf(task)}
+                ideas={copyIdeasOf({ ...task, copyCode })}
               />
             ) : (
               <SupportStagePanel

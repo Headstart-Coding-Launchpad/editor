@@ -46,7 +46,10 @@ describe('Idea tabs for the tutor', () => {
     const tabs = within(preview).getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent)).toEqual(['🌌 Swap the background', '🚀 Bigger'])
     await userEvent.click(tabs[1])
-    expect(within(preview).getByRole('tabpanel')).toHaveTextContent('size = 40')
+    // A small swap of the starter's `size = 10`: one Change row, as the child sees it.
+    expect(
+      within(preview).getByRole('listitem', { name: /^changed: removed “10”, added “40”/ })
+    ).toBeInTheDocument()
   })
 
   it("a tutor's own Type this out text replaces the tabs for that student", () => {
@@ -55,7 +58,7 @@ describe('Idea tabs for the tutor', () => {
     ])
   })
 
-  it('the left column shows the box with its tabs, tagged "student can open this"', () => {
+  it('the left column shows the box with its tabs, tagged "student can open this"', async () => {
     render(
       <StudentModalLeftColumn
         task={TASK}
@@ -70,6 +73,7 @@ describe('Idea tabs for the tutor', () => {
     const copy = screen.getByTestId('student-modal-copy-code')
     expect(copy).toHaveTextContent('student can open this')
     expect(within(copy).getAllByRole('tab')).toHaveLength(2)
+    await userEvent.click(within(copy).getByRole('tab', { name: /Swap the background/ }))
     expect(within(copy).getByRole('tabpanel')).toHaveTextContent('background("navy")')
   })
 })
