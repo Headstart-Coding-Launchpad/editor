@@ -1,13 +1,13 @@
 // Pure logic for the Keyboard activity's falling_words mode: a timed warm-up where words or
 // code tokens ("print(", "</p>", "for i in") fall down the play area and typing one exactly
-// clears it. Points only, no lives: a cleared token scores, a missed one costs a little, and
-// the round always runs for the full `durationSeconds` and then completes. Node-safe; the
+// clears it. Points only, no lives: a cleared token scores, a missed one costs nothing but slows
+// the game (kinder), and the round always runs for `durationSeconds` and completes. Node-safe; the
 // student view drives the game with stepFallingGame / typeFallingKey and keeps it in memory.
 //
 // The task has no `items`: the round is stored as one item, FALLING_ROUND_ID, so results read
 // like every other keyboard mode:
 //   { mode: 'falling_words', cleared, missed, score, accuracy, cpm, wpm, corrections, timeMs,
-//     source, done }
+//     source, done, gotByWord, missedByWord }   (counts per `words` entry; not in older rounds)
 
 export const FALLING_ROUND_ID = 'round'
 export const DEFAULT_FALLING_SECONDS = 60
@@ -17,7 +17,9 @@ export const MAX_FALLING_WORDS = 100
 export const MAX_TOKEN_LENGTH = 20
 
 export const CLEAR_POINTS = 10
-export const MISS_POINTS = 5
+// Kinder after a miss (Ryan, 3 Dec 2026): each miss slows new words and the ones on screen by a
+// quarter (at most 1.75×); each cleared word eases a tenth back toward normal speed.
+const EASE = { miss: 0.25, clear: 0.1, max: 1.75 }
 
 // How long a token takes to fall, and the gap between new tokens, at the start and the end of
 // the round (the round speeds up a little). Reduced motion: everything 1.5× slower.
@@ -95,7 +97,10 @@ export function createFallingGame({ words, durationMs, seed = 1, reducedMotion =
     nextSpawnMs: 0,
     nextId: 1,
     queue: [],
-    tokens: [], // { id, text, x: 0..1 across, y: 0..1 down, fallMs }
+    tokens: [], // { id, text, wordIndex, x: 0..1 across, y: 0..1 down, fallMs }
+    ease: 1, // how much slower than normal (1 to EASE.max)
+    gotByWord: (words ?? []).map(() => 0),
+    missedByWord: (words ?? []).map(() => 0),
     buffer: '',
     cleared: 0,
     missed: 0,
@@ -115,22 +120,26 @@ function random(game) {
   return value
 }
 
+const bump = (counts, index) => counts?.map((n, i) => (i === index ? n + 1 : n))
+const roundEase = (ease) => Math.round(Math.min(EASE.max, Math.max(1, ease)) * 100) / 100
+
 function spawn(game) {
   if (game.queue.length === 0) {
-    // A shuffled pass through every word before any repeats.
-    const bag = [...game.words]
+    // A shuffled pass through every word (by index) before any repeats.
+    const bag = game.words.map((_, i) => i)
     for (let i = bag.length - 1; i > 0; i -= 1) {
       const j = Math.floor(random(game) * (i + 1))
       ;[bag[i], bag[j]] = [bag[j], bag[i]]
     }
     game.queue = bag
   }
-  const text = game.queue.shift()
+  const wordIndex = game.queue.shift()
   const share = game.elapsedMs / game.durationMs
-  const slow = game.reducedMotion ? REDUCED_MOTION_SLOWDOWN : 1
+  const slow = (game.reducedMotion ? REDUCED_MOTION_SLOWDOWN : 1) * game.ease
   game.tokens.push({
     id: game.nextId++,
-    text,
+    text: game.words[wordIndex],
+    wordIndex,
     x: 0.05 + random(game) * 0.7,
     y: 0,
     fallMs: lerp(FALL_MS.start, FALL_MS.end, share) * slow,
@@ -153,11 +162,20 @@ export function stepFallingGame(previous, dtMs) {
     token.y += dtMs / token.fallMs
     if (token.y >= 1) {
       game.missed += 1
-      game.score = Math.max(0, game.score - MISS_POINTS)
+      game.missedByWord = bump(game.missedByWord, token.wordIndex)
       game.lastEvent = { kind: 'missed', text: token.text, at: game.elapsedMs }
     } else kept.push(token)
   }
   game.tokens = kept
+  const missedNow = game.missed - previous.missed
+  if (missedNow) {
+    // The words still on screen, and the wait for the next one, stretch by the same share.
+    const ease = roundEase(game.ease + EASE.miss * missedNow)
+    const stretch = ease / game.ease
+    for (const token of kept) token.fallMs *= stretch
+    game.nextSpawnMs = game.elapsedMs + (game.nextSpawnMs - game.elapsedMs) * stretch
+    game.ease = ease
+  }
   if (game.elapsedMs >= game.durationMs) {
     game.over = true
     return game
@@ -205,6 +223,8 @@ export function typeFallingKey(previous, event) {
     game.cleared += 1
     game.clearedChars += match.text.length
     game.score += CLEAR_POINTS + match.text.length
+    game.gotByWord = bump(game.gotByWord, match.wordIndex)
+    game.ease = roundEase(game.ease - EASE.clear)
     game.buffer = ''
     game.lastEvent = { kind: 'cleared', text: match.text, at: game.elapsedMs }
   } else {
@@ -236,6 +256,8 @@ export function fallingResult(game, source = 'hardware') {
     timeMs: Math.round(game.elapsedMs),
     source,
     done: !!game.over,
+    gotByWord: game.gotByWord,
+    missedByWord: game.missedByWord,
   }
 }
 

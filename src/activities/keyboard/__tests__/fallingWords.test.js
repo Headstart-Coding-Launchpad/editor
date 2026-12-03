@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   CLEAR_POINTS,
   FALLING_ROUND_ID,
-  MISS_POINTS,
   bufferOnTrack,
   createFallingGame,
   fallingResult,
@@ -85,13 +84,13 @@ describe('falling_words: matching', () => {
 })
 
 describe('falling_words: the round', () => {
-  it('tokens that reach the bottom are missed and cost points, never below zero', () => {
+  it('tokens that reach the bottom are missed and never take points away', () => {
     let game = withTokens([{ text: 'ab', y: 0.95 }])
-    game = { ...game, score: 3 }
+    game = { ...game, score: 30 }
     game = stepFallingGame(game, 1000)
     expect(game.missed).toBe(1)
     expect(game.tokens).toHaveLength(0)
-    expect(game.score).toBe(Math.max(0, 3 - MISS_POINTS))
+    expect(game.score).toBe(30)
   })
 
   it('spawns tokens over time and always runs to the end of the time', () => {
@@ -123,6 +122,57 @@ describe('falling_words: the round', () => {
   })
 })
 
+// The Fun moment (Ryan, 3 Dec): a child who misses gets a kinder game, not a falling score.
+describe('falling_words: kinder after a miss', () => {
+  const words = ['rocket', 'moon', 'galaxy']
+  const fresh = () => createFallingGame({ words, durationMs: 60000, seed: 3 })
+
+  it('a miss slows the next words, gives the words on screen more time, and keeps the score', () => {
+    let game = stepFallingGame(fresh(), 16) // the first word appears
+    const normalFall = game.tokens[0].fallMs
+    game = typeAll(game, game.tokens[0].text)
+    const scored = game.score
+    const token = { x: 0.1, fallMs: 9000 }
+    game = {
+      ...game,
+      tokens: [
+        { ...token, id: 90, text: 'moon', wordIndex: 1, y: 0.99 },
+        { ...token, id: 91, text: 'galaxy', wordIndex: 2, y: 0.5 },
+      ],
+    }
+    game = stepFallingGame(game, 200)
+    expect(game.missed).toBe(1)
+    expect(game.score).toBe(scored)
+    expect(game.ease).toBe(1.25)
+    expect(game.tokens.find((t) => t.text === 'galaxy').fallMs).toBe(9000 * 1.25)
+    game = { ...game, nextSpawnMs: game.elapsedMs }
+    game = stepFallingGame(game, 1)
+    const spawned = game.tokens[game.tokens.length - 1]
+    expect(spawned.fallMs).toBeGreaterThan(normalFall * 1.2)
+  })
+
+  it('eases back toward normal with each cleared word, never past it, and caps the slowdown', () => {
+    let game = withTokens([1, 2, 3, 4].map((id) => ({ text: `w${id}`, y: 0.99 })))
+    game = stepFallingGame(game, 200)
+    expect(game.ease).toBe(1.75)
+    game = { ...game, tokens: [{ id: 9, text: 'ab', x: 0.1, y: 0, fallMs: 9000 }] }
+    game = typeAll(game, 'ab')
+    expect(game.ease).toBe(1.65)
+    game = { ...withTokens([{ text: 'ab' }]), ease: 1.05 }
+    expect(typeAll(game, 'ab').ease).toBe(1)
+  })
+
+  it('counts each word got and missed for the tutor', () => {
+    let game = withTokens([
+      { text: 'moon', wordIndex: 1 },
+      { text: 'galaxy', wordIndex: 2, y: 0.99 },
+    ])
+    game = { ...game, words, gotByWord: [0, 0, 0], missedByWord: [0, 0, 0] }
+    game = stepFallingGame(typeAll(game, 'moon'), 100)
+    expect(fallingResult(game)).toMatchObject({ gotByWord: [0, 1, 0], missedByWord: [0, 0, 1] })
+  })
+})
+
 describe('falling_words: results, grading and summary', () => {
   it('records the shared typing-result shape', () => {
     let game = withTokens([{ text: 'abcde' }])
@@ -140,6 +190,8 @@ describe('falling_words: results, grading and summary', () => {
       timeMs: 30000,
       source: 'hardware',
       done: false,
+      gotByWord: [0],
+      missedByWord: [0],
     })
   })
 
@@ -158,11 +210,17 @@ describe('falling_words: results, grading and summary', () => {
   it('summarises the round for the teacher card', () => {
     expect(keyboard.summarize(TASK, keyboard.initialState(TASK)).text).toBe('falling: not started')
     const playing = { v: 1, items: { round: { cleared: 4, missed: 1, done: false } } }
-    expect(keyboard.summarize(TASK, playing).text).toBe('falling: playing · 4 cleared · 1 missed')
-    const done = { v: 1, items: { round: { cleared: 23, missed: 4, score: 300, done: true } } }
+    expect(keyboard.summarize(TASK, playing)).toEqual({
+      text: 'playing · 4 got · 1 missed',
+      tone: 'neutral',
+    })
+    // The missed words, most missed first, cut to three and "+N more".
+    const missedByWord = [1, 0, 3, 2, 1, 0, 1, 0]
+    const done = { v: 1, items: { round: { cleared: 23, missed: 8, done: true, missedByWord } } }
     expect(keyboard.summarize(TASK, done)).toEqual({
-      text: 'falling: 23 cleared · 4 missed · 300 pts',
+      text: '23 got · 8 missed',
       tone: 'success',
+      detail: 'for i in, if x ==, print( +2 more',
     })
   })
 })
