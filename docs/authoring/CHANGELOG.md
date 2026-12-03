@@ -39,6 +39,19 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **The change boxes say each change as a word in a filled pill, and the Copy code box shows both
+  neighbours.** Rows lose their `+`, `-`, `±` and `→` signs: **Add** (green), **Change** (one amber
+  row for a small swap inside a line, in place of **Remove** and **Add**), **Remove** (red) and
+  **Indent** (violet; the indent note is violet too). The anchors keep their quiet blue "after this
+  line" / "before this line". With `copyAfter` / `copyBefore` and a starter, the "What to change" /
+  "Type this out" box also shows the starter line on the other side of the typed lines, so they
+  read as slotting in between: worked out from the starter, no new field. It is left out when the
+  place line matches no single starter line, there is no line on that side, or a `copyCode` line
+  repeats or extends either line. Lesson text that says "the green line with +" should say "the
+  green **Add** line".
+- Affects: python, turtle, arcade · Existing lessons: no changes needed (reword any text naming
+  the `+` or `±` signs) · Resolves: none
+
 - **The `copyAfter` / `copyBefore` place line now shows at its indentation in the starter code.**
   Before, a `copyAfter` written without leading spaces showed at the left edge, so the `copyCode`
   lines looked nested under it. When the text matches one starter line (or several indented alike),
