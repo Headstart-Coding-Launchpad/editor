@@ -169,7 +169,6 @@ export function stepFallingGame(previous, dtMs) {
   game.tokens = kept
   const missedNow = game.missed - previous.missed
   if (missedNow) {
-    // The words still on screen, and the wait for the next one, stretch by the same share.
     const ease = roundEase(game.ease + EASE.miss * missedNow)
     const stretch = ease / game.ease
     for (const token of kept) token.fallMs *= stretch
