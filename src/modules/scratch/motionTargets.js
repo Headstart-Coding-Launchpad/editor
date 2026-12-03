@@ -1,14 +1,14 @@
-// Scratch direction maths and sprite-target lookup shared by the motion and sensing blocks
-// (go to, glide to, point towards, distance to) and the stage drawing. Directions follow
-// Scratch: 90 = right, 0 = up, 180 = down, 270 (or -90) = left.
+// Scratch direction maths (90 = right, 0 = up, 180 = down, -90 = left) and target lookup, shared
+// by go to, glide to, point towards, distance to and the stage drawing.
 
 // A direction wrapped into [0, 360), the range the turn and bounce blocks keep.
 export const wrapDirection = (d) => ((d % 360) + 360) % 360
 
-// The direction from one point to another, as Scratch's "point towards" works it out
-// (pointing at your own spot faces right).
+// The direction from one point to another as Scratch's "point towards" works it out, in
+// Scratch's own -179..180 (left is -90, as the sprite settings field shows); your own spot is 90.
 export function directionTowards(from, to) {
-  return wrapDirection(90 - (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI)
+  const d = wrapDirection(90 - (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI)
+  return d > 180 ? d - 360 : d
 }
 
 // How a costume is drawn for a direction and rotation style, as in Scratch: "left-right"

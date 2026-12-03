@@ -52,8 +52,9 @@ describe('Point towards: the fun moment', () => {
   })
 
   it('switch the menu to the dog and the cat turns to face the dog', async () => {
-    expect((await pointCatTowards('dog', { dog: [-100, 0] })).direction).toBe(270)
-    expect((await pointCatTowards('dog', { dog: [-50, -50] })).direction).toBeCloseTo(225, 6)
+    // Scratch's range: left is -90, down-left -135.
+    expect((await pointCatTowards('dog', { dog: [-100, 0] })).direction).toBe(-90)
+    expect((await pointCatTowards('dog', { dog: [-50, -50] })).direction).toBeCloseTo(-135, 6)
   })
 
   it('with left-right the cat flips to face a dog on its left, never upside down', async () => {
@@ -69,11 +70,13 @@ describe('motion_pointtowards details', () => {
     expect((await pointCatTowards('ghost')).direction).toBe(90)
   })
 
-  it('random direction picks a whole-number direction on the compass', async () => {
-    const { direction } = await pointCatTowards('_random_')
-    expect(Number.isInteger(direction)).toBe(true)
-    expect(direction).toBeGreaterThanOrEqual(0)
-    expect(direction).toBeLessThan(360)
+  it("random direction picks a whole-number direction in Scratch's -179 to 180", async () => {
+    for (let i = 0; i < 20; i++) {
+      const { direction } = await pointCatTowards('_random_')
+      expect(Number.isInteger(direction)).toBe(true)
+      expect(direction).toBeGreaterThanOrEqual(-179)
+      expect(direction).toBeLessThanOrEqual(180)
+    }
   })
 
   it('pointing at its own spot faces right, as Scratch does', () => {

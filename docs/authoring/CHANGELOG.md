@@ -40,7 +40,8 @@ Entries written before 2026-09-29 are not tagged.
 ## 2026-12-03
 
 - **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
-  the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up).
+  the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up;
+  the direction it sets is in Scratch's -179 to 180, so facing left reads -90).
   Its menu field is `TOWARDS`: `_mouse_`, `_random_` or a sprite `id`, e.g.
   `{ "type": "motion_pointtowards", "fields": { "TOWARDS": "_mouse_" } }`; in Markdown write
   `point towards [mouse-pointer]`. It sits after `point in direction` in the default palette, so

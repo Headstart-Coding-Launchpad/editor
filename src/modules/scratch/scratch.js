@@ -2024,7 +2024,7 @@ async function runBlockBody(block, context) {
     case 'motion_pointtowards': {
       const towards = block.getFieldValue('TOWARDS')
       const to = targetPosition(towards, context)
-      if (towards === '_random_') state.direction = Math.round(Math.random() * 360) % 360
+      if (towards === '_random_') state.direction = Math.round(Math.random() * 359) - 179
       else if (to) state.direction = directionTowards(state, to)
       onUpdate({ ...state })
       await tick()
