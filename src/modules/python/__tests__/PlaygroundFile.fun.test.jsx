@@ -27,7 +27,8 @@ function Harness({ initialCode, lesson = playground, task = blankTask }) {
     handleRun: vi.fn(),
     handleStop: vi.fn(),
     handleRunTests: vi.fn(),
-    handleResetCode: vi.fn(),
+    handleResetCode: () => setCode(task.starterCode),
+    resetForTaskChange,
     handleCodeChange: (next) => setCode(next),
     handleEditorSelection: vi.fn(),
     handleEditorActivity: vi.fn(),
@@ -40,6 +41,7 @@ function Harness({ initialCode, lesson = playground, task = blankTask }) {
   return (
     <>
       <output data-testid="code">{code}</output>
+      <button onClick={() => setCode(code + 'y')}>Type y</button>
       <StudentWorkspace
         lesson={lesson}
         task={task}
@@ -63,8 +65,10 @@ const pageCode = () => screen.getByTestId('code').textContent
 const fileInput = () => screen.getByTestId('playground-open-file-input')
 
 let downloads
+let resetForTaskChange
 beforeEach(() => {
   downloads = []
+  resetForTaskChange = vi.fn()
   URL.createObjectURL = vi.fn((blob) => {
     downloads.push({ blob })
     return `blob:${downloads.length}`
@@ -176,6 +180,54 @@ describe('Playground Open file', () => {
     await user.click(within(menu).getByRole('button', { name: 'Save file' }))
     expect(await downloads[0].blob.text()).toBe('mine = 1')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opening a file clears the old run, and Reset Code forgets the file name', async () => {
+    const user = userEvent.setup()
+    render(<Harness initialCode="" />)
+    fireEvent.change(fileInput(), { target: { files: [new File(['x = 1'], 'x.py')] } })
+    await waitFor(() => expect(pageCode()).toBe('x = 1'))
+    expect(resetForTaskChange).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: /Reset/ }))
+    await user.click(screen.getByRole('button', { name: 'Type y' }))
+    await user.click(screen.getByRole('button', { name: 'Save file' }))
+    expect(downloads.at(-1).name).toBe('python_playground.py')
+  })
+
+  it('the phone File dialog: Cancel, a backdrop tap and Escape close it; focus stays and returns', async () => {
+    const user = userEvent.setup()
+    const cs = { code: 'mine = 1', running: false, handleCodeChange: vi.fn() }
+    render(<PlaygroundFileButtons cs={cs} task={blankTask} tight />)
+    const file = screen.getByRole('button', { name: 'File' })
+    await user.click(file)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(file).toHaveFocus()
+
+    await user.click(file)
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(file)
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button')
+    buttons.at(-1).focus()
+    await user.tab()
+    expect(buttons[0]).toHaveFocus()
+    document.body.focus()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(file).toHaveFocus()
+  })
+
+  it('while a program runs, File still opens and saves; only Open waits', async () => {
+    const user = userEvent.setup()
+    const cs = { code: 'mine = 1', running: true, handleCodeChange: vi.fn() }
+    render(<PlaygroundFileButtons cs={cs} task={blankTask} tight />)
+    await user.click(screen.getByRole('button', { name: 'File' }))
+    const menu = screen.getByRole('dialog', { name: 'My Python file' })
+    expect(within(menu).getByRole('button', { name: 'Open file' })).toBeDisabled()
+    await user.click(within(menu).getByRole('button', { name: 'Save file' }))
+    expect(await downloads[0].blob.text()).toBe('mine = 1')
   })
 
   it('is only in the playground, never in a lesson', () => {
