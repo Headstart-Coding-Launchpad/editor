@@ -101,12 +101,13 @@ function indentNoteTitle(indent) {
 }
 
 function IndentNote({ indent }) {
+  const tag = { in: 'Indent', out: 'Move back' }[indent.direction] ?? 'Fix'
   return (
     <div style={s.indentNote} role="group" aria-label={indentNoteTitle(indent)}>
       <div style={s.indentTitle}>{indentNoteTitle(indent)}</div>
       <div role="list">
         {indent.lines.map((text, index) => (
-          <ChangeRow key={index} type="indent" text={text} />
+          <ChangeRow key={index} type="indent" text={text} tag={tag} />
         ))}
       </div>
     </div>
@@ -245,7 +246,7 @@ const s = {
   },
   lineHint: {
     marginLeft: '1.5em',
-    color: '#6b7280',
+    color: '#4b5563',
     fontStyle: 'italic',
     fontFamily: 'var(--font-body)',
     fontSize: '0.92em',

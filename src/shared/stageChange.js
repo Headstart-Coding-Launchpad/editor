@@ -692,7 +692,9 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
   const same = new Set(cleanCodeLines(starter).filter((l) => l.trim() === anchorText.trim()))
   const shown = same.size === 1 ? [...same][0] : anchorText
   const touches = (line) =>
-    typed.some((t) => t.trim() === line.trim() || inlineLineChange(line, t)?.kind === 'insert')
+    typed.some(
+      (t) => t.trim() === line.trim() || inlineLineChange(line.trim(), t.trim())?.kind === 'insert'
+    )
   const beside = candidates.length === 2 && !candidates.some(touches) ? candidates[1] : null
   return {
     anchor: { lines: [shown], position },
