@@ -112,6 +112,11 @@ async function step(group, what, page, fn) {
 
 const btn = (page, name) => page.getByRole('button', { name }).first()
 const click = async (page, name, timeout = 6000) => btn(page, name).click({ timeout })
+// Countdown, Rate, Poll and the video call sit in the tutor bar's Class tools menu.
+const classTool = async (tutor, name) => {
+  await click(tutor, /Class tools/)
+  await click(tutor, name)
+}
 
 // The student modal and other dialogs sit in .ui-modal-backdrop.
 const modal = (page) => page.locator('.ui-modal-backdrop').last()
@@ -286,7 +291,7 @@ async function runWidth(browser, wName) {
   })
 
   await step('25 Reports and feedback', 'rate this task', tutor, async () => {
-    await click(tutor, /Rate this task/)
+    await classTool(tutor, /⭐ Rate/)
     await wait(tutor, 800)
     await shot(tutor, '25 Reports and feedback', 'tutor', 'rate this task')
     await tutor.keyboard.press('Escape')
@@ -484,7 +489,7 @@ async function runWidth(browser, wName) {
 
   // --- Polls and countdown (on the recap task)
   await step('21 Polls and countdown', 'live poll', tutor, async () => {
-    await click(tutor, /📊 Poll/)
+    await classTool(tutor, /📊 Poll/)
     await wait(tutor, 1000)
     await shot(tutor, '21 Polls and countdown', 'tutor', 'poll setup')
     await tutor.getByPlaceholder('What would you like to do next?').fill('Ready for the next bit?')
@@ -506,7 +511,7 @@ async function runWidth(browser, wName) {
   })
   await step('21 Polls and countdown', 'countdown', tutor, async () => {
     await dismiss(tutor)
-    await click(tutor, /countdown/i)
+    await classTool(tutor, /⏱ Countdown/)
     await wait(tutor, 800)
     await shot(tutor, '21 Polls and countdown', 'tutor', 'countdown menu')
     await click(tutor, /^1( min)?$/)
