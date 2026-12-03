@@ -473,6 +473,35 @@ describe('StudentModal', () => {
     )
   })
 
+  it.each([
+    ['pin', (at) => editorSpy.onPick(at), 0],
+    ['drag highlight', (at) => editorSpy.onSelectionChange({ from: at, to: at + 5 }), 5],
+  ])('keeps an unsent %s on its code over several small updates', async (_, mark, width) => {
+    const { act } = await import('@testing-library/react')
+    const code = (...lines) => ['x = 1', ...lines].join('\n')
+    const [a, b, c] = ['print("a")', 'print("b")', 'print("c")']
+    const steps = [
+      code(a, b, c),
+      code('if x:', a, b, c),
+      code('if x:', `    ${a}`, b, c),
+      code('if x:', `    ${a}`, `    ${b}`, c),
+      code('if x:', `    ${a}`, `    ${b}`, `    ${c}`),
+    ]
+    const props = mkProps({ isLive: true, onAddHighlight: vi.fn() }, { currentCode: steps[0] })
+    const { rerender } = render(<StudentModal {...props} />)
+    act(() => mark(steps[0].indexOf(b)))
+    for (const currentCode of steps.slice(1)) {
+      rerender(<StudentModal {...props} student={{ ...props.student, currentCode }} />)
+    }
+    fireEvent.change(screen.getByLabelText('Your own words'), { target: { value: 'Here' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    const from = steps.at(-1).indexOf(b)
+    expect(props.onAddHighlight).toHaveBeenCalledWith(
+      'student-1',
+      expect.objectContaining({ from, to: from + width })
+    )
+  })
+
   it('keeps the bar two fixed 30px rows', () => {
     render(<StudentModal {...mkProps({ isLive: true })} />)
     const rows = [...screen.getByTestId('highlight-composer').children]

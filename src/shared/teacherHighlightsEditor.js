@@ -114,13 +114,15 @@ export function replaceChanges(current, next) {
 const shifted = (change, by) => ({ ...change, from: change.from + by, to: change.to + by })
 
 /**
- * A pending spot or range made on `prevText`, moved through the change to `nextText` the way the
- * editor moves it (so what Drop pin sends matches the marker); null once a range's code is gone.
+ * A pending spot or range moved from its `text` to `nextText` the way the editor moves the marker
+ * (itself if unchanged, null once a range's code is gone). Keep the result at every mirrored
+ * update: several updates taken in one jump can lose the spot.
  */
-export function mapThroughText(item, prevText, nextText) {
-  if (prevText === nextText) return item
-  const moved = mapItem(item, ChangeSet.of(replaceChanges(prevText, nextText), prevText.length))
-  return isPin(moved) || moved.from < moved.to ? moved : null
+export function mapThroughText(item, nextText) {
+  const { text } = item
+  if (text === nextText) return item
+  const moved = mapItem(item, ChangeSet.of(replaceChanges(text, nextText), text.length))
+  return isPin(moved) || moved.from < moved.to ? { ...moved, text: nextText } : null
 }
 
 // A pin's caret; `pending` is the tutor's clicked spot before Send (mirror only, no note); `arrow`

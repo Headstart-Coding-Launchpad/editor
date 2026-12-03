@@ -261,8 +261,8 @@ describe('replaceChanges', () => {
       27,
     ],
   ])('keeps a pin on its code with %s', (_, current, next, from, moved) => {
-    const pin = { kind: 'pin', from, to: from }
-    expect(mapThroughText(pin, current, next).from).toBe(moved)
+    const pin = { kind: 'pin', from, to: from, text: current }
+    expect(mapThroughText(pin, next).from).toBe(moved)
   })
 
   it('always turns the current text into exactly the next one', () => {
