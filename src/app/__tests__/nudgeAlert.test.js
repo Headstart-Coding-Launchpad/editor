@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CHIME_PRESETS,
@@ -24,7 +26,11 @@ describe('startTitleFlash', () => {
 
     const stop = startTitleFlash({ intervalMs: 500 })
     expect(document.title).toBe(NUDGE_TITLE)
-    expect(link.getAttribute('href')).toMatch(/^data:image\/svg\+xml/)
+    // The tab icon becomes the F rocket with a red dot (the nudge), then goes back.
+    const nudgeIcon = decodeURIComponent(link.getAttribute('href'))
+    expect(nudgeIcon).toMatch(/^data:image\/svg\+xml,<svg/)
+    expect(nudgeIcon).toContain('Head Start Coding LaunchPad icon')
+    expect(nudgeIcon).toContain('fill="#ef4444"')
 
     vi.advanceTimersByTime(500)
     expect(document.title).toBe('Lesson')
@@ -38,6 +44,15 @@ describe('startTitleFlash', () => {
     expect(link.getAttribute('href')).toBe('/favicon.svg')
     vi.advanceTimersByTime(2000)
     expect(document.title).toBe('Lesson')
+  })
+})
+
+describe('the tab icon', () => {
+  it('index.html shows the F rocket, from the one shared file', () => {
+    const html = fs.readFileSync(path.resolve(__dirname, '../../../index.html'), 'utf8')
+    expect(html).toContain(
+      '<link rel="icon" type="image/svg+xml" href="/src/assets/brand/rocket-icon.svg" />'
+    )
   })
 })
 
