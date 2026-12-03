@@ -3,7 +3,9 @@ import { useIsMobile } from '../../shared/useIsMobile'
 import { getLessonNumber } from '../../shared/lessonOrder'
 import Logo, { COMPACT_LOGO_BELOW, logoWidth } from '../../shared/brand/Logo'
 
-const FULL_LOGO_EXTRA = logoWidth(30) - logoWidth(28, true)
+// The room the full logo needs over the compact one: its extra width, the divider and its gap
+// (about 13px), and a margin so a bar on the edge does not swap back and forth.
+const FULL_LOGO_EXTRA = logoWidth(30) - logoWidth(28, true) + 24
 // Below this the one-row bar shows the rocket alone, so a tablet keeps its task circles.
 const ROCKET_BELOW = 900
 
@@ -34,7 +36,7 @@ function useFullLogoFits(leftRef, rightRef, on) {
 // singleRow: the student view's layout — one fixed-height row that never wraps, so the bar
 // doesn't change height as controls come and go; the name shows as a small chip. On a phone it is
 // two rows instead (sketch, Ryan OK 3 Dec 2026): the rocket and the title with the whole width,
-// then the controls (Previous, Task N of M, Next), which wrap rather than overlap.
+// then the controls on one row that never wraps; the name is in StudentBarControls' More menu.
 export default function TopBar({
   lessonTitle,
   lessonLevel,
@@ -120,6 +122,7 @@ export default function TopBar({
         {right}
         {displayName &&
           !isSolo &&
+          !twoRows &&
           (singleRow ? (
             <span style={s.nameChip} title={displayName} data-testid="top-bar-name">
               {displayName}
@@ -155,12 +158,11 @@ const s = {
   },
   barTwoRows: { flexWrap: 'wrap', padding: '6px 12px 8px', rowGap: 6 },
   fullRow: { flexBasis: '100%', minHeight: 32 },
-  // The phone's second row: the task controls across the whole width, wrapping if they must.
+  // The phone's second row: the task controls across the whole width, never a third row.
   secondRow: {
     flexBasis: '100%',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     justifyContent: 'flex-start',
-    rowGap: 6,
     paddingTop: 6,
     borderTop: '1px solid rgba(255,255,255,0.18)',
   },

@@ -129,6 +129,52 @@ describe('TopBar', () => {
     }
   })
 
+  it('waits for room for the full logo and its divider before swapping back (no flicker)', () => {
+    let observed
+    const real = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(cb) {
+        observed = cb
+      }
+      observe() {}
+      disconnect() {}
+    }
+    try {
+      render(<TopBar lessonTitle="A long lesson title" singleRow />)
+      const title = screen.getByText('A long lesson title')
+      const logo = () => screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })
+      Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 300 })
+      Object.defineProperty(title, 'clientWidth', { configurable: true, value: 200 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'compact')
+      Object.defineProperty(title, 'scrollWidth', { configurable: true, value: 200 })
+      const left = title.parentElement
+      for (const c of left.children) c.getBoundingClientRect = () => ({ right: 100 })
+      // 180px spare: more than the logo grows by, but not the divider and gap that come with it.
+      left.getBoundingClientRect = () => ({ right: 280 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'compact')
+      left.getBoundingClientRect = () => ({ right: 320 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'full')
+    } finally {
+      globalThis.ResizeObserver = real
+    }
+  })
+
+  it('a phone student bar leaves the name to the More menu', () => {
+    width = 390
+    render(<TopBar lessonTitle="Lesson" displayName="Jamie" isSolo={false} singleRow />)
+    expect(screen.queryByTestId('top-bar-name')).not.toBeInTheDocument()
+  })
+
+  it('a phone student bar never wraps its second row', () => {
+    width = 360
+    render(<TopBar lessonTitle="Lesson" right={<button type="button">Next</button>} singleRow />)
+    const controls = screen.getByRole('banner').children[1]
+    expect(controls.style.flexWrap).toBe('nowrap')
+  })
+
   it('singleRow keeps one fixed-height row and shows the name as a chip', () => {
     render(
       <TopBar

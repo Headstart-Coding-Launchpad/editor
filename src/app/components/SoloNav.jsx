@@ -17,9 +17,10 @@ export default function SoloNav({
   const isMobile = useIsMobile()
   // A tablet's one-row top bar shortens Previous to "‹" so the task circles fit (sketch, 3 Dec 2026).
   const shortPrev = useIsMobile(900) && compact && !isMobile
-  // On a phone the top bar gives the nav its own row: Previous, Task N of M and Next spread across.
-  const navStyle = compact ? (isMobile ? s.soloNavPhone : s.soloNavCompact) : s.soloNav
-  const btnStyle = compact ? s.soloNavBtnCompact : s.soloNavBtn
+  // On a phone the top bar's second row starts with ‹, "N of M" and › (44px targets).
+  const arrows = isMobile && compact
+  const navStyle = compact ? s.soloNavCompact : s.soloNav
+  const btnStyle = compact ? { ...s.soloNavBtnCompact, ...(arrows ? s.arrow : null) } : s.soloNavBtn
   const labelStyle = compact
     ? { ...s.soloNavLabelCompact, ...(isMobile ? { minWidth: 0 } : {}) }
     : s.soloNavLabel
@@ -50,10 +51,10 @@ export default function SoloNav({
           style={btnStyle}
           disabled={currentIndex <= 0}
           onClick={() => onNavigate(flatTasks[currentIndex - 1]?.id)}
-          aria-label={shortPrev ? 'Previous' : undefined}
-          title={shortPrev ? 'Previous task' : undefined}
+          aria-label={shortPrev || arrows ? 'Previous' : undefined}
+          title={shortPrev || arrows ? 'Previous task' : undefined}
         >
-          {shortPrev ? '‹' : 'Previous'}
+          {shortPrev || arrows ? '‹' : 'Previous'}
         </button>
       )}
       {cs.inPersonalSandbox ? (
@@ -66,7 +67,7 @@ export default function SoloNav({
             `${currentIndex + 1}/${displayTotal}`
           ) : (
             <>
-              <span className="solo-nav__long">{`Task ${currentIndex + 1} of ${displayTotal}`}</span>
+              <span className="solo-nav__long">{`${arrows ? '' : 'Task '}${currentIndex + 1} of ${displayTotal}`}</span>
               {compact && (
                 <span className="solo-nav__short">{`${currentIndex + 1}/${displayTotal}`}</span>
               )}
@@ -87,8 +88,9 @@ export default function SoloNav({
           disabled={!hasNextTask || !canNavigateNextSolo}
           onClick={() => onNavigate(flatTasks[currentIndex + 1]?.id)}
           title={!canNavigateNextSolo ? 'Pass the completion check before moving on' : 'Next task'}
+          aria-label={arrows ? 'Next' : undefined}
         >
-          Next
+          {arrows ? '›' : 'Next'}
         </button>
       )}
     </div>
@@ -111,13 +113,7 @@ const s = {
     gap: 6,
     flexShrink: 0,
   },
-  soloNavPhone: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    flex: '1 1 auto',
-  },
+  arrow: { minWidth: 44, minHeight: 44, padding: '0 8px', fontSize: 20 },
   soloNavBtn: {
     fontSize: 16,
     padding: '12px 28px',

@@ -131,8 +131,10 @@ export default function SharedWorkspacePanel({ sharedWorkspaces, viewerId, onOpe
 
 const s = {
   galleryBtn: { fontSize: 13, padding: '5px 12px', flexShrink: 0 },
+  // Visible even while the phone bar's More menu that holds this is closed (hidden).
   toast: {
     position: 'fixed',
+    visibility: 'visible',
     right: 16,
     bottom: 16,
     zIndex: 1200,
@@ -152,6 +154,7 @@ const s = {
   toastBtn: { fontSize: 12, padding: '5px 10px' },
   overlay: {
     position: 'fixed',
+    visibility: 'visible',
     inset: 0,
     background: 'rgba(0,0,0,0.45)',
     zIndex: 1250,

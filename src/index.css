@@ -949,13 +949,130 @@ select {
   margin: 0 auto 16px;
 }
 
-/* The phone student bar's second row (TopBar data-two-rows): StudentView's task controls take the
-   whole row and wrap rather than overlap; SoloNav spreads Previous, Task N of M and Next across. */
+/* The phone student bar's second row (TopBar data-two-rows, StudentBarControls; Ryan OK 3 Dec
+   2026 "Yes slim phone"): ‹, N of M, › on the left; the countdown, Help and ⋯ More on the right.
+   One row, never a third; every target 44px tall. */
 [data-two-rows] [data-top-bar-controls] > div {
   flex: 1 1 auto;
-  flex-wrap: wrap !important;
+  gap: 6px !important;
   justify-content: flex-start !important;
-  row-gap: 6px;
+}
+
+/* StudentBarControls: one row that never wraps (the top bar keeps a fixed height): the task dots
+   shrink or scroll inside the space that's left, and every other control keeps its width. */
+.student-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.student-bar .student-bar__btn {
+  font-size: 13px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.student-bar__error {
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--colour-danger);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.student-bar__end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.student-bar__dock {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+[data-student-bar='phone'],
+[data-student-bar='phone'] .student-bar__end {
+  gap: 4px !important;
+}
+
+[data-student-bar='phone'] button {
+  min-height: 44px;
+}
+
+[data-student-bar='phone'] .class-countdown {
+  padding: 3px 8px;
+  gap: 4px;
+}
+
+/* The busiest phone row (countdown, Help requested) still fits 360px: "N/M" under 380px wide, and
+   a requested Help reads "✋ Help ✓" (its red, and its name, still say requested). */
+[data-student-bar='phone'] .help-request__word {
+  display: none;
+}
+
+[data-student-bar='phone'] [aria-label='Help requested']::after {
+  content: ' ✓';
+}
+
+@media (max-width: 379px) {
+  [data-student-bar='phone'] .solo-nav__long {
+    display: none;
+  }
+
+  [data-student-bar='phone'] .solo-nav__short {
+    display: inline;
+  }
+}
+
+.phone-more__button {
+  position: relative;
+  min-width: 44px;
+  font-size: 20px !important;
+  line-height: 1;
+}
+
+/* More's items: full-width rows, 44px tall, the icon buttons with their words. */
+.phone-more {
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-more button {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 44px;
+  padding: 8px 12px !important;
+  justify-content: flex-start !important;
+  border: 0 !important;
+  border-bottom: 1px solid #ede9f6 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--colour-text) !important;
+  font-size: 15px !important;
+  font-weight: 600;
+  text-align: left;
+}
+
+.phone-more [role='alert'] {
+  max-width: none !important;
+  padding: 6px 12px;
+  white-space: normal !important;
+}
+
+.phone-more__name {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--colour-muted);
+  font-weight: 600;
 }
 
 /* LogoWithArea: the logo, a thin divider, then the area's name, on a purple bar. */
@@ -1225,9 +1342,25 @@ select {
 }
 
 /* The tutor's controls never shrink under the lesson title (they spilled over it at 1024): the
-   title gives way, then the logo goes compact (TopBar). */
+   title gives way, then the logo goes compact (TopBar). They never run past the bar's edge either:
+   wider than the bar (a 768 tablet with every control showing), they wrap and the bar grows. */
 [data-top-bar-controls]:has(> .teacher-session-controls) {
   flex-shrink: 0 !important;
+  max-width: 100%;
+}
+
+header:has(> [data-top-bar-controls] > .teacher-session-controls) {
+  height: auto !important;
+}
+
+[data-top-bar-controls] > .teacher-session-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+
+.class-tools__popovers:focus {
+  outline: none;
 }
 
 /* The video call popover in Class tools (VideoCallControl.jsx). */
