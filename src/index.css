@@ -250,6 +250,20 @@ button:disabled {
   color: var(--colour-text-on-primary) !important;
 }
 
+/* Every .ui-popover is white, so a .btn-ghost inside one (Peer help, Focus Class and Highlight
+   Class in the tutor's More and Class menus) takes light-surface colours. */
+.ui-popover .btn-ghost {
+  background: rgba(98, 34, 204, 0.06) !important;
+  color: var(--colour-primary-dark);
+  border-color: rgba(98, 34, 204, 0.18) !important;
+  width: 100%;
+  text-align: left;
+}
+.ui-popover .btn-ghost:hover:not(:disabled) {
+  background: var(--ui-surface-tint) !important;
+  border-color: var(--colour-primary) !important;
+}
+
 /* Beat Maker: Noises must not add a toolbar line. Where Play, sound, volume and Save fill one
    line it is just the cow; in a very narrow pane the cow also joins Play and sound's line. */
 @container (max-width: 318px) {

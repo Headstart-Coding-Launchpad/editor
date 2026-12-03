@@ -331,7 +331,7 @@ const sDD = {
     fontStyle: 'italic',
   },
   morePanel: { minWidth: 200, color: 'var(--colour-text)' },
-  nested: { display: 'flex', flexDirection: 'column' },
+  nested: { display: 'flex', flexDirection: 'column', gap: 6 },
   item: {
     width: '100%',
     padding: '7px 12px',
