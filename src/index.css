@@ -426,16 +426,31 @@ select {
   border-radius: 0 !important;
   background: #ffffff !important;
   box-shadow: none !important;
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
-/* Wrapped tabs take height of their own: the box grows for them and always keeps room for
-   several lines of the change underneath (on a phone it had one). */
+/* Wrapped tabs take height of their own, so the whole box scrolls under its tabs (they stay
+   put): every line of the change can be reached, and a one-line idea gets no empty space. */
 section:has(> .ui-tabs--ideas) {
   max-height: min(440px, 70vh) !important;
+  overflow-y: auto !important;
 }
 
 .ui-tabs--ideas + div {
-  min-height: 132px;
+  flex-shrink: 0;
+}
+
+/* A short screen (a landscape phone) keeps room for the editor: a lower box, shorter tabs. */
+@media (max-height: 500px) {
+  section:has(> .ui-tabs--ideas) {
+    max-height: 48vh !important;
+  }
+
+  .ui-tabs--ideas .ui-tab--idea {
+    min-height: 36px;
+  }
 }
 
 .ui-tab--idea {
