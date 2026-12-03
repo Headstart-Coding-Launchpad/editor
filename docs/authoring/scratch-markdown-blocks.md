@@ -65,6 +65,7 @@ end
 | `motion_turnright` | `turn right (15) degrees` | Stack |
 | `motion_turnleft` | `turn left (15) degrees` | Stack |
 | `motion_pointindirection` | `point in direction (90)` | Stack |
+| `motion_pointtowards` | `point towards [mouse-pointer]` | Stack |
 | `motion_gotoxy` | `go to x: (0) y: (0)` | Stack |
 | `motion_goto` | `go to [random position]` | Stack |
 | `motion_glidesecstoxy` | `glide (1) secs to x: (0) y: (0)` | Stack |

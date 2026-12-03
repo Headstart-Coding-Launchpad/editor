@@ -39,6 +39,20 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
+  the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up).
+  Its menu field is `TOWARDS`: `_mouse_`, `_random_` or a sprite `id`, e.g.
+  `{ "type": "motion_pointtowards", "fields": { "TOWARDS": "_mouse_" } }`; in Markdown write
+  `point towards [mouse-pointer]`. It sits after `point in direction` in the default palette, so
+  tasks with no `toolbox` show it; a custom `toolbox` shows it only once you add it. Checks
+  (`block_used`, `fieldValues: { "TOWARDS": "_mouse_" }`), `prebuiltStacks`, `.sb3` export and
+  `hsc scratch render` all take it. Also, the "left-right" rotation style now mirrors a sprite
+  whenever it points left (Scratch's rule), so `point in direction (-90)` and a bounce off the
+  right edge face left; before, only directions between 90 and 270 did. See
+  [scratch.md](scratch.md).
+- Affects: scratch · Existing lessons: no changes needed (left-right sprites pointing up-left or
+  down-right now face the way Scratch shows them) · Resolves: none
+
 - **Falling words is kinder after a miss and no longer takes points off.** A missed token costs no
   points (it cost 5); instead each miss slows the game by a quarter, up to 1.75 times slower (new
   tokens and the ones on screen), and each cleared token eases it a tenth back. The task still
