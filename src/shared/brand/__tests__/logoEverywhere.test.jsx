@@ -98,7 +98,7 @@ describe('the F logo', () => {
     await waitFor(() => expect(logos()).toHaveLength(1))
   })
 
-  it('is the full logo on a PC and the compact form below 1180px, phone included', () => {
+  it('is the full logo on a PC, compact below 1180px, and the rocket alone on the student bar below 900px', () => {
     const bars = () => {
       const a = render(<TopBar lessonTitle="Space Quiz" isSolo singleRow />)
       const b = render(<BuilderToolbar role="admin" errors={[]} />)
@@ -110,7 +110,9 @@ describe('the F logo', () => {
     expect(bars()).toEqual(['full', 'full'])
     setWidth(1180)
     expect(bars()).toEqual(['compact', 'compact'])
+    setWidth(899)
+    expect(bars()).toEqual(['rocket', 'compact'])
     setWidth(390)
-    expect(bars()).toEqual(['compact', 'compact'])
+    expect(bars()).toEqual(['rocket', 'compact'])
   })
 })

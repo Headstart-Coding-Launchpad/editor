@@ -1,11 +1,16 @@
 import React from 'react'
 import { act, render, screen } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import TopBar from '../TopBar'
 
+// The screen width each test sees (useIsMobile(bp) is "narrower than bp").
+let width = 1400
 vi.mock('../../../shared/useIsMobile', () => ({
-  useIsMobile: () => false,
+  useIsMobile: (bp = 640) => width < bp,
 }))
+beforeEach(() => {
+  width = 1400
+})
 
 describe('TopBar', () => {
   it('renders the lesson title', () => {
@@ -141,5 +146,48 @@ describe('TopBar', () => {
     expect(chip).toHaveTextContent('Jamie')
     expect(chip).toHaveAttribute('title', 'Jamie')
     expect(chip.parentElement.style.flexWrap).toBe('nowrap')
+  })
+
+  it('a tablet student bar shows the rocket mark only, so the task circles have room', () => {
+    width = 768
+    render(<TopBar lessonTitle="Space Quiz Game" lessonLevel="Level 2" singleRow />)
+    const logo = screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })
+    expect(logo).toHaveAttribute('data-logo', 'rocket')
+    expect(logo).toHaveAttribute('width', logo.getAttribute('height'))
+    expect(screen.getByText('Level 2')).toBeInTheDocument()
+  })
+
+  it('a phone student bar has two rows: rocket and title, then the task controls', () => {
+    width = 390
+    render(
+      <TopBar
+        lessonTitle="Space Quiz Game: keeping the score"
+        lessonLevel="Level 2"
+        lessonNumber={9}
+        isSolo
+        right={<button type="button">Next</button>}
+        singleRow
+      />
+    )
+    const bar = screen.getByRole('banner')
+    expect(bar).toHaveAttribute('data-two-rows', 'true')
+    expect(bar.style.flexWrap).toBe('wrap')
+    const [top, controls] = bar.children
+    expect(top).toContainElement(screen.getByText('Space Quiz Game: keeping the score'))
+    expect(top).toContainElement(screen.getByRole('img', { name: /LaunchPad/ }))
+    expect(screen.getByRole('img', { name: /LaunchPad/ })).toHaveAttribute('data-logo', 'rocket')
+    expect(top.style.flexBasis).toBe('100%')
+    expect(controls).toContainElement(screen.getByRole('button', { name: 'Next' }))
+    expect(controls.style.flexBasis).toBe('100%')
+    expect(screen.queryByText('Level 2')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('top-bar-lesson-number')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Solo mode')).toBeInTheDocument()
+  })
+
+  it('a phone bar that is not the one-row student bar keeps its own layout', () => {
+    width = 390
+    render(<TopBar lessonTitle="Lesson" lessonLevel="Level 2" />)
+    expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-rows')
+    expect(screen.getByText('Level 2')).toBeInTheDocument()
   })
 })

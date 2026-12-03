@@ -4,6 +4,8 @@ import { getLessonNumber } from '../../shared/lessonOrder'
 import Logo, { COMPACT_LOGO_BELOW, logoWidth } from '../../shared/brand/Logo'
 
 const FULL_LOGO_EXTRA = logoWidth(30) - logoWidth(28, true)
+// Below this the one-row bar shows the rocket alone, so a tablet keeps its task circles.
+const ROCKET_BELOW = 900
 
 // The one-row bar shows the full logo while it fits. If the lesson title or the controls would be
 // cut (the busiest tutor bar at 1366px), the compact one shows until there is room again.
@@ -30,7 +32,9 @@ function useFullLogoFits(leftRef, rightRef, on) {
 
 // isSolo: true = solo, false = live teacher session, undefined = don't show badge (teacher view)
 // singleRow: the student view's layout — one fixed-height row that never wraps, so the bar
-// doesn't change height as controls come and go; the name shows as a small chip.
+// doesn't change height as controls come and go; the name shows as a small chip. On a phone it is
+// two rows instead (sketch, Ryan OK 3 Dec 2026): the rocket and the title with the whole width,
+// then the controls (Previous, Task N of M, Next), which wrap rather than overlap.
 export default function TopBar({
   lessonTitle,
   lessonLevel,
@@ -44,6 +48,8 @@ export default function TopBar({
   const isMobile = useIsMobile()
   // The F logo (src/shared/brand/Logo.jsx): its compact form below 1180px, phone included.
   const narrow = useIsMobile(COMPACT_LOGO_BELOW)
+  const rocket = useIsMobile(ROCKET_BELOW) && singleRow
+  const twoRows = singleRow && isMobile
   const leftRef = useRef(null)
   const rightRef = useRef(null)
   const fits = useFullLogoFits(leftRef, rightRef, singleRow && !narrow)
@@ -59,18 +65,27 @@ export default function TopBar({
     ) : null
 
   return (
-    <header style={singleRow ? { ...s.bar, ...s.barSingleRow } : s.bar}>
-      <div style={s.left} ref={leftRef}>
-        <Logo height={isMobile ? 24 : compact ? 28 : 30} compact={compact} />
+    <header
+      style={
+        twoRows
+          ? { ...s.bar, ...s.barTwoRows }
+          : singleRow
+            ? { ...s.bar, ...s.barSingleRow }
+            : s.bar
+      }
+      data-two-rows={twoRows || undefined}
+    >
+      <div style={twoRows ? { ...s.left, ...s.fullRow } : s.left} ref={leftRef}>
+        <Logo height={isMobile ? 24 : compact ? 28 : 30} compact={rocket ? 'rocket' : compact} />
         {!compact && <span style={s.divider}>·</span>}
-        {lessonLevel && <span style={s.level}>{lessonLevel}</span>}
-        {number != null && (
+        {lessonLevel && !twoRows && <span style={s.level}>{lessonLevel}</span>}
+        {number != null && !twoRows && (
           <span style={s.lessonNumber} data-testid="top-bar-lesson-number">
             Lesson {number}
           </span>
         )}
         <span
-          style={{ ...s.title, fontSize: isMobile ? '0.8rem' : '0.95rem' }}
+          style={{ ...s.title, fontSize: twoRows ? '0.9rem' : isMobile ? '0.8rem' : '0.95rem' }}
           title={lessonTitle}
           data-top-bar-title
         >
@@ -92,8 +107,15 @@ export default function TopBar({
           ))}
       </div>
       <div
-        style={singleRow ? { ...s.rightSlot, ...s.rightSlotSingleRow } : s.rightSlot}
+        style={
+          twoRows
+            ? { ...s.rightSlot, ...s.secondRow }
+            : singleRow
+              ? { ...s.rightSlot, ...s.rightSlotSingleRow }
+              : s.rightSlot
+        }
         ref={rightRef}
+        data-top-bar-controls
       >
         {right}
         {displayName &&
@@ -130,6 +152,17 @@ const s = {
     flexWrap: 'nowrap',
     height: 52,
     minHeight: 52,
+  },
+  barTwoRows: { flexWrap: 'wrap', padding: '6px 12px 8px', rowGap: 6 },
+  fullRow: { flexBasis: '100%', minHeight: 32 },
+  // The phone's second row: the task controls across the whole width, wrapping if they must.
+  secondRow: {
+    flexBasis: '100%',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+    rowGap: 6,
+    paddingTop: 6,
+    borderTop: '1px solid rgba(255,255,255,0.18)',
   },
   left: {
     display: 'flex',

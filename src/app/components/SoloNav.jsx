@@ -15,7 +15,8 @@ export default function SoloNav({
   displayTotal = flatTasks.length,
 }) {
   const isMobile = useIsMobile()
-  const navStyle = compact ? s.soloNavCompact : s.soloNav
+  // On a phone the top bar gives the nav its own row: Previous, Task N of M and Next spread across.
+  const navStyle = compact ? (isMobile ? s.soloNavPhone : s.soloNavCompact) : s.soloNav
   const btnStyle = compact ? s.soloNavBtnCompact : s.soloNavBtn
   const labelStyle = compact
     ? { ...s.soloNavLabelCompact, ...(isMobile ? { minWidth: 0 } : {}) }
@@ -57,7 +58,7 @@ export default function SoloNav({
         // In the top bar both forms render; index.css shows "5/11" under 900px wide only while the
         // dots are windowed or scrolling (they did not all fit), so a short lesson keeps the words.
         <span style={labelStyle} className="solo-nav__label">
-          {isMobile ? (
+          {isMobile && !compact ? (
             `${currentIndex + 1}/${displayTotal}`
           ) : (
             <>
@@ -105,6 +106,13 @@ const s = {
     alignItems: 'center',
     gap: 6,
     flexShrink: 0,
+  },
+  soloNavPhone: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    flex: '1 1 auto',
   },
   soloNavBtn: {
     fontSize: 16,

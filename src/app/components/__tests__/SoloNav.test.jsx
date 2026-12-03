@@ -88,3 +88,21 @@ describe('SoloNav count label', () => {
     expect(css).not.toMatch(/data-mode='fits'\][^{]*solo-nav__short/)
   })
 })
+
+// Phone student bar (logo F sketch, Ryan OK 3 Dec 2026): the nav gets the bar's second row, with
+// Previous at one end, "Task N of M" in the middle and Next at the other.
+describe('SoloNav on a phone', () => {
+  it('reads "Task N of M" in the top bar and spreads across its row', () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    try {
+      render(nav({ compact: true, currentIndex: 1 }))
+      expect(screen.getByText('Task 2 of 3')).toHaveClass('solo-nav__long')
+      const row = screen.getByRole('button', { name: 'Previous' }).parentElement
+      expect(row.style.justifyContent).toBe('space-between')
+      expect(row.style.flex).toBe('1 1 auto')
+    } finally {
+      window.innerWidth = width
+    }
+  })
+})

@@ -1682,7 +1682,7 @@ export default function StudentView({
           {shareError}
         </span>
       )}
-      {taskProgressControl}
+      {!(isMobile && isSolo) && taskProgressControl}
       {isSandbox && canDownloadCode ? (
         <button
           className="btn-ghost"
