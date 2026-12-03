@@ -55,21 +55,19 @@ export function printCarryFrom(label, taskId, esc) {
   return `<div class="field"><div class="field-label">${label}</div><div class="field-value">Task ${esc(String(taskId))}</div></div>`
 }
 
-// The optional Copy code panel (modules with `supportsCopyCode`), or each of its idea tabs.
-export function printCopyCode(task, esc) {
+// The optional Copy code panel (modules with `supportsCopyCode`), or each idea tab that shows.
+export function printCopyCode(task, esc, ideas = []) {
   const field = (label, code) =>
     code?.trim?.()
       ? `<div class="field"><div class="field-label">${esc(label)}</div><pre class="code-block">${esc(code)}</pre></div>`
       : ''
-  const ideas = Array.isArray(task.copyIdeas) ? task.copyIdeas : []
-  return [field('Copy Code Panel', task.copyCode)]
-    .concat(ideas.map((idea) => field(`Idea: ${idea?.emoji ?? ''} ${idea?.title}`, idea?.copyCode)))
-    .join('')
+  const ideaFields = ideas.map((i) => field(`Idea: ${[i.emoji, i.title].join(' ')}`, i.copyCode))
+  return field('Copy Code Panel', task.copyCode) + ideaFields.join('')
 }
 
 // Code-string modules (python, turtle, arcade): carry, starter / complete code, copy code and
 // code stages.
-export function printCodeStringTask(task, { esc }) {
+export function printCodeStringTask(task, { esc, ideas }) {
   const parts = []
   parts.push(printCarryFrom('Carry Code From', task.carryCodeFrom, esc))
   if (task.starterCode != null) {
@@ -82,7 +80,7 @@ export function printCodeStringTask(task, { esc }) {
       `<div class="field"><div class="field-label">Complete Code</div><pre class="code-block">${esc(task.completeCode)}</pre></div>`
     )
   }
-  parts.push(printCopyCode(task, esc))
+  parts.push(printCopyCode(task, esc, ideas))
   if (task.codeStages?.length) {
     parts.push(
       `<div class="field"><div class="field-label">Code Stages (${task.codeStages.length})</div>`

@@ -51,7 +51,7 @@ export default function CopyCodePanel({
   if (calm || ideas) {
     const preview = anchored
       ? firstAddedLine(anchored.rows, swaps)
-      : (text.split('\n').find((line) => line.trim()) ?? '').trim()
+      : `+ ${text.trim().split('\n')[0]}`
     const panel = ideas && {
       role: 'tabpanel',
       id: `${tabsId}-tabpanel-${index}`,

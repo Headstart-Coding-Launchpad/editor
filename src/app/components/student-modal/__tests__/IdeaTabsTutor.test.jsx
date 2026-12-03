@@ -10,6 +10,7 @@ import CanSeeStrip from '../CanSeeStrip'
 import StudentModalLeftColumn from '../StudentModalLeftColumn'
 import { studentCanSee } from '../studentCanSee'
 import { withCopyCodeOverride } from '../../../../shared/copyCodeOverrides'
+import CopyCodePanel from '../../CopyCodePanel'
 
 vi.mock('../StudentHintPanel', () => ({ default: () => null }))
 vi.mock('../../../../shared/markdown', () => ({
@@ -101,5 +102,52 @@ describe('Idea tabs for the tutor', () => {
     expect(within(copy).getAllByRole('tab')).toHaveLength(2)
     await userEvent.click(within(copy).getByRole('tab', { name: /Swap the background/ }))
     expect(within(copy).getByRole('tabpanel')).toHaveTextContent('background("navy")')
+  })
+
+  it('the preview keeps its own open tab, so the left column never goes stale', async () => {
+    const left = () => (
+      <StudentModalLeftColumn
+        task={TASK}
+        lessonType="python"
+        student={{ anonymousId: 'a' }}
+        session={{}}
+        ideasKey="k"
+      />
+    )
+    const { rerender } = render(left())
+    const strip = (
+      <CanSeeStrip
+        items={[{ key: 'copy', on: true, ideas: 2 }]}
+        studentName="Sam"
+        task={TASK}
+        lessonType="python"
+        lessonTasks={[TASK]}
+        ideasKey="k"
+        openKey="copy"
+        onOpenChange={() => {}}
+      />
+    )
+    render(strip)
+    await userEvent.click(within(screen.getByTestId('can-see-preview')).getAllByRole('tab')[1])
+    rerender(left())
+    const column = screen.getByTestId('student-modal-copy-code')
+    expect(within(column).getByRole('tab', { selected: true })).toHaveTextContent(
+      'Swap the background'
+    )
+  })
+
+  it('the folded box shows "+" before an added line only, never before a Change', () => {
+    const folded = (ideas) =>
+      render(
+        <CopyCodePanel calm folded ideas={ideas} starter={TASK.codeStages[0].code} rememberAs="f" />
+      )
+    folded([TASK.copyIdeas[1]])
+    expect(screen.getByRole('button', { name: /Show what to change/ })).toHaveTextContent(
+      /Show what to change\s*size = 40$/
+    )
+    folded([TASK.copyIdeas[0]])
+    expect(screen.getAllByRole('button', { name: /Show what to change/ })[1]).toHaveTextContent(
+      '+ background("navy")'
+    )
   })
 })

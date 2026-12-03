@@ -937,11 +937,8 @@ export default function TaskEditor({
             {/* Idea tabs are edited in the lesson file for now; the Builder keeps them. */}
             {Array.isArray(task.copyIdeas) && (
               <p className="te-tab-empty" data-testid="task-editor-copy-ideas">
-                Idea tabs:{' '}
-                {task.copyIdeas
-                  .map((idea) => `${idea?.emoji ?? ''} ${idea?.title ?? ''}`.trim())
-                  .join(' · ')}
-                . Edit them in the lesson file (copyIdeas); leave Copy code off.
+                Idea tabs: {task.copyIdeas.map((i) => [i?.emoji, i?.title].join(' ')).join(' · ')}.
+                Edit them in the lesson file (copyIdeas); leave Copy code off.
               </p>
             )}
             <label className="te-check-toggle" style={{ alignSelf: 'flex-start' }}>

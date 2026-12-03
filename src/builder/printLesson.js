@@ -6,6 +6,7 @@ import { getEffectiveLessonForTask, getComposedModuleTypes } from '../shared/com
 import { getModuleAuthoring, getModuleLabel } from '../modules/definitions'
 import { getTaskActivity } from '../activities/registry.pure.js'
 import { opcodeSpecOpcodes } from '../modules/scratch/checks.js'
+import { copyIdeasOf } from '../shared/copyIdeasOf.js'
 
 function esc(str) {
   if (str == null) return ''
@@ -147,7 +148,8 @@ export function buildPrintHtml(lesson) {
 
     // A code task prints its module's own fields (the module's authoring.printTask).
     if (!task.taskType) {
-      const moduleHtml = getModuleAuthoring(taskType)?.printTask(task, { esc })
+      const ideas = copyIdeasOf(task, taskType) ?? []
+      const moduleHtml = getModuleAuthoring(taskType)?.printTask(task, { esc, ideas })
       if (moduleHtml) parts.push(moduleHtml)
     }
 

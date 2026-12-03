@@ -163,7 +163,7 @@ export default function CanSeeStrip({
                 before={task?.copyBefore}
                 starter={starterCodeOf(task)}
                 ideas={copyIdeasOf(task, lessonType)}
-                rememberAs={ideasKey}
+                rememberAs={`${ideasKey}:preview`}
               />
             ) : (
               <SupportStagePanel

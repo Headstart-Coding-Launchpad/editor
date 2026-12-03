@@ -5,7 +5,7 @@ import { copyAnchorRows } from '../stageChange.js'
 import { taskKeyCode } from '../../modules/python/keyRow.js'
 import { givenCodeOf } from '../emojiInCode.js'
 import { withCopyCodeOverride } from '../copyCodeOverrides.js'
-import { printCopyCode } from '../../modules/printHelpers.js'
+import { buildPrintHtml } from '../../builder/printLesson.js'
 import { convertToCodeArrange } from '../../activities/code_arrange/codeArrangeBuilder.js'
 import { toQuizTask } from '../../activities/quiz/quizBuilder.js'
 
@@ -151,9 +151,19 @@ describe('copyIdeasOf: Python typed code tasks only', () => {
   })
 
   it('the printed lesson shows each idea; Arrange and quiz conversions drop them', () => {
-    const html = printCopyCode({ copyIdeas: two }, (text) => text)
+    const lesson = (type, ideas) => ({
+      id: 'l',
+      title: 'L',
+      type,
+      tasks: [{ id: 1, copyIdeas: ideas }],
+    })
+    const html = buildPrintHtml(lesson('python', [...two, { copyCode: 'x = 1' }]))
     expect(html).toContain('🚀 Bigger')
     expect(html).toContain('turn += 10')
+    // An untitled idea prints no "undefined"; ideas print only where they would show.
+    expect(html).toContain('x = 1')
+    expect(html).not.toContain('undefined')
+    expect(buildPrintHtml(lesson('turtle', two))).not.toContain('turn += 10')
     expect(convertToCodeArrange({ copyIdeas: two, moduleType: 'python' })).not.toHaveProperty(
       'copyIdeas'
     )
