@@ -1,7 +1,12 @@
-import { normalizeChecks, isCodeCheck, isRunAttemptedCheck } from '../modules/checks.js'
+import {
+  normalizeChecks,
+  isCodeCheck,
+  isRunAttemptedCheck,
+  getCheckDefinition,
+} from '../modules/checks.js'
+import { checkWorksOnModule } from '../modules/checkRegistry.js'
 import { normalizeFsCheck } from '../modules/filesystem/checks.js'
-import { TURTLE_CHECK_TYPES, TURTLE_COMMAND_NAMES } from '../modules/turtle/checks.js'
-import { COURSE_CHECK_TYPES } from '../modules/turtle/courseChecks.js'
+import { TURTLE_COMMAND_NAMES } from '../modules/turtle/checks.js'
 
 // Shared between the Builder (src/builder/lessonUtils.js) and the CLI (cli/validate.mjs) so
 // the two publish paths can't validate filesystem/electronics/turtle checks differently — before
@@ -127,26 +132,14 @@ const TURTLE_VALUE_CHECK_TYPES = [
 
 // Turtle checks carry their target in type-specific fields (x/y, command, color) rather
 // than a generic `value`, so they can't go through the Builder's generic code-check rules.
-export function validateTurtleChecks(checks, n, errors, kind = 'completion') {
+export function validateTurtleChecks(checks, n, errors, moduleDefinition, kind = 'completion') {
   const label = labelCheckKind(kind)
   const normalized = normalizeChecks(checks)
   validateCodeCheckValues(normalized, n, errors, kind)
-  const unknown = normalized.find(
-    (c) =>
-      !TURTLE_CHECK_TYPES.includes(c?.type) &&
-      // Course mode (task.course; the course itself is validated with the task).
-      !COURSE_CHECK_TYPES.includes(c?.type) &&
-      !isCodeCheck(c) &&
-      !isRunAttemptedCheck(c) &&
-      // The name-tag panel's predictions (showVariables mode: predict).
-      c?.type !== 'variables_predicted' &&
-      c?.type !== 'types_predicted' &&
-      // Run counts (runCounts / #@count; src/shared/runCountsValidation.js validates them).
-      c?.type !== 'runs_predicted' &&
-      c?.type !== 'line_run_count' &&
-      // Puzzle rules' line limit (src/shared/puzzle/puzzle.js validates it).
-      c?.type !== 'max_lines'
-  )
+  const unknown = normalized.find((c) => {
+    const def = getCheckDefinition(c?.type)
+    return !def || !checkWorksOnModule(def, moduleDefinition)
+  })
   if (unknown) {
     errors.push(`Task ${n} has a turtle ${label} with unknown type "${unknown?.type ?? ''}"`)
   }

@@ -2,7 +2,11 @@
 // runtime bridge live in index.js.
 import { defineModule } from '../defineModule.js'
 import { codeStagesField } from '../../shared/taskFields.js'
-import { codeStarterPresent, validateTaskChecks } from '../moduleTaskValidation.js'
+import {
+  codeStarterPresent,
+  validateCodeChecks,
+  validateTaskChecks,
+} from '../moduleTaskValidation.js'
 import { validateTurtleChecks } from '../../shared/checkAuthoringValidation.js'
 import {
   codeCheckContext,
@@ -59,7 +63,7 @@ for side in range(4):
 turtle.end_fill()
 `
 
-export default defineModule({
+const definition = defineModule({
   type: 'turtle',
   meta: {
     teacherEditCopy: TEACHER_EDIT_CODE_COPY,
@@ -283,7 +287,12 @@ export default defineModule({
 
   // ── Validation (shared by the Builder and the CLI; see ../moduleTaskValidation.js) ──
   validateTask: (task, { n, errors, warnings }) => {
-    validateTaskChecks(task, (checks, kind) => validateTurtleChecks(checks, n, errors, kind))
+    validateTaskChecks(task, (checks, kind) => {
+      validateTurtleChecks(checks, n, errors, definition, kind)
+      // Output and variable checks need the same fields as in Python.
+      const shared = [checks].flat().filter((c) => /^(output|variable_)/.test(c?.type))
+      validateCodeChecks(shared, n, errors, kind)
+    })
     validateShowVariables(task, n, errors, warnings)
     validateRunCounts(task, n, errors, warnings)
     validateStageChange(task, n, errors, warnings)
@@ -305,3 +314,5 @@ export default defineModule({
   },
   hasStarterContent: codeStarterPresent,
 })
+
+export default definition

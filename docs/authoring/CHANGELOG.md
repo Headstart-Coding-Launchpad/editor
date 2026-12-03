@@ -39,6 +39,16 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **Turtle tasks accept the run checks their runs already evaluate:** `code_no_error`, `output`,
+  `output_line_count`, `output_not_empty`, `output_empty` and the `variable_*` checks (and the
+  `output_*` aliases) no longer fail validation as an "unknown type". `lessons capabilities` now
+  also lists, per module, the core checks that module evaluates: `code` (Python, Turtle, HTML,
+  Arcade, Electronics), the `output` checks (Python, Turtle, HTML, Electronics), `code_no_error`
+  (Python, Turtle, Electronics) and `variable_*` on Turtle. See
+  [turtle.md](turtle.md#checks).
+- Affects: turtle, cli (validate, capabilities) · Existing lessons: no changes needed ·
+  Resolves: none
+
 - **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
   the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up;
   the direction it sets is in Scratch's -179 to 180, so facing left reads -90).

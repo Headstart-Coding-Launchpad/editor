@@ -4,6 +4,7 @@
 import { getModuleDefinitions } from '../src/modules/definitions.js'
 import { getActivityDefinitions } from '../src/activities/registry.pure.js'
 import { checkRegistry } from '../src/modules/checks.js'
+import { checkWorksOnModule } from '../src/modules/checkRegistry.js'
 import { authoredFieldPaths, describeFieldSpecs, fieldsForMode } from '../src/shared/fieldSpec.js'
 import { COMMON_TASK_FIELDS, TASK_TYPE_FIELDS } from '../src/shared/taskFields.js'
 import { TASK_ACTIVITY_FORMATS, TASK_ACTIVITY_PATTERNS } from '../src/shared/taskActivity.js'
@@ -39,12 +40,7 @@ function describeModule(def) {
     authoredFields: authoredFieldPaths(def.taskFields),
     checkTypes: checkRegistry
       .list()
-      .filter(
-        (check) =>
-          check.owner === `module:${def.type}` ||
-          def.inheritsCheckTypes?.includes(check.type) ||
-          check.appliesTo?.(def) === true
-      )
+      .filter((check) => checkWorksOnModule(check, def))
       .map((check) => check.type)
       .concat((def.moduleCheckCatalog ?? []).map((check) => check.type)),
   }
