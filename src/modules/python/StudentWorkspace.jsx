@@ -477,7 +477,12 @@ export default function StudentWorkspace({
           )}
           <div style={s.editorActions}>
             {lesson?.isPlayground && (
-              <PlaygroundFileButtons cs={cs} task={lessonTask} short={codeRowCompact} />
+              <PlaygroundFileButtons
+                cs={cs}
+                task={lessonTask}
+                short={codeRowCompact}
+                tight={codeRowTight}
+              />
             )}
             {calm && showBlocks && (
               <BlocksButton className="calm-row-btn" showLabel={!codeRowCompact} />

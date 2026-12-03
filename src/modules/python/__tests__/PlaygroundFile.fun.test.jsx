@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace'
+import PlaygroundFileButtons from '../PlaygroundFileButtons'
 
 const playground = { id: '__playground__python', isPlayground: true, type: 'python' }
 const blankTask = { id: 1, title: 'Python playground', starterCode: '' }
@@ -162,6 +163,19 @@ describe('Playground Open file', () => {
     expect(note).toHaveTextContent('.py')
     fireEvent.click(within(note).getByRole('button', { name: 'OK' }))
     expect(pageCode()).toBe('keep = 1')
+  })
+
+  it('a tight row (a phone) has one File button whose dialog saves or opens', async () => {
+    const user = userEvent.setup()
+    const cs = { code: 'mine = 1', running: false, handleCodeChange: vi.fn() }
+    render(<PlaygroundFileButtons cs={cs} task={blankTask} tight />)
+    expect(screen.queryByRole('button', { name: 'Open file' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'File' }))
+    const menu = screen.getByRole('dialog', { name: 'My Python file' })
+    expect(within(menu).getByRole('button', { name: 'Open file' })).toBeInTheDocument()
+    await user.click(within(menu).getByRole('button', { name: 'Save file' }))
+    expect(await downloads[0].blob.text()).toBe('mine = 1')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('is only in the playground, never in a lesson', () => {

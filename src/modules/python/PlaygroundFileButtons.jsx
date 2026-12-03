@@ -6,18 +6,21 @@ import { pyFileName, readPyFile } from './playgroundFile'
 
 // The Python playground's Open file and Save file, before Blocks in the code row (sketch "Open a
 // .py file", Ryan OK 3 Dec 2026). Opening over code on the page asks first; an empty or untouched
-// starter page opens at once. Save file keeps the name of the file last opened.
-export default function PlaygroundFileButtons({ cs, task, short }) {
+// starter page opens at once. Save file keeps the name of the file last opened. A tight row (a
+// phone) has one File button instead, its two choices in the same dialog, so Run stays on the row.
+export default function PlaygroundFileButtons({ cs, task, short, tight }) {
   const inputRef = useRef(null)
   const [fileName, setFileName] = useState(null)
-  // The picked file waiting on the child: { name, code } to confirm, or { name, error }.
+  // The dialog: { menu } (File), { name, code } to confirm a pick, or { name, error }.
   const [ask, setAsk] = useState(null)
+  const close = () => setAsk(null)
+  const pick = () => inputRef.current?.click()
   const save = () => downloadTextFile(cs.code, fileName ?? pyFileName(task?.title), 'text/x-python')
   const open = ({ name, code }, saveFirst = false) => {
     if (saveFirst) save()
     cs.handleCodeChange(code)
     setFileName(name)
-    setAsk(null)
+    close()
   }
 
   async function handlePick(event) {
@@ -29,14 +32,34 @@ export default function PlaygroundFileButtons({ cs, task, short }) {
     if (!picked.error && (!cs.code.trim() || cs.code === starterCodeOf(task))) open(picked)
     else setAsk(picked)
   }
-  const close = () => setAsk(null)
+  const fromMenu = (action) => () => {
+    close()
+    action()
+  }
   // [label, action, the main (filled, focused) choice]
-  const choices = ask?.error
-    ? [['OK', close, true]]
+  const choices = ask?.menu
+    ? [
+        ['Open file', fromMenu(pick)],
+        ['Save file', fromMenu(save), true],
+      ]
+    : ask?.error
+      ? [['OK', close, true]]
+      : [
+          ['Cancel', close],
+          ['Save mine first', () => open(ask, true)],
+          ['Open the file', () => open(ask), true],
+        ]
+  const title = ask?.menu
+    ? 'My Python file'
+    : ask?.error
+      ? `Can't open ${ask.name}`
+      : `Open ${ask?.name}?`
+  // [name, label, action]
+  const rowButtons = tight
+    ? [['File', 'File', () => setAsk({ menu: true })]]
     : [
-        ['Cancel', close],
-        ['Save mine first', () => open(ask, true)],
-        ['Open the file', () => open(ask), true],
+        ['Open file', short ? 'Open' : 'Open file', pick],
+        ['Save file', short ? 'Save' : 'Save file', save],
       ]
 
   return (
@@ -49,18 +72,18 @@ export default function PlaygroundFileButtons({ cs, task, short }) {
         data-testid="playground-open-file-input"
         onChange={handlePick}
       />
-      <button
-        type="button"
-        className="calm-row-btn"
-        aria-label="Open file"
-        onClick={() => inputRef.current?.click()}
-        disabled={cs.running}
-      >
-        {short ? 'Open' : 'Open file'}
-      </button>
-      <button type="button" className="calm-row-btn" aria-label="Save file" onClick={save}>
-        {short ? 'Save' : 'Save file'}
-      </button>
+      {rowButtons.map(([name, label, onClick]) => (
+        <button
+          key={name}
+          type="button"
+          className="calm-row-btn"
+          aria-label={name}
+          onClick={onClick}
+          disabled={cs.running && name !== 'Save file'}
+        >
+          {label}
+        </button>
+      ))}
       {ask &&
         createPortal(
           <div
@@ -74,10 +97,10 @@ export default function PlaygroundFileButtons({ cs, task, short }) {
             <div style={s.panel}>
               <div style={s.head}>
                 <h2 id="playground-file-title" style={s.title}>
-                  {ask.error ? `Can't open ${ask.name}` : `Open ${ask.name}?`}
+                  {title}
                 </h2>
               </div>
-              <p style={s.text}>{ask.error ?? REPLACE_NOTE}</p>
+              {!ask.menu && <p style={s.text}>{ask.error ?? REPLACE_NOTE}</p>}
               <div style={s.actions}>
                 {choices.map(([label, onClick, main]) => (
                   <button
