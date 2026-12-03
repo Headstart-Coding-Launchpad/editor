@@ -71,6 +71,7 @@ import ActivityDeviceBadge from '../../activities/ui/ActivityDeviceBadge.jsx'
 import BadgeAwardDialog from './badges/BadgeAwardDialog'
 import CopyCodeEditDialog from './CopyCodeEditDialog'
 import { effectiveCopyCode, withCopyCodeOverride } from '../../shared/copyCodeOverrides'
+import { copyIdeasOf } from '../../shared/copyIdeasOf'
 import { heldBadgeIds } from '../../badges/badgeDisplay'
 import { formatTimeAgo } from '../../shared/timeAgo'
 import { describeActivityDevice } from '../../activities/device.js'
@@ -774,6 +775,7 @@ export default function StudentModal({
     session?.students?.[student.anonymousId]?.copyCodeOverrides,
   ]
   const supportsCopy = lessonModule?.supportsCopyCode === true
+  const copyEditable = supportsCopy && !isInformation && !isQuiz
   const copyTask = supportsCopy ? withCopyCodeOverride(task, ...copyOverrides) : task
   const workspaceCopyCode = supportsCopy ? copyTask?.copyCode : null
   const ideasKey = `${lesson?.id}:${task?.id}:${student.anonymousId}`
@@ -784,7 +786,7 @@ export default function StudentModal({
         task: copyTask,
         lessonType: taskLesson?.type,
         copyCode: workspaceCopyCode,
-        supportsCopyCode: supportsCopy && !isInformation && !isQuiz,
+        supportsCopyCode: copyEditable,
         supportsStages: !isInformation && !isQuizLike && !!moduleCaps?.unifiedStages,
         revealLog: revealedSupportStages,
         completeShown:
@@ -870,13 +872,7 @@ export default function StudentModal({
     !isQuiz
   )
   const hasTopic = !!(onSendToTopic && topics?.length > 0)
-  const hasCopyCodeEdit = !!(
-    onSetCopyCodeOverride &&
-    task &&
-    supportsCopy &&
-    !isInformation &&
-    !isQuiz
-  )
+  const hasCopyCodeEdit = !!(onSetCopyCodeOverride && task && copyEditable)
   const hasVideoCall = !!onSendVideoCallLink
   // A teacher cannot build the snapshot themselves: currentCode is only fresh while
   // activeStudentView matches. So this asks the student's own device for one, then reuses the
@@ -2120,6 +2116,7 @@ export default function StudentModal({
           taskTitle={task.title ?? 'This task'}
           language={lessonModule?.meta?.language ?? 'python'}
           initialText={effectiveCopyCode(task, ...copyOverrides) ?? ''}
+          ideas={!!copyIdeasOf(task, taskLesson?.type)}
           hasOwnOverride={
             typeof session?.students?.[student.anonymousId]?.copyCodeOverrides?.[task.id] ===
             'string'
