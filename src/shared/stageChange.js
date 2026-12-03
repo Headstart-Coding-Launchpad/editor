@@ -1,5 +1,5 @@
 // The change view of a Complete code stage (platform request 134; docs/authoring/python-tasks.md
-// "Change view"): instead of the whole program, show only what to add (green, +), remove (red, -)
+// "Change view"): instead of the whole program, show only what to add (green, Add), remove (red)
 // and re-indent, each change anchored by the TEXT of an unchanged line beside it ("after this
 // line" / "before this line"). Never line numbers: students add lines, so numbers shift.
 //
@@ -663,10 +663,14 @@ function shiftIndent(items, shift) {
 }
 
 /**
- * The Copy the Code panel's anchored look: { anchor, rows } with the typed lines as adds, or null
- * with no `copyAfter` / `copyBefore` (after wins). The anchor takes its indent from `starter`
- * (starterCodeOf) when its matches agree. A typed line that only extends it, or the starter line
- * beside it on the typed side, shows only the extension (an 'add' row with `inline`).
+ * The Copy the Code panel's anchored look: { anchor, rows, beside } with the typed lines as adds,
+ * or null with no `copyAfter` / `copyBefore` (after wins). The anchor takes its indent from
+ * `starter` (starterCodeOf) when its matches agree. A typed line that only extends it, or the
+ * starter line beside it on the typed side, shows only the extension (an 'add' row with `inline`).
+ * `beside`: that starter line, on the other side of the typed lines (an anchor of the opposite
+ * position), so they read as slotting in between; left out when the anchor names no one starter
+ * line, at the start or end of the code, or when a typed line repeats or extends either line (a
+ * new line like one of them, `colour = "pink"` under `colour = "orange"`, keeps it).
  */
 export function copyAnchorRows({ code, after, before, starter = '' }) {
   const named = (value) => typeof value === 'string' && value.trim() !== ''
@@ -687,12 +691,18 @@ export function copyAnchorRows({ code, after, before, starter = '' }) {
   }
   const same = new Set(cleanCodeLines(starter).filter((l) => l.trim() === anchorText.trim()))
   const shown = same.size === 1 ? [...same][0] : anchorText
+  const touches = (line) =>
+    typed.some((t) => t.trim() === line.trim() || inlineLineChange(line, t)?.kind === 'insert')
+  const beside = candidates.length === 2 && !candidates.some(touches) ? candidates[1] : null
   return {
     anchor: { lines: [shown], position },
     rows: typed.map((text) => {
       const inline = extension(text)
       return inline ? { type: 'add', text, inline } : { type: 'add', text }
     }),
+    beside: beside
+      ? { lines: [beside], position: position === 'after' ? 'before' : 'after' }
+      : undefined,
   }
 }
 

@@ -321,3 +321,43 @@ describe('copyAnchorRows anchor indentation', () => {
     expect(anchored.rows[0].inline.kind).toBe('insert')
   })
 })
+
+// Ryan, 3 Dec 2026: the box shows both starter lines the typed lines slot between.
+describe('copyAnchorRows the line on the other side', () => {
+  const starter = ['a = 1', 'b = 2', '', '    c = 3', 'd = 4', 'b = 2', ''].join('\n')
+  const beside = (fields) => copyAnchorRows({ code: 'x = 9', starter, ...fields }).beside
+  const besideIn = (code, fields) =>
+    copyAnchorRows({ code: 'x = 9', starter: code, ...fields }).beside
+
+  it('copyAfter: the next starter line, below, with its indent and blank lines skipped', () => {
+    expect(beside({ after: 'a = 1' })).toEqual({ lines: ['b = 2'], position: 'before' })
+    expect(beside({ after: 'c = 3' })).toEqual({ lines: ['d = 4'], position: 'before' })
+    expect(besideIn('a = 1\n\n    c = 3', { after: 'a = 1' })).toEqual({
+      lines: ['    c = 3'],
+      position: 'before',
+    })
+  })
+
+  it('copyBefore: the starter line above it', () => {
+    expect(beside({ before: 'd = 4' })).toEqual({ lines: ['    c = 3'], position: 'after' })
+  })
+
+  it('none at the start or end, with no starter, or an anchor named more than once', () => {
+    expect(beside({ before: 'a = 1' })).toBeUndefined()
+    expect(besideIn('a = 1\nz = 0', { after: 'z = 0' })).toBeUndefined()
+    expect(copyAnchorRows({ code: 'x = 9', after: 'a = 1' }).beside).toBeUndefined()
+    expect(beside({ after: 'b = 2' })).toBeUndefined()
+    expect(beside({ after: 'not in the starter' })).toBeUndefined()
+  })
+
+  it('none when a typed line repeats or extends the anchor or that line', () => {
+    const typed = (code) => copyAnchorRows({ code, starter, after: 'a = 1' }).beside
+    expect(typed('x = 9\nb = 2')).toBeUndefined()
+    expect(typed('b = 2 + 1')).toBeUndefined()
+    expect(typed('a = 1 + 1')).toBeUndefined()
+    expect(typed('a = 1')).toBeUndefined()
+    expect(typed('x = 9')).toEqual({ lines: ['b = 2'], position: 'before' })
+    // A new line that only looks like one of them (a small swap) is still an insert.
+    expect(typed('b = 3')).toEqual({ lines: ['b = 2'], position: 'before' })
+  })
+})
