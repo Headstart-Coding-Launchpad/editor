@@ -202,7 +202,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - Name entry with automatic duplicate-suffix handling
 
 ### Lesson UI
-- One-row top bar that never wraps or changes height: title and LIVE, the 🎖️ moments button, ✋ Help, 📤 Share, the task dots (they shrink, then scroll sideways, with 12+ tasks) and the student's name as a small chip; on a phone it is two rows instead (the rocket and the title on top, the controls below: Previous, Task N of M and Next in solo), and on a tablet it shows the rocket alone so the task circles fit
+- One-row top bar that never wraps or changes height: title and LIVE, the 🎖️ moments button, ✋ Help, 📤 Share, the task dots (they shrink, then scroll sideways, with 12+ tasks) and the student's name as a small chip; on a phone it is always two rows instead (the rocket, the title and the SOLO/LIVE dot on top; then ‹, N of M, ›, the countdown, ✋ Help and a ⋯ More menu holding Share, Not today, Shared work, Download code, Sound, Coding moments and the name, with a dot on More when something inside is new; no task circles), and on a tablet it shows the rocket alone so the task circles fit
 - Lesson title, level badge, "Lesson N" (when the lesson has a `lessonNumber`), and mode indicator (solo / live / sandbox)
 - Task progress dots — clickable for past tasks, locked for future tasks, current highlighted
 - Collapsible explainer panel with Markdown formatting, inline topic definitions (not on Scratch lessons — the topic library is disabled there), and Scratch block visualisation
