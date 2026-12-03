@@ -133,7 +133,8 @@ describe('Network Playground StudentView', () => {
     expect(state().training).toBe(false)
     expect(state().epochs).toBe(2000)
     expect(screen.getByText(/It got stuck/)).toBeInTheDocument()
-  })
+    // 2000 training frames: about 1s alone, but past the 5s default on a busy full run.
+  }, 20000)
 
   it('+ and - change the neurons, within 1 and maxNeurons, and start the network again', () => {
     const { state } = renderView()
