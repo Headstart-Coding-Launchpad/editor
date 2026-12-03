@@ -671,7 +671,7 @@ function shiftIndent(items, shift) {
  * position), so they read as slotting in between; left out when the anchor names no one starter
  * line, at the start or end of the code, or when a typed line repeats or extends either line (a
  * new line like one of them, `colour = "pink"` under `colour = "orange"`, keeps it).
- * `swaps` (idea tabs): a typed line swapping a small piece of that starter line beside the
+ * `swaps` (idea tabs): a one-line idea swapping a small piece of that starter line beside the
  * anchor replaces it, one 'change' row, and the starter line past it is `beside`.
  */
 export function copyAnchorRows({ code, after, before, starter = '', swaps = false }) {
@@ -685,7 +685,9 @@ export function copyAnchorRows({ code, after, before, starter = '', swaps = fals
   while (typed.length && typed.at(-1) === '') typed.pop()
   const [own, near, beyond] = extensionCandidates(starter, anchorText, position)
   const candidates = [own, near].filter((line) => line !== undefined)
-  const swapOf = (text) => (swaps && near ? inlineLineChange(near, text) : null)
+  // Only a one-line idea swaps: in a longer one a line like its neighbour is a new branch.
+  const one = typed.filter((text) => text.trim()).length === 1
+  const swapOf = (text) => (swaps && one && near ? inlineLineChange(near, text) : null)
   const swapAt = typed.findIndex((text) => swapOf(text)?.kind === 'change')
   const extension = (text) => {
     if (!candidates.length || !text.trim()) return null

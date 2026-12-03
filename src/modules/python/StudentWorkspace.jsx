@@ -15,7 +15,8 @@ import {
   CollapseTabButton,
 } from '../../app/components/CollapsiblePanelControls'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
-import { copyIdeasOf, hasCopyText } from '../../shared/copyIdeas'
+import { hasCopyText } from '../../shared/copyIdeas'
+import { copyIdeasOf } from '../../shared/copyIdeasOf'
 import { starterCodeOf } from '../moduleContract'
 import TaskVariablesPanel from '../../shared/variablesPanel/TaskVariablesPanel.jsx'
 import { useVariableLinks } from '../../shared/variablesPanel/useVariableLinks.js'
@@ -158,7 +159,7 @@ export default function StudentWorkspace({
   // Calm screen: only the calm host (LessonTaskContent, on capabilities.calmCodeScreen) passes
   // `whatToChange`, so its presence is the switch (no import of this module's definition here).
   const calm = !!whatToChange
-  const copyIdeas = copyIdeasOf(task)
+  const copyIdeas = copyIdeasOf(task, 'python')
   const showCopyCode =
     (hasCopyText(task?.copyCode) || !!copyIdeas) && !(calm && whatToChange.hideCopyCode)
   // The code row (calm screen): Code, Emoji, Topic library, (playground: Open file, Save file),
@@ -433,9 +434,9 @@ export default function StudentWorkspace({
     <div style={s.editorPane}>
       {showCopyCode && (
         <CopyCodePanel
-          key={task.id}
           code={task.copyCode}
           ideas={copyIdeas}
+          rememberAs={`${lessonId}:${task.id}`}
           language="python"
           after={task.copyAfter}
           before={task.copyBefore}

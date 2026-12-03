@@ -70,7 +70,7 @@ import {
 import ActivityDeviceBadge from '../../activities/ui/ActivityDeviceBadge.jsx'
 import BadgeAwardDialog from './badges/BadgeAwardDialog'
 import CopyCodeEditDialog from './CopyCodeEditDialog'
-import { effectiveCopyCode } from '../../shared/copyCodeOverrides'
+import { effectiveCopyCode, withCopyCodeOverride } from '../../shared/copyCodeOverrides'
 import { heldBadgeIds } from '../../badges/badgeDisplay'
 import { formatTimeAgo } from '../../shared/timeAgo'
 import { describeActivityDevice } from '../../activities/device.js'
@@ -769,21 +769,23 @@ export default function StudentModal({
   const completeStage =
     !isInformation && !isQuizLike && supportsStageReveal ? getCompleteStage(task) : null
   const revealedSupportStages = session?.supportRevealLog?.[student.anonymousId]?.[task?.id] ?? {}
-  const workspaceCopyCode =
-    lessonModule?.supportsCopyCode === true
-      ? effectiveCopyCode(
-          task,
-          session?.copyCodeOverrides,
-          session?.students?.[student.anonymousId]?.copyCodeOverrides
-        )
-      : null
+  // The task as the student sees it: a tutor's Type this out (even an empty one) replaces ideas.
+  const copyOverrides = [
+    session?.copyCodeOverrides,
+    session?.students?.[student.anonymousId]?.copyCodeOverrides,
+  ]
+  const supportsCopy = lessonModule?.supportsCopyCode === true
+  const copyTask = supportsCopy ? withCopyCodeOverride(task, ...copyOverrides) : task
+  const workspaceCopyCode = supportsCopy ? copyTask?.copyCode : null
+  const ideasKey = `${lesson?.id}:${task?.id}:${student.anonymousId}`
   // "Student can see": what this student has open on the task, from what is already logged.
   const canSeeItems = isSessionSandbox
     ? []
     : studentCanSee({
-        task,
+        task: copyTask,
+        lessonType: taskLesson?.type,
         copyCode: workspaceCopyCode,
-        supportsCopyCode: lessonModule?.supportsCopyCode === true && !isInformation && !isQuiz,
+        supportsCopyCode: supportsCopy && !isInformation && !isQuiz,
         supportsStages: !isInformation && !isQuizLike && !!moduleCaps?.unifiedStages,
         revealLog: revealedSupportStages,
         completeShown:
@@ -872,7 +874,7 @@ export default function StudentModal({
   const hasCopyCodeEdit = !!(
     onSetCopyCodeOverride &&
     task &&
-    lessonModule?.supportsCopyCode === true &&
+    supportsCopy &&
     !isInformation &&
     !isQuiz
   )
@@ -1876,10 +1878,11 @@ export default function StudentModal({
         <CanSeeStrip
           items={canSeeItems}
           studentName={studentName}
-          task={task}
+          task={copyTask}
           lessonType={taskLesson?.type}
           lessonTasks={lesson?.tasks}
           copyCode={workspaceCopyCode}
+          ideasKey={ideasKey}
           openKey={canSeeOpenKey}
           onOpenChange={(key) => setCanSeePreview(key ? { at: canSeeAt, key } : null)}
         />
@@ -1954,7 +1957,9 @@ export default function StudentModal({
             <div style={showLeftColumn ? s.bodyColumns : s.bodyPlain}>
               {showLeftColumn && (
                 <StudentModalLeftColumn
-                  task={task}
+                  key={ideasKey}
+                  ideasKey={ideasKey}
+                  task={copyTask}
                   lessonType={taskLesson?.type}
                   student={student}
                   session={session}
@@ -2115,13 +2120,7 @@ export default function StudentModal({
           studentName={student.displayName}
           taskTitle={task.title ?? 'This task'}
           language={lessonModule?.meta?.language ?? 'python'}
-          initialText={
-            effectiveCopyCode(
-              task,
-              session?.copyCodeOverrides,
-              session?.students?.[student.anonymousId]?.copyCodeOverrides
-            ) ?? ''
-          }
+          initialText={effectiveCopyCode(task, ...copyOverrides) ?? ''}
           hasOwnOverride={
             typeof session?.students?.[student.anonymousId]?.copyCodeOverrides?.[task.id] ===
             'string'

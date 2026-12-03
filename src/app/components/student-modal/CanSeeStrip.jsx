@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import CopyCodePanel from '../CopyCodePanel'
 import SupportStagePanel from '../SupportStagePanel'
 import { stageChangeBases } from '../../../shared/stageChange'
-import { copyIdeasOf } from '../../../shared/copyIdeas'
+import { copyIdeasOf } from '../../../shared/copyIdeasOf'
 import { starterCodeOf } from '../../../modules/moduleContract'
 import { getModuleDefinition } from '../../../modules/definitions'
 import { useLatestRef } from '../../hooks/useLatestRef'
@@ -54,6 +54,7 @@ export default function CanSeeStrip({
   lessonType,
   lessonTasks,
   copyCode,
+  ideasKey,
   openKey,
   onOpenChange,
 }) {
@@ -161,7 +162,8 @@ export default function CanSeeStrip({
                 after={task?.copyAfter}
                 before={task?.copyBefore}
                 starter={starterCodeOf(task)}
-                ideas={copyIdeasOf({ ...task, copyCode })}
+                ideas={copyIdeasOf(task, lessonType)}
+                rememberAs={ideasKey}
               />
             ) : (
               <SupportStagePanel

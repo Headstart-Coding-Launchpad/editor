@@ -55,10 +55,16 @@ export function printCarryFrom(label, taskId, esc) {
   return `<div class="field"><div class="field-label">${label}</div><div class="field-value">Task ${esc(String(taskId))}</div></div>`
 }
 
-// The optional Copy code panel (modules with `supportsCopyCode`).
+// The optional Copy code panel (modules with `supportsCopyCode`), or each of its idea tabs.
 export function printCopyCode(task, esc) {
-  if (!task.copyCode?.trim?.()) return ''
-  return `<div class="field"><div class="field-label">Copy Code Panel</div><pre class="code-block">${esc(task.copyCode)}</pre></div>`
+  const field = (label, code) =>
+    code?.trim?.()
+      ? `<div class="field"><div class="field-label">${esc(label)}</div><pre class="code-block">${esc(code)}</pre></div>`
+      : ''
+  const ideas = Array.isArray(task.copyIdeas) ? task.copyIdeas : []
+  return [field('Copy Code Panel', task.copyCode)]
+    .concat(ideas.map((idea) => field(`Idea: ${idea?.emoji ?? ''} ${idea?.title}`, idea?.copyCode)))
+    .join('')
 }
 
 // Code-string modules (python, turtle, arcade): carry, starter / complete code, copy code and

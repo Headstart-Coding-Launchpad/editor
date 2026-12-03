@@ -2,7 +2,7 @@ import React from 'react'
 import ExplainerPanel from '../ExplainerPanel'
 import StudentHintPanel from './StudentHintPanel'
 import CopyCodePanel from '../CopyCodePanel'
-import { copyIdeasOf } from '../../../shared/copyIdeas'
+import { copyIdeasOf } from '../../../shared/copyIdeasOf'
 import { starterCodeOf } from '../../../modules/moduleContract'
 
 // The StudentModal's left column, laid out like the student's own screen: the task's
@@ -16,6 +16,7 @@ export default function StudentModalLeftColumn({
   session,
   isSessionSandbox,
   copyCode = null,
+  ideasKey,
   collapsed,
   onCollapsedChange,
 }) {
@@ -38,7 +39,7 @@ export default function StudentModalLeftColumn({
     )
   }
   const explainer = task?.explainer ?? ''
-  const ideas = copyIdeasOf({ ...task, copyCode })
+  const ideas = copyIdeasOf(task, lessonType)
   return (
     <div style={s.column} data-testid="student-modal-left">
       <div style={s.explainerWrap} data-testid="student-modal-instructions">
@@ -77,7 +78,7 @@ export default function StudentModalLeftColumn({
           {ideas ? (
             // The child's own box, its tabs to click through (which one the child has open is
             // theirs, never synced).
-            <CopyCodePanel ideas={ideas} starter={starterCodeOf(task)} />
+            <CopyCodePanel ideas={ideas} starter={starterCodeOf(task)} rememberAs={ideasKey} />
           ) : (
             <>
               <div style={s.copyTitle}>⌨️ Type this out</div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { copyIdeasOf } from '../copyIdeas.js'
+import { copyIdeasOf } from '../copyIdeasOf.js'
 import { validateStageChange } from '../stageChangeValidation.js'
 import { copyAnchorRows } from '../stageChange.js'
 import { taskKeyCode } from '../../modules/python/keyRow.js'

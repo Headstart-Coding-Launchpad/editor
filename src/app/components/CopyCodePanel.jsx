@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useState } from 'react'
+import React, { useId, useMemo, useReducer } from 'react'
 import { getCodeLanguageLabel } from '../../shared/codeLanguages'
 import { copyAnchorRows } from '../../shared/stageChange'
 import { ChangeHunk } from './ChangeLines'
@@ -16,7 +16,7 @@ import { firstAddedLine } from './whatToChange'
 // `ideas` (copyIdeasOf, in place of `code`): the same box on any screen, a tab per idea showing
 // its own change (a small swap of the line beside the place line is a Change row); the open tab
 // is this screen's own, never stored (Ryan 3 Dec 2026), kept here through a re-layout (a tablet
-// turned round remounts the box).
+// turned round remounts the box) under `rememberAs` (lesson:task, and student for a tutor).
 const pickedIdeas = new Map()
 
 export default function CopyCodePanel({
@@ -29,9 +29,10 @@ export default function CopyCodePanel({
   folded = false,
   onToggleFolded,
   ideas = null,
+  rememberAs = '',
 }) {
-  const ideasKey = ideas?.map((item) => item.title).join('|')
-  const [picked, setPicked] = useState(() => pickedIdeas.get(ideasKey) ?? 0)
+  const [, redraw] = useReducer((n) => n + 1, 0)
+  const picked = pickedIdeas.get(rememberAs) ?? 0
   const tabsId = useId()
   const index = ideas ? Math.min(picked, ideas.length - 1) : 0
   const idea = ideas?.[index]
@@ -39,9 +40,10 @@ export default function CopyCodePanel({
     ? [idea.copyCode, idea.copyAfter, idea.copyBefore]
     : [code, after, before]
   const text = typeof shown === 'string' ? shown : ''
+  const swaps = !!ideas
   const anchored = useMemo(
-    () => copyAnchorRows({ code: text, after: at, before: until, starter, swaps: !!ideas }),
-    [text, at, until, starter, ideas]
+    () => copyAnchorRows({ code: text, after: at, before: until, starter, swaps }),
+    [text, at, until, starter, swaps]
   )
 
   if (!text.trim()) return null
@@ -50,7 +52,7 @@ export default function CopyCodePanel({
 
   if (calm || ideas) {
     const preview = anchored
-      ? firstAddedLine(anchored.rows)
+      ? firstAddedLine(anchored.rows, swaps)
       : (text.split('\n').find((line) => line.trim()) ?? '').trim()
     // An idea's change is the panel of its tab; without ideas the div is only a wrapper.
     const panel = ideas && {
@@ -65,7 +67,7 @@ export default function CopyCodePanel({
           label: `${item.emoji ?? ''} ${item.title}`.trim(),
         }))}
         activeId={String(index)}
-        onChange={(id) => setPicked(pickedIdeas.set(ideasKey, Number(id)).get(ideasKey))}
+        onChange={(id) => redraw(pickedIdeas.set(rememberAs, Number(id)))}
         label="Ideas"
         idPrefix={tabsId}
         className="ui-tabs--ideas"
