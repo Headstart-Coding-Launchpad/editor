@@ -7,8 +7,9 @@ import React, { useState } from 'react'
  * one readable line with the first new line in it. A tap on the header folds or reopens it.
  *
  * `headerAction`: a control at the right of the open header ("Show all the code").
- * `preview`: the folded line's code (the first added line), or ''.
+ * `preview`: the folded line ("+ " and the first added line, or a changed line), or ''.
  * `sourceLabel`: where it came from, small in the header ("Opened by your teacher"), or none.
+ * `tabs`: a row under the open header that stays put while the changes scroll (idea tabs).
  * With `folded` left undefined the box keeps its own fold (open at first, changed only by a tap):
  * a reference the tutor put there never folds with the student's pass.
  */
@@ -18,6 +19,7 @@ export default function WhatToChangeBox({
   preview = '',
   headerAction = null,
   sourceLabel = '',
+  tabs = null,
   children,
 }) {
   const [ownFolded, setOwnFolded] = useState(false)
@@ -39,7 +41,7 @@ export default function WhatToChangeBox({
             ▸
           </span>
           <span style={s.foldedTitle}>Show what to change</span>
-          {preview && <span style={s.preview}>+ {preview}</span>}
+          {preview && <span style={s.preview}>{preview}</span>}
           {source}
         </button>
       </section>
@@ -70,6 +72,7 @@ export default function WhatToChangeBox({
         </button>
         {headerAction}
       </div>
+      {tabs}
       <div style={s.body}>{children}</div>
     </section>
   )

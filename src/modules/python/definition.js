@@ -27,6 +27,7 @@ import { validateShowVariables } from '../../shared/variablesPanel/validation.js
 import { RUN_COUNTS_TASK_FIELD } from '../../shared/runCounts.js'
 import { validateRunCounts } from '../../shared/runCountsValidation.js'
 import { validateStageChange } from '../../shared/stageChangeValidation.js'
+import { COPY_IDEA_FIELDS } from '../../shared/copyIdeas.js'
 import { PYTHON_SLOW_MO_TASK_FIELD, validatePythonSlowMo } from './slowMo/config.js'
 import {
   PUZZLE_TASK_FIELD,
@@ -193,6 +194,13 @@ export default defineModule({
       authored: true,
       description:
         'For a change at the top: the text of the line the copyCode lines go before. Not with copyAfter.',
+    },
+    {
+      name: 'copyIdeas',
+      type: 'array',
+      authored: true,
+      description: 'Idea tabs in the What to change box (2 to 4). Not with copyCode.',
+      itemFields: COPY_IDEA_FIELDS.map((name) => ({ name, type: 'string', authored: true })),
     },
     {
       name: 'showBlocks',

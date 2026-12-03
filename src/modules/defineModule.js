@@ -293,7 +293,7 @@ export const WORK_SLOT_FLAGS = Object.freeze([
 //   the "choose the Code format" notice instead of the workspace (`missingStarterLabel` names
 //   what is missing, e.g. 'starter files'; null when missingStarter is always false).
 // - copyStarterToComplete(task) → the updates "Reset to starter code" applies ({} = nothing).
-// - printTask(task, { esc }) → the module's section of the printable lesson (HTML, '' = none).
+// - printTask(task, { esc, ideas }) → the module's section of the printable lesson (HTML, '' = none).
 // Data:
 // - sandboxStarterEditor: the lesson sandbox-starter editor in the Builder's Sandbox starter
 //   modal: 'code' (a Python editor on `sandboxStarter`), 'blocks' (the Scratch starter blocks,

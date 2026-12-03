@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react'
+import React, { useId, useMemo, useReducer } from 'react'
 import { getCodeLanguageLabel } from '../../shared/codeLanguages'
 import { copyAnchorRows } from '../../shared/stageChange'
 import { ChangeHunk } from './ChangeLines'
+import PanelTabs from './PanelTabs'
 import WhatToChangeBox from './WhatToChangeBox'
 import { firstAddedLine } from './whatToChange'
 
@@ -12,6 +13,10 @@ import { firstAddedLine } from './whatToChange'
 // only the extension (request 135), and its line on the other side shows too (copyAnchorRows).
 // `calm` (the Python calm code screen): the lines show in the one "What to change" box
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
+// `ideas` (copyIdeasOf, in place of `code`): a tab per idea. The open tab is never stored; it is
+// kept through a re-layout under `rememberAs` (lesson:task, and student for a tutor).
+const pickedIdeas = new Map()
+
 export default function CopyCodePanel({
   code,
   language = 'python',
@@ -21,30 +26,68 @@ export default function CopyCodePanel({
   calm = false,
   folded = false,
   onToggleFolded,
+  ideas = null,
+  rememberAs = '',
 }) {
-  const text = typeof code === 'string' ? code : ''
+  const [, redraw] = useReducer((n) => n + 1, 0)
+  const picked = pickedIdeas.get(rememberAs) ?? 0
+  const tabsId = useId()
+  const index = ideas ? Math.min(picked, ideas.length - 1) : 0
+  const idea = ideas?.[index]
+  const [shown, at, until] = idea
+    ? [idea.copyCode, idea.copyAfter, idea.copyBefore]
+    : [code, after, before]
+  const text = typeof shown === 'string' ? shown : ''
+  const swaps = !!ideas
   const anchored = useMemo(
-    () => copyAnchorRows({ code: text, after, before, starter }),
-    [text, after, before, starter]
+    () => copyAnchorRows({ code: text, after: at, before: until, starter, swaps }),
+    [text, at, until, starter, swaps]
   )
 
   if (!text.trim()) return null
 
   const languageLabel = getCodeLanguageLabel(language)
 
-  if (calm) {
+  if (calm || ideas) {
     const preview = anchored
-      ? firstAddedLine(anchored.rows)
-      : (text.split('\n').find((line) => line.trim()) ?? '').trim()
+      ? firstAddedLine(anchored.rows, swaps)
+      : `+ ${text.trim().split('\n')[0]}`
+    const panel = ideas && {
+      role: 'tabpanel',
+      id: `${tabsId}-tabpanel-${index}`,
+      'aria-labelledby': `${tabsId}-tab-${index}`,
+    }
+    const tabs = ideas && (
+      <PanelTabs
+        tabs={ideas.map((item, i) => ({
+          id: String(i),
+          label: `${item.emoji ?? ''} ${item.title}`.trim(),
+        }))}
+        activeId={String(index)}
+        onChange={(id) => redraw(pickedIdeas.set(rememberAs, Number(id)))}
+        label="Ideas"
+        idPrefix={tabsId}
+        className="ui-tabs--ideas"
+        tabClassName="ui-tab--idea"
+      />
+    )
     return (
-      <WhatToChangeBox folded={folded} onToggle={onToggleFolded} preview={preview}>
-        {anchored ? (
-          <ChangeHunk {...anchored} />
-        ) : (
-          <pre style={s.calmPre}>
-            <code style={s.code}>{text}</code>
-          </pre>
-        )}
+      <WhatToChangeBox
+        folded={calm ? folded : undefined}
+        onToggle={calm ? onToggleFolded : undefined}
+        preview={preview}
+        headerAction={ideas && <span style={s.pick}>Pick one idea (or try them all)</span>}
+        tabs={tabs}
+      >
+        <div {...panel}>
+          {anchored ? (
+            <ChangeHunk {...anchored} />
+          ) : (
+            <pre style={s.calmPre}>
+              <code style={s.code}>{text}</code>
+            </pre>
+          )}
+        </div>
       </WhatToChangeBox>
     )
   }
@@ -126,6 +169,7 @@ const s = {
     color: '#111827',
   },
   anchored: { minHeight: 0, overflow: 'auto', padding: '8px 0' },
+  pick: { marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: '#1e3a8a', textAlign: 'right' },
   code: {
     fontFamily: 'var(--font-code)',
     fontVariantLigatures: 'none',

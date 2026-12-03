@@ -54,6 +54,18 @@ Entries written before 2026-09-29 are not tagged.
 - Affects: scratch · Existing lessons: no changes needed (left-right sprites pointing up-left or
   down-right now face the way Scratch shows them) · Resolves: none
 
+- **Idea tabs for make it your own tasks (`copyIdeas`, Python).** Give a task 2 to 4 ideas, each
+  `{ emoji, title, copyCode, copyAfter or copyBefore }`, and the "What to change" box shows a tab
+  per idea under "Pick one idea (or try them all)", each with its own change, so the choices need
+  no comment lines in the code. In a one-line idea, a small swap of the starter line right next to
+  the place line shows as one **Change** row; longer ideas only add. Which tab is open is the
+  child's own, per task; checks are unchanged. Not with `copyCode`; ignored, with a warning,
+  outside Python; never shown on quiz, Code Arrange or information tasks. The tutor sees the same
+  tabs; a tutor's Type this out text replaces them, and saving it empty keeps the tabs. The printed
+  lesson lists each idea that shows. See [python-tasks.md](python-tasks.md#idea-tabs-copyideas).
+- Affects: python, builder, cli · Existing lessons: no changes needed (a make it your own task
+  can move its comment ideas into `copyIdeas`) · Resolves: none
+
 - **Falling words is kinder after a miss and no longer takes points off.** A missed token costs no
   points (it cost 5); instead each miss slows the game by a quarter, up to 1.75 times slower (new
   tokens and the ones on screen), and each cleared token eases it a tenth back. The task still

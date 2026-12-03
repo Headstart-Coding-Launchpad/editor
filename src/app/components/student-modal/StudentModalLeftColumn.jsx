@@ -1,6 +1,9 @@
 import React from 'react'
 import ExplainerPanel from '../ExplainerPanel'
 import StudentHintPanel from './StudentHintPanel'
+import CopyCodePanel from '../CopyCodePanel'
+import { copyIdeasOf } from '../../../shared/copyIdeasOf'
+import { starterCodeOf } from '../../../modules/moduleContract'
 
 // The StudentModal's left column, laid out like the student's own screen: the task's
 // instructions card, then what this student is being shown (the hint on their banner, tagged
@@ -13,6 +16,7 @@ export default function StudentModalLeftColumn({
   session,
   isSessionSandbox,
   copyCode = null,
+  ideasKey,
   collapsed,
   onCollapsedChange,
 }) {
@@ -35,6 +39,7 @@ export default function StudentModalLeftColumn({
     )
   }
   const explainer = task?.explainer ?? ''
+  const ideas = copyIdeasOf(task, lessonType)
   return (
     <div style={s.column} data-testid="student-modal-left">
       <div style={s.explainerWrap} data-testid="student-modal-instructions">
@@ -67,11 +72,18 @@ export default function StudentModalLeftColumn({
         isSessionSandbox={isSessionSandbox}
         tag="student is seeing this"
       />
-      {copyCode && (
+      {(copyCode || ideas) && (
         <div style={s.copy} data-testid="student-modal-copy-code">
           <span style={{ ...s.tag, background: '#166534' }}>student can open this</span>
-          <div style={s.copyTitle}>⌨️ Type this out</div>
-          <pre style={s.copyCode}>{copyCode}</pre>
+          {ideas ? (
+            // The child's own box; which tab the child has open is never synced.
+            <CopyCodePanel ideas={ideas} starter={starterCodeOf(task)} rememberAs={ideasKey} />
+          ) : (
+            <>
+              <div style={s.copyTitle}>⌨️ Type this out</div>
+              <pre style={s.copyCode}>{copyCode}</pre>
+            </>
+          )}
         </div>
       )}
     </div>

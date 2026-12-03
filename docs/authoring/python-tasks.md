@@ -13,6 +13,7 @@ Field reference for `python` module code tasks in a `composed` lesson. Set `modu
 | `copyCode` | No | string | Read-only reference panel shown above the student editor; does not replace the student's code. |
 | `copyAfter` | No | string | The exact text of the line the `copyCode` lines go after. The panel shows that line dimmed ("after this line"), then the typed lines in green with **Add**, then the starter line after it ("before this line"). See **Change view** below. Also on Turtle and Arcade Kit tasks. |
 | `copyBefore` | No | string | For a change at the top of the code: the line the `copyCode` lines go before ("before this line"). Not with `copyAfter`. |
+| `copyIdeas` | No | idea array | 2 to 4 ideas for a make it your own task, each a tab in the **What to change** box: `emoji`, `title`, `copyCode`, optional `copyAfter` / `copyBefore`. Not with `copyCode`. See **Idea tabs** below. |
 | `codeStages` | No | stage array | Intermediate stages (`label`, `code`, optional `role`). Teachers can send any stage to students; Support stages open read-only without replacing student code. A feedback check may target a stage by zero-based index for a preview/recovery offer. |
 | `carryCodeFrom` | No | integer or null | Task ID to carry saved code from. |
 | `interactionMode` | No | string | `run` (default) or `submit`. |
@@ -83,6 +84,36 @@ codeStages:
   - { label: Starter, role: starter, code: "size = 100\nstep = 5\nsize -= step" }
   - { label: Complete, role: complete, show: change, code: "size = 100\nstep = 5\nsize -= step\nturn += 10" }
 ```
+
+### Idea tabs (`copyIdeas`)
+
+For a make it your own task, give the child two to four ideas to choose from instead of one change, with no comment lines in the code. Each idea is a tab in the **What to change** box, under "Pick one idea (or try them all)"; the open tab shows that idea's change exactly as `copyCode` would (its place line, **Add** rows, the starter line on the other side).
+
+```yaml
+copyIdeas:
+  - emoji: "🌌"
+    title: Swap the background
+    copyAfter: 'colour = "orange"'
+    copyCode: |2
+          elif colour == "midnightblue":
+              colour = "pink"
+  - emoji: "🚀"
+    title: Another picture
+    copyAfter: "from stage import *"
+    copyCode: 'pic = load_image("spaceship", size=16)'
+  - emoji: "🎨"
+    title: Add a third colour
+    copyAfter: 'colour = "orange"'
+    copyCode: |2
+          elif colour == "blue":
+              colour = "green"
+```
+
+- **Fields of each idea.** `title` (required, 24 characters or fewer reads best on a tab), `copyCode` (required, the lines as in the program, with their indentation), `emoji` (one emoji, shown before the title; a warning without one), and one of `copyAfter` / `copyBefore` to place the lines, as for `copyCode`.
+- **A change, not only an add.** In a one-line idea, a line that swaps a small piece of the starter line right next to its place line (just after a `copyAfter` line, just before a `copyBefore` line) is one amber **Change** row for that starter line (`load_image("rocket")` to `load_image("spaceship")` marks only the swapped name), and the starter line past it shows on the other side. So to change a line, place the idea by the line before it. An idea of two or more lines only adds: a new `elif` branch never shows as changing the branch next to it. (The task's own `copyCode` keeps showing such a line as a new line, so existing lessons look the same.)
+- **What the child does.** The first tab is open when the task opens (each task, and each student on a tutor's screen, has its own). The tabs wrap onto more lines in a narrow box, so every tab shows whole. Tapping a tab (or the arrow keys, once a tab has focus) shows that idea; it never changes the child's code, and nothing is right or wrong about which tab is open: the open tab stays on the child's screen and is not saved or sent. The box folds after a passing Run as usual. Checks are unchanged: write a check that any of the ideas passes (or none), as for any make it your own task.
+- **Tutor.** The tutor's student view shows the same box with its tabs (StudentModal left column, "student can open this") and **Student can see** lists **Idea tabs: 3**, previewing the box. The tutor can click through the tabs there (without changing the child's screen) and see the child's code live as usual; which tab the child has open is not shown. A tutor's own **Type this out** text (Tools > Edit Type this out) replaces the tabs for that student or the class; saving it empty saves no text for them, so the tabs show (on other tasks empty text hides the box).
+- **Rules.** Not with `copyCode` on the same task (a validation error). Python only: on other modules it is ignored, with a warning, and it shows only on typed code tasks (never on a quiz, Code Arrange or information task). The printed lesson lists each idea. The Builder shows the tab names on the Settings tab and keeps the field; edit it in the lesson file. The ideas' code counts for the touch key row.
 
 ---
 

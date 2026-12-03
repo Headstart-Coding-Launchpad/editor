@@ -14,6 +14,7 @@ export function convertToCodeArrange(base) {
   const nextModuleType = hostModuleFor(base.moduleType)
   const {
     copyCode: _copyCode,
+    copyIdeas: _copyIdeas,
     codeStages: _codeStages,
     carryCodeFrom: _c1,
     carryBlocksFrom: _c2,

@@ -1,4 +1,6 @@
 import { getCompleteStage, getRevealableStages } from '../../../shared/taskStages'
+import { hasCopyText } from '../../../shared/copyIdeas'
+import { copyIdeasOf } from '../../../shared/copyIdeasOf'
 
 // What a student can see on their task, for the tutor's "Student can see" strip (CanSeeStrip):
 // the Type this out code, the Support stage on their screen and the Complete stage. Read only
@@ -28,6 +30,7 @@ function timeOf(entry) {
 
 export function studentCanSee({
   task,
+  lessonType,
   copyCode = null,
   supportsCopyCode = false,
   supportsStages = false,
@@ -39,7 +42,9 @@ export function studentCanSee({
   const log = revealLog && typeof revealLog === 'object' ? revealLog : {}
 
   if (supportsCopyCode) {
-    items.push({ key: 'copy', on: typeof copyCode === 'string' && copyCode.trim() !== '' })
+    // `ideas`: how many idea tabs show instead (`task` is withCopyCodeOverride's).
+    const ideas = copyIdeasOf(task, lessonType)?.length ?? 0
+    items.push({ key: 'copy', on: hasCopyText(copyCode) || ideas > 0, ideas })
   }
 
   const supportStages = supportsStages ? getRevealableStages(task) : []
