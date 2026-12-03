@@ -153,7 +153,7 @@ Global button behaviour is defined in [src/index.css](../src/index.css). Use the
 |---|---|
 | `btn-primary` | Main forward action on the current surface, such as Run, Start, Save, Create, Publish |
 | `btn-secondary` | Important secondary action, especially purple actions in teacher/admin surfaces |
-| `btn-ghost` | Low-emphasis action on purple or other dark coloured bars only. It is white text on a white wash, so it disappears on a light surface |
+| `btn-ghost` | Low-emphasis action on purple or other dark coloured bars only. It is white text on a white wash, so it disappears on a light surface; the exception is inside a `.ui-popover` (always white), where `index.css` gives it dark, full-width, left-aligned rows (the phone bar's menu styles its own) |
 | `btn-ghost-outline` | Low-emphasis action on white/light surfaces |
 | `btn-danger` | Destructive or irreversible action, and Stop while something runs |
 | `btn-success` | A completed outcome on the button itself, such as Saved |

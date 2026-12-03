@@ -251,15 +251,20 @@ button:disabled {
 }
 
 /* Every .ui-popover is white, so a .btn-ghost inside one (Peer help, Focus Class and Highlight
-   Class in the tutor's More and Class menus) takes light-surface colours. */
-.ui-popover .btn-ghost {
+   Class in the tutor's More and Class menus) takes light-surface colours. The phone bar's menu
+   styles its own flat rows. */
+.ui-popover:not(.phone-more) .btn-ghost {
   background: rgba(98, 34, 204, 0.06) !important;
   color: var(--colour-primary-dark);
   border-color: rgba(98, 34, 204, 0.18) !important;
   width: 100%;
   text-align: left;
 }
-.ui-popover .btn-ghost:hover:not(:disabled) {
+.ui-popover:not(.phone-more) .btn-ghost:hover:not(:disabled) {
+  background: var(--ui-surface-tint) !important;
+  border-color: var(--colour-primary) !important;
+}
+.ui-popover:not(.phone-more) .btn-ghost[aria-pressed='true'] {
   background: var(--ui-surface-tint) !important;
   border-color: var(--colour-primary) !important;
 }

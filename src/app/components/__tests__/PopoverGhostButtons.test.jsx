@@ -76,4 +76,19 @@ describe('ghost menu buttons inside white popovers', () => {
     const more = screen.getByRole('button', { name: /^More/ })
     expect(winningColour(more)).toBe('var(--colour-text-on-primary)')
   })
+
+  // The phone bar's menu is a popover too, with flat rows of its own.
+  it('leaves the buttons in the phone bar menu to its own rules', () => {
+    render(
+      <div className="ui-popover phone-more">
+        <button className="btn-ghost">Share</button>
+      </div>
+    )
+    const share = screen.getByRole('button', { name: 'Share' })
+    const popoverRules = GHOST_RULES.filter(
+      (r) => r.selector.startsWith('.ui-popover') && !r.selector.includes(':hover')
+    )
+    expect(popoverRules.length).toBeGreaterThan(0)
+    expect(popoverRules.filter((r) => share.matches(r.selector))).toEqual([])
+  })
 })
