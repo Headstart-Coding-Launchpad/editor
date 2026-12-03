@@ -303,12 +303,14 @@ describe('noteMarginLeft (the note stays inside the visible editor)', () => {
 
 describe('mapThroughText (a pending spot or range follows the mirrored code)', () => {
   it('moves like the editor: text typed at a pin goes before it; a deleted range is gone', () => {
-    const pin = { kind: 'pin', from: 3, to: 3 }
-    expect(mapThroughText(pin, 'abcdef', 'XXabcdef')).toEqual({ ...pin, from: 5, to: 5 })
-    expect(mapThroughText(pin, 'abcdef', 'abcZdef')).toEqual({ ...pin, from: 4, to: 4 })
-    expect(mapThroughText(pin, 'abcdef', 'abcdefZ')).toEqual(pin)
-    const range = { from: 1, to: 4 }
-    expect(mapThroughText(range, 'abcdef', '#abcdef')).toEqual({ from: 2, to: 5 })
-    expect(mapThroughText(range, 'abcdef', 'af')).toBeNull()
+    const pin = { kind: 'pin', from: 3, to: 3, text: 'abcdef' }
+    const moved = (item, text) => ({ ...item, text })
+    expect(mapThroughText(pin, 'XXabcdef')).toEqual(moved({ ...pin, from: 5, to: 5 }, 'XXabcdef'))
+    expect(mapThroughText(pin, 'abcZdef')).toEqual(moved({ ...pin, from: 4, to: 4 }, 'abcZdef'))
+    expect(mapThroughText(pin, 'abcdefZ')).toEqual(moved(pin, 'abcdefZ'))
+    expect(mapThroughText(pin, 'abcdef')).toBe(pin)
+    const range = { from: 1, to: 4, text: 'abcdef' }
+    expect(mapThroughText(range, '#abcdef')).toEqual({ from: 2, to: 5, text: '#abcdef' })
+    expect(mapThroughText(range, 'af')).toBeNull()
   })
 })

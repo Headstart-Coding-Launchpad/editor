@@ -45,13 +45,84 @@ export function minimalReplace(current, next) {
 }
 
 /**
- * A pending spot or range made on `prevText`, moved through the change to `nextText` the way the
- * editor moves it (so what Drop pin sends matches the marker); null once a range's code is gone.
+ * The smallest changes turning `current` into `next`, one per place the text differs (a line
+ * diff; each differing run, or each of its lines when both sides have as many, then trimmed to
+ * its changed characters). Two edits in one update (a child's debounced write) must not become
+ * one span between them: the tutor's cursor, pin or highlight on the untouched lines between
+ * would collapse into it.
  */
-export function mapThroughText(item, prevText, nextText) {
-  if (prevText === nextText) return item
-  const moved = mapItem(item, ChangeSet.of([minimalReplace(prevText, nextText)], prevText.length))
-  return isPin(moved) || moved.from < moved.to ? moved : null
+export function replaceChanges(current, next) {
+  if (current === next) return []
+  // Every line ends in a newline, the last one in a borrowed one, so that it still equals the
+  // same line elsewhere; "inside" then moves a change at the very end back inside `current`.
+  const split = (text) => `${text}\n`.match(/[^\n]*\n/g)
+  const inside = ({ from, to, insert }) =>
+    to <= current.length
+      ? { from, to, insert }
+      : { from: from - 1, to: to - 1, insert: insert && `\n${insert.slice(0, -1)}` }
+  const a = split(current)
+  const b = split(next)
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a.at(-1 - tail) === b.at(-1 - tail)) {
+    tail++
+  }
+  const from = a.slice(0, head).join('').length
+  const midA = a.slice(head, a.length - tail)
+  const midB = b.slice(head, b.length - tail)
+  const whole = () => [inside(shifted(minimalReplace(midA.join(''), midB.join('')), from))]
+  if (midA.length * midB.length > 250000) return whole()
+  // lcs[i][j]: lines kept between midA[i..] and midB[j..].
+  const lcs = Array.from({ length: midA.length + 1 }, () => new Array(midB.length + 1).fill(0))
+  for (let i = midA.length - 1; i >= 0; i--) {
+    for (let j = midB.length - 1; j >= 0; j--) {
+      lcs[i][j] =
+        midA[i] === midB[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1])
+    }
+  }
+  const changes = []
+  let [i, j, at] = [0, 0, from]
+  while (i < midA.length || j < midB.length) {
+    if (i < midA.length && j < midB.length && midA[i] === midB[j]) {
+      at += midA[i++].length
+      j++
+      continue
+    }
+    const [i0, j0, at0] = [i, j, at]
+    while (
+      (i < midA.length || j < midB.length) &&
+      !(i < midA.length && j < midB.length && midA[i] === midB[j])
+    ) {
+      if (j === midB.length || (i < midA.length && lcs[i + 1][j] >= lcs[i][j + 1]))
+        at += midA[i++].length
+      else j++
+    }
+    let before = midA.slice(i0, i)
+    let after = midB.slice(j0, j)
+    if (before.length !== after.length) [before, after] = [[before.join('')], [after.join('')]]
+    let lineAt = at0
+    before.forEach((line, k) => {
+      const change = minimalReplace(line, after[k])
+      if (change.from !== change.to || change.insert) changes.push(shifted(change, lineAt))
+      lineAt += line.length
+    })
+  }
+  return changes.map(inside)
+}
+
+const shifted = (change, by) => ({ ...change, from: change.from + by, to: change.to + by })
+
+/**
+ * A pending spot or range moved from its `text` to `nextText` the way the editor moves the marker
+ * (itself if unchanged, null once a range's code is gone). Keep the result at every mirrored
+ * update: several updates taken in one jump can lose the spot.
+ */
+export function mapThroughText(item, nextText) {
+  const { text } = item
+  if (text === nextText) return item
+  const moved = mapItem(item, ChangeSet.of(replaceChanges(text, nextText), text.length))
+  return isPin(moved) || moved.from < moved.to ? { ...moved, text: nextText } : null
 }
 
 // A pin's caret; `pending` is the tutor's clicked spot before Send (mirror only, no note); `arrow`

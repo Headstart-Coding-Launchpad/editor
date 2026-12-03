@@ -495,8 +495,8 @@ export default function StudentModal({
   }
 
   // A pending range or pin belongs to the student, task and file it was made on (`at`); it is
-  // dropped (Send disabled) once any of them changes. It keeps the mirrored code it was made on
-  // (`text`), so it moves with the student's typing like the marker does (livePending).
+  // dropped (Send disabled) once any of them changes. It keeps the mirrored code it sits on
+  // (`text`), both moved on at each update of the student's typing, like the marker (livePending).
   const pendingAt = () => `${student.anonymousId}|${session?.currentTaskId}|${activeFile}`
   const pending = (from, to) => ({ from, to, at: pendingAt(), text: mirroredText })
 
@@ -688,9 +688,8 @@ export default function StudentModal({
   const activeFileObj = files.find((f) => f.name === activeFile) ?? files[0]
   const mirroredText = (mirror === 'code' ? student.currentCode : activeFileObj?.content) ?? ''
   const livePending =
-    pendingHighlight?.at === pendingAt()
-      ? mapThroughText(pendingHighlight, pendingHighlight.text, mirroredText)
-      : null
+    pendingHighlight?.at === pendingAt() ? mapThroughText(pendingHighlight, mirroredText) : null
+  if (livePending && livePending !== pendingHighlight) setPendingHighlight(livePending)
 
   // While a share is pending, the modal shows only the frozen snapshot the
   // class would receive — not this student's live workspace.
