@@ -83,10 +83,12 @@ export default function StudentBarControls(p) {
           canNavigateNextSolo={shown < place(live.currentTaskId)}
           onNavigate={(id) => live.onView(id === live.currentTaskId ? null : id)}
           compact
+          lockedTitle="You're on the class's task"
         />
       ) : (
         p.nav
       )}
+      {p.timing /* A fixed bar of its own: outside More, so it shows while More is closed. */}
       <div className="student-bar__end">
         {p.countdown}
         {p.help}
@@ -121,7 +123,6 @@ export default function StudentBarControls(p) {
                 {p.sharedWork}
                 {p.download}
                 {p.sounds}
-                {p.timing}
                 {p.moments}
                 {p.name && <span className="phone-more__name">👤 {p.name}</span>}
               </div>

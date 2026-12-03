@@ -1561,7 +1561,7 @@ export default function StudentView({
       ? null
       : identity?.displayName
   const topBarRight = teacherPresentation ? (
-    <div style={s.presentationControls}>
+    <div style={s.presentationControls} className="presentation-controls">
       <ClassCountdownPill
         countdown={classCountdown}
         serverTimeOffset={serverTimeOffset}
@@ -2351,7 +2351,6 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    flexWrap: 'nowrap',
     justifyContent: 'flex-end',
     minWidth: 0,
   },

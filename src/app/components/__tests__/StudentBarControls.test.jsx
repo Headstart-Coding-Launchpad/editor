@@ -1,4 +1,6 @@
 import React from 'react'
+import fs from 'node:fs'
+import path from 'node:path'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentBarControls from '../StudentBarControls'
@@ -143,5 +145,24 @@ describe('the slim phone student bar', () => {
       'Next task',
     ])
     expect(screen.getByTestId('task-circles')).toBeInTheDocument()
+  })
+
+  it('the timing run bar (admin preview) stays out of More, so it shows while More is closed', () => {
+    busyLive({ timing: <div data-testid="timing-run-bar">⏱ Start timing run</div> })
+    expect(screen.getByTestId('timing-run-bar')).toBeVisible()
+    expect(screen.getByTestId('timing-run-bar').closest('.phone-more')).toBeNull()
+  })
+
+  it('live Next, waiting on the class, says so rather than asking for a pass', () => {
+    busyLive()
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveAttribute(
+      'title',
+      "You're on the class's task"
+    )
+  })
+
+  it('More styles only its own rows, never the buttons in a list or pop-up they open', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../../../index.css'), 'utf8')
+    expect(css).not.toMatch(/\.phone-more button/)
   })
 })

@@ -148,6 +148,13 @@ describe('Class tools menu', () => {
     expect(classTools()).toHaveFocus()
   })
 
+  it('opening Rate leaves the focus inside the Rate popover', () => {
+    renderBar()
+    pick('⭐ Rate')
+    const dialog = screen.getByRole('dialog', { name: /Rate this task/ })
+    expect(dialog).toContainElement(document.activeElement)
+  })
+
   it('closes the menu and an open tool on a click outside', () => {
     renderBar()
     fireEvent.click(classTools())

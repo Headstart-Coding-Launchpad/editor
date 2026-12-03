@@ -77,12 +77,11 @@ export default function TaskRatingPanel({
     }
   }, [open, anchorRef])
 
-  // Move focus into the popover when it opens.
+  // Move focus into the popover once it is placed (it is hidden, so unfocusable, until then).
+  const placed = open && position != null
   useEffect(() => {
-    if (!open) return
-    const first = popoverRef.current?.querySelector('button, textarea, input')
-    first?.focus()
-  }, [open])
+    if (placed) popoverRef.current?.querySelector('button, textarea, input')?.focus()
+  }, [placed])
 
   // Outside click closes without stealing focus from whatever was clicked.
   useEffect(() => {

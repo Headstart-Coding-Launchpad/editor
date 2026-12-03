@@ -168,11 +168,18 @@ describe('TopBar', () => {
     expect(screen.queryByTestId('top-bar-name')).not.toBeInTheDocument()
   })
 
-  it('a phone student bar never wraps its second row', () => {
+  it('a phone presentation bar keeps the pinned student name and lets its controls wrap', () => {
     width = 360
-    render(<TopBar lessonTitle="Lesson" right={<button type="button">Next</button>} singleRow />)
-    const controls = screen.getByRole('banner').children[1]
-    expect(controls.style.flexWrap).toBe('nowrap')
+    render(
+      <TopBar
+        lessonTitle="Lesson"
+        displayName="Other Student — Ada"
+        right={<button type="button">Next</button>}
+        singleRow
+      />
+    )
+    expect(screen.getByTestId('top-bar-name')).toHaveTextContent('Other Student — Ada')
+    expect(screen.getByRole('banner').children[1].style.flexWrap).toBe('wrap')
   })
 
   it('singleRow keeps one fixed-height row and shows the name as a chip', () => {

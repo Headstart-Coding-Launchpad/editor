@@ -36,7 +36,7 @@ function useFullLogoFits(leftRef, rightRef, on) {
 // singleRow: the student view's layout — one fixed-height row that never wraps, so the bar
 // doesn't change height as controls come and go; the name shows as a small chip. On a phone it is
 // two rows instead (sketch, Ryan OK 3 Dec 2026): the rocket and the title with the whole width,
-// then the controls on one row that never wraps; the name is in StudentBarControls' More menu.
+// then the controls; a student's name is in More, a presentation's pinned student name stays.
 export default function TopBar({
   lessonTitle,
   lessonLevel,
@@ -121,8 +121,7 @@ export default function TopBar({
       >
         {right}
         {displayName &&
-          !isSolo &&
-          !twoRows &&
+          (twoRows ? isSolo === undefined : !isSolo) &&
           (singleRow ? (
             <span style={s.nameChip} title={displayName} data-testid="top-bar-name">
               {displayName}
@@ -157,11 +156,12 @@ const s = {
     minHeight: 52,
   },
   barTwoRows: { flexWrap: 'wrap', padding: '6px 12px 8px', rowGap: 6 },
-  fullRow: { flexBasis: '100%', minHeight: 32 },
-  // The phone's second row: the task controls across the whole width, never a third row.
+  fullRow: { flex: '1 1 100%', minHeight: 32 },
+  // The phone's second row: the controls across the whole width (the student bar never wraps; the
+  // presentation window's controls and pinned student name may).
   secondRow: {
-    flexBasis: '100%',
-    flexWrap: 'nowrap',
+    flex: '1 1 100%',
+    flexWrap: 'wrap',
     justifyContent: 'flex-start',
     paddingTop: 6,
     borderTop: '1px solid rgba(255,255,255,0.18)',

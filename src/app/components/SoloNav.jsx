@@ -13,6 +13,7 @@ export default function SoloNav({
   // (e.g. the lesson-complete pseudo-task inflates flatTasks by one only once it's
   // actually reachable, but the label should still read the real task count until then).
   displayTotal = flatTasks.length,
+  lockedTitle = 'Pass the completion check before moving on', // Next's title while it is locked
 }) {
   const isMobile = useIsMobile()
   // A tablet's one-row top bar shortens Previous to "‹" so the task circles fit (sketch, 3 Dec 2026).
@@ -87,7 +88,7 @@ export default function SoloNav({
           }}
           disabled={!hasNextTask || !canNavigateNextSolo}
           onClick={() => onNavigate(flatTasks[currentIndex + 1]?.id)}
-          title={!canNavigateNextSolo ? 'Pass the completion check before moving on' : 'Next task'}
+          title={canNavigateNextSolo ? 'Next task' : lockedTitle}
           aria-label={arrows ? 'Next' : undefined}
         >
           {arrows ? '›' : 'Next'}

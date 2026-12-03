@@ -958,6 +958,20 @@ select {
   justify-content: flex-start !important;
 }
 
+/* The presentation window's controls: one row, wrapping under a phone's two-row bar. */
+.presentation-controls {
+  flex-wrap: nowrap;
+}
+
+[data-two-rows] .presentation-controls {
+  flex-wrap: wrap;
+}
+
+/* ...and the pinned "Other Student — name" there shows whole. */
+[data-two-rows] [data-testid='top-bar-name'] {
+  max-width: none !important;
+}
+
 /* StudentBarControls: one row that never wraps (the top bar keeps a fixed height): the task dots
    shrink or scroll inside the space that's left, and every other control keeps its width. */
 .student-bar {
@@ -1038,13 +1052,15 @@ select {
   line-height: 1;
 }
 
-/* More's items: full-width rows, 44px tall, the icon buttons with their words. */
+/* More's items: full-width rows, 44px tall, the icon buttons with their words. Only More's own
+   rows: the Shared work list, the new-share pop-up and Coding moments keep their own buttons. */
 .phone-more {
   display: flex;
   flex-direction: column;
 }
 
-.phone-more button {
+.phone-more > button,
+.phone-more > [data-badge-dock] > button {
   width: 100% !important;
   height: auto !important;
   min-height: 44px;
@@ -1055,6 +1071,7 @@ select {
   border-radius: 0 !important;
   background: transparent !important;
   color: var(--colour-text) !important;
+  gap: 8px;
   font-size: 15px !important;
   font-weight: 600;
   text-align: left;
