@@ -75,7 +75,7 @@ describe('Falling code calm layout', () => {
   it('the tutor sees which words were missed and got, with counts, before the round ends', () => {
     const task = { ...FALLING, words: ['galaxy', 'rocket', 'moon', 'alien'] }
     const round = { cleared: 3, missed: 2, done: false, gotByWord: [0, 2, 1, 0] }
-    renderFalling({
+    renderActivityUi((props) => <KeyboardStudentView {...props} teacher />, {
       task,
       readOnly: true,
       initialState: { v: 1, items: { round: { ...round, missedByWord: [2, 0, 1, 0] } } },
@@ -86,6 +86,14 @@ describe('Falling code calm layout', () => {
       '✓ Got✓ rocket×2✓ moon',
       'Not seen yetalien',
     ])
+  })
+
+  // Read-only is also a child looking back, or watching the tutor's Go Live screen.
+  it('a child looking back at a round never sees the missed list', () => {
+    const round = { cleared: 1, missed: 1, done: true, gotByWord: [1, 0], missedByWord: [0, 1] }
+    renderFalling({ readOnly: true, initialState: { v: 1, items: { round } } })
+    expect(screen.getByText('print(')).toBeInTheDocument()
+    expect(screen.queryByTestId(/^falling-words-/)).not.toBeInTheDocument()
   })
 
   it('an older saved round without word counts still shows the plain word list', () => {

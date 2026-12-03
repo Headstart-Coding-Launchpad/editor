@@ -383,8 +383,7 @@ export default defineActivity({
 
   // Keystrokes are continuous (synced only while the teacher watches); finishing an item is a
   // discrete change every teacher card should see, and so is each cleared or missed falling
-  // word: the card's "falling: playing · 3 cleared" line has to move while the game runs, not
-  // only when it ends (#242).
+  // word: the card's got and missed line has to move while the game runs (#242).
   classifyChange: (prev, next) => {
     const progress = (state) =>
       Object.values(state?.items ?? {}).reduce(

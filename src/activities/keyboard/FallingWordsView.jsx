@@ -43,8 +43,7 @@ function Stats({ result }) {
   )
 }
 
-// The tutor's view of the words (sketch OK'd 3 Dec 2026): missed (to practise), got, then not seen
-// yet, with counts as words repeat. Rounds saved before then have no counts: the plain list.
+// Tutor only (sketch OK'd 3 Dec 2026), with counts as words repeat; no counts: the plain list.
 function TutorWordLists({ words, result }) {
   const count = (key, i) => result[key]?.[i] ?? 0
   const groups = result.gotByWord
@@ -81,6 +80,7 @@ export default function FallingWordsView({
   onChange,
   onSubmit,
   readOnly = false,
+  teacher = false,
   device = {},
   // The student's typing history (src/shared/typingHistory.js), shown with `showHistory`.
   history = null,
@@ -236,7 +236,7 @@ export default function FallingWordsView({
           </p>
         )}
       </div>
-      {readOnly && <TutorWordLists words={task?.words ?? []} result={result} />}
+      {readOnly && <TutorWordLists words={task?.words ?? []} result={teacher ? result : {}} />}
       {!readOnly && (
         <>
           <div

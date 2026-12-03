@@ -55,7 +55,7 @@ Entries written before 2026-09-29 are not tagged.
   [Side-quests](AUTHORING_GUIDE.md#side-quests).
 - Affects: python, turtle, html · Existing lessons: no changes needed · Resolves: none
 
-- **Two new tutor-only badges:** 🌟 Recap Hero (`recap_hero`) and 💭 Understanding the Explainer
+- **Two new tutor-only badges:** 🦉 Recap Hero (`recap_hero`) and 💭 Understanding the Explainer
   (`understanding_the_explainer`). Awarded by hand only, never suggested; see
   [badges.md](badges.md).
 - Affects: badges · Existing lessons: no changes needed · Resolves: none
