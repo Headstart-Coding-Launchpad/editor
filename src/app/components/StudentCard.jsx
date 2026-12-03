@@ -880,6 +880,9 @@ export default function StudentCard({
               }}
             >
               {activitySummary?.text ?? 'Activity'}
+              {activitySummary?.detail && (
+                <span className="card-summary-detail">{activitySummary.detail}</span>
+              )}
             </span>
             <ActivityDeviceBadge state={activityState} />
             {typingHistory && (
@@ -1458,6 +1461,7 @@ const s = {
     lineHeight: 1.4,
     color: 'var(--colour-text)',
     fontWeight: 600,
+    minWidth: 0,
   },
   lastRunLabel: {
     fontFamily: 'var(--font-body)',

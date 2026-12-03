@@ -80,6 +80,22 @@ describe('StudentCard on an activity task', () => {
     expect(screen.queryByTitle('Last run')).not.toBeInTheDocument()
   })
 
+  // Sketch OK'd 3 Dec 2026: "N got · M missed" with the missed words under it, live in the round.
+  it('shows a falling words round as got and missed, with the missed words', () => {
+    const task = { ...BINARY, activityType: 'keyboard', mode: 'falling_words', bits: undefined }
+    const round = { cleared: 8, missed: 4, done: false, missedByWord: [0, 2, 1, 1] }
+    render(
+      <StudentCard
+        student={{ ...STUDENT, currentAnswer: JSON.stringify({ v: 1, items: { round } }) }}
+        lesson={{ ...LESSON, tasks: [{ ...task, words: ['moon', 'galaxy', 'meteor', 'saturn'] }] }}
+        session={SESSION}
+      />
+    )
+    expect(screen.getByTestId('activity-summary')).toHaveTextContent(
+      'playing · 8 got · 4 missedgalaxy, meteor, saturn'
+    )
+  })
+
   it('says not started before any answer arrives', () => {
     render(
       <StudentCard

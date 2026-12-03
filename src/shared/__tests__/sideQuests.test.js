@@ -184,6 +184,13 @@ describe('canShowSideQuests', () => {
     expect(canShowSideQuests({ ...base, moduleType: 'scratch' })).toBe(false)
     expect(canShowSideQuests({ ...base, quests: [] })).toBe(false)
   })
+
+  // Ryan, 3 Dec: a live lesson with only one student is not the time for extras.
+  it('is not offered in a live lesson only one student has joined; solo keeps them', () => {
+    expect(canShowSideQuests({ ...base, studentCount: 1 })).toBe(false)
+    expect(canShowSideQuests({ ...base, studentCount: 2 })).toBe(true)
+    expect(canShowSideQuests({ ...base, phase: 'solo', studentCount: 1 })).toBe(true)
+  })
 })
 
 describe('saved work', () => {

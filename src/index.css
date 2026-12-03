@@ -7194,6 +7194,48 @@ label.te-backdrop-tag,
   white-space: pre;
 }
 
+/* The tutor's word lists (sketch OK'd 3 Dec 2026): missed (red), got (green), not seen (grey). */
+.act-falling-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.act-falling-words-head {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 700;
+}
+
+.act-falling-words .act-falling-chip {
+  padding: 3px 10px;
+  border: 2px solid var(--ui-border-strong);
+  border-radius: 8px;
+  background: var(--ui-surface-neutral-sunk);
+}
+
+.act-falling-words--missed .act-falling-chip {
+  border-color: var(--colour-error-edge);
+  background: var(--colour-error-bg);
+  color: var(--colour-error-text);
+  font-weight: 700;
+}
+
+.act-falling-words--got .act-falling-chip {
+  border-color: var(--colour-success-edge);
+  background: var(--colour-success-bg);
+  color: var(--colour-success-text);
+}
+
+.act-falling-words--unseen .act-falling-words-head {
+  color: var(--colour-muted);
+}
+
+.act-falling-chip small {
+  margin-left: 4px;
+  font-size: 0.75em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .act-falling-area--miss {
     animation: none;
@@ -11904,4 +11946,14 @@ input.act-lt-binname {
   margin: 0;
   font-size: 0.85rem;
   color: var(--colour-ink-muted, #555);
+}
+
+/* A teacher card's second summary line (falling words: the missed words), cut to one line. */
+.card-summary-detail {
+  display: block;
+  overflow: hidden;
+  color: var(--colour-error-text);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -188,15 +188,18 @@ area, red when it no longer matches the start of any token on screen; Backspace 
 or Esc empties it. When two tokens on screen match, the lowest one is cleared.
 
 - **Points only, no lives.** A cleared token scores 10 points plus one per character; a token that
-  reaches the bottom is missed and costs 5 points (the score never goes below 0).
+  reaches the bottom is missed and costs no points.
+- **Kinder after a miss.** Each miss slows the game by a quarter, up to 1.75 times slower: new
+  tokens fall more slowly and come further apart, and the tokens already on screen get more time.
+  Each cleared token eases a tenth back toward normal speed.
 - The round **always runs for the full `durationSeconds`** and then completes, whatever the score:
   it is a warm-up, and the score is the outcome. Tokens come a little faster as the round goes on.
 - The play area shows from the start, with one big **Start** inside it and only the timer above
   it: the student sees the words only as they fall (the tutor sees the `words` list). Score,
   Cleared and Missed show while the round plays. The round pauses when the tab is hidden or the play area loses
   focus ("Paused: click here to carry on"). **Play again** starts a new round.
-- With *reduce motion* turned on in the device settings, tokens fall 1.5 times slower and a miss
-  doesn't shake the play area.
+- With *reduce motion* turned on in the device settings, tokens fall 1.5 times slower (and the
+  slowdown after a miss adds to that) and a miss doesn't shake the play area.
 
 ## Results
 
@@ -208,7 +211,7 @@ way. Every typing mode records `mode`, `accuracy` (0–1), `cpm` (correct charac
 |---|---|
 | `type_text` | `typed`, `shiftCapitals`, `capsLockCapitals`, `source` |
 | `type_code` | `typed`, `source` |
-| `falling_words` | `cleared`, `missed`, `score`, `source` (stored as one item with id `round`; `accuracy` is the share of keystrokes that matched the start of a token on screen) |
+| `falling_words` | `cleared`, `missed`, `score`, `source`, `gotByWord`, `missedByWord` (stored as one item with id `round`; `accuracy` is the share of keystrokes that matched the start of a token on screen; `gotByWord` / `missedByWord` count each `words` entry cleared and missed, in list order, and are missing from rounds saved before 3 Dec 2026) |
 
 `find_key` and `symbols` items store `pressed` / `typedChar` (and `shift`) and `source`. With
 `showKey: true` they also store `tries`: how many presses the item took (1 = first go; a bare
@@ -341,9 +344,12 @@ passes on every machine. Prompts, hints and the keyboard picture use the student
 - `type_code` cards add the average accuracy and speed of the blocks finished so far: `2/3 done ·
   94% · 71 cpm`. While the tutor watches a student, the modal shows the block with every typed
   character marked as they type it.
-- `falling_words` cards read `falling: playing · 12 cleared · 2 missed` during the round (live
-  while the tutor watches that student) and `falling: 23 cleared · 4 missed · 250 pts` at the end;
-  the modal shows the score, cleared, missed, accuracy and speed.
+- `falling_words` cards read `playing · 12 got · 2 missed` during the round and `23 got · 4 missed`
+  at the end, with the missed words under it in red (most missed first, three then "+2 more").
+  Both update on every cleared or missed token, before the round ends. The modal lists the words
+  **Missed (practise these)**, then **Got**, then **Not seen yet**, each with a count when a word
+  came more than once (`×2`), then the score, cleared, missed, accuracy and speed. A round saved
+  before 3 Dec 2026 shows the plain word list.
 - **Stage → Start again** clears the results; **Complete (show answers)** marks every item done.
 - **Edit answers** works as for other activities.
 - Go Live is teacher-only on Keyboard tasks; a student's work is never broadcast.

@@ -58,8 +58,10 @@ vi.mock('../../hooks/usePeerHelp', async () => {
 vi.mock('../../hooks/useSession', () => ({ useSession: () => mocks.session }))
 vi.mock('../../hooks/useIdentity', () => ({ useIdentity: () => mocks.identity }))
 
-// A live session; every writer useSession exposes is a spy made on first access.
-function makeSession(lessonId) {
+// A live session (two students: a class of one gets no side-quests, Ryan 3 Dec 2026); every
+// writer useSession exposes is a spy made on first access.
+const TWO = { 'student-1': { displayName: 'Sam' }, 'student-2': { displayName: 'Alex' } }
+function makeSession(lessonId, students = TWO) {
   const writers = new Map()
   const values = {
     session: {
@@ -67,7 +69,7 @@ function makeSession(lessonId) {
       state: 'active',
       createdAt: 456,
       currentTaskId: 1,
-      students: { 'student-1': { displayName: 'Sam' } },
+      students,
     },
     loading: false,
     connected: true,
@@ -107,7 +109,7 @@ const NO_QUEST_LESSON = {
   tasks: [{ ...QUEST_LESSON.tasks[0], sideQuests: undefined }],
 }
 
-function renderLesson(lesson, props = {}) {
+function renderLesson(lesson, props = {}, students = TWO) {
   mocks.identity = {
     identity: { anonymousId: 'student-1', displayName: 'Sam', lastSessionTimestamp: 456 },
     loaded: true,
@@ -115,7 +117,7 @@ function renderLesson(lesson, props = {}) {
     updateTimestamp: vi.fn(),
     updateDisplayName: vi.fn(),
   }
-  mocks.session = makeSession(lesson.id)
+  mocks.session = makeSession(lesson.id, students)
   const user = userEvent.setup()
   const view = render(<StudentView lessonId={lesson.id} lesson={lesson} {...props} />)
   return { user, view, session: mocks.session }
@@ -217,6 +219,16 @@ describe('bonus quest card (sketch option C)', { timeout: 20000 }, () => {
     await screen.findByText('Spin it!')
     expect(session.recordSideQuestOpened).not.toHaveBeenCalled()
     expect(session.writeSideQuestOpen).not.toHaveBeenCalled()
+  })
+
+  it('is not offered in a live lesson only one student has joined', async () => {
+    const { user } = renderLesson(QUEST_LESSON, {}, { 'student-1': { displayName: 'Sam' } })
+    await wait(SIDE_QUEST_OFFER_TIMING.arrivalGraceMs + 50)
+    await user.click(await screen.findByRole('button', { name: 'Run' }))
+    await screen.findByText('Correct!')
+    await wait(SIDE_QUEST_OFFER_TIMING.passBannerCapMs + SIDE_QUEST_OFFER_TIMING.idleMs + 300)
+    expect(offerCard()).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Side-quests' })).toBeNull()
   })
 
   it('does not appear on a task with no quests', async () => {

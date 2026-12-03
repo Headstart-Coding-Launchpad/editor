@@ -268,7 +268,7 @@ export function describeItem(task, item, platform) {
 //   shortcuts: { performed, via }   (via: 'keyboard' | 'menu')
 //   edit_text: { text, orig, caret, anchor, used, source, done }   (see editText.js)
 //   type_code: { mode, typed, accuracy, cpm, wpm, corrections, timeMs, source, done }
-//   falling_words (one item, 'round'): { mode, cleared, missed, score, accuracy, cpm, wpm,
+//   falling_words (one item, 'round'): { mode, cleared, missed, gotByWord, missedByWord, score, accuracy, cpm, wpm,
 //              corrections, timeMs, source, done }   (see fallingWords.js)
 // The typing modes (type_text, type_code, falling_words) all record mode, cpm, wpm, accuracy,
 // corrections, timeMs and done, so typing history can read them the same way.
