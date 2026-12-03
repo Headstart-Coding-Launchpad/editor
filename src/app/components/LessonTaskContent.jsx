@@ -917,7 +917,7 @@ export default function LessonTaskContent({
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
-        ? `Stuck? Look at the green line, then tap ${runWord} to try it.`
+        ? `Stuck? Look at the code to change, then tap ${runWord} to try it.`
         : `Have a go, then tap ${runWord} to see what happens.`
   const hintBox = calmHintDocked ? (
     <TaskHintBox
