@@ -103,6 +103,53 @@ describe('imageExpected: a task that expects a picture', () => {
     )
   })
 
+  const shows = (extra) =>
+    missing(validateAsPublished(lessonOf([info(1, { imageExpected: true, ...extra })])).errors)
+      .length === 0
+  const IMG = '![A cat](https://example.test/cat.png)'
+
+  it('counts the pictures of a Real or AI pair', () => {
+    const rai = (item) => ({
+      taskType: 'activity',
+      activityType: 'real_or_ai',
+      items: [{ id: 'p1', answer: 'a', ...item }],
+    })
+    expect(shows(rai({ a: 'real.png', b: 'ai.png' }))).toBe(true)
+    expect(shows(rai({ kind: 'image', a: 'real.png', b: 'ai.png' }))).toBe(true)
+    expect(shows(rai({ kind: 'text', a: 'One story', b: 'Another' }))).toBe(false)
+    expect(shows(rai({ a: ' ', b: '' }))).toBe(false)
+  })
+
+  it("counts a picture in an activity's description when it has no explainer", () => {
+    const activity = { taskType: 'activity', activityType: 'binary', description: IMG }
+    expect(shows({ ...activity, explainer: undefined })).toBe(true)
+    // The explainer, when there is one, is what the child sees.
+    expect(shows({ ...activity, explainer: 'Look.' })).toBe(false)
+    expect(shows({ explainer: undefined, description: IMG })).toBe(false)
+  })
+
+  it.each([
+    ['after a line that starts with inline triple backticks', '``` print() ``` is code.\n\n' + IMG],
+    ['after a fence holding a ```python line', '```\n```python\n```\n\n' + IMG],
+    ['written as a reference', '![A cat][cat]\n\n[cat]: https://example.test/cat.png'],
+    ['inside a link, in a list in a quote', `> - [${IMG}](https://example.test)`],
+  ])('counts a picture %s', (_, explainer) => {
+    expect(shows({ explainer })).toBe(true)
+  })
+
+  it.each([
+    ['in indented code', `Type this:\n\n    ${IMG}`],
+    ['in a fence inside a quote', `> \`\`\`\n> ${IMG}\n> \`\`\``],
+    ['in two-line inline code', `Type \`this:\n${IMG}\` to add one.`],
+    ['that is escaped', '\\!\\[A cat](https://example.test/cat.png)'],
+    ['in an example fence', `\`\`\`example text\n${IMG}\n\`\`\``],
+    ['in a table cell, which draws no pictures', `| A | B |\n| --- | --- |\n| ${IMG} | x |`],
+    ['referring to no definition', '![A cat][cat]'],
+    ['whose definition has no address', '![A cat][cat]\n\n[cat]: <>'],
+  ])('does not count picture syntax %s', (_, explainer) => {
+    expect(shows({ explainer })).toBe(false)
+  })
+
   it('warns about a value that is not true or false, and still expects the picture', () => {
     const lesson = lessonOf([info(1, { imageExpected: 'yes' })])
     expect(validateLessonForMcp(lesson).warnings).toContain(

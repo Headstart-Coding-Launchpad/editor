@@ -41,7 +41,8 @@ Entries written before 2026-09-29 are not tagged.
 
 - **Say a picture is expected (`imageExpected: true`).** An optional field on any task, for
   pictures attached after upload. While a marked task shows no picture (a Markdown image in
-  `explainer`, or a recap's `leftContent`, or a quiz option `image`), `lessons validate` warns
+  `explainer` (an activity with no `explainer`: `description`) or a recap's `leftContent`, a quiz
+  option `image`, or a Real or AI image pair), `lessons validate` warns
   (upload still works) and `lessons ready` fails with exit 1, naming the tasks. It is kept by
   YAML/JSON conversion, upload and a Builder save. Mark each task when its picture is planned.
   See [lesson-schema.md](lesson-schema.md#common-task-fields).

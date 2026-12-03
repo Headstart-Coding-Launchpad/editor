@@ -572,6 +572,15 @@ Rules shared by every activity with an `items` list (Binary, Keyboard, Mouse; Mo
 | `Task …: passAt must be a whole number of 1 or more.` | `passAt` is not a whole number of at least 1. | Use a whole number such as `20`. |
 | `Task …: passAt cannot be more than rounds.` | `passAt` is higher than the number of `rounds`, so the task could never pass. | Use a `passAt` up to `rounds`, or raise `rounds`. |
 
+## Expected pictures (`imageExpected`)
+
+Any task; see [lesson-schema.md](lesson-schema.md#common-task-fields).
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `Task … imageExpected must be true or false` (**CLI only**, warning) | `imageExpected` is something else, for example `"yes"`. It still counts as marked. | Write `imageExpected: true`, or remove it. |
+| `Expected pictures are missing (imageExpected) on …: add each picture to the task, or remove imageExpected` (**CLI only**; a warning in `lessons validate`, an error in `lessons ready`) | The named tasks are marked `imageExpected` but show no picture. | Add each picture (attach it after upload), or remove the mark. |
+
 ## Code-arrange tasks
 
 | Message | Meaning | Fix |
