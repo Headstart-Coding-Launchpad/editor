@@ -39,6 +39,15 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **Say a picture is expected (`imageExpected: true`).** An optional field on any task, for
+  pictures attached after upload. While a marked task shows no picture (a Markdown image in
+  `explainer`, or a recap's `leftContent`, or a quiz option `image`), `lessons validate` warns
+  (upload still works) and `lessons ready` fails with exit 1, naming the tasks. It is kept by
+  YAML/JSON conversion, upload and a Builder save. Mark each task when its picture is planned.
+  See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: cli, all task types · Existing lessons: no changes needed (unmarked tasks are checked
+  as before) · Resolves: none (Deep Review C6)
+
 - **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
   the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up;
   the direction it sets is in Scratch's -179 to 180, so facing left reads -90).
