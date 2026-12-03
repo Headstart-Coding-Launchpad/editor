@@ -4,6 +4,10 @@ import { validateStageChange } from '../stageChangeValidation.js'
 import { copyAnchorRows } from '../stageChange.js'
 import { taskKeyCode } from '../../modules/python/keyRow.js'
 import { givenCodeOf } from '../emojiInCode.js'
+import { withCopyCodeOverride } from '../copyCodeOverrides.js'
+import { printCopyCode } from '../../modules/printHelpers.js'
+import { convertToCodeArrange } from '../../activities/code_arrange/codeArrangeBuilder.js'
+import { toQuizTask } from '../../activities/quiz/quizBuilder.js'
 
 // Idea tabs (Ryan 3 Dec 2026): `copyIdeas`, 2 to 4 ideas, each a tab in the What to change box.
 
@@ -23,16 +27,16 @@ const two = [
 
 describe('copyIdeasOf', () => {
   it('gives the ideas with code to show, at most 4, or null', () => {
-    expect(copyIdeasOf({ copyIdeas: two })).toEqual(two)
-    expect(copyIdeasOf({})).toBeNull()
-    expect(copyIdeasOf({ copyIdeas: [idea('Empty', '  ')] })).toBeNull()
+    expect(copyIdeasOf({ copyIdeas: two }, 'python')).toEqual(two)
+    expect(copyIdeasOf({}, 'python')).toBeNull()
+    expect(copyIdeasOf({ copyIdeas: [idea('Empty', '  ')] }, 'python')).toBeNull()
     const six = Array.from({ length: 6 }, (_, i) => idea(`Idea ${i}`, `x = ${i}`))
-    expect(copyIdeasOf({ copyIdeas: six })).toHaveLength(4)
+    expect(copyIdeasOf({ copyIdeas: six }, 'python')).toHaveLength(4)
   })
 
   it("is null when the task shows its own copyCode (or a tutor's Type this out text)", () => {
-    expect(copyIdeasOf({ copyIdeas: two, copyCode: 'print(1)' })).toBeNull()
-    expect(copyIdeasOf({ copyIdeas: two, copyCode: '   ' })).toEqual(two)
+    expect(copyIdeasOf({ copyIdeas: two, copyCode: 'print(1)' }, 'python')).toBeNull()
+    expect(copyIdeasOf({ copyIdeas: two, copyCode: '   ' }, 'python')).toEqual(two)
   })
 
   it("the ideas' code counts for the key row and as code the task gave (emoji)", () => {
@@ -109,5 +113,50 @@ describe('copyAnchorRows swaps (an idea that changes a line)', () => {
     const rows = copyAnchorRows({ ...typed, starter: code })
     expect(rows.rows).toEqual([{ type: 'add', text: 'pic = load_image("spaceship")' }])
     expect(rows.beside).toEqual({ lines: ['pic = load_image("rocket")'], position: 'before' })
+  })
+
+  it('an idea of several lines only adds: a new branch never overwrites its neighbour', () => {
+    const branches = [
+      'if colour == "red":',
+      '    colour = "orange"',
+      'elif colour == "green":',
+      '    colour = "lime"',
+    ].join('\n')
+    const rows = copyAnchorRows({
+      code: 'elif colour == "blue":\n    colour = "pink"',
+      after: 'colour = "orange"',
+      starter: branches,
+      swaps: true,
+    })
+    expect(rows.rows.map((row) => row.type)).toEqual(['add', 'add'])
+    expect(rows.beside).toEqual({ lines: ['elif colour == "green":'], position: 'before' })
+  })
+})
+
+describe('copyIdeasOf: Python typed code tasks only', () => {
+  it('is null on another module, a quiz, a Code Arrange or an information task', () => {
+    const task = { copyIdeas: two }
+    expect(copyIdeasOf(task, 'python')).toEqual(two)
+    expect(copyIdeasOf(task, 'turtle')).toBeNull()
+    for (const taskType of ['quiz', 'code_arrange', 'information', 'activity']) {
+      expect(copyIdeasOf({ ...task, taskType }, 'python')).toBeNull()
+    }
+  })
+
+  it("a tutor's Type this out text, even an empty one, replaces the ideas", () => {
+    const task = { id: 3, copyIdeas: two }
+    expect(copyIdeasOf(withCopyCodeOverride(task, { 3: '' }, null), 'python')).toBeNull()
+    expect(withCopyCodeOverride(task, null, { 3: 'x = 1' })).toEqual({ id: 3, copyCode: 'x = 1' })
+    expect(withCopyCodeOverride(task, null, { 4: '' })).toBe(task)
+  })
+
+  it('the printed lesson shows each idea; Arrange and quiz conversions drop them', () => {
+    const html = printCopyCode({ copyIdeas: two }, (text) => text)
+    expect(html).toContain('🚀 Bigger')
+    expect(html).toContain('turn += 10')
+    expect(convertToCodeArrange({ copyIdeas: two, moduleType: 'python' })).not.toHaveProperty(
+      'copyIdeas'
+    )
+    expect(toQuizTask({ copyIdeas: two })).not.toHaveProperty('copyIdeas')
   })
 })

@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import CanSeeStrip from '../CanSeeStrip'
 import StudentModalLeftColumn from '../StudentModalLeftColumn'
 import { studentCanSee } from '../studentCanSee'
+import { withCopyCodeOverride } from '../../../../shared/copyCodeOverrides'
 
 vi.mock('../StudentHintPanel', () => ({ default: () => null }))
 vi.mock('../../../../shared/markdown', () => ({
@@ -28,7 +29,7 @@ const TASK = {
 
 describe('Idea tabs for the tutor', () => {
   it('"Student can see" lists the idea tabs and previews the same box', async () => {
-    const items = studentCanSee({ task: TASK, supportsCopyCode: true })
+    const items = studentCanSee({ task: TASK, lessonType: 'python', supportsCopyCode: true })
     expect(items).toEqual([{ key: 'copy', on: true, ideas: 2 }])
     render(
       <CanSeeStrip
@@ -52,10 +53,35 @@ describe('Idea tabs for the tutor', () => {
     ).toBeInTheDocument()
   })
 
-  it("a tutor's own Type this out text replaces the tabs for that student", () => {
-    expect(studentCanSee({ task: TASK, copyCode: 'print(1)', supportsCopyCode: true })).toEqual([
-      { key: 'copy', on: true, ideas: 0 },
+  it("a tutor's own Type this out text, even an empty one, replaces the tabs", () => {
+    const seen = (copyCode) => {
+      const task = withCopyCodeOverride(TASK, null, { 4: copyCode })
+      return studentCanSee({ task, lessonType: 'python', copyCode, supportsCopyCode: true })
+    }
+    expect(seen('print(1)')).toEqual([{ key: 'copy', on: true, ideas: 0 }])
+    expect(seen('')).toEqual([{ key: 'copy', on: false, ideas: 0 }])
+    expect(studentCanSee({ task: TASK, lessonType: 'turtle', supportsCopyCode: true })).toEqual([
+      { key: 'copy', on: false, ideas: 0 },
     ])
+  })
+
+  it('each student opens on the first tab', async () => {
+    const column = (anonymousId) => (
+      <StudentModalLeftColumn
+        key={anonymousId}
+        ideasKey={`lesson-1:4:${anonymousId}`}
+        task={TASK}
+        lessonType="python"
+        student={{ anonymousId }}
+        session={{}}
+        collapsed={false}
+        onCollapsedChange={() => {}}
+      />
+    )
+    const { rerender } = render(column('s7'))
+    await userEvent.click(screen.getByRole('tab', { name: /Bigger/ }))
+    rerender(column('s8'))
+    expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true')
   })
 
   it('the left column shows the box with its tabs, tagged "student can open this"', async () => {

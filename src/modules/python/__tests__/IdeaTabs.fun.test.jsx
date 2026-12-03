@@ -40,7 +40,7 @@ const ideasTask = {
   ],
 }
 
-function Harness({ task = ideasTask }) {
+function Harness({ task = ideasTask, folded = false }) {
   const [code, setCode] = useState(STARTER)
   const cs = {
     code,
@@ -82,7 +82,7 @@ function Harness({ task = ideasTask }) {
         isMobile={false}
         isTeacherEditing={false}
         teacherLiveCode=""
-        whatToChange={{ folded: false, onToggle: () => {} }}
+        whatToChange={{ folded, onToggle: () => {} }}
       />
     </>
   )
@@ -140,6 +140,23 @@ describe('Fun moment: pick an idea tab and see its change', () => {
       'aria-selected',
       'true'
     )
+  })
+
+  it('another task with the same ideas opens on its first tab', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<Harness />)
+    await user.click(within(box()).getByRole('tab', { name: /Another picture/ }))
+    rerender(<Harness task={{ ...ideasTask, id: 8 }} />)
+    expect(within(box()).getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('folded, a swap idea still shows its line', async () => {
+    const user = userEvent.setup()
+    const task = { ...ideasTask, id: 9 }
+    const { rerender } = render(<Harness task={task} />)
+    await user.click(within(box()).getByRole('tab', { name: /Another picture/ }))
+    rerender(<Harness task={task} folded />)
+    expect(box()).toHaveTextContent('pic = load_image("spaceship", size=16)')
   })
 
   it('the arrow keys move between the tabs (one Tab stop for the group)', async () => {
