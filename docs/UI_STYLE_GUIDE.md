@@ -231,7 +231,7 @@ Recommendations:
 The Head Start Coding - LaunchPad logo (option F, Ryan 3 Dec 2026) is one component, `src/shared/brand/Logo.jsx`; never type the name as a text wordmark.
 
 - `tone="purple"` on the purple bars and cards, `tone="light"` on white or grey pages (the loading screen, an ended share link).
-- Bars use `compact="auto"`: the full logo on a PC, the compact one (company disc, divider, rocket) below 1180px, phone included. `TopBar` also goes compact while the full logo would cut the lesson title or the controls.
+- Bars use `compact="auto"`: the full logo on a PC, the compact one (company disc, divider, rocket) below 1180px, phone included. `TopBar` also goes compact while the full logo would cut the lesson title or the controls, and its one-row bar (student, tutor, presentation) shows the rocket alone (`compact="rocket"`) below 900px.
 - A staff area's name goes after a divider with `LogoWithArea` ("Admin", "Lesson Builder", "Account").
 - Its screen-reader name is `LOGO_NAME`, "Head Start Coding - LaunchPad"; tests find it with `getByRole('img', { name: LOGO_NAME })`.
 - The tab icon is the F rocket (`src/assets/brand/rocket-icon.svg`, linked from `index.html`); a nudge adds a red dot (`nudgeAlert.js`).
