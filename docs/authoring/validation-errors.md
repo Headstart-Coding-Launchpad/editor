@@ -639,11 +639,11 @@ message says `feedback check` where it would say `check` (that part is shown as 
 | `Task … has an element … but no CSS selector` | An HTML element check has no `selector`. | Add `selector:`. |
 | `Task … has an element attribute … but no attribute name` | `html_element_attribute` has no `attribute`. | Add `attribute:`. |
 | `Task … has an element style … but no CSS property` | `html_element_style_property` has no `property`. | Add `property:`. |
-| `Task … has a variable … but no variable name` | A Python variable check has no `name`. | Add `name:`. |
-| `Task … has a dictionary key-value … but no key` | `variable_dict_key_value` has no `key`. | Add `key:`. |
-| `Task … has an array N-th item … but no valid index` | `variable_array_nth_item` has no (or a negative) `index`. | Add a 0-based `index`. |
+| `Task … has a variable … but no variable name` | A Python or Turtle variable check has no `name`. | Add `name:`. |
+| `Task … has a dictionary key-value … but no key` | A Python or Turtle `variable_dict_key_value` check has no `key`. | Add `key:`. |
+| `Task … has an array N-th item … but no valid index` | A Python or Turtle `variable_array_nth_item` check has no (or a negative) `index`. | Add a 0-based `index`. |
 | `Task … has a … of type … with no operator (choose contains, equals, ...)` | A text-comparing check (`output`, `code`, `answer`, element value, file content, …) has a `value` but no `operator`. Lessons published before this rule compare with `contains`, and the Builder's check editor writes `operator: contains` in when the task is opened. | Add `operator:` (`contains`, `equals`, `not_contains`, …), or use an alias that names one, such as `output_contains`. |
-| `Task … has a … enabled but no check value` | A Python, HTML or Arcade check that compares against a value has no `value`. | Add `value:`. |
+| `Task … has a … enabled but no check value` | A Python, HTML or Arcade check, or a Turtle `output` or `variable_*` check, that compares against a value has no `value`. | Add `value:`. |
 | `Task … has a code_structure …, but code_structure checks only work in Python tasks` | A `code_structure` check is on an HTML, Turtle, Arcade or other non-Python task (including a `code_arrange` task with `moduleType: html`). It reads Python indentation. | Use `code` checks there, or move the check to a Python task. |
 | `Task … has a code_structure … with operator "…" — use one of: …` | `operator` is missing or unknown. There is no default. | Set `nested_in`, `directly_nested_in` or `not_nested_in` (see `python.md` Code Structure Checks). |
 | `Task … has a code_structure … but no inner line` / `Task … has a code_structure … but no outer line` | `inner` or `outer` is missing or blank. | Add the line that should be nested (`inner`) and the line that opens its block (`outer`), e.g. `inner: "if has_water_bottle:"`, `outer: "if has_backpack:"`. |

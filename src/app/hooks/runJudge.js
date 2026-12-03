@@ -5,6 +5,7 @@ import {
   evaluateCheckWithFeedback,
   normalizeCheckShape,
   normalizeFeedbackChecks,
+  outputForChecks,
 } from '../../modules/checks'
 import { explainPythonError } from '../../shared/pythonErrors.js'
 import { codeCallsInput } from '../../shared/scrub/runOnOpen.js'
@@ -67,6 +68,7 @@ export function judgeRun({
   source,
 }) {
   const checkContext = buildRunCheckContext({ definition, code, status, result, panelContext })
+  const checkOutput = outputForChecks(outputRaw, result)
   const checkTask = isFreePlay ? null : task
   const hasTests = checkTask?.tests?.length > 0
   // An errored (or, see stoppedRunCounts, stopped) run fails the completion check — except a
@@ -82,13 +84,13 @@ export function judgeRun({
       ? false
       : evaluatedBelow
         ? false
-        : evaluateCheckWithFeedback(checkTask, outputRaw, checkContext).passed
+        : evaluateCheckWithFeedback(checkTask, checkOutput, checkContext).passed
   // A scrub's own verdict, even on a solved task (where `passed` holds on): the tutor's card
   // and modal show it as "After scrub".
   const isScrubRun = source === 'scrub'
   const scrubPassed =
     isScrubRun && !isFreePlay && !hasTests && checkTask?.check
-      ? !runFailureBlocksCompletion && evaluateCheck(checkTask.check, outputRaw, checkContext)
+      ? !runFailureBlocksCompletion && evaluateCheck(checkTask.check, checkOutput, checkContext)
       : null
   let suggestion = ''
   let evaluation = null
@@ -99,10 +101,10 @@ export function judgeRun({
     // offers against the submitted code/output.
     evaluation =
       !hasTests && checkTask?.check
-        ? evaluateCheckWithFeedback(checkTask, outputRaw, checkContext, {
+        ? evaluateCheckWithFeedback(checkTask, checkOutput, checkContext, {
             completionPassed:
               !runFailureBlocksCompletion &&
-              evaluateCheck(checkTask.check, outputRaw, checkContext),
+              evaluateCheck(checkTask.check, checkOutput, checkContext),
             // An errored Run: no Stage hint (the error help shows instead).
             runErrored: status === 'error',
             // The error help (ErrorHelp) explains this crash: no completion-check hint too.

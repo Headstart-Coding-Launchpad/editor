@@ -183,6 +183,7 @@ while _hs_split < len(_tree.body) and _hs_is_runtime(_tree.body[_hs_split]):
     _hs_split += 1
 _hs_runtime = ast.Module(body=_tree.body[:_hs_split], type_ignores=[])
 _tree.body = _tree.body[_hs_split:]
+_hs_has_runtime = bool(_hs_runtime.body)
 
 _hs_blocking = {'input'} | set(json.loads(_hs_async_names_json or '[]'))
 # Electronics' time module stays in the worker after its run.
@@ -403,7 +404,8 @@ finally:
             str(n - _hs_count_offset): c for n, c in _hs_line_counts.items()
         }))
     _hs_vars = {}
-    for _name, _value in list(_g.items()):
+    # After a shim (Turtle, Electronics) the checks read only the student's names, as the panel does.
+    for _name, _value in list((_hs_own_names(_g) if _hs_has_runtime else _g).items()):
         if _name.startswith('_') or type(_value) is _HsPending:
             continue
         try:

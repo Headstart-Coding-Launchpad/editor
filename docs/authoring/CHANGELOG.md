@@ -45,7 +45,9 @@ Entries written before 2026-09-29 are not tagged.
   also lists, per module, the core checks that module evaluates: `code` (Python, Turtle, HTML,
   Arcade, Electronics), the `output` checks (Python, Turtle, HTML, Electronics), `code_no_error`
   (Python, Turtle, Electronics) and `variable_*` on Turtle. See
-  [turtle.md](turtle.md#checks).
+  [turtle.md](turtle.md#checks). In a Turtle course, output checks judge only what the program
+  printed (the "Map 2 of 3" headings and crash messages stay in the console but don't count),
+  and Turtle variable checks see only the student's own names.
 - Affects: turtle, cli (validate, capabilities) · Existing lessons: no changes needed ·
   Resolves: none
 

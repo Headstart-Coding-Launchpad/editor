@@ -420,8 +420,11 @@ A Turtle task can mix kinds of check in the same `check` (or
   `output_empty`, `code_no_error` (the run finished without an error) and the
   `variable_*` checks. Fields are as in
   [python.md](python.md#output-and-code-checks-shared-with-html). In
-  [course mode](#course-mode-course) with several maps, the output holds every
-  map's output and headings, and variables are the first map's.
+  [course mode](#course-mode-course) with several maps, the checks read what the
+  program printed on every map, and variables are the first map's. The console's
+  "── Map 2 of 3 ──" headings and crash messages are never part of the output a
+  check reads (on a single map too). Variable checks see only the student's own
+  names, not what `turtle` brings in.
 
 ```yaml
 check:

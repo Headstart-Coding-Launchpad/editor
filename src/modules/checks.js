@@ -259,6 +259,22 @@ function moduleHasRunOutput(moduleDefinition) {
   return ['runtime', 'preview'].includes(moduleDefinition?.capabilities?.run)
 }
 
+/**
+ * The part of a run's console `output` that checks judge: without the lines the runtime added
+ * itself (`result.runtimeText`, in the order shown: ./turtle/courseRun.js).
+ */
+export function outputForChecks(output, result) {
+  let kept = ''
+  let rest = output
+  for (const text of result?.runtimeText ?? []) {
+    const at = rest.indexOf(text)
+    if (at === -1) continue
+    kept += rest.slice(0, at)
+    rest = rest.slice(at + text.length)
+  }
+  return kept + rest
+}
+
 export function isRunAttemptedCheck(check) {
   return check?.type === RUN_ATTEMPTED_CHECK_TYPE
 }
