@@ -1,4 +1,4 @@
-import React, { cloneElement, useCallback, useEffect, useRef, useState } from 'react'
+import React, { cloneElement, useEffect, useRef, useState } from 'react'
 import DropdownMenu from './student-modal/DropdownMenu'
 import ClassCountdownControl, { CountdownClock } from './ClassCountdownControl'
 import TeacherPollControl from './polls/TeacherPollControl'
@@ -13,20 +13,32 @@ import { pollProgress } from '../../shared/classPolls'
 // `timer` is ClassCountdownControl's props, `poll` TeacherPollControl's, `video` VideoCallControl's.
 export default function ClassToolsMenu({ timer, rateControl, poll, video }) {
   const [tool, setTool] = useState(null)
+  const toolRef = useRef(null)
+  toolRef.current = tool
   const anchorRef = useRef(null)
   const popoversRef = useRef(null)
-  const close = useCallback((refocus) => {
-    setTool(null)
-    if (refocus === true) anchorRef.current?.querySelector('button')?.focus()
-  }, [])
+  // Each tool closes only itself: a slow save finishing after another tool was opened leaves
+  // that one (and the focus) alone.
+  const closers = useRef({})
+  const closer = (name) =>
+    (closers.current[name] ??= (refocus) => {
+      if (toolRef.current !== name) return
+      toolRef.current = null
+      setTool(null)
+      if (refocus === true) anchorRef.current?.querySelector('button')?.focus()
+    })
   // The rating is per task: moving to another task closes it.
   const rateTaskId = rateControl?.props.taskId
   useEffect(() => setTool((t) => (t === 'rate' ? null : t)), [rateTaskId])
-  // An opened tool takes the focus (Rate and the forms with a field do this themselves).
+  // An opened tool takes the focus on its popover, so a key press lands nowhere by chance (Rate and
+  // the forms with a field focus themselves). Escape closes it wherever the focus has gone.
   useEffect(() => {
     const box = popoversRef.current
-    if (tool && box && !box.contains(document.activeElement))
-      box.querySelector('input, button')?.focus()
+    if (!tool || !box) return undefined
+    if (!box.contains(document.activeElement)) box.focus()
+    const onKey = (e) => e.key === 'Escape' && closers.current[tool]?.(true)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   }, [tool])
   if (!timer && !rateControl && !poll && !video) return null
 
@@ -40,7 +52,7 @@ export default function ClassToolsMenu({ timer, rateControl, poll, video }) {
     poll && ['poll', '📊 Poll', progress && `(${progress})`],
     video && ['video', link ? '📹 Video Call' : '📹 Add Video Call'],
   ].filter(Boolean)
-  const shown = (name) => ({ open: tool === name, onClose: close })
+  const shown = (name) => ({ open: tool === name, onClose: closer(name) })
 
   return (
     <div
@@ -49,7 +61,7 @@ export default function ClassToolsMenu({ timer, rateControl, poll, video }) {
       onKeyDown={(e) => {
         if (e.key !== 'Escape' || !tool) return
         e.stopPropagation()
-        close(true)
+        closer(tool)(true)
       }}
     >
       <span className="class-tools__menu" onClickCapture={() => setTool(null)}>
@@ -85,7 +97,7 @@ export default function ClassToolsMenu({ timer, rateControl, poll, video }) {
           }
         </DropdownMenu>
       </span>
-      <div ref={popoversRef} className="class-tools__popovers">
+      <div ref={popoversRef} className="class-tools__popovers" tabIndex={-1}>
         {timer && <ClassCountdownControl {...timer} {...shown('timer')} />}
         {rateControl && cloneElement(rateControl, { ...shown('rate'), anchorRef })}
         {poll && <TeacherPollControl {...poll} {...shown('poll')} />}

@@ -166,6 +166,50 @@ describe('Class tools menu', () => {
     expect(screen.queryByRole('button', { name: '⏱ Countdown' })).not.toBeInTheDocument()
   })
 
+  it('Escape closes an open tool even after the focus has left it', () => {
+    renderBar()
+    pick(/Countdown/)
+    screen.getByRole('button', { name: 'End Session' }).focus()
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    expect(screen.queryByRole('group', { name: 'Class countdown' })).not.toBeInTheDocument()
+  })
+
+  it('a slow save does not close a tool opened since', async () => {
+    let finish
+    const { props } = renderBar()
+    props.onStartClassCountdown.mockImplementation(() => new Promise((r) => (finish = r)))
+    pick(/Countdown/)
+    fireEvent.click(screen.getByRole('button', { name: '5 min' }))
+    pick('📊 Poll')
+    const poll = screen.getByRole('group', { name: 'Class poll' })
+    const field = document.activeElement
+    await act(async () => finish())
+    expect(screen.getByRole('group', { name: 'Class poll' })).toBe(poll)
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('an opened tool focuses its popover, not +1 min or the results checkbox', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    renderBar({
+      state: 'active',
+      classCountdown: running(125_000),
+      activePollId: 'p1',
+      polls: { p1: { question: 'Next?', options: ['A', 'B'], status: 'open', createdAt: 1 } },
+    })
+    pick(/⏱ Countdown/)
+    expect(screen.getByRole('button', { name: '+1 min' })).not.toHaveFocus()
+    expect(document.activeElement).toContainElement(
+      screen.getByRole('group', { name: 'Class countdown' })
+    )
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    pick(/📊 Poll/)
+    expect(document.activeElement).not.toHaveAttribute('type', 'checkbox')
+    expect(document.activeElement).toContainElement(
+      screen.getByRole('group', { name: 'Class poll' })
+    )
+  })
+
   it('has no Class tools before the session starts and no video call handler', () => {
     renderBar({ state: 'waiting' }, { rateControl: null, onUpdateVideoCallLink: undefined })
     expect(screen.queryByRole('button', { name: /Class tools/ })).not.toBeInTheDocument()
