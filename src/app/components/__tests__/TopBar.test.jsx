@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import TopBar from '../TopBar'
 
@@ -79,15 +79,49 @@ describe('TopBar', () => {
     expect(screen.getByText('Extra')).toBeInTheDocument()
   })
 
-  it('renders the Head Start branding on non-mobile', () => {
+  it('shows the full Head Start Coding logo on a PC', () => {
     render(<TopBar lessonTitle="Lesson" />)
-    expect(screen.getByText('Head Start Coding - LaunchPad')).toBeInTheDocument()
+    const logo = screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })
+    expect(logo).toHaveAttribute('data-logo', 'full')
   })
 
-  it('lets the one-row bar hide the brand name on narrow screens, keeping the full title on hover', () => {
+  it('keeps the full lesson title on hover', () => {
     render(<TopBar lessonTitle="A long lesson title" singleRow />)
-    expect(screen.getByText('Head Start Coding - LaunchPad')).toHaveClass('top-bar__logo-text')
     expect(screen.getByText('A long lesson title')).toHaveAttribute('title', 'A long lesson title')
+  })
+
+  it('swaps the one-row bar to the compact logo when the title would be cut, and back with room', () => {
+    let observed
+    const real = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(cb) {
+        observed = cb
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const size = (el, sizes) =>
+      Object.entries(sizes).forEach(([k, v]) =>
+        Object.defineProperty(el, k, { configurable: true, value: v })
+      )
+    try {
+      render(<TopBar lessonTitle="A long lesson title" singleRow />)
+      const title = screen.getByText('A long lesson title')
+      const logo = () => screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })
+      size(title, { scrollWidth: 300, clientWidth: 200 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'compact')
+      // Title fits again but there is no room yet for the full logo: stays compact.
+      size(title, { scrollWidth: 200, clientWidth: 200 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'compact')
+      const left = title.parentElement
+      left.getBoundingClientRect = () => ({ right: 1000 })
+      act(() => observed())
+      expect(logo()).toHaveAttribute('data-logo', 'full')
+    } finally {
+      globalThis.ResizeObserver = real
+    }
   })
 
   it('singleRow keeps one fixed-height row and shows the name as a chip', () => {

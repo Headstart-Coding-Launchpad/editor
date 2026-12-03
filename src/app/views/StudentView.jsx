@@ -1757,7 +1757,6 @@ export default function StudentView({
         isSolo={teacherPresentation ? undefined : isSolo}
         right={topBarRight}
         singleRow
-        shortBrand={teacherPresentation}
       />
       {teacherPresentation && (
         <ClassCountdownEndedStrip

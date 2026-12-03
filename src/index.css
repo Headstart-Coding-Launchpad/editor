@@ -927,11 +927,47 @@ select {
 
 /* Teacher's class countdown (ClassCountdownPill, TimesUpBanner). Static colours only: no
    looping animation on student UI; the banner's motion-pop-in handles reduced motion. */
-/* TopBar (one-row student bar): below 1180px the logo keeps its rocket but drops its name. */
-@media (max-width: 1180px) {
-  .top-bar__logo-text {
-    display: none;
-  }
+/* The F logo (src/shared/brand/Logo.jsx; its compact form below 1180px is chosen in JS). It never
+   grows wider than its box and keeps its shape when squeezed. */
+.hsc-logo {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  height: auto;
+}
+
+.hsc-loading__logo {
+  margin-bottom: 20px;
+}
+
+.lesson-complete__sign-off {
+  margin-top: 36px;
+}
+
+.shared-work__gone-logo {
+  margin: 0 auto 16px;
+}
+
+/* LogoWithArea: the logo, a thin divider, then the area's name, on a purple bar. */
+.hsc-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: #fff;
+}
+
+.hsc-logo-row__area {
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.5);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── Calm screens: header task dots window (TaskProgressDots, 21 Nov 2026) ──

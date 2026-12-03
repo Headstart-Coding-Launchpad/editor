@@ -1,6 +1,7 @@
 import React from 'react'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import BadgeStickerSheet from './badges/BadgeStickerSheet'
+import Logo from '../../shared/brand/Logo'
 
 const TITLE_WORDS = ['Lesson', 'complete!']
 const CONFETTI_COLOURS = ['#fba504', '#ffffff', '#ff6b9d', '#4ade80', '#38bdf8', '#ffd84d']
@@ -125,6 +126,8 @@ export default function LessonCompleteScreen({
             Go through the lesson again
           </button>
         )}
+        {/* Signs off the celebration, so a screenshot sent home carries the name. */}
+        <Logo height={48} className="lesson-complete__sign-off" />
       </div>
     </div>
   )

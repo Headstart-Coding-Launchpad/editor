@@ -1232,7 +1232,6 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
         lessonNumber={lesson.lessonNumber}
         isSandbox={isSandbox}
         singleRow
-        shortBrand
         right={
           <>
             <TeacherSessionControls
