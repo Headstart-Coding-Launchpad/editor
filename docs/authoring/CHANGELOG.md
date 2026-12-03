@@ -977,7 +977,7 @@ Entries written before 2026-09-29 are not tagged.
   are unchanged. Class award pop-ups no longer name the child ("A coder earned a badge"). See
   [badges.md](badges.md).
   - Affects: badges, `badgeHints` Â· Existing lessons: no changes needed; drop any hint or lesson text
-    that says "be the first toâ€¦" for these badges.
+    that says "be the first toâ€¦" for these badges. · Resolves: none (Hub #302)
 
 - **Python errors in plain words, and the error help wins over completion hints.** On Python and
   Turtle tasks, a crashed Run now shows a plain-words card under the output: what went wrong and the

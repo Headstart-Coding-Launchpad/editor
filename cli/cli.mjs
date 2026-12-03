@@ -350,9 +350,9 @@ await yargs(hideBin(process.argv))
           json: { type: 'boolean', describe: 'Print entries as a JSON array' },
         },
         cmd(async ({ since, json }) => {
-          const { changesSince, formatChanges } = await import('./changes.mjs')
+          const { asksForData, changesSince, formatChanges } = await import('./changes.mjs')
           const entries = changesSince(since)
-          if (json || currentOutputFormat() === 'yaml') print(entries)
+          if (json || asksForData(process.argv)) print(entries)
           else process.stdout.write(formatChanges(entries))
         })
       )

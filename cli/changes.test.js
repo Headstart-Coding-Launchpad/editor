@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmdirSync, symlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { changesSince, formatChanges, parseChangelog } from './changes.mjs'
+import { asksForData, changesSince, formatChanges, parseChangelog } from './changes.mjs'
 
 const cliDir = dirname(fileURLToPath(import.meta.url))
 const real = readFileSync(join(cliDir, '../docs/authoring/CHANGELOG.md'), 'utf8')
@@ -71,7 +71,9 @@ describe('parseChangelog', () => {
 
   it('tags every entry of the real changelog since tagging began', () => {
     const all = parseChangelog(real)
-    const untagged = all.filter((e) => e.date > '2026-09-29' && !(e.affects && e.existingLessons))
+    const untagged = all.filter(
+      (e) => (e.date > '2026-09-29' || e.affects) && !(e.affects && e.existingLessons && e.resolves)
+    )
     expect(untagged.map((e) => `${e.date} ${e.title}`)).toEqual([])
     expect(all.filter((e) => e.body.includes(String.fromCharCode(92) + 'n- **'))).toEqual([])
     expect(all.at(-1).date).toBe('2026-07-29')
@@ -95,8 +97,27 @@ describe('changesSince', () => {
     ])
   })
 
-  it('rejects a commit git does not know', () => {
-    expect(() => changesSince('no-such-ref')).toThrow(/no-such-ref/)
+  it('treats double-encoded punctuation and emoji as unchanged, and prints it repaired', () => {
+    // UTF-8 bytes read as Windows-1252, as many older entries were later saved.
+    const clean = '· … → × \u{1f512} \u{1f5fa}️ “x”'
+    const broken = ['Â· â€¦ â†’ Ã— ðŸ”’', 'ðŸ—ºï¸\u008f â€œxâ€\u009d'].join(' ')
+    const at = (body) => `## 2026-10-01\n\n- **Entry.** ${body}\n`
+    expect(changesSince('abc1234', { text: at(broken), git: () => at(clean) })).toEqual([])
+    expect(changesSince('2026-01-01', { text: at(broken) })[0].body).toBe(`- **Entry.** ${clean}`)
+    const french = 'Château, Â and ×…'
+    expect(parseChangelog(at(french))[0].body).toContain(french)
+  })
+
+  it('prints data only when a format flag is typed', () => {
+    const run = ['node', 'cli.mjs', 'lessons', 'changes', '--since', 'HEAD']
+    expect(asksForData(run)).toBe(false)
+    for (const flag of [['--format', 'json'], ['-f', 'json'], ['--format=yaml'], ['--yaml']]) {
+      expect(asksForData([...run, ...flag])).toBe(true)
+    }
+  })
+
+  it('rejects a commit git does not know, quoting git', () => {
+    expect(() => changesSince('no-such-ref')).toThrow(/no-such-ref[\s\S]*git: fatal:/)
     expect(() => changesSince('--output=x')).toThrow(/--output=x/)
   })
 
@@ -108,13 +129,17 @@ describe('changesSince', () => {
 })
 
 describe('through a junction to the cli folder', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'cli-junction-'))
-  const link = join(tmp, 'cli')
-  symlinkSync(cliDir, link, 'junction')
-  // Remove the link itself first; never a recursive delete over a junction.
+  let tmp
+  let link
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'cli-junction-'))
+    link = join(tmp, 'cli')
+    symlinkSync(cliDir, link, 'junction')
+  })
+  // Remove only the link (lstat never follows it), then the empty folder; nothing recursive.
   afterAll(() => {
-    unlinkSync(link)
-    rmdirSync(tmp)
+    if (link && lstatSync(link, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(link)
+    if (tmp) rmdirSync(tmp)
   })
 
   it('finds the changelog and the git history from another folder', () => {
@@ -125,8 +150,9 @@ describe('through a junction to the cli folder', () => {
       cwd: tmp,
       encoding: 'utf8',
     })
-    const [all, sinceHead] = JSON.parse(out)
-    expect(all).toBeGreaterThan(100)
-    expect(sinceHead).toBeLessThan(5)
+    // The same answers as from here, whatever is uncommitted in the changelog.
+    const here = [changesSince('2026-01-01').length, changesSince('HEAD').length]
+    expect(here[0]).toBeGreaterThan(100)
+    expect(JSON.parse(out)).toEqual(here)
   })
 })

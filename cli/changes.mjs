@@ -9,6 +9,20 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(realpathSync(fileURLToPath(import.meta.url)))
 const docsDir = join(here, '../docs/authoring')
 
+// Many older entries were later saved double-encoded (UTF-8 read as Windows-1252), so each such
+// run is turned back. CP1252 is the characters that encoding shows for bytes 0x80 to 0x9F.
+const CP1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ'
+const C = `[\\u0080-\\u00bf${CP1252}]`
+const MOJIBAKE = new RegExp(`[ÂÃ]${C}|[âï]${C}{2}|ð${C}{3}`, 'g')
+const byte = (c) => (CP1252.includes(c) ? 0x80 + CP1252.indexOf(c) : c.charCodeAt(0))
+function repair(run) {
+  const decoded = Buffer.from(Array.from(run, byte)).toString('utf8')
+  return decoded.includes('\ufffd') ? run : decoded
+}
+
+// The global --format defaults to json, so only a format flag that was typed asks for data.
+export const asksForData = (argv) => argv.some((a) => /^(--format|-f|--yaml)(=|$)/.test(a))
+
 // An entry is a `###` section or a top-level `- **bold**` bullet under a `## <date>` heading.
 export function parseChangelog(text) {
   const entries = []
@@ -16,7 +30,7 @@ export function parseChangelog(text) {
   let cur = null
   const start = (line) =>
     entries.push((cur = { date, lines: [], heading: line.startsWith('### ') }))
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of text.replace(MOJIBAKE, repair).split(/\r?\n/)) {
     if (line.startsWith('## ')) {
       date = line.match(/^## (\d{4}-\d{2}-\d{2})/)?.[1] ?? null
       cur = null
@@ -36,10 +50,9 @@ function toEntry({ date, lines }) {
   const body = lines.join('\n').trimEnd()
   const bold = body.match(/^- \*\*([\s\S]*?)\*\*/)?.[1]
   const title = (bold ?? lines[0].replace(/^(###|-) /, '')).replace(/\s+/g, ' ')
-  // Some older tag lines hold a double-encoded separator, hence the optional \u00c2.
   // The tag line wraps: it runs on over indented lines up to a blank line or the next bullet.
   const tag = body.match(/^[ \t]*(?:- )?(Affects:.*(?:\n[ \t]+(?!- )\S.*)*)/m)?.[1]
-  const parts = tag?.replace(/\s+/g, ' ').split(/ ?\u00c2?· ?(?=Existing lessons:|Resolves:)/) ?? []
+  const parts = tag?.replace(/\s+/g, ' ').split(/ ?· ?(?=Existing lessons:|Resolves:)/) ?? []
   const field = (name) =>
     parts
       .find((p) => p.startsWith(`${name}:`))
@@ -64,8 +77,10 @@ function changelogAt(rev) {
   try {
     const sha = git('rev-parse', '--verify', '--end-of-options', `${rev}^{commit}`).trim()
     return git('show', `${sha}:./CHANGELOG.md`)
-  } catch {
-    throw new Error(`--since: "${rev}" is not a YYYY-MM-DD date or a commit with a changelog here`)
+  } catch (error) {
+    const why = String(error.stderr || error.message).trim()
+    const what = `--since: "${rev}" is not a YYYY-MM-DD date or a commit with a changelog here`
+    throw new Error(`${what} (git: ${why})`)
   }
 }
 
