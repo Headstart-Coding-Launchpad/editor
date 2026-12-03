@@ -1,6 +1,6 @@
 # Show it: the tutor puts 2-3 students' builds on the big screen
 
-- **Status:** planned
+- **Status:** shipped
 - **Kind:** module
 - **Requested by:** Ryan (approved by Ryan), 2026-10-23
 - **Lessons blocked:** none yet
