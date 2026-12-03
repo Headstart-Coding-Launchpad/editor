@@ -53,9 +53,7 @@ describe('TaskRatingPanel', () => {
 
   it('saves the entered values via onSave and closes, returning focus to Class tools', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
-    render(
-      <Rig taskId={1} taskTitle="Task One" existingRating={null} onSave={onSave} />
-    )
+    render(<Rig taskId={1} taskTitle="Task One" existingRating={null} onSave={onSave} />)
 
     openPopover()
     fireEvent.click(screen.getByRole('radio', { name: '3 stars' }))
@@ -77,9 +75,7 @@ describe('TaskRatingPanel', () => {
   })
 
   it('closes on Escape and returns focus to Class tools', () => {
-    render(
-      <Rig taskId={1} taskTitle="Task One" existingRating={null} onSave={vi.fn()} />
-    )
+    render(<Rig taskId={1} taskTitle="Task One" existingRating={null} onSave={vi.fn()} />)
     const dialog = openPopover()
 
     fireEvent.keyDown(dialog, { key: 'Escape' })
@@ -110,9 +106,7 @@ describe('TaskRatingPanel', () => {
     )
     openPopover()
 
-    rerender(
-      <Rig taskId={2} taskTitle="Task Two" existingRating={null} onSave={vi.fn()} />
-    )
+    rerender(<Rig taskId={2} taskTitle="Task Two" existingRating={null} onSave={vi.fn()} />)
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -158,9 +152,7 @@ describe('TaskRatingPanel', () => {
     openPopover()
     expect(screen.getByRole('radio', { name: '5 stars', checked: true })).toBeInTheDocument()
 
-    rerender(
-      <Rig taskId={2} taskTitle="Task Two" existingRating={null} onSave={vi.fn()} />
-    )
+    rerender(<Rig taskId={2} taskTitle="Task Two" existingRating={null} onSave={vi.fn()} />)
     // The task switch closes the popover; reopening shows the new task's (empty) rating.
     openPopover()
     expect(screen.getByRole('radio', { name: '5 stars', checked: false })).toBeInTheDocument()

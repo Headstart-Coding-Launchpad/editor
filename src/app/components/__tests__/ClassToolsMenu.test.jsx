@@ -96,12 +96,11 @@ describe('Class tools menu', () => {
     const { view } = renderBar()
     fireEvent.click(classTools())
     const menu = screen.getByRole('button', { name: '⏱ Countdown' }).parentElement
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      '⏱ Countdown',
-      '⭐ Rate',
-      '📊 Poll',
-      '📹 Add Video Call',
-    ])
+    expect(
+      within(menu)
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+    ).toEqual(['⏱ Countdown', '⭐ Rate', '📊 Poll', '📹 Add Video Call'])
     view.unmount()
     window.localStorage.removeItem('headstart_extra_class_tools')
     renderBar()
