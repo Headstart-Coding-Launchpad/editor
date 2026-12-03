@@ -928,11 +928,192 @@ select {
 
 /* Teacher's class countdown (ClassCountdownPill, TimesUpBanner). Static colours only: no
    looping animation on student UI; the banner's motion-pop-in handles reduced motion. */
-/* TopBar (one-row student bar): below 1180px the logo keeps its rocket but drops its name. */
-@media (max-width: 1180px) {
-  .top-bar__logo-text {
+/* The F logo (src/shared/brand/Logo.jsx; its compact form below 1180px is chosen in JS). It never
+   grows wider than its box and keeps its shape when squeezed. */
+.hsc-logo {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  height: auto;
+}
+
+.hsc-loading__logo {
+  margin-bottom: 20px;
+}
+
+.lesson-complete__sign-off {
+  margin-top: 36px;
+}
+
+.shared-work__gone-logo {
+  margin: 0 auto 16px;
+}
+
+/* The phone student bar's second row (TopBar data-two-rows, StudentBarControls; Ryan OK 3 Dec
+   2026 "Yes slim phone"): ‹, N of M, › on the left; the countdown, Help and ⋯ More on the right.
+   One row, never a third; every target 44px tall. */
+[data-two-rows] [data-top-bar-controls] > div {
+  flex: 1 1 auto;
+  gap: 6px !important;
+  justify-content: flex-start !important;
+}
+
+/* The presentation window's controls: one row, wrapping under a phone's two-row bar. */
+.presentation-controls {
+  flex-wrap: nowrap;
+}
+
+[data-two-rows] .presentation-controls {
+  flex-wrap: wrap;
+}
+
+/* ...and the pinned "Other Student — name" there shows whole. */
+[data-two-rows] [data-testid='top-bar-name'] {
+  max-width: 100% !important;
+  min-width: 0;
+  flex-shrink: 1 !important;
+}
+
+/* StudentBarControls: one row that never wraps (the top bar keeps a fixed height): the task dots
+   shrink or scroll inside the space that's left, and every other control keeps its width. */
+.student-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.student-bar .student-bar__btn {
+  font-size: 13px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.student-bar__error {
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--colour-danger);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.student-bar__end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.student-bar__dock {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+[data-student-bar='phone'],
+[data-student-bar='phone'] .student-bar__end {
+  gap: 4px !important;
+}
+
+[data-student-bar='phone'] button {
+  min-height: 44px;
+}
+
+[data-student-bar='phone'] .class-countdown {
+  padding: 3px 8px;
+  gap: 4px;
+}
+
+/* The busiest phone row (countdown, Help requested) still fits 360px: "N/M" under 380px wide, and
+   a requested Help reads "✋ Help ✓" (its red, and its name, still say requested). */
+[data-student-bar='phone'] .help-request__word {
+  display: none;
+}
+
+[data-student-bar='phone'] [aria-label='Help requested']::after {
+  content: ' ✓';
+}
+
+@media (max-width: 379px) {
+  [data-student-bar='phone'] .solo-nav__long {
     display: none;
   }
+
+  [data-student-bar='phone'] .solo-nav__short {
+    display: inline;
+  }
+}
+
+.phone-more__button {
+  position: relative;
+  min-width: 44px;
+  font-size: 20px !important;
+  line-height: 1;
+}
+
+/* More's items: full-width rows, 44px tall, the icon buttons with their words. Only More's own
+   rows: the Shared work list, the new-share pop-up and Coding moments keep their own buttons. */
+.phone-more {
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-more > button,
+.phone-more > [data-badge-dock] > button {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 44px;
+  padding: 8px 12px !important;
+  justify-content: flex-start !important;
+  border: 0 !important;
+  border-bottom: 1px solid #ede9f6 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--colour-text) !important;
+  gap: 8px;
+  font-size: 15px !important;
+  font-weight: 600;
+  text-align: left;
+}
+
+.phone-more [role='alert'] {
+  max-width: none !important;
+  padding: 6px 12px;
+  white-space: normal !important;
+}
+
+.phone-more__name {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--colour-muted);
+  font-weight: 600;
+}
+
+/* LogoWithArea: the logo, a thin divider, then the area's name, on a purple bar. */
+.hsc-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  color: #fff;
+}
+
+.hsc-logo-row__area {
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.5);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── Calm screens: header task dots window (TaskProgressDots, 21 Nov 2026) ──
@@ -1127,7 +1308,7 @@ select {
 }
 
 /* Teacher view top row (TeacherSessionControls.jsx, calm teacher view): one fixed-height row.
-   Present is the white primary; Countdown and the quieter Rate share one outlined group. */
+   Present is the white primary; Countdown, Rate, Poll and the video call are in Class tools. */
 .teacher-session-controls {
   flex-wrap: nowrap;
 }
@@ -1152,20 +1333,140 @@ select {
   background: #f3efff;
 }
 
-.teacher-top-row__group {
+/* Class tools (ClassToolsMenu.jsx): the menu button, a chip per tool in use (time left, poll
+   answers, the task's rating, a saved call), and the tools' popovers under its right edge. */
+.class-tools {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+.class-tools__menu {
+  display: contents;
+}
+
+.class-tools__popovers {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: flex;
+}
+
+.class-tools__status {
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-weight: 700;
+}
+
+/* The tutor's controls never shrink under the lesson title (they spilled over it at 1024): the
+   title gives way, then the logo goes compact (TopBar). They never run past the bar's edge either:
+   wider than the bar (a 768 tablet with every control showing), they wrap and the bar grows. */
+[data-top-bar-controls]:has(> .teacher-session-controls) {
+  flex-shrink: 0 !important;
+  max-width: 100%;
+}
+
+header:has(> [data-top-bar-controls] > .teacher-session-controls) {
+  height: auto !important;
+}
+
+[data-top-bar-controls] > .teacher-session-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: 6px;
+}
+
+.class-tools__popovers:focus {
+  outline: none;
+}
+
+/* The video call popover in Class tools (VideoCallControl.jsx). */
+.video-call {
+  position: relative;
+  display: inline-block;
+}
+
+.video-call__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  z-index: 200;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+  color: var(--colour-text);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   border-radius: 8px;
 }
 
-.teacher-top-row__group .teacher-session-controls__action {
-  border: none;
+.video-call__label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 12px;
+  color: #374151;
 }
 
-.teacher-top-row__quiet {
-  opacity: 0.85;
-  font-weight: 500;
+.video-call__input {
+  padding: 7px 9px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  outline: none;
+  min-width: 220px;
+}
+
+.video-call__error {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  color: #dc2626;
+}
+
+.video-call__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.video-call__actions .video-call__item {
+  flex: 1;
+}
+
+.video-call__item,
+.class-tools__item {
+  width: 100%;
+  padding: 7px 12px;
+  background: rgba(98, 34, 204, 0.06);
+  color: var(--colour-primary-dark);
+  border: 1px solid rgba(98, 34, 204, 0.18);
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.video-call__item.video-call__save {
+  background: var(--colour-primary);
+  color: #fff;
+  border-color: var(--colour-primary);
+}
+
+.class-tools__item {
+  white-space: nowrap;
+}
+
+.class-tools__item:hover,
+.class-tools__item:focus-visible {
+  background: rgba(98, 34, 204, 0.12);
 }
 
 .teacher-top-row__countdown-ended {

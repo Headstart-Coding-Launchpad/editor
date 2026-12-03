@@ -3,6 +3,7 @@ import { signOut } from 'firebase/auth'
 import { useNavigate, useParams } from 'react-router-dom'
 import { auth } from '../shared/firebase'
 import { useAuth } from '../auth/useAuth'
+import { LogoWithArea } from '../shared/brand/Logo'
 import LoadingScreen from '../app/components/LoadingScreen'
 import AppVersionFooter from './AppVersionFooter'
 import { watchAdminSnapshotsAuth } from './adminSnapshots'
@@ -58,7 +59,7 @@ export default function AdminPortal() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <span style={s.brand}>Head Start Coding — Admin</span>
+        <LogoWithArea area="Admin" compact="auto" />
         <div style={s.headerRight}>
           <span style={s.userEmail}>{user?.email}</span>
           <button
@@ -130,12 +131,6 @@ const s = {
     alignItems: 'center',
     justifyContent: 'space-between',
     flexShrink: 0,
-  },
-  brand: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    fontSize: '1rem',
-    color: '#fff',
   },
   headerRight: {
     display: 'flex',

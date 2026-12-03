@@ -13,12 +13,14 @@ import BadgeStickerSheet from './BadgeStickerSheet'
  * @param {boolean} props.muted The student's own Sounds mute (`useSoundsMuted`).
  * @param {(muted: boolean) => void} props.onMutedChange
  * @param {boolean} [props.soundsOff] The tutor turned sounds off for the class.
+ * @param {boolean} [props.labelled] Words after the icon (the phone bar's More menu).
  */
 export default function CodingMomentsPill({
   moments = [],
   muted,
   onMutedChange,
   soundsOff = false,
+  labelled = false,
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
@@ -54,6 +56,7 @@ export default function CodingMomentsPill({
         title="Your coding moments this lesson"
       >
         <span aria-hidden="true">🎖️</span>
+        {labelled && ' Coding moments'}
       </button>
       {open && (
         <div style={s.panel} className="ui-popover" role="group" aria-label="Your coding moments">

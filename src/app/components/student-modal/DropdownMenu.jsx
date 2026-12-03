@@ -3,7 +3,9 @@ import React, { useEffect, useRef, useState } from 'react'
 // A button that opens a small popover menu (`children`, or `children(close)`). Used by the
 // student modal header (Support, More, Focus, Override), the teacher top bar and the student
 // grid's ⋯ menu. `caret: false` drops the ▾ (an icon-only trigger such as ⋯, which then needs
-// `ariaLabel`); `indicator` draws a small attention dot on the trigger.
+// `ariaLabel`); `indicator` draws a small attention dot on the trigger. `keepMounted` keeps the
+// closed panel's children mounted but hidden (their own state, toasts and dialogs live on);
+// `onOpenChange(open)` hears each open and close.
 export default function DropdownMenu({
   label,
   children,
@@ -18,6 +20,8 @@ export default function DropdownMenu({
   // button, so a menu in the bar's first row never covers the row of buttons beneath it
   // (Countdown, End Session; HSC Audit, Visual Review 17).
   clearHeader = false,
+  keepMounted = false,
+  onOpenChange,
 }) {
   const [open, setOpen] = useState(false)
   const [headerOffset, setHeaderOffset] = useState(0)
@@ -32,6 +36,10 @@ export default function DropdownMenu({
     }
     setOpen((v) => !v)
   }
+
+  useEffect(() => {
+    onOpenChange?.(open)
+  }, [open, onOpenChange])
 
   useEffect(() => {
     if (!open) return
@@ -69,12 +77,13 @@ export default function DropdownMenu({
         {caret ? ' ▾' : null}
         {indicator && <span style={s.dot} data-testid="dropdown-indicator" aria-hidden="true" />}
       </button>
-      {open && (
+      {(open || keepMounted) && (
         <div
           style={{
             ...s.panel,
             ...(headerOffset > 0 ? { top: `calc(100% + ${headerOffset + 6}px)` } : null),
             ...panelStyle,
+            ...(open ? null : { visibility: 'hidden' }),
           }}
           className="ui-popover"
         >

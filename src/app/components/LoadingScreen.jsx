@@ -1,4 +1,5 @@
 import React from 'react'
+import Logo from '../../shared/brand/Logo'
 
 export default function LoadingScreen({ message, compact = false }) {
   return (
@@ -7,6 +8,7 @@ export default function LoadingScreen({ message, compact = false }) {
       role="status"
       aria-live="polite"
     >
+      {!compact && <Logo tone="light" height={44} className="hsc-loading__logo" />}
       <div className="hsc-loading__spinner" aria-hidden="true">
         <span />
         <span />

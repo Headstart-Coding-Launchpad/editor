@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FeedbackFields } from '../../components/StarRatingFeedbackFields'
 
@@ -11,29 +11,27 @@ const VIEWPORT_MARGIN = 8
 // Ratings are written per task to session.taskRatingLog and folded into the
 // session report by buildSessionReport (src/shared/lessonReport.js).
 //
-// Rendered as a "⭐ Rate this task" button in TeacherView's top bar that opens the
-// form in a popover. It used to be an inline collapsible panel in the centre
-// column, where expanding it squeezed or clipped whatever task workspace sat above
-// it (fill-height modules, activities, quizzes that scale to fit). The popover is
-// portalled to <body> with `position: fixed` so no `overflow: hidden` ancestor can
-// clip it and it never takes part in the workspace's layout.
-// `compact`: the quieter "⭐ Rate" beside Countdown in the calm teacher top row.
+// A popover opened from "⭐ Rate" in the tutor bar's Class tools (ClassToolsMenu passes `open`,
+// `onClose(refocus)` and `anchorRef`, the Class tools button it sits under). It used to be an
+// inline collapsible panel in the centre column, where expanding it squeezed or clipped whatever
+// task workspace sat above it. The popover is portalled to <body> with `position: fixed` so no
+// `overflow: hidden` ancestor can clip it and it never takes part in the workspace's layout.
+// Moving to another task closes it (ClassToolsMenu). Escape is handled there too.
 export default function TaskRatingPanel({
   taskId,
   taskTitle,
   existingRating,
   onSave,
-  compact = false,
+  open,
+  onClose,
+  anchorRef,
 }) {
-  const [open, setOpen] = useState(false)
   const [rating, setRating] = useState(existingRating?.rating ?? 0)
   const [whatWorkedWell, setWhatWorkedWell] = useState(existingRating?.whatWorkedWell ?? '')
   const [whatDidntWork, setWhatDidntWork] = useState(existingRating?.whatDidntWork ?? '')
   const [saving, setSaving] = useState(false)
   const [position, setPosition] = useState(null)
-  const buttonRef = useRef(null)
   const popoverRef = useRef(null)
-  const popoverId = useId()
 
   // Reset the form to whatever's already saved whenever the teacher moves to a
   // different task, so this one instance can follow them through the lesson.
@@ -53,22 +51,11 @@ export default function TaskRatingPanel({
     setWhatDidntWork(existingRating?.whatDidntWork ?? '')
   }, [taskId, existingRating])
 
-  // The rating is per task: moving to another task closes the popover.
-  useEffect(() => {
-    setOpen(false)
-  }, [taskId])
-
-  function closeAndRefocus() {
-    setOpen(false)
-    buttonRef.current?.focus()
-  }
-
-  // Anchor below the button, clamped inside the viewport so it still fits when the
-  // top bar wraps at narrow widths and the button lands near the left edge.
+  // Anchor below the button, clamped inside the viewport (the top bar wraps at narrow widths).
   useLayoutEffect(() => {
     if (!open) return
     function place() {
-      const rect = buttonRef.current?.getBoundingClientRect()
+      const rect = anchorRef?.current?.getBoundingClientRect()
       if (!rect) return
       const vw = window.innerWidth
       const vh = window.innerHeight
@@ -86,75 +73,42 @@ export default function TaskRatingPanel({
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
+      setPosition(null) // Unplaced again, so the next open focuses it too.
     }
-  }, [open])
+  }, [open, anchorRef])
 
-  // Move focus into the popover when it opens.
+  // Move focus into the popover once it is placed (it is hidden, so unfocusable, until then).
+  const placed = open && position != null
   useEffect(() => {
-    if (!open) return
-    const first = popoverRef.current?.querySelector('button, textarea, input')
-    first?.focus()
-  }, [open])
+    if (placed) popoverRef.current?.querySelector('button, textarea, input')?.focus()
+  }, [placed])
 
-  // Outside click closes without stealing focus from whatever was clicked; Escape
-  // closes and hands focus back to the button.
+  // Outside click closes without stealing focus from whatever was clicked.
   useEffect(() => {
     if (!open) return
     function onDown(e) {
-      if (buttonRef.current?.contains(e.target) || popoverRef.current?.contains(e.target)) return
-      setOpen(false)
-    }
-    function onKey(e) {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      setOpen(false)
-      buttonRef.current?.focus()
+      if (!popoverRef.current?.contains(e.target)) onClose()
     }
     document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [open, onClose])
 
   async function handleSave() {
     setSaving(true)
     try {
       await onSave(taskId, { rating: rating > 0 ? rating : null, whatWorkedWell, whatDidntWork })
-      closeAndRefocus()
+      onClose(true)
     } finally {
       setSaving(false)
     }
   }
 
-  const savedRating = existingRating?.rating ?? null
-  const buttonLabel =
-    savedRating != null ? `⭐ ${savedRating}` : compact ? '⭐ Rate' : '⭐ Rate this task'
-  const accessibleName =
-    savedRating != null ? `Rate this task (rated ${savedRating} out of 5)` : 'Rate this task'
-
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={`btn-ghost teacher-session-controls__action${compact ? ' teacher-top-row__quiet' : ''}`}
-        style={styles.trigger}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-controls={open ? popoverId : undefined}
-        aria-label={accessibleName}
-        title={accessibleName}
-      >
-        {buttonLabel}
-      </button>
       {open &&
         createPortal(
           <div
             ref={popoverRef}
-            id={popoverId}
             role="dialog"
             aria-label={`Rate this task${taskTitle ? ` — ${taskTitle}` : ''}`}
             className="ui-popover"
@@ -190,7 +144,6 @@ export default function TaskRatingPanel({
 }
 
 const styles = {
-  trigger: { whiteSpace: 'nowrap', flexShrink: 0 },
   popover: {
     position: 'fixed',
     zIndex: 300,

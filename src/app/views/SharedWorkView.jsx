@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import LoadingScreen from '../components/LoadingScreen'
+import Logo from '../../shared/brand/Logo'
 import { loadExporter } from '../../shared/exportWork/exporters.js'
 import { loadShareLink } from '../../shared/exportWork/shareService.js'
 
@@ -49,6 +50,7 @@ export default function SharedWorkView() {
     return (
       <div style={s.page}>
         <div style={s.gone}>
+          <Logo tone="light" height={36} className="shared-work__gone-logo" />
           <h1 style={s.title}>
             {state.status === 'error' ? 'Something went wrong' : 'This link has ended'}
           </h1>
@@ -66,7 +68,7 @@ export default function SharedWorkView() {
   return (
     <div style={s.page}>
       <header style={s.header}>
-        <span style={s.brand}>Head Start Coding</span>
+        <Logo height={26} />
         <h1 style={s.heading}>{share.title}</h1>
         <span style={s.badge}>Read-only</span>
       </header>
@@ -93,7 +95,6 @@ const s = {
     gap: 12,
     flexWrap: 'wrap',
   },
-  brand: { fontFamily: 'var(--font-title)', fontWeight: 700, fontSize: '0.95rem' },
   heading: {
     margin: 0,
     fontFamily: 'var(--font-title)',
