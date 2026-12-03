@@ -7,9 +7,9 @@ import { firstAddedLine } from './whatToChange'
 
 // `after` / `before`: the task's copyAfter / copyBefore, the exact text of the line the typed
 // lines go after (or, for a change at the top, before). With one, the panel shows that line
-// dimmed and the typed lines in green with +, like a Complete stage's change view. `starter`: the
-// task's starter code (starterCodeOf); a typed line that only extends one of its lines shows only
-// the extension (request 135).
+// dimmed and the typed lines in green with Add, like a Complete stage's change view. `starter`:
+// the task's starter code (starterCodeOf); a typed line that only extends one of its lines shows
+// only the extension (request 135), and its line on the other side shows too (copyAnchorRows).
 // `calm` (the Python calm code screen): the lines show in the one "What to change" box
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
 export default function CopyCodePanel({
@@ -39,7 +39,7 @@ export default function CopyCodePanel({
     return (
       <WhatToChangeBox folded={folded} onToggle={onToggleFolded} preview={preview}>
         {anchored ? (
-          <ChangeHunk anchor={anchored.anchor} rows={anchored.rows} />
+          <ChangeHunk {...anchored} />
         ) : (
           <pre style={s.calmPre}>
             <code style={s.code}>{text}</code>
@@ -65,7 +65,7 @@ export default function CopyCodePanel({
       </div>
       {anchored ? (
         <div style={s.anchored}>
-          <ChangeHunk anchor={anchored.anchor} rows={anchored.rows} />
+          <ChangeHunk {...anchored} />
         </div>
       ) : (
         <pre style={s.pre}>

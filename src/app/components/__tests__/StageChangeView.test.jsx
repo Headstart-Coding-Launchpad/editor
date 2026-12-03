@@ -46,13 +46,19 @@ describe('Complete stage change view', () => {
     expect(panel).not.toHaveTextContent(/line \d/i)
   })
 
-  it('says Add and Remove as plain words, not pills that look like buttons', () => {
-    renderPanel()
+  // Ryan, 3 Dec 2026: the word is the cue, as a filled pill; no +, -, ± or → signs.
+  it('says Add and Remove as filled pills, with no signs', () => {
+    renderPanel({ stage: completeStage({ code: COMPLETE.replace('step = 5', 'jump = size * 2') }) })
     const panel = screen.getByLabelText('Complete solution stage reference')
-    const word = within(panel).getByText('Add')
-    expect(word.style.background).toBe('')
-    expect(word.style.borderRadius).toBe('')
-    expect(word.style.color).not.toBe('rgb(255, 255, 255)')
+    for (const word of ['Add', 'Remove']) {
+      const pill = within(panel).getAllByText(word)[0]
+      expect(pill.style.color).toBe('rgb(255, 255, 255)')
+      expect(pill.style.background).not.toBe('')
+      expect(pill.style.borderRadius).not.toBe('')
+    }
+    for (const sign of ['+', '-', '±', '→']) expect(within(panel).queryByText(sign)).toBeNull()
+    // The anchor keeps its quiet words.
+    expect(within(panel).getAllByText('after this line')[0].style.background).toBe('')
   })
 
   it('"Show all the code" shows the whole program with the new line marked, and back', async () => {
@@ -90,6 +96,11 @@ describe('Complete stage change view', () => {
       }),
     })
     expect(screen.getByText('Indent these 3 lines (4 spaces in)')).toBeInTheDocument()
+    // Each line keeps its word, as a violet pill (not the amber of Change), and no → sign.
+    const pills = screen.getAllByText('Indent')
+    expect(pills).toHaveLength(3)
+    expect(pills[0].style.background).toBe('rgb(109, 40, 217)')
+    expect(screen.queryByText('→')).toBeNull()
   })
 
   it('falls back to all the code, marked, when a lot changed', () => {
@@ -262,7 +273,8 @@ describe('Support stage change view', () => {
     const row = within(panel).getByLabelText(
       'changed: removed “5”, added “3”, in the line for i in range(3):'
     )
-    expect(within(row).getByText('±')).toBeInTheDocument()
+    expect(within(row).getByText('Change')).toBeInTheDocument()
+    expect(within(row).queryByText('±')).toBeNull()
     expect(panel).not.toHaveTextContent('print("done")')
   })
 
@@ -355,7 +367,7 @@ describe('Inline change inside a line', () => {
     expect(within(panel).queryByText('Remove')).not.toBeInTheDocument()
     expect(within(panel).queryByLabelText(/^removed:/)).not.toBeInTheDocument()
     expect(within(row).getByText('Add')).toBeInTheDocument()
-    expect(within(row).getByText('+')).toBeInTheDocument()
+    expect(within(row).queryByText('+')).toBeNull()
     // Not colour alone: the inserted text is bold and underlined; the old part is plain.
     const inserted = within(row).getByText(', x=100, y=100')
     expect(inserted).toHaveStyle({ fontWeight: '700' })
@@ -367,7 +379,7 @@ describe('Inline change inside a line', () => {
     expect(rowsOf(panel)).toHaveLength(2)
   })
 
-  it('a small swap is one row with ±: the old piece struck through, the new piece underlined', () => {
+  it('a small swap is one Change row: the old piece struck through, the new piece underlined', () => {
     renderPanel({
       changeBase: 'from turtle import *\nfor i in range(5):\n    forward(50)',
       stage: completeStage({ code: 'from turtle import *\nfor i in range(3):\n    forward(50)' }),
@@ -376,14 +388,17 @@ describe('Inline change inside a line', () => {
     const row = within(panel).getByLabelText(
       'changed: removed “5”, added “3”, in the line for i in range(3):'
     )
-    expect(within(row).getByText('±')).toBeInTheDocument()
-    expect(within(row).getByText('Remove')).toBeInTheDocument()
-    expect(within(row).getByText('Add')).toBeInTheDocument()
+    // One amber Change pill, not Remove and Add, and no ± sign.
+    expect(within(row).getByText('Change').style.color).toBe('rgb(255, 255, 255)')
+    expect(within(row).queryByText('±')).toBeNull()
+    expect(within(row).queryByText('Remove')).toBeNull()
+    expect(within(row).queryByText('Add')).toBeNull()
     expect(within(row).getByText('5').style.textDecoration).toContain('line-through')
     expect(within(row).getByText('3').style.textDecoration).toContain('underline')
     expect(within(panel).queryByLabelText(/^removed:/)).not.toBeInTheDocument()
-    // Not colour alone in grayscale: a heavier double left border than an added or plain row.
-    expect(row.style.borderLeft).toContain('double')
+    // An amber row with an amber edge bar.
+    expect(row.style.background).toBe('rgb(254, 243, 199)')
+    expect(row.style.borderLeft).toContain('rgb(217, 119, 6)')
   })
 
   it('words added inside a string show inside it', () => {

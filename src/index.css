@@ -598,20 +598,21 @@ select {
 
 /* Full-screen modal backdrops opt in with this class. It used to key off `[role='dialog']`,
    which also matched windows, popovers, toasts and cards that carry the role themselves:
-   their white fill was replaced by this translucent dark one, leaving dark text unreadable. */
+   their white fill was replaced by this translucent dark one, leaving dark text unreadable. The
+   panel rules take the first child only: a dialog nested beside the panel keeps its own look. */
 .ui-modal-backdrop {
   background: rgba(22, 14, 42, 0.52) !important;
   backdrop-filter: blur(6px);
 }
 
-.ui-modal-backdrop > div {
+.ui-modal-backdrop > div:first-child {
   border-radius: var(--ui-radius) !important;
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 28px 80px rgba(25, 12, 54, 0.34) !important;
   animation: ui-modal-in 220ms var(--motion-ease-out);
 }
 
-.ui-modal-backdrop > div > div:first-child {
+.ui-modal-backdrop > div:first-child > div:first-child {
   background: linear-gradient(
     135deg,
     var(--colour-primary) 0%,
@@ -621,8 +622,8 @@ select {
   border-bottom: none !important;
 }
 
-.ui-modal-backdrop > div > div:first-child > span:first-child,
-.ui-modal-backdrop > div > div:first-child > h2:first-child {
+.ui-modal-backdrop > div:first-child > div:first-child > span:first-child,
+.ui-modal-backdrop > div:first-child > div:first-child > h2:first-child {
   color: #fff !important;
 }
 
@@ -8092,7 +8093,7 @@ label.te-backdrop-tag,
   }
 
   .ui-popover,
-  .ui-modal-backdrop > div,
+  .ui-modal-backdrop > div:first-child,
   .btn-paused,
   .live-dot,
   .activity-dots span,
