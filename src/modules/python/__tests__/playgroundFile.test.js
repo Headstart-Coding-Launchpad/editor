@@ -36,6 +36,17 @@ describe('readPyFile', () => {
     expect(error).toMatch(/doesn.t look like Python code/)
   })
 
+  it('reads a non-UTF-8 file as Windows text instead of replacement characters', async () => {
+    const bytes = new Uint8Array([...new TextEncoder().encode('print("caf'), 0xe9, 0x22, 0x29])
+    expect((await readPyFile(file([bytes]))).code).toBe('print("café")')
+  })
+
+  it('says kindly when the device cannot read the file', async () => {
+    const broken = file(['x = 1'])
+    broken.arrayBuffer = () => Promise.reject(new Error('NotReadableError'))
+    expect((await readPyFile(broken)).error).toMatch(/couldn.t read .*try picking it again/i)
+  })
+
   it('refuses a file over the size cap without reading it', async () => {
     const big = file(['#'.repeat(MAX_PY_FILE_BYTES + 1)])
     const { error } = await readPyFile(big)

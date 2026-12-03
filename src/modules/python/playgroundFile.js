@@ -9,8 +9,15 @@ export async function readPyFile(file) {
     return { error: `LaunchPad opens Python files, whose names end in .py.` }
   if (file.size > MAX_PY_FILE_BYTES)
     return { error: `${name} is too big to open here. LaunchPad opens files up to 200 KB.` }
-  // TextDecoder drops a UTF-8 BOM; a NUL byte means a picture or other binary file.
-  const text = new TextDecoder().decode(await file.arrayBuffer())
+  const bytes = await file.arrayBuffer().catch(() => null)
+  if (!bytes) return { error: `LaunchPad couldn't read ${name}. Try picking it again.` }
+  // UTF-8 (its BOM dropped), else Windows text; a NUL byte means a picture or other binary file.
+  let text
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    text = new TextDecoder('windows-1252').decode(bytes)
+  }
   if (text.includes('\0')) return { error: `${name} doesn't look like Python code.` }
   return { code: text.replace(/\r\n?/g, '\n') }
 }
