@@ -1,7 +1,7 @@
 const animationKey = (a) => `${a.animationName} ${a.effect?.pseudoElement ?? ''}`
 
 // A static DOM copy of what a panel shows now (no React tree: no effects, timers or callbacks),
-// returned as the ref callback that shows it. A copied iframe loads its page again, without dialogs.
+// returned as the ref callback that shows it. Copied iframes reload, without dialogs or Arcade games.
 export function takePicture(panel) {
   const originals = [...panel.querySelectorAll('*')]
   const copy = panel.cloneNode(true)
@@ -18,6 +18,7 @@ export function takePicture(panel) {
       to.removeAttribute('name') // or it would share a group with the new task's radios
     } else if (from.tagName === 'IFRAME' && from.hasAttribute('sandbox')) {
       to.setAttribute('sandbox', from.getAttribute('sandbox').replace('allow-modals', '').trim())
+      if (to.matches('[sandbox*=allow-scripts]')) to.removeAttribute('srcdoc') // don't rerun: a box
     }
   })
   // A copy's CSS animations start again from the beginning, so note where each one had got to.

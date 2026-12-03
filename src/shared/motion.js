@@ -52,7 +52,7 @@ export function firstViewKey(...parts) {
 /**
  * True while this component shows `key` for the first time on this screen, and for the rest of
  * that mount, so an entrance animation plays once per task and never replays on a revisit, a
- * remount (the task slide's leaving panel) or a Builder edit. A null key never animates.
+ * remount or a Builder edit. A null key never animates.
  *
  * Callers namespace their key (`firstViewKey('explainer', lessonId, taskId)`), because every
  * component that mounts in the same commit sees the key as unseen, but a later one doesn't.

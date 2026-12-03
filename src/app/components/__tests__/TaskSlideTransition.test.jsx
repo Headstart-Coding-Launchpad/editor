@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import React, { useEffect } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -218,6 +219,48 @@ describe('TaskSlideTransition', () => {
     expect(replayed.cancel).toHaveBeenCalled()
     expect(running.cancel).not.toHaveBeenCalled()
     expect(running.currentTime).toBe(700)
+  })
+
+  // A copied game frame would boot the runtime and run the student's code again.
+  it('empties a copied running game frame to a plain box, and keeps page frames', () => {
+    const { container, rerender } = render(
+      <TaskSlideTransition transitionKey="task-1">
+        <iframe
+          title="game"
+          sandbox="allow-scripts"
+          srcDoc="<script>run()</script>"
+          style={{ background: 'rgb(15, 23, 42)' }}
+        />
+        <iframe title="page" sandbox="allow-scripts allow-modals" src="about:blank" />
+        <iframe title="mirror" sandbox="allow-same-origin" srcDoc="<p>copy</p>" />
+      </TaskSlideTransition>
+    )
+    rerender(
+      <TaskSlideTransition transitionKey="task-2">
+        <span>next</span>
+      </TaskSlideTransition>
+    )
+    const leaving = container.querySelector('.task-slide-panel--leaving')
+    const [game, page, mirror] = leaving.querySelectorAll('iframe')
+    expect(game.hasAttribute('srcdoc')).toBe(false)
+    expect(game.hasAttribute('src')).toBe(false)
+    expect(game.style.background).toBe('rgb(15, 23, 42)') // same element and style: same box
+    expect(page.getAttribute('src')).toBe('about:blank')
+    expect(mirror.getAttribute('srcdoc')).toBe('<p>copy</p>')
+  })
+
+  // The copy's entrances must keep the delay they had, or their noted times land further on.
+  it('gives the leaving panel the entrance delay of the entering one (none with reduced motion)', () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    const delaysFor = (panel) =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, selector]) => selector.includes(`.task-slide-panel--${panel}`))
+        .flatMap(([, , body]) => body.match(/--motion-entrance-delay: [^;]+/g) ?? [])
+    expect(delaysFor('leaving')).toEqual(delaysFor('entering'))
+    expect(delaysFor('leaving')).toEqual([
+      '--motion-entrance-delay: var(--motion-slow)',
+      '--motion-entrance-delay: 0ms',
+    ])
   })
 
   function panelOf(text) {

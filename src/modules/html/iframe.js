@@ -149,11 +149,11 @@ function rewriteAssetReferences(file, assets, assetsPath, storageAssets = []) {
   return content
 }
 
-// True only when a message came from the window of an <iframe> in this page,
-// so another window or tab cannot forge the preview's reports.
+// True only for a message from an <iframe> in this page: not another window, nor an inert picture.
 function isFromPageIframe(source) {
   if (!source) return false
-  return Array.from(document.querySelectorAll('iframe')).some((f) => f.contentWindow === source)
+  const frames = [...document.querySelectorAll('iframe')]
+  return frames.some((f) => f.contentWindow === source && !f.closest('[inert]'))
 }
 
 // Resolves to the page's body text from its latest report for the latest buildIframeSrc load
