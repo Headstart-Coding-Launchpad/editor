@@ -70,9 +70,9 @@ describe('Class tools menu', () => {
         session={{ state: 'active', classCountdown: running(5 * 60_000) }}
       />
     )
-    expect(classTools()).toHaveTextContent('⏱ 5:00')
+    expect(classTools()).toHaveTextContent('⏱5:00')
     act(() => vi.advanceTimersByTime(8000))
-    expect(classTools()).toHaveTextContent('⏱ 4:52')
+    expect(classTools()).toHaveTextContent('⏱4:52')
   })
 
   it('keeps Class health, Present, Class tools, Stop live, End Session and More on the bar', () => {
@@ -121,9 +121,9 @@ describe('Class tools menu', () => {
       videoCallLink: 'https://example.com/call',
       rating: { rating: 4 },
     })
-    expect(classTools()).toHaveTextContent('⏱ 2:05')
-    expect(classTools()).toHaveTextContent('📊 0/2')
-    expect(classTools()).toHaveTextContent('⭐ 4')
+    expect(classTools()).toHaveTextContent('⏱2:05')
+    expect(classTools()).toHaveTextContent('📊0/2')
+    expect(classTools()).toHaveTextContent('⭐4')
     expect(classTools()).toHaveTextContent('📹')
     fireEvent.click(classTools())
     expect(screen.getByRole('button', { name: /⏱ Countdown 2:05/ })).toBeInTheDocument()

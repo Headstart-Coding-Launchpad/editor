@@ -60,9 +60,9 @@ export default function ClassToolsMenu({ timer, rateControl, poll, video }) {
           label={
             <>
               🧰 Class tools
-              {running && <Chip>⏱ {<CountdownClock {...timer} />}</Chip>}
-              {progress && <Chip>📊 {progress}</Chip>}
-              {rating != null && <Chip>⭐ {rating}</Chip>}
+              {running && <Chip>⏱{<CountdownClock {...timer} />}</Chip>}
+              {progress && <Chip>📊{progress}</Chip>}
+              {rating != null && <Chip>⭐{rating}</Chip>}
               {link && <Chip title="Video call link saved">📹</Chip>}
             </>
           }

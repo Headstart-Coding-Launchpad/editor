@@ -33,7 +33,7 @@ describe('TaskRatingPanel', () => {
         onSave={vi.fn()}
       />
     )
-    expect(classTools()).toHaveTextContent('⭐ 4')
+    expect(classTools()).toHaveTextContent('⭐4')
     fireEvent.click(classTools())
     expect(screen.getByRole('button', { name: '⭐ Rate (4/5)' })).toBeInTheDocument()
   })

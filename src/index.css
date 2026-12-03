@@ -954,6 +954,7 @@ select {
 [data-two-rows] [data-top-bar-controls] > div {
   flex: 1 1 auto;
   flex-wrap: wrap !important;
+  justify-content: flex-start !important;
   row-gap: 6px;
 }
 
@@ -1216,11 +1217,17 @@ select {
 }
 
 .class-tools__status {
-  margin-left: 6px;
-  padding: 0 6px;
+  margin-left: 5px;
+  padding: 0 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.2);
   font-weight: 700;
+}
+
+/* The tutor's controls never shrink under the lesson title (they spilled over it at 1024): the
+   title gives way, then the logo goes compact (TopBar). */
+[data-top-bar-controls]:has(> .teacher-session-controls) {
+  flex-shrink: 0 !important;
 }
 
 /* The video call popover in Class tools (VideoCallControl.jsx). */

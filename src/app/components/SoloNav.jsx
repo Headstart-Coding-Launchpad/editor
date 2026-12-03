@@ -15,6 +15,8 @@ export default function SoloNav({
   displayTotal = flatTasks.length,
 }) {
   const isMobile = useIsMobile()
+  // A tablet's one-row top bar shortens Previous to "‹" so the task circles fit (sketch, 3 Dec 2026).
+  const shortPrev = useIsMobile(900) && compact && !isMobile
   // On a phone the top bar gives the nav its own row: Previous, Task N of M and Next spread across.
   const navStyle = compact ? (isMobile ? s.soloNavPhone : s.soloNavCompact) : s.soloNav
   const btnStyle = compact ? s.soloNavBtnCompact : s.soloNavBtn
@@ -48,8 +50,10 @@ export default function SoloNav({
           style={btnStyle}
           disabled={currentIndex <= 0}
           onClick={() => onNavigate(flatTasks[currentIndex - 1]?.id)}
+          aria-label={shortPrev ? 'Previous' : undefined}
+          title={shortPrev ? 'Previous task' : undefined}
         >
-          Previous
+          {shortPrev ? '‹' : 'Previous'}
         </button>
       )}
       {cs.inPersonalSandbox ? (

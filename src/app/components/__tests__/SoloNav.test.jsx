@@ -106,3 +106,16 @@ describe('SoloNav on a phone', () => {
     }
   })
 })
+
+describe('SoloNav on a tablet', () => {
+  it('shortens Previous to ‹ in the top bar only, keeping its name', () => {
+    const width = window.innerWidth
+    window.innerWidth = 768
+    try {
+      render(nav({ compact: true, currentIndex: 1 }))
+      expect(screen.getByRole('button', { name: 'Previous' })).toHaveTextContent('‹')
+    } finally {
+      window.innerWidth = width
+    }
+  })
+})

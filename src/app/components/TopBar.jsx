@@ -93,7 +93,7 @@ export default function TopBar({
         </span>
         {isSandbox && <span style={s.sandboxBadge}>SANDBOX</span>}
         {!isSandbox &&
-          (isMobile ? (
+          (isMobile || rocket ? (
             statusDot
           ) : (
             <>
