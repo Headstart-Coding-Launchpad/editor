@@ -8,12 +8,13 @@ import {
   spriteDropdownLabel,
 } from '../scratch'
 
-// Sprite target dropdowns (go to, glide, touching, distance to, create clone of) show
+// Sprite target dropdowns (go to, glide, point towards, touching, distance to, create clone of) show
 // a thumbnail beside the sprite name in the menu, while the block keeps the plain name.
 
 const SPRITE_DROPDOWNS = [
   ['motion_goto', 'TO'],
   ['motion_glideto', 'TO'],
+  ['motion_pointtowards', 'TOWARDS'],
   ['sensing_touchingobject', 'TOUCHINGOBJECTMENU'],
   ['sensing_distanceto', 'DISTANCETOMENU'],
   ['control_create_clone_of', 'CLONE_OPTION'],

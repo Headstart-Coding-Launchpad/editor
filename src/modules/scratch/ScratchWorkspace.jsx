@@ -46,6 +46,7 @@ import {
   CREATE_VARIABLE_CALLBACK_KEY,
 } from './scratch'
 import { resolveAssetFileUrl } from '../../shared/assetPaths'
+import { spriteRotation } from './motionTargets.js'
 import { normalizeSlowMo } from './slowMo/config.js'
 import { useScratchSlowMo } from './slowMo/useScratchSlowMo.js'
 import { slowMoStatusText } from './slowMo/live.js'
@@ -381,14 +382,11 @@ export function drawEmojiAtOrigin(ctx, emoji, r) {
 
 // Stage position, radius and rotation for one sprite, honouring its rotation style.
 function spriteTransform(s) {
-  const dir = Number.isFinite(Number(s.direction)) ? Number(s.direction) : 90
-  const rs = s.rotationStyle ?? 'all around'
   return {
     cx: toCanvasX(s.x),
     cy: toCanvasY(s.y),
     r: Math.max(4, (s.size / 100) * 24),
-    rot: rs === "don't rotate" || rs === 'left-right' ? 0 : (dir - 90) * (Math.PI / 180),
-    flipH: rs === 'left-right' && dir > 90 && dir < 270,
+    ...spriteRotation(s.direction, s.rotationStyle),
   }
 }
 
@@ -635,10 +633,7 @@ function drawSpriteThumb(ctx, sprite, state, imageCache, assetsPath, size) {
   const cx = size / 2
   const cy = size / 2
   const r = Math.max(4, size * 0.35)
-  const dir = Number.isFinite(Number(state?.direction)) ? Number(state.direction) : 90
-  const rs = state?.rotationStyle ?? 'all around'
-  const rot = rs === "don't rotate" || rs === 'left-right' ? 0 : (dir - 90) * (Math.PI / 180)
-  const flipH = rs === 'left-right' && dir > 90 && dir < 270
+  const { rot, flipH } = spriteRotation(state?.direction, state?.rotationStyle)
 
   const costumeEntry =
     sprite.costumes?.length > 0

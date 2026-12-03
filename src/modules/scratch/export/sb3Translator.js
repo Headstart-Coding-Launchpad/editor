@@ -77,6 +77,7 @@ export const SB3_BLOCK_SPECS = Object.freeze({
   motion_turnright: { inputs: [num('DEGREES')] },
   motion_turnleft: { inputs: [num('DEGREES')] },
   motion_pointindirection: { inputs: [num('DIRECTION', 'angle')] },
+  motion_pointtowards: { inputs: [menu('TOWARDS', 'motion_pointtowards_menu', 'target')] },
   motion_gotoxy: { inputs: [num('X'), num('Y')] },
   motion_goto: { inputs: [menu('TO', 'motion_goto_menu', 'target')] },
   motion_glidesecstoxy: { inputs: [num('SECS'), num('X'), num('Y')] },

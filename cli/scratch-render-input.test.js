@@ -77,6 +77,18 @@ describe('collectContextValues', () => {
     expect(values.sprites).toEqual(['sprite2'])
     expect(values.variables).toEqual(['score'])
   })
+
+  it('collects the sprite a point towards block faces', () => {
+    const values = collectContextValues({
+      blocks: {
+        blocks: [
+          { type: 'motion_pointtowards', fields: { TOWARDS: '_mouse_' } },
+          { type: 'motion_pointtowards', fields: { TOWARDS: 'balloon' } },
+        ],
+      },
+    })
+    expect(values.sprites).toEqual(['balloon'])
+  })
 })
 
 describe('splitSpriteStates / chooseSprite', () => {

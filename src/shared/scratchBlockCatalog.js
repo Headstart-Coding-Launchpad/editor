@@ -139,6 +139,14 @@ const blockEntries = [
     shape: 'stack',
   },
   {
+    opcode: 'motion_pointtowards',
+    category: 'Motion',
+    icon: '👉',
+    label: 'point towards',
+    sample: 'point towards [mouse-pointer]',
+    shape: 'stack',
+  },
+  {
     opcode: 'motion_gotoxy',
     category: 'Motion',
     icon: '🎯',
