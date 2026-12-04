@@ -11,7 +11,7 @@ There are two kinds of shot:
 
 - Run `npm install` at the repo root as well as in `cli/`, and install Chromium once with `npx playwright install chromium` (as for `scratch render`).
 - A lesson id reads Firestore and needs CLI credentials (`cli/.env`). `--file` needs none for student views.
-- Session views also need the test tutor's login and the app's Firebase keys: `AUDIT_TUTOR_EMAIL`, `AUDIT_TUTOR_PASSWORD`, `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_DATABASE_URL`. They're read from the shell or `cli/.env`, then from the file `HSC_ENV` names, then from the repo-root `.env`.
+- Session views also need the test tutor's login and the app's Firebase keys: `AUDIT_TUTOR_EMAIL`, `AUDIT_TUTOR_PASSWORD`, `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_DATABASE_URL`. They're read from the shell or `cli/.env`, then from the file `HSC_ENV` names, then from the repo-root `.env`. The test tutor needs a link name (handle, Admin > Accounts): its session is its own (`shot-…~<handle>`), its made-up students join with `?t=<handle>`, and the command reads the handle from the account's sign-in token, stopping before it copies anything if there is none.
 - Shots are taken on the live site by default. `--base http://localhost:5173/editor/` uses a local `npm run dev` instead.
 
 ## One shot

@@ -4,7 +4,9 @@
 //
 // Uses the test tutor account only (AUDIT_TUTOR_EMAIL / AUDIT_TUTOR_PASSWORD in
 // the gitignored repo-root .env) and made-up students ("Test Ava", "Test Ben")
-// in a throwaway live session on the draft test lesson from build-lesson.mjs.
+// in a throwaway live session on the draft test lesson from build-lesson.mjs. The session is the
+// test tutor's own (`<lesson>~<handle>`): students join with `?t=<handle>`, the handle read from
+// the account's claim (cli/test-tutor.mjs).
 //
 //   node scripts/hsc-audit/run-visual-review.mjs --out "<folder>" [--base <url>] [--only desktop|tablet]
 //
@@ -19,6 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LESSON_ID } from './build-lesson.mjs'
+import { signInTestTutor, studentLessonHash } from '../../cli/test-tutor.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(__dirname, '../..')
@@ -35,22 +38,28 @@ const ONLY = arg('only', null)
 const SCREENS = join(OUT, 'screens')
 mkdirSync(SCREENS, { recursive: true })
 
-// The repo-root .env holds the test tutor login (HSC_ENV points at another one,
-// e.g. the main checkout's when running from a worktree).
+// The repo-root .env holds the test tutor login and the app's API key (HSC_ENV points at another
+// one, e.g. the main checkout's when running from a worktree).
 function readEnv() {
   for (const p of [process.env.HSC_ENV, join(repo, '.env')].filter(Boolean)) {
     if (!existsSync(p)) continue
     const env = Object.fromEntries(
       readFileSync(p, 'utf8')
         .split(/\r?\n/)
-        .filter((l) => /^AUDIT_TUTOR_/.test(l))
+        .filter((l) => /^(AUDIT_TUTOR_|VITE_FIREBASE_API_KEY=)/.test(l))
         .map((l) => l.split(/=(.*)/s).slice(0, 2))
     )
-    if (env.AUDIT_TUTOR_EMAIL) return env
+    if (env.AUDIT_TUTOR_EMAIL && env.VITE_FIREBASE_API_KEY) return env
   }
-  throw new Error('AUDIT_TUTOR_EMAIL / AUDIT_TUTOR_PASSWORD not found in .env')
+  throw new Error('AUDIT_TUTOR_EMAIL / AUDIT_TUTOR_PASSWORD / VITE_FIREBASE_API_KEY not in .env')
 }
 const env = readEnv()
+const { handle } = await signInTestTutor({
+  apiKey: env.VITE_FIREBASE_API_KEY,
+  email: env.AUDIT_TUTOR_EMAIL,
+  password: env.AUDIT_TUTOR_PASSWORD,
+})
+const STUDENT_LINK = BASE + studentLessonHash(LESSON_ID, handle)
 
 const WIDTHS = {
   desktop: { width: 1440, height: 900 },
@@ -200,7 +209,7 @@ async function login(page) {
 }
 
 async function joinAsStudent(page, name) {
-  await page.goto(BASE + `#/lesson/${LESSON_ID}`)
+  await page.goto(STUDENT_LINK)
   const input = page.getByPlaceholder('e.g. Jamie')
   await input.waitFor({ timeout: 20000 })
   await input.fill(name)
@@ -242,7 +251,7 @@ async function runWidth(browser, wName) {
     await btn(tutor, 'Start Session').waitFor({ timeout: 15000 })
   }
   await step('01 Joining', 'name entry and waiting room', ava, async () => {
-    await ava.goto(BASE + `#/lesson/${LESSON_ID}`)
+    await ava.goto(STUDENT_LINK)
     const input = ava.getByPlaceholder('e.g. Jamie')
     await input.waitFor({ timeout: 20000 })
     await input.fill('Test Ava')

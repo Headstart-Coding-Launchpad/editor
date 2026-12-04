@@ -4,8 +4,9 @@
 // These need a real live session, so they never touch the lesson itself. The CLI copies the
 // lesson to a throwaway draft ("[Screenshot] …", id `shot-…`), the test tutor
 // (AUDIT_TUTOR_EMAIL / AUDIT_TUTOR_PASSWORD, as for scripts/hsc-audit) runs a session on it with
-// made-up "Test …" students, and afterwards the copy, its session reports and every lesson-keyed
-// Realtime Database node are deleted, even when a shot fails.
+// made-up "Test …" students, and afterwards the copy, its session reports and every Realtime
+// Database node of its class are deleted, even when a shot fails. The class is the tutor's own
+// (`shot-…~<handle>`, the handle read from the account's claim: test-tutor.mjs).
 
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -13,6 +14,14 @@ import { fileURLToPath } from 'node:url'
 import { findShotTask, replaceTask, shotTaskId } from './lesson-screenshot-input.mjs'
 import { clickByName, runTask, withTrailingSlash, writeShot } from './lesson-screenshot.mjs'
 import { encodeLessonForFirestore } from '../src/shared/lessonBlocksCodec.js'
+import {
+  lessonKeyedNodes,
+  signInTestTutor,
+  studentLessonHash,
+  testTutorSessionKey,
+} from './test-tutor.mjs'
+
+export { lessonKeyedNodes }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ENV_KEYS = [
@@ -73,31 +82,12 @@ export function buildThrowawayLesson(lesson, id, shareTaskIds = []) {
   return copy
 }
 
-// Every top-level Realtime Database node keyed by lesson id, read from the rules so new ones
-// are included (as scripts/hsc-audit/cleanup.mjs does).
-export function lessonKeyedNodes(rulesText) {
-  const rules = JSON.parse(rulesText.replace(/^\s*\/\/.*$/gm, '')).rules
-  return Object.entries(rules)
-    .filter(([, v]) => v && typeof v === 'object' && Object.keys(v).some((k) => k.startsWith('$')))
-    .map(([k]) => k)
-}
-
-async function signInTutor(env) {
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.VITE_FIREBASE_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: env.AUDIT_TUTOR_EMAIL,
-        password: env.AUDIT_TUTOR_PASSWORD,
-        returnSecureToken: true,
-      }),
-    }
-  ).then((r) => r.json())
-  if (!res.idToken) throw new Error(`Test tutor sign-in failed: ${res.error?.message}`)
-  return res.idToken
-}
+const signInTutor = (env) =>
+  signInTestTutor({
+    apiKey: env.VITE_FIREBASE_API_KEY,
+    email: env.AUDIT_TUTOR_EMAIL,
+    password: env.AUDIT_TUTOR_PASSWORD,
+  })
 
 // Removes the copy and everything its session wrote. The CLI's service account has no Realtime
 // Database access, so those nodes go with the test tutor's own teacher rights.
@@ -105,10 +95,11 @@ async function removeThrowawayLesson(db, id, env, log) {
   if (!/^shot-[a-z0-9]+$/.test(id)) throw new Error(`Refusing to delete "${id}": not a shot copy`)
   const problems = []
   try {
-    const token = await signInTutor(env)
+    const { idToken: token, handle } = await signInTutor(env)
+    const key = testTutorSessionKey(id, handle)
     const nodes = lessonKeyedNodes(readFileSync(join(ROOT, 'database.rules.json'), 'utf8'))
     const call = (top, method, query = '') =>
-      fetch(`${env.VITE_FIREBASE_DATABASE_URL}/${top}/${id}.json?auth=${token}${query}`, {
+      fetch(`${env.VITE_FIREBASE_DATABASE_URL}/${top}/${key}.json?auth=${token}${query}`, {
         method,
       }).then((r) => r.json().catch(() => null))
     for (const top of nodes) {
@@ -116,7 +107,7 @@ async function removeThrowawayLesson(db, id, env, log) {
       if (found == null) continue
       // Some nodes can be deleted by a teacher but not read whole; try those anyway.
       const res = await call(top, 'DELETE')
-      if (res?.error && !found.error) problems.push(`${top}/${id}: ${res.error}`)
+      if (res?.error && !found.error) problems.push(`${top}/${key}: ${res.error}`)
     }
   } catch (e) {
     problems.push(e.message)
@@ -152,8 +143,8 @@ async function login(page, base, env) {
     })
 }
 
-async function joinAsStudent(page, base, id, name) {
-  await page.goto(`${base}#/lesson/${id}`)
+async function joinAsStudent(page, base, id, name, handle) {
+  await page.goto(`${base}${studentLessonHash(id, handle)}`)
   const input = page.getByPlaceholder('e.g. Jamie')
   await input.waitFor({ timeout: 30_000 }).catch(() => {
     throw new Error(`${name} could not reach the name box`)
@@ -283,7 +274,8 @@ async function captureOne({ shot, tutor, pages, outPath }) {
   return writeShot(viewer, shot, outPath)
 }
 
-async function runSession({ browser, lesson, copyId, shots, base, scale, env, outPathFor, log }) {
+async function runSession(opts) {
+  const { browser, lesson, copyId, shots, base, scale, env, handle, outPathFor, log } = opts
   const { width, height, hasTouch } = shots[0]
   const newPage = async () =>
     (
@@ -304,7 +296,7 @@ async function runSession({ browser, lesson, copyId, shots, base, scale, env, ou
     for (const name of names) {
       const page = await newPage()
       pages.set(name, page)
-      await joinAsStudent(page, base, copyId, name)
+      await joinAsStudent(page, base, copyId, name, handle)
     }
     await wait(tutor, 3000)
     await btn(tutor, 'Start Session').click()
@@ -369,6 +361,8 @@ export async function captureSessionShots({
   log,
 }) {
   const sessionEnv = env ?? readSessionEnv()
+  // Before any copy is made: stops here when the test tutor can't sign in or has no link name.
+  const { handle } = await signInTutor(sessionEnv)
   const { db } = await import('./firebase.mjs')
   const root = withTrailingSlash(base)
   const groups = new Map()
@@ -397,6 +391,7 @@ export async function captureSessionShots({
         base: root,
         scale,
         env: sessionEnv,
+        handle,
         outPathFor,
         log,
       })

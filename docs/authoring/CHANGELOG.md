@@ -37,6 +37,15 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-04
+
+- **`lessons screenshot` session views run in the test tutor's own class.** Every tutor now runs
+  their own class (`<lesson>~<handle>`), so the made-up students join with `?t=<handle>` and the
+  clean-up removes that class's data. The handle is read from the test tutor's sign-in token; with
+  no link name the command stops before copying anything. Student views are unchanged. See
+  [lesson-screenshot-cli.md](lesson-screenshot-cli.md).
+- Affects: cli · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-03
 
 - **`lessons changes --since <date|commit>`: what changed in authoring.** Prints the entries of

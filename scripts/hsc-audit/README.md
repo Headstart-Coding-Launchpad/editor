@@ -11,7 +11,7 @@ Tools for the termly HSC Audit (`HSC Hub\Plans\HSC Audit Plan.md`). Outputs go i
 
 ## Before you start
 
-- **Test tutor:** `audit-tutor@headstartcoding.test`, a teacher-role account kept for these runs (it isn't a real tutor). Its login is `AUDIT_TUTOR_EMAIL` / `AUDIT_TUTOR_PASSWORD` in the gitignored repo-root `.env`.
+- **Test tutor:** `audit-tutor@headstartcoding.test`, a teacher-role account kept for these runs (it isn't a real tutor). Its login is `AUDIT_TUTOR_EMAIL` / `AUDIT_TUTOR_PASSWORD` in the gitignored repo-root `.env` (with `VITE_FIREBASE_API_KEY`). It needs a link name (handle, Admin > Accounts; set to `audit` on 29 Oct): like every tutor it runs its own class, `<lesson>~<handle>`, so the students join with `?t=<handle>` and `cleanup.mjs` removes those nodes. The scripts read the handle from the account's sign-in token (`cli/test-tutor.mjs`) and stop if it has none.
 - **CLI credentials:** `cli/.env` (`GOOGLE_APPLICATION_CREDENTIALS`), as for the CLI.
 - **From a worktree:** there's no `.env` or `cli/node_modules`, so point at a checkout that has them:
   - `HSC_CLI=<checkout>/cli/cli.mjs` (packages and CLI credentials)

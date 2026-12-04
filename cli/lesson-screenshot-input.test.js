@@ -233,6 +233,11 @@ describe('session copies', () => {
       '{ "rules": { // comment\n "sessions": { "$lessonId": {} }, "admins": { ".read": true } } }'
     expect(lessonKeyedNodes(rules.replace('// comment', '\n// comment\n'))).toEqual(['sessions'])
   })
+
+  it('leaves out nodes keyed by something else (rooms/{handle})', () => {
+    const rules = '{ "rules": { "rooms": { "$handle": {} }, "liveInk": { "$lessonId": {} } } }'
+    expect(lessonKeyedNodes(rules)).toEqual(['liveInk'])
+  })
 })
 
 // The CLI finds panels by these hooks. Renaming or removing one breaks screenshots, so this
