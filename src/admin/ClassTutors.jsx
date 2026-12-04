@@ -73,6 +73,7 @@ export default function ClassTutorsPicker({ cls, tutors }) {
 
 const s = {
   box: {
+    gridColumn: '1 / -1',
     padding: '10px 14px',
     margin: '-4px 0 8px',
     border: '1px solid #e5e7eb',

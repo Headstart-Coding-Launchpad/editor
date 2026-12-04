@@ -1138,19 +1138,8 @@ function ClassManager({ classes, loading }) {
               <div style={s.classPreviewItem}>
                 <span style={s.levelPreviewText}>
                   <strong style={s.levelPreviewTitle}>{cls.name}</strong>
-                  <span style={s.levelPreviewMeta}>
-                    {cls.id} · {classTutorSummary(cls, tutors)}
-                  </span>
+                  <span style={s.levelPreviewMeta}>{cls.id}</span>
                 </span>
-                <button
-                  type="button"
-                  className="btn-ghost-outline"
-                  style={s.levelDeleteBtn}
-                  aria-expanded={openTutorsId === cls.id}
-                  onClick={() => setOpenTutorsId((id) => (id === cls.id ? null : cls.id))}
-                >
-                  Tutors
-                </button>
                 <button
                   type="button"
                   className="btn-ghost-outline"
@@ -1168,6 +1157,18 @@ function ClassManager({ classes, loading }) {
                 >
                   Archive
                 </button>
+                <span style={s.classTutorsRow}>
+                  {classTutorSummary(cls, tutors)}
+                  <button
+                    type="button"
+                    className="btn-ghost-outline"
+                    style={s.levelDeleteBtn}
+                    aria-expanded={openTutorsId === cls.id}
+                    onClick={() => setOpenTutorsId((id) => (id === cls.id ? null : cls.id))}
+                  >
+                    Tutors
+                  </button>
+                </span>
               </div>
               {openTutorsId === cls.id && <ClassTutorsPicker cls={cls} tutors={tutors} />}
               {openRosterId === cls.id && <ClassRosterEditor cls={cls} />}
@@ -1845,6 +1846,16 @@ const s = {
     fontFamily: 'var(--font-body)',
     color: 'var(--colour-text)',
     minWidth: 0,
+  },
+  classTutorsRow: {
+    gridColumn: '1 / -1',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    color: '#6b7280',
+    fontSize: '0.78rem',
+    fontWeight: 600,
   },
   levelPreviewText: {
     minWidth: 0,
