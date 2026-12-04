@@ -15,7 +15,12 @@ export function useClassRoster(classId) {
       setState({ classId: null, roster: [], loading: false, error: null })
       return undefined
     }
-    setState({ classId, roster: [], loading: true, error: null })
+    // A retry keeps the refusal showing until it is answered (see below).
+    setState((prev) =>
+      prev.classId === classId && attempt
+        ? prev
+        : { classId, roster: [], loading: true, error: null }
+    )
     return subscribeRoster(
       classId,
       (roster) => setState({ classId, roster, loading: false, error: null }),
@@ -23,21 +28,14 @@ export function useClassRoster(classId) {
     )
   }, [classId, attempt])
 
-  // Refused (a tutor the class isn't given to, tutor privacy): try again when an admin changes
-  // the class's tutorIds, so a later grant opens the list without a reload. The record is public.
+  // Refused (a tutor the class isn't given to, tutor privacy): try again on the class record's
+  // first snapshot (a grant may have landed since) and each change after, so a grant opens the
+  // list without a reload. The record is public.
   const refused = state.classId === classId && state.error?.code === 'permission-denied'
   useEffect(() => {
     if (!refused) return undefined
-    let first = null
-    return onSnapshot(
-      doc(firestore, CLASS_COLLECTION, classId),
-      (snap) => {
-        const tutors = JSON.stringify(snap.data()?.tutorIds ?? [])
-        if (first === null) first = tutors
-        else if (tutors !== first) setAttempt((n) => n + 1)
-      },
-      () => {}
-    )
+    const retry = () => setAttempt((n) => n + 1)
+    return onSnapshot(doc(firestore, CLASS_COLLECTION, classId), retry, () => {})
   }, [refused, classId])
 
   // Never hand back the previous class's roster while the next one loads.
@@ -47,11 +45,11 @@ export function useClassRoster(classId) {
 }
 
 // The active (unarchived) class records open to this tutor (signed-in `uid` and `role`; see
-// classOpenTo), sorted by name, for a stock lesson's class picker. `classes` is publicly readable
+// classOpenTo), sorted by name, for a stock lesson's class picker; null until known. `classes` is publicly readable
 // (firestore.rules); read only while `enabled`.
 export function useClassList(enabled, uid = null, role = null) {
   const isAdmin = role === 'admin'
-  const [classes, setClasses] = useState([])
+  const [classes, setClasses] = useState(null) // null: not known yet, or the listener failed
   useEffect(() => {
     if (!enabled) return undefined
     return onSnapshot(
@@ -64,7 +62,7 @@ export function useClassList(enabled, uid = null, role = null) {
             .map((cls) => ({ id: cls.id, name: String(cls.name ?? cls.id) }))
             .sort((a, b) => a.name.localeCompare(b.name))
         ),
-      () => setClasses([])
+      () => setClasses(null)
     )
   }, [enabled, uid, isAdmin])
   return classes

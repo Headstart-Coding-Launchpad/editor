@@ -1011,7 +1011,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   const sessionClassName =
     sessionClass.source === 'fork'
       ? (lesson?.fork?.className ?? sessionClass.classId)
-      : (classList.find((cls) => cls.id === sessionClass.classId)?.name ?? sessionClass.classId)
+      : (classList?.find((cls) => cls.id === sessionClass.classId)?.name ?? sessionClass.classId)
   const isPreviewing = previewTaskId !== null && !isInSandbox
   previewKeysRef.current = {
     flat: flatTasks,

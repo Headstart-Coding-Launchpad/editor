@@ -1,12 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-let fire
+let fire, fail, autoDoc
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({})),
   doc: vi.fn((_db, col, id) => ({ col, id })),
-  onSnapshot: vi.fn((_ref, onNext) => {
+  onSnapshot: vi.fn((_ref, onNext, onError) => {
     fire = onNext
+    fail = onError
+    if (autoDoc) onNext({ data: () => autoDoc })
     return () => {}
   }),
 }))
@@ -40,6 +42,13 @@ describe('useClassList (the tutor’s class picker)', () => {
     expect(result.current).toEqual([])
   })
 
+  it('is null (not known) until the first snapshot, and after a listener error', () => {
+    const { result } = renderHook(() => useClassList(true, 'tutor-a', 'teacher'))
+    expect(result.current).toBeNull()
+    act(() => fail(new Error('offline')))
+    expect(result.current).toBeNull()
+  })
+
   it('lists every active class for an admin', () => {
     const { result } = renderHook(() => useClassList(true, 'ryan', 'admin'))
     emit()
@@ -56,12 +65,15 @@ describe('useClassRoster when the class is not open to the tutor', () => {
     subscribeRoster.mockReset()
   })
 
+  const refuse = (_id, _onChange, onError) => {
+    onError(denied)
+    return () => {}
+  }
+
   it('reports the refusal, then opens the list once an admin gives the class, with no reload', () => {
     subscribeRoster
-      .mockImplementationOnce((_id, _onChange, onError) => {
-        onError(denied)
-        return () => {}
-      })
+      .mockImplementationOnce(refuse)
+      .mockImplementationOnce(refuse)
       .mockImplementationOnce((_id, onChange) => {
         onChange([{ id: 'r1', displayName: 'Jamie B.' }])
         return () => {}
@@ -70,11 +82,36 @@ describe('useClassRoster when the class is not open to the tutor', () => {
     expect(result.current.error).toBe(denied)
     expect(result.current.roster).toEqual([])
 
-    classSnap([]) // the class as it is now: nothing to retry
-    expect(subscribeRoster).toHaveBeenCalledTimes(1)
-    classSnap(['tutor-a']) // an admin ticks the tutor
+    classSnap([]) // the class as it is now: one more try, refused again, and no loop
     expect(subscribeRoster).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBe(denied)
+    classSnap(['tutor-a']) // an admin ticks the tutor
+    expect(subscribeRoster).toHaveBeenCalledTimes(3)
     expect(result.current.error).toBeNull()
     expect(result.current.roster).toEqual([{ id: 'r1', displayName: 'Jamie B.' }])
+  })
+
+  it('opens the list when the grant lands before the class record first arrives', () => {
+    subscribeRoster.mockImplementationOnce(refuse).mockImplementationOnce((_id, onChange) => {
+      onChange([{ id: 'r1', displayName: 'Jamie B.' }])
+      return () => {}
+    })
+    const { result } = renderHook(() => useClassRoster('maple'))
+    classSnap(['tutor-a']) // the first snapshot already holds the grant
+    expect(result.current.error).toBeNull()
+    expect(result.current.roster).toHaveLength(1)
+  })
+
+  it('tries once more on the first snapshot and then waits, even when refusals come late', async () => {
+    autoDoc = { name: 'Maple', tutorIds: [] } // the class record comes straight from the cache
+    subscribeRoster.mockImplementation((_id, _onChange, onError) => {
+      Promise.resolve().then(() => onError(denied))
+      return () => {}
+    })
+    const { result } = renderHook(() => useClassRoster('maple'))
+    for (let i = 0; i < 10; i++) await act(() => Promise.resolve())
+    autoDoc = null
+    expect(subscribeRoster).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBe(denied)
   })
 })

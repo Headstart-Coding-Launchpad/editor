@@ -9,7 +9,7 @@ import { ROSTER_NAME_MAX } from '../../../shared/roster/rosterModel'
 export default function MatchStudentsDialog({
   onClose,
   classInfo, // resolveSessionClass(lesson, session)
-  classes = [], // active class records, for a stock lesson's picker
+  classes = [], // active class records open to this tutor, for a stock lesson's picker; null: loading
   className = null, // the session class's name, when known
   roster = [],
   rosterLoading = false,
@@ -113,7 +113,7 @@ export default function MatchStudentsDialog({
                   Choose a class…
                 </option>
                 <option value="__none__">No class (nothing is saved)</option>
-                {classes.map((cls) => (
+                {classes?.map((cls) => (
                   <option key={cls.id} value={cls.id}>
                     {cls.name}
                   </option>
@@ -121,9 +121,9 @@ export default function MatchStudentsDialog({
               </select>
             )}
           </div>
-          {!isFork && classes.length === 0 && (
+          {!isFork && classes?.length === 0 && (
             <p style={s.hint}>
-              No class lists are open to you yet. An admin can give you yours in Admin &gt; Classes.
+              No classes to pick yet: an admin sets classes and their tutors in Admin &gt; Classes.
             </p>
           )}
           <p style={s.hint}>
