@@ -2288,6 +2288,13 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   line-height: 1.5;
 }
 
+.teacher-end-modal__error {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--colour-error);
+  margin: -12px 0 16px;
+}
+
 .teacher-end-modal__actions {
   display: flex;
   gap: 10px;

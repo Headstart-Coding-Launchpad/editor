@@ -17,6 +17,7 @@ import {
 } from '../../shared/taskUtils'
 import {
   applyLessonOverride,
+  fetchSavedSessionReport,
   publishLessonTasks,
   saveSessionReport,
 } from '../../shared/lessonService'
@@ -127,9 +128,8 @@ import { useTeacherPresence } from '../hooks/useTeacherPresence'
 import { useTutorRoom } from '../hooks/useTutorRoom'
 import { createShareLink } from '../../shared/exportWork/shareService.js'
 import {
-  SESSION_SHARE_TIMEOUT_MS,
   makeSessionShareLinks,
-  withTimeout,
+  withSavedReport,
 } from '../../shared/exportWork/sessionShareLinks.js'
 
 function canRecordAdvanceOverride(task) {
@@ -768,7 +768,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     }
   }
 
-  async function endSessionShareLinks() {
+  async function endSessionShareLinks(existing) {
     const candidates = exportableTasks(lesson, session, hasExporter)
     if (!candidates.length || !user?.uid) return []
     const exporters = await loadExporters(candidates.map((c) => c.moduleType))
@@ -780,6 +780,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       getExporter: (type) => exporters[type],
       create: createShareLink,
       urlFor: (id) => shareUrl(id, { base: import.meta.env.BASE_URL }),
+      existing,
     })
   }
 
@@ -795,13 +796,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       const peerHelpLog = await peerHelp.readPeerHelpForReport().catch(() => null)
       report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
       // A share link per student for parents (request #77), made from the live work before
-      // endSession wipes it. A failure or a slow write never stops the session ending.
-      const shareLinks = await withTimeout(
-        endSessionShareLinks().catch(() => []),
-        SESSION_SHARE_TIMEOUT_MS,
-        []
-      )
-      if (shareLinks.length) report = { ...report, shareLinks }
+      // endSession wipes it; a retry keeps the saved report's links and feedback.
+      const saved = await fetchSavedSessionReport(lessonId, report.sessionId)
+      report = await withSavedReport(report, saved, endSessionShareLinks)
     }
     if (report) await saveSessionReport(lessonId, report.sessionId, report)
     await endSession()

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { studentShareKey } from '../shareLink.js'
-import { makeSessionShareLinks, sessionStudents, withTimeout } from '../sessionShareLinks.js'
+import {
+  makeSessionShareLinks,
+  sessionStudents,
+  withSavedReport,
+  withTimeout,
+} from '../sessionShareLinks.js'
 import { exportableTasks } from '../collect.js'
 
 const lesson = {
@@ -139,6 +144,52 @@ describe('makeSessionShareLinks', () => {
       urlFor: (id) => id,
     })
     expect(links).toEqual([])
+  })
+})
+
+// End Session saved the report, ending the class failed, the tutor kept teaching and ended again.
+describe('End Session retry (withSavedReport)', () => {
+  const create = vi.fn(async () => ({
+    ok: true,
+    id: `id${create.mock.calls.length}`,
+    expiresAtMs: 9,
+  }))
+  const mint = (session) => (existing) =>
+    makeSessionShareLinks({
+      ...{ lesson, session, uid: 'tutor', create, existing },
+      ...{ hasExporter: () => true, getExporter: () => exporter, urlFor: (id) => id },
+    })
+  const first = { currentTaskId: 1, students: { a: { currentCode: 'x = 1' } } }
+
+  it('keeps the saved links and feedback, adds the later work and links only new students', async () => {
+    create.mockClear()
+    const saved = await withSavedReport({ sessionId: '1', students: ['a'] }, null, mint(first))
+    expect(saved.shareLinks.map((l) => l.shareId)).toEqual(['id1'])
+    const later = { ...first, students: { ...first.students, b: { currentCode: 'y = 2' } } }
+    const feedback = { rating: 5 }
+    const retry = await withSavedReport(
+      { sessionId: '1', students: ['a', 'b'] },
+      { ...saved, teacherFeedback: feedback },
+      mint(later)
+    )
+    expect(retry.students).toEqual(['a', 'b'])
+    expect(retry.shareLinks.map((l) => [l.studentKey, l.shareId])).toEqual([
+      [studentShareKey('a'), 'id1'],
+      [studentShareKey('b'), 'id2'],
+    ])
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(retry.teacherFeedback).toBe(feedback)
+  })
+
+  it('tries again for a student whose saved link was not made, and keeps links on a timeout', async () => {
+    create.mockClear()
+    const saved = { shareLinks: [{ studentKey: studentShareKey('a'), error: 'too big' }] }
+    const retry = await withSavedReport({ sessionId: '1' }, saved, mint(first))
+    expect(retry.shareLinks).toEqual([expect.objectContaining({ shareId: 'id1' })])
+    const kept = { shareLinks: [{ studentKey: 'k', shareId: 'old' }] }
+    const slow = await withSavedReport({}, kept, () => new Promise(() => {}), 1)
+    expect(slow.shareLinks).toEqual(kept.shareLinks)
+    expect('teacherFeedback' in slow).toBe(false)
   })
 })
 

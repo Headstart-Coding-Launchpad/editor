@@ -162,11 +162,23 @@ describe('past lesson reports: only the classes a tutor taught', () => {
     await assertFails(doc(tutorA(), `${REPORTS}/old`).set(report(null)))
   })
 
-  // End Session saved the report but could not end the class; the retry rewrites it. The rewrite
-  // is refused, so the app reads back the saved report and goes on (saveSessionReport).
-  it('refuses a tutor’s rewrite of their saved report but lets them read it back', async () => {
-    await assertFails(doc(tutorA(), `${REPORTS}/a1`).set(report('tutor-a', { endedAt: 2000 })))
+  // End Session saved the report but could not end the class; the retry rewrites it with the
+  // work done since. The owner may, keeping ownerUid and any teacherFeedback as saved.
+  it('lets a tutor rewrite their own saved report, keeping its owner and feedback', async () => {
+    const fb = { teacherFeedback: { rating: 4 } }
+    await seed(`${REPORTS}/a6`, report('tutor-a', fb))
     await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).get())
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).set(report('tutor-a', { endedAt: 2000 })))
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a6`).set(report('tutor-a', { ...fb, x: 1 })))
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).set(report('tutor-b', { endedAt: 2000 })))
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).set(report(null, { endedAt: 2000 })))
+    await assertFails(doc(tutorA(), `${REPORTS}/a6`).set(report('tutor-a', { endedAt: 2000 })))
+    await assertFails(
+      doc(tutorA(), `${REPORTS}/a6`).set(report('tutor-a', { teacherFeedback: { rating: 1 } }))
+    )
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).set(report('tutor-a', { ...fb, y: 2 })))
+    await assertFails(doc(tutorB(), `${REPORTS}/a1`).set(report('tutor-b', { endedAt: 2000 })))
+    await assertFails(doc(tutorB(), `${REPORTS}/a1`).set(report('tutor-a', { endedAt: 2000 })))
   })
 
   it('lets tutor A add feedback to their own report only, and change nothing else', async () => {

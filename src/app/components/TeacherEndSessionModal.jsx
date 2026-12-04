@@ -1,6 +1,14 @@
-import React from 'react'
+import React, { useState } from 'react'
 
+// The End buttons wait for onEnd's promise; a failure is said here (the class is still on).
 export default function TeacherEndSessionModal({ onClose, onEnd, onEndAndGoHome, studentCount }) {
+  const [state, setState] = useState(null) // null | 'ending' | 'failed'
+  const busy = state === 'ending'
+  const btn = (kind) => ({ className: `${kind} teacher-end-modal__btn`, disabled: busy })
+  const end = (action) => () => {
+    setState('ending')
+    return Promise.resolve(action()).catch(() => setState('failed'))
+  }
   return (
     <div
       className="teacher-end-modal__overlay ui-modal-backdrop"
@@ -21,14 +29,19 @@ export default function TeacherEndSessionModal({ onClose, onEnd, onEndAndGoHome,
             This will end the session for all students. They will see a session-ended screen. You
             can rate the lesson and leave notes afterwards.
           </p>
+          {state === 'failed' && (
+            <p className="teacher-end-modal__error" role="alert">
+              Could not end the class, so it is still on. Check the connection and try again.
+            </p>
+          )}
           <div className="teacher-end-modal__actions">
-            <button className="btn-ghost-outline teacher-end-modal__btn" onClick={onClose}>
+            <button {...btn('btn-ghost-outline')} onClick={onClose}>
               Cancel
             </button>
-            <button className="btn-danger teacher-end-modal__btn" onClick={onEnd}>
+            <button {...btn('btn-danger')} onClick={end(onEnd)}>
               End Session
             </button>
-            <button className="btn-primary teacher-end-modal__btn" onClick={onEndAndGoHome}>
+            <button {...btn('btn-primary')} onClick={end(onEndAndGoHome)}>
               End &amp; Go to Home
             </button>
           </div>

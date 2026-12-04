@@ -1157,7 +1157,7 @@ function ClassManager({ classes, loading }) {
                 >
                   Archive
                 </button>
-                <span style={s.classTutorsRow}>
+                <span className="admin-class-tutors-row">
                   {classTutorSummary(cls, tutorAccounts.data)}
                   <button
                     type="button"
@@ -1846,16 +1846,6 @@ const s = {
     fontFamily: 'var(--font-body)',
     color: 'var(--colour-text)',
     minWidth: 0,
-  },
-  classTutorsRow: {
-    gridColumn: '1 / -1',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    color: '#6b7280',
-    fontSize: '0.78rem',
-    fontWeight: 600,
   },
   levelPreviewText: {
     minWidth: 0,

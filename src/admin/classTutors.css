@@ -1,0 +1,25 @@
+/* Admin > Classes: the Tutors row under a class and its picker (ClassTutors.jsx). */
+.admin-class-tutors-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.admin-class-tutors {
+  grid-column: 1 / -1;
+  padding: 10px 14px;
+  margin: -4px 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+}

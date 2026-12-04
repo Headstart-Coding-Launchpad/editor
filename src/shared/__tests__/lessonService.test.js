@@ -36,6 +36,7 @@ const {
   publishLessonTasks,
   deletePublishedLesson,
   publishLessonFork,
+  fetchSavedSessionReport,
   fetchSessionReports,
   saveReportTeacherFeedback,
   saveSessionReport,
@@ -362,44 +363,35 @@ describe('session reports (tutor privacy)', () => {
     )
   })
 
-  // A tutor's End Session retry after the report saved but the session did not end: the rules
-  // refuse a rewrite, so their own saved report counts as saved and the class can still end.
-  describe('saveSessionReport retry', () => {
+  // A tutor's End Session retry after the report saved but the session did not end: the app
+  // reads the saved report first (its links and feedback go into the rewrite), and a refused
+  // write is never taken as saved, so the class never ends with work left out of the report.
+  describe('End Session retry', () => {
     const denied = Object.assign(new Error('Missing or insufficient permissions.'), {
       code: 'permission-denied',
     })
     const report = { sessionId: '1000', ownerUid: 'tutor-a', students: [] }
     beforeEach(() => mockGetDoc.mockReset())
 
-    it('treats the tutor’s own report, already saved, as saved', async () => {
-      mockSetDoc.mockRejectedValueOnce(denied)
-      mockGetDoc.mockResolvedValueOnce({
-        exists: () => true,
-        data: () => ({ ownerUid: 'tutor-a' }),
-      })
-      await expect(saveSessionReport('demo', '1000', report)).resolves.toBeUndefined()
+    it('reads back the run’s saved report', async () => {
+      mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerUid: 'a' }) })
+      await expect(fetchSavedSessionReport('demo', 1000)).resolves.toEqual({ ownerUid: 'a' })
+      mockGetDoc.mockResolvedValueOnce({ exists: () => false })
+      await expect(fetchSavedSessionReport('demo', 1000)).resolves.toBeNull()
     })
 
-    it('still fails when the saved report is someone else’s', async () => {
-      mockSetDoc.mockRejectedValueOnce(denied)
-      mockGetDoc.mockResolvedValueOnce({
-        exists: () => true,
-        data: () => ({ ownerUid: 'tutor-b' }),
-      })
-      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(denied)
-    })
-
-    it('still fails when nothing was saved (the read is refused too)', async () => {
-      mockSetDoc.mockRejectedValueOnce(denied)
+    it('reads a refused read (none saved yet, or another tutor’s) as none, other errors fail', async () => {
       mockGetDoc.mockRejectedValueOnce(denied)
-      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(denied)
+      await expect(fetchSavedSessionReport('demo', '1000')).resolves.toBeNull()
+      const offline = Object.assign(new Error('offline'), { code: 'unavailable' })
+      mockGetDoc.mockRejectedValueOnce(offline)
+      await expect(fetchSavedSessionReport('demo', '1000')).rejects.toBe(offline)
     })
 
-    it('never hides other errors', async () => {
-      const offline = Object.assign(new Error('offline'), { code: 'unavailable' })
-      mockSetDoc.mockRejectedValueOnce(offline)
-      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(offline)
-      expect(mockGetDoc).not.toHaveBeenCalled()
+    it('never treats a refused report write as saved', async () => {
+      mockSetDoc.mockRejectedValueOnce(denied)
+      mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => report })
+      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(denied)
     })
   })
 })

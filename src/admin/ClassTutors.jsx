@@ -3,6 +3,7 @@ import { collection } from 'firebase/firestore'
 import { firestore } from '../shared/firebase'
 import { setClassTutors } from '../shared/lessonService'
 import { useAdminSnapshot } from './adminSnapshots'
+import './classTutors.css'
 
 // Admin > Classes: which tutors a class is open to (tutor privacy, Ryan 4 Dec 2026). A tutor
 // named in a class's `tutorIds` sees its class list, adds names and saves its students' work and
@@ -45,15 +46,11 @@ export default function ClassTutorsPicker({ cls, accounts }) {
   async function toggle(tutorId) {
     setError(null)
     const next = ids.includes(tutorId) ? ids.filter((id) => id !== tutorId) : [...ids, tutorId]
-    try {
-      await setClassTutors(cls.id, next)
-    } catch (err) {
-      setError(err.message)
-    }
+    await setClassTutors(cls.id, next).catch((err) => setError(err.message))
   }
 
   return (
-    <div style={s.box} data-testid={`class-tutors-${cls.id}`}>
+    <div className="admin-class-tutors" data-testid={`class-tutors-${cls.id}`}>
       <p style={s.note}>
         Ticked tutors see this class list, add names and save their students&rsquo; work. Only
         admins delete.
@@ -92,19 +89,6 @@ export default function ClassTutorsPicker({ cls, accounts }) {
 }
 
 const s = {
-  box: {
-    gridColumn: '1 / -1',
-    padding: '10px 14px',
-    margin: '-4px 0 8px',
-    border: '1px solid #e5e7eb',
-    borderRadius: 8,
-    background: '#fafafa',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-    fontFamily: 'var(--font-body)',
-    fontSize: '0.85rem',
-  },
   note: { margin: 0, color: '#4b5563' },
   row: { display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' },
   error: { margin: 0, color: '#dc2626' },

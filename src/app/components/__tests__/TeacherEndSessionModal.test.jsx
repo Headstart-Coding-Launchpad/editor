@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import TeacherEndSessionModal from '../TeacherEndSessionModal'
 
@@ -45,5 +45,15 @@ describe('TeacherEndSessionModal', () => {
       screen.getByRole('button', { name: 'Cancel' }).closest('.teacher-end-modal__overlay')
     )
     expect(props.onClose).not.toHaveBeenCalled()
+  })
+  it('says so when ending fails, and lets the tutor try again', async () => {
+    const onEnd = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValueOnce()
+    renderModal({ onEnd })
+    fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
+    expect(screen.getByRole('button', { name: 'End Session' })).toBeDisabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not end the class/i)
+    fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

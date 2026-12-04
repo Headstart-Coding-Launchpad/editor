@@ -19,9 +19,9 @@ export function sessionStudents(session) {
 
 /**
  * Makes the links. `getExporter(type)` is a loaded exporter, `create(args)` is createShareLink
- * and `urlFor(id)` the public URL. Returns one entry per link made, in roster order:
- * `{ studentKey, kind, taskId, taskTitle, shareId, url, expiresAt }`, or `{ studentKey, error }`
- * when a student's work couldn't be shared (too big, or the write failed).
+ * and `urlFor(id)` the public URL. Returns one entry per link made, in roster order, none for a
+ * student in `existing`: `{ studentKey, kind, taskId, taskTitle, shareId, url, expiresAt }`, or
+ * `{ studentKey, error }` when a student's work couldn't be shared (too big, or the write failed).
  */
 export async function makeSessionShareLinks({
   lesson,
@@ -31,15 +31,17 @@ export async function makeSessionShareLinks({
   getExporter,
   create,
   urlFor,
+  existing = [],
 }) {
   const candidates = exportableTasks(lesson, session, hasExporter)
   if (!candidates.length || !uid) return []
+  const linked = new Set(existing.map((link) => link.studentKey))
   const jobs = sessionStudents(session).map(async (student) => {
-    const items = collectExportItems({ candidates, session, student, getExporter })
-    // The last task in lesson order with work: where the student got to.
-    const item = items.at(-1)
-    if (!item) return null
     const studentKey = studentShareKey(student.anonymousId)
+    if (linked.has(studentKey)) return null
+    // The last task in lesson order with work: where the student got to.
+    const item = collectExportItems({ candidates, session, student, getExporter }).at(-1)
+    if (!item) return null
     try {
       const ctx = exportContext(item, { date: new Date(), displayName: '', includeName: false })
       const payload = item.exporter.sharePayload?.(item, ctx)
@@ -65,6 +67,23 @@ export async function makeSessionShareLinks({
     }
   })
   return (await Promise.all(jobs)).filter(Boolean)
+}
+
+// On End Session's retry (the report saved, the class not ended) the saved links are kept and
+// only students without one get a link, so all are stored; saved feedback is kept (firestore.rules).
+export async function withSavedReport(report, saved, mint, ms = SESSION_SHARE_TIMEOUT_MS) {
+  const kept = (saved?.shareLinks ?? []).filter((link) => link?.shareId)
+  const fresh = await withTimeout(
+    mint(kept).catch(() => []),
+    ms,
+    []
+  )
+  const shareLinks = [...kept, ...fresh]
+  return {
+    ...report,
+    ...(shareLinks.length ? { shareLinks } : {}),
+    ...(saved && 'teacherFeedback' in saved ? { teacherFeedback: saved.teacherFeedback } : {}),
+  }
 }
 
 /** Resolves to `fallback` if `promise` takes longer than `ms`. */

@@ -24,7 +24,7 @@ reads reports.
   view → session menu → **Reports** → open a report, then **Export YAML** (`reportToYamlText`, via `TeacherReportModal.jsx`). `sessions share-links` reads only the share links
   ([Share links](#share-links)).
 - **Never regenerated.** A report is a snapshot written once (plus the optional teacher feedback
-  added straight after). Older reports permanently lack fields added after they were written: use
+  added straight after; rewritten only when ending the class failed and the tutor ends it again). Older reports permanently lack fields added after they were written: use
   the **Added** dates below, and treat a missing field as "not recorded", never as zero.
 - **Anonymous.** Students are `Student 1`, `Student 2`, … (`studentLabel`), numbered in the order
   they first appear in the session data. Export and display relabel any old report that still
@@ -573,6 +573,9 @@ checked task. A Python link has **Run**: the code runs in the viewer's browser, 
 as Export work's share link (`sharedWork/{id}`, 30 days, revocable). Nothing is sent anywhere.
 The report screen lists them under **Share links for parents** with Open, Copy, Revoke and
 **Copy all**; the Reports panel and Admin lesson panel show the same list.
+If ending the class fails after the report saved and the tutor ends again later, the report is
+rewritten with the later work, keeps the links already made and adds links only for students
+who had none (a kept link still shows the work as it was when it was made).
 
 | Path | Meaning |
 |---|---|
