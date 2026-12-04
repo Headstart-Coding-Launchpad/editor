@@ -44,7 +44,7 @@ import TeacherSessionControls from '../components/TeacherSessionControls'
 import { APP_VERSION } from '../../shared/healthBeacon'
 import TeacherPreviewBanner from '../components/TeacherPreviewBanner'
 import TeacherSandboxBanner from '../components/TeacherSandboxBanner'
-import TeacherEndSessionModal from '../components/TeacherEndSessionModal'
+import TeacherEndSessionModal, { useEndRun } from '../components/TeacherEndSessionModal'
 import TeacherReportModal from '../components/TeacherReportModal'
 import { buildNamedBadgeRows } from '../../badges/namedBadgeExport'
 import TeacherReportsPanel from '../components/TeacherReportsPanel'
@@ -342,8 +342,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lesson?.fork?.classId, session?.classId, session?.classChosenAt]
   )
-  const classRoster = useClassRoster(sessionClass.classId)
-  const { roster } = classRoster
+  const { roster, ...classRoster } = useClassRoster(sessionClass.classId)
   const classList = useClassList(!!lesson && sessionClass.source !== 'fork', user?.uid, role)
   const rosterMatches = useMemo(
     () => activeRosterMatches(session?.rosterMatches, roster),
@@ -410,6 +409,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   // previewTaskId: non-null while the teacher is previewing a task locally without moving students
   const [previewTaskId, setPreviewTaskId] = useState(null)
   const [showEndModal, setShowEndModal] = useState(false)
+  const endRun = useEndRun() // one End at a time, even across the dialog closing
   const [mustSeePrompt, setMustSeePrompt] = useState(null)
   const [showProblemModal, setShowProblemModal] = useState(false)
   const [goHomeReport, setGoHomeReport] = useState(null)
@@ -784,10 +784,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     })
   }
 
-  async function handleEndSession(goHome) {
+  async function handleEndSession(goHome, wanted) {
     // The teacher-sandbox archive is read before the report is built, and the report is saved
-    // before endSession wipes the live data. A failed archive read leaves the sandbox out rather
-    // than losing the report.
+    // before endSession wipes the live data (a failed archive read leaves the sandbox out).
+    // `wanted()` turns false if the tutor cancels while this waits on a dropped connection.
     let report = null
     // Read before endSession wipes the names; kept only in this tab's state.
     const badgeRows = session?.startedAt ? namedBadgeRows() : []
@@ -801,6 +801,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       report = await withSavedReport(mine, saved, endSessionShareLinks)
     }
     if (report) await saveSessionReport(lessonId, report.sessionId, report)
+    if (!wanted()) return
     await endSession()
     presentationWindowRef.current?.close()
     presentationWindowRef.current = null
@@ -1599,9 +1600,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       {showEndModal && (
         <TeacherEndSessionModal
           studentCount={students.length}
+          run={endRun}
           onClose={() => setShowEndModal(false)}
-          onEnd={() => handleEndSession(false)}
-          onEndAndGoHome={() => handleEndSession(true)}
+          onEnd={(wanted) => handleEndSession(false, wanted)}
+          onEndAndGoHome={(wanted) => handleEndSession(true, wanted)}
         />
       )}
 
