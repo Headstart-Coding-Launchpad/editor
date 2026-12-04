@@ -181,10 +181,15 @@ describe('past lesson reports: only the classes a tutor taught', () => {
     await assertFails(doc(tutorB(), `${REPORTS}/a1`).set(report('tutor-a', { endedAt: 2000 })))
   })
 
-  it('lets tutor A add feedback to their own report only, and change nothing else', async () => {
+  it('lets tutor A add feedback to their own report only, never with other changes', async () => {
     const feedback = { teacherFeedback: { rating: 4 }, ownerUid: 'tutor-a' }
     await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).set(feedback, { merge: true }))
-    await assertFails(doc(tutorA(), `${REPORTS}/a1`).update({ students: [{ x: 1 }] }))
+    await assertFails(
+      doc(tutorA(), `${REPORTS}/a1`).update({
+        students: [{ x: 1 }],
+        teacherFeedback: { rating: 2 },
+      })
+    )
     await assertFails(doc(tutorA(), `${REPORTS}/a1`).update({ ownerUid: 'tutor-b' }))
     await assertFails(
       doc(tutorA(), `${REPORTS}/b1`).set({ teacherFeedback: { rating: 1 } }, { merge: true })
