@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions'
 import { firestore, functions } from '../shared/firebase'
 import { useAuth } from '../auth/useAuth'
 import { AdminBadge, AdminCell, AdminTable } from './AdminUi'
+import { normaliseHandle } from '../shared/sessionKey'
 
 const createAccount = httpsCallable(functions, 'createAccount')
 const setUserRole = httpsCallable(functions, 'setUserRole')
@@ -44,6 +45,11 @@ export default function AccountManagement() {
 
   async function handleCreate(e) {
     e.preventDefault()
+    // Tutor privacy: every tutor runs their own class under their link name (handle).
+    if (newRole === 'teacher' && !normaliseHandle(newHandle)) {
+      setFormError('A tutor needs a link name: 2-20 lower-case letters or numbers, no spaces.')
+      return
+    }
     setFormError(null)
     setFormLoading(true)
     try {
@@ -145,8 +151,15 @@ export default function AccountManagement() {
               />
             </div>
             <div style={s.field}>
-              <label style={s.label}>Role</label>
-              <select style={s.select} value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+              <label style={s.label} htmlFor="new-account-role">
+                Role
+              </label>
+              <select
+                id="new-account-role"
+                style={s.select}
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value)}
+              >
                 <option value="teacher">Teacher</option>
                 <option value="admin">Admin</option>
               </select>
@@ -154,17 +167,21 @@ export default function AccountManagement() {
           </div>
           <div style={s.formRow}>
             <div style={s.field}>
-              <label style={s.label}>Handle (optional)</label>
+              <label style={s.label} htmlFor="new-account-handle">
+                Link name (handle){newRole === 'teacher' ? '' : ' (optional)'}
+              </label>
               <input
+                id="new-account-handle"
                 style={s.input}
                 value={newHandle}
                 maxLength={20}
+                required={newRole === 'teacher'}
                 onChange={(e) => setNewHandle(e.target.value)}
                 placeholder="sam"
               />
               <small>
-                A short word for this tutor&apos;s own class links (2-20 lower-case letters or
-                numbers). It can&apos;t change once links are posted.
+                A short word for this tutor&apos;s own class and links (2-20 lower-case letters or
+                numbers); every tutor needs one. It can&apos;t change once links are posted.
               </small>
             </div>
           </div>

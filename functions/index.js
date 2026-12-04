@@ -80,6 +80,10 @@ exports.createAccount = onCall(
         'email, password (min 8 chars), and a valid role are required.'
       )
     }
+    // Tutor privacy (Ryan, 4 Dec 2026): a tutor without a link name would get no class at all.
+    if (role === 'teacher' && !handle) {
+      throw new HttpsError('invalid-argument', 'A tutor needs a link name (handle).')
+    }
     if (handle) await assertHandleFree(handle, null)
     const user = await getAuth().createUser({ email, password, displayName: displayName ?? '' })
     try {
@@ -125,6 +129,9 @@ exports.setUserRole = onCall(
     }
     // Keep the tutor's handle: setCustomUserClaims replaces every claim.
     const existing = (await getAuth().getUser(uid)).customClaims ?? {}
+    if (role === 'teacher' && !existing.handle) {
+      throw new HttpsError('failed-precondition', 'Give this account a link name first.')
+    }
     await getAuth().setCustomUserClaims(uid, {
       role,
       ...(existing.handle ? { handle: existing.handle } : {}),
@@ -145,6 +152,9 @@ exports.setUserHandle = onCall(
     const handle = handleOf(data)
     if (handle) await assertHandleFree(handle, uid)
     const existing = (await getAuth().getUser(uid)).customClaims ?? {}
+    if (!handle && existing.role === 'teacher') {
+      throw new HttpsError('failed-precondition', 'A tutor needs a link name (handle).')
+    }
     const { handle: _old, ...rest } = existing
     await getAuth().setCustomUserClaims(uid, { ...rest, ...(handle ? { handle } : {}) })
     await getAuth().revokeRefreshTokens(uid)

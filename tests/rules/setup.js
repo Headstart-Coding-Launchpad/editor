@@ -34,8 +34,10 @@ export function contexts(testEnv) {
     get otherStudent() {
       return testEnv.authenticatedContext(OTHER_STUDENT_ID)
     },
+    // A tutor on the plain lesson-id key, which is Ryan's (handle `ryan`): since tutor privacy
+    // (4 Dec 2026) a teacher with no handle gets no live class (perTutor.rules.test.js).
     get teacher() {
-      return testEnv.authenticatedContext('teacher-1', { role: 'teacher' })
+      return testEnv.authenticatedContext('teacher-1', { role: 'teacher', handle: 'ryan' })
     },
     get admin() {
       return testEnv.authenticatedContext('admin-1', { role: 'admin' })

@@ -97,13 +97,13 @@ describe('LessonRoute', () => {
   })
 
   it('renders TeacherView for an authorised teacher', () => {
-    useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', loading: false })
+    useAuth.mockReturnValue({ user: { uid: 'r1' }, role: 'admin', handle: 'ryan', loading: false })
     renderRoute('?teacher=true')
     expect(screen.getByText('TeacherView scratch-1-1 key=scratch-1-1')).toBeInTheDocument()
   })
 
   it('renders the presenter StudentView for an authorised teacher with present=true', () => {
-    useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', loading: false })
+    useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', handle: 'sam', loading: false })
     renderRoute('?teacher=true&present=true')
     expect(screen.getByText(/StudentView/)).toHaveTextContent('"teacherPresentation":true')
   })
@@ -178,8 +178,22 @@ describe('LessonRoute', () => {
       expect(screen.getByText(/StudentView/)).toHaveTextContent('"sessionKey":"scratch-1-1~sam"')
     })
 
-    it('leaves a tutor with no handle on the plain lesson key', () => {
+    it('gives a tutor with no link name no class (never Ryan’s plain lesson key)', () => {
       useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', loading: false })
+      renderRoute('?teacher=true')
+      expect(screen.queryByText(/TeacherView/)).toBeNull()
+      expect(screen.getByText(/no link name yet/)).toBeInTheDocument()
+    })
+
+    it('keeps the Presentation window closed to a tutor with no link name', () => {
+      useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', loading: false })
+      renderRoute('?teacher=true&present=true')
+      expect(screen.queryByText(/StudentView/)).toBeNull()
+      expect(screen.getByText(/no link name yet/)).toBeInTheDocument()
+    })
+
+    it('still lets an admin with no handle run the plain lesson key', () => {
+      useAuth.mockReturnValue({ user: { uid: 'a1' }, role: 'admin', loading: false })
       renderRoute('?teacher=true')
       expect(screen.getByText(/TeacherView/)).toHaveTextContent('key=scratch-1-1')
     })

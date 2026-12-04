@@ -59,4 +59,28 @@ describe('AccountManagement — table migration to shared AdminUi primitives', (
       expect(callables.setUserHandle).toHaveBeenCalledWith({ uid: 'a1', handle: 'ally' })
     )
   })
+
+  it('needs a link name to create a tutor, and not an admin', async () => {
+    render(<AccountManagement />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Account' }))
+    const linkName = screen.getByLabelText(/Link name/)
+    expect(linkName).toBeRequired()
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'admin' } })
+    expect(screen.getByLabelText(/Link name/)).not.toBeRequired()
+  })
+
+  it('will not create a tutor whose link name is not a plain word', async () => {
+    render(<AccountManagement />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Account' }))
+    fireEvent.change(screen.getByPlaceholderText('teacher@school.co.uk'), {
+      target: { value: 'kim@example.com' },
+    })
+    fireEvent.change(document.querySelector('input[type="password"]'), {
+      target: { value: 'longenough1' },
+    })
+    fireEvent.change(screen.getByLabelText(/Link name/), { target: { value: 'k i' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Create Account' }).closest('form'))
+    expect(await screen.findByText(/needs a link name/)).toBeInTheDocument()
+    expect(callables.createAccount ?? vi.fn()).not.toHaveBeenCalled()
+  })
 })

@@ -3,9 +3,9 @@ import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { contexts, createTestEnvironment, STUDENT_ID } from './setup.js'
 
 // Per-tutor live sessions (#337): a class's records are keyed by the session key. Links with no
-// tutor use the plain lesson id (tutors without a handle claim, or the handle named in
-// Ryan's handle `ryan`); a tutor's own class is `lessonId~handle` and only that tutor (or an
-// admin) can write it.
+// tutor use the plain lesson id (Ryan's classes: admins, or the handle `ryan`; a teacher with no
+// handle gets nothing, tutor privacy 4 Dec 2026); a tutor's own class is `lessonId~handle` and
+// only that tutor (or an admin) can write it.
 const LESSON = 'lesson-1'
 const KEY_SAM = `${LESSON}~sam`
 const KEY_RYAN = `${LESSON}~ryan`
@@ -81,14 +81,25 @@ describe('a tutor with a handle owns only their own session key', () => {
   })
 })
 
-describe('links with no tutor keep working for a tutor without a handle', () => {
-  it('lets a teacher with no handle write the plain lesson key, but not a tutor’s key', async () => {
+describe('links with no tutor are Ryan’s classes', () => {
+  // Tutor privacy (Ryan, 4 Dec 2026): a teacher with no handle (link name) gets no class at all.
+  it('stops a teacher with no handle writing, wiping or restarting any session', async () => {
+    for (const key of [LESSON, KEY_SAM, KEY_RYAN]) {
+      for (const [path, value] of OWNED_NODES(key)) {
+        await assertFails(ref(tutor(null), path).set(value))
+      }
+      await assertFails(ref(tutor(null), `sessions/${key}`).remove())
+      await assertFails(ref(tutor(null), `sessions/${key}`).set({ state: 'waiting' }))
+    }
+  })
+
+  it('lets Ryan’s admin account (handle ryan) run the plain lesson key', async () => {
+    const ryanAdmin = () =>
+      testEnv.authenticatedContext('ryan-uid', { role: 'admin', handle: 'ryan' })
     for (const [path, value] of OWNED_NODES(LESSON)) {
-      await assertSucceeds(ref(tutor(null), path).set(value))
+      await assertSucceeds(ref(ryanAdmin(), path).set(value))
     }
-    for (const [path, value] of OWNED_NODES(KEY_SAM)) {
-      await assertFails(ref(tutor(null), path).set(value))
-    }
+    await assertSucceeds(ref(ryanAdmin(), `sessions/${LESSON}`).remove())
   })
 
   it('keeps the plain lesson key writable by Ryan (handle ryan), and no other handle', async () => {

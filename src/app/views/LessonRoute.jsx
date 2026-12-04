@@ -1,10 +1,10 @@
 import React from 'react'
-import { useParams, useSearchParams, useLocation, Navigate } from 'react-router-dom'
+import { useParams, useSearchParams, useLocation, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import TeacherView from './TeacherView'
 import StudentView from './StudentView'
 import LoadingScreen from '../components/LoadingScreen'
-import { sessionKeyOf } from '../../shared/sessionKey'
+import { normaliseHandle, sessionKeyOf } from '../../shared/sessionKey'
 
 export default function LessonRoute() {
   const { lessonId } = useParams()
@@ -45,6 +45,18 @@ export default function LessonRoute() {
           allowUnrestrictedTaskNavigation
         />
       )
+    // Tutor privacy (Ryan, 4 Dec 2026): every tutor runs their own `lessonId~handle` class. One
+    // with no link name (handle) gets none: the plain lesson-id key is Ryan's (database.rules.json).
+    if (role === 'teacher' && !normaliseHandle(handle)) {
+      return (
+        <div className="sv-centre-screen" role="alert">
+          <p className="hsc-loading__message">
+            Your account has no link name yet, so it can&rsquo;t run a class. Ask an admin to add
+            one in Admin &gt; Accounts, then sign in again. <Link to="/">Home</Link>
+          </p>
+        </div>
+      )
+    }
     if (isPresent) {
       return (
         <StudentView

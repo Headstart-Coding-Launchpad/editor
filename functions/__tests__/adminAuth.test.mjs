@@ -81,11 +81,39 @@ describe('requireAdmin checks the live account, not just the token claim', () =>
 })
 
 describe('setUserRole', () => {
+  it('refuses to make an account a tutor while it has no link name (tutor privacy)', async () => {
+    authMock.getUser
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'admin' } })
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'admin' } })
+    await expect(call('setUserRole', { uid: 'u2', role: 'teacher' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+    })
+    expect(authMock.setCustomUserClaims).not.toHaveBeenCalled()
+  })
+
   it('refuses to change your own role', async () => {
     await expect(call('setUserRole', { uid: 'admin1', role: 'teacher' })).rejects.toMatchObject({
       code: 'invalid-argument',
     })
     expect(authMock.setCustomUserClaims).not.toHaveBeenCalled()
+  })
+})
+
+describe('setUserHandle', () => {
+  it('will not clear a tutor’s link name (tutor privacy), but will an admin’s', async () => {
+    authMock.getUser
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'admin' } })
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'teacher', handle: 'sam' } })
+    await expect(call('setUserHandle', { uid: 'u2', handle: '' })).rejects.toMatchObject({
+      code: 'failed-precondition',
+    })
+    expect(authMock.setCustomUserClaims).not.toHaveBeenCalled()
+
+    authMock.getUser
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'admin' } })
+      .mockResolvedValueOnce({ disabled: false, customClaims: { role: 'admin', handle: 'ryan' } })
+    await call('setUserHandle', { uid: 'u3', handle: '' })
+    expect(authMock.setCustomUserClaims).toHaveBeenCalledWith('u3', { role: 'admin' })
   })
 })
 
@@ -98,7 +126,23 @@ describe('updateAccountPassword', () => {
 })
 
 describe('createAccount input checks', () => {
-  const good = { email: 'a@b.co', password: 'longenough1', role: 'teacher', displayName: 'Sam' }
+  const good = {
+    email: 'a@b.co',
+    password: 'longenough1',
+    role: 'teacher',
+    displayName: 'Sam',
+    handle: 'sam',
+  }
+
+  it('needs a link name (handle) for a tutor, not for an admin (tutor privacy)', async () => {
+    const { handle: _h, ...noHandle } = good
+    await expect(call('createAccount', noHandle)).rejects.toMatchObject({
+      code: 'invalid-argument',
+    })
+    expect(authMock.createUser).not.toHaveBeenCalled()
+    await call('createAccount', { ...noHandle, role: 'admin' })
+    expect(authMock.createUser).toHaveBeenCalled()
+  })
 
   it('rejects a numeric password', async () => {
     await expect(call('createAccount', { ...good, password: 12345678901 })).rejects.toMatchObject({
