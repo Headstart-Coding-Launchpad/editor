@@ -177,12 +177,10 @@ export async function fetchSavedSessionReport(lessonId, report) {
     getDoc(doc(firestore, 'lessons', lessonId, 'sessionReports', id)).catch((err) => {
       if (err?.code !== 'permission-denied') throw err
     })
-  let mine = { ...report, sessionId: String(report.sessionId) }
-  let snap = await read(mine.sessionId)
-  if (!snap) {
-    mine = { ...mine, sessionId: `${mine.sessionId}~${report.ownerUid}` }
-    snap = await read(mine.sessionId)
-  }
+  const runId = String(report.sessionId)
+  const runSnap = await read(runId)
+  const mine = { ...report, sessionId: runSnap ? runId : `${runId}~${report.ownerUid}` }
+  const snap = runSnap ?? (await read(mine.sessionId))
   return [mine, snap?.exists() ? snap.data() : null]
 }
 
