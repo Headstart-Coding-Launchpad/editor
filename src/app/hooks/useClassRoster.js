@@ -11,16 +11,9 @@ export function useClassRoster(classId) {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!classId) {
-      setState({ classId: null, roster: [], loading: false, error: null })
-      return undefined
-    }
-    // A retry keeps the refusal showing until it is answered (see below).
-    setState((prev) =>
-      prev.classId === classId && attempt
-        ? prev
-        : { classId, roster: [], loading: true, error: null }
-    )
+    // No reset: the return below hides another class's state, and a retry keeps the refusal
+    // showing until it is answered, so the retry listener below never loops.
+    if (!classId) return undefined
     return subscribeRoster(
       classId,
       (roster) => setState({ classId, roster, loading: false, error: null }),

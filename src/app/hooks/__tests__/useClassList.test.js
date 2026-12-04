@@ -114,4 +114,16 @@ describe('useClassRoster when the class is not open to the tutor', () => {
     expect(subscribeRoster).toHaveBeenCalledTimes(2)
     expect(result.current.error).toBe(denied)
   })
+
+  it('never hands back one class’s roster or refusal while the next class loads', () => {
+    subscribeRoster.mockImplementationOnce(refuse).mockImplementationOnce(() => () => {})
+    const { result, rerender } = renderHook(({ id }) => useClassRoster(id), {
+      initialProps: { id: 'maple' },
+    })
+    expect(result.current.error).toBe(denied)
+    rerender({ id: 'oak' })
+    expect(result.current).toEqual({ classId: 'oak', roster: [], loading: true, error: null })
+    rerender({ id: null })
+    expect(result.current).toEqual({ classId: null, roster: [], loading: false, error: null })
+  })
 })
