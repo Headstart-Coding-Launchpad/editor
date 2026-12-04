@@ -135,7 +135,7 @@ describe('createAccount input checks', () => {
   }
 
   it('needs a link name (handle) for a tutor, not for an admin (tutor privacy)', async () => {
-    const { handle: _h, ...noHandle } = good
+    const noHandle = { ...good, handle: undefined }
     await expect(call('createAccount', noHandle)).rejects.toMatchObject({
       code: 'invalid-argument',
     })
