@@ -343,7 +343,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     [lesson?.fork?.classId, session?.classId, session?.classChosenAt]
   )
   const { roster, loading: rosterLoading } = useClassRoster(sessionClass.classId)
-  const classList = useClassList(!!lesson && sessionClass.source !== 'fork')
+  const classList = useClassList(!!lesson && sessionClass.source !== 'fork', {
+    uid: user?.uid,
+    isAdmin: role === 'admin',
+  })
   const rosterMatches = useMemo(
     () => activeRosterMatches(session?.rosterMatches, roster),
     [session?.rosterMatches, roster]

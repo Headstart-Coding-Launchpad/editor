@@ -44,37 +44,59 @@ service cloud.firestore {
                    && request.auth.token.role == 'admin';
     }
 
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
+
     // Durable class records used to group admin-created lesson forks.
-    // Public read keeps the Builder/Admin selectors simple; writes are admin-only.
+    // Public read keeps the Builder/Admin selectors simple (class names only); writes are
+    // admin-only. `tutorIds` (tutor privacy, Ryan 4 Dec 2026) lists the tutor accounts an admin
+    // has given the class in Admin > Classes; a class with no `tutorIds` is admin only.
     match /classes/{classId} {
       allow read: if true;
-      allow write: if request.auth != null
-                   && request.auth.token.role == 'admin';
+      allow write: if isAdmin();
+
+      // An admin, or a tutor (role 'teacher') named in this class's tutorIds. The admin check
+      // comes first so an admin's request never reads the class record.
+      function canUseClass() {
+        return isAdmin()
+               || (request.auth != null
+                   && request.auth.token.role == 'teacher'
+                   && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.get('tutorIds', []));
+      }
 
       // Class roster (approved by Ryan 2026-10-14): first name and initial only
-      // ({ displayName 1-30 chars, createdAt, createdBy }). NOT public: tutors and admins
-      // only. Admins manage it in Admin → Classes; tutors add "New student" in a session.
-      // Students never read or write it: the tutor's signed-in client saves a matched
-      // student's work (`work`, chunked into `work/{id}/chunks` when large) and typing
-      // results (`typing`).
+      // ({ displayName 1-30 chars, createdAt, createdBy }). NOT public: admins, and the tutors
+      // given the class, only. Admins manage it in Admin → Classes (add, rename, delete); a
+      // class's tutors see it and add "New student" in a session. Students never read or
+      // write it: the tutor's signed-in client saves a matched student's work (`work`,
+      // chunked into `work/{id}/chunks` when large) and typing results (`typing`).
+      // Only an admin deletes anything here (the retention job uses the Admin SDK).
       match /roster/{rosterId} {
-        allow read, delete: if isStaff();
-        allow create, update: if isStaff()
-                              && request.resource.data.keys().hasOnly(['displayName', 'createdAt', 'createdBy'])
-                              && request.resource.data.displayName is string
-                              && request.resource.data.displayName.size() >= 1
-                              && request.resource.data.displayName.size() <= 30;
+        function validEntry() {
+          return request.resource.data.keys().hasOnly(['displayName', 'createdAt', 'createdBy'])
+                 && request.resource.data.displayName is string
+                 && request.resource.data.displayName.size() >= 1
+                 && request.resource.data.displayName.size() <= 30;
+        }
+        allow read: if canUseClass();
+        allow create: if canUseClass() && validEntry();
+        allow update: if isAdmin() && validEntry();
+        allow delete: if isAdmin();
 
         match /work/{workId} {
-          allow read, write: if isStaff();
+          allow read, create, update: if canUseClass();
+          allow delete: if isAdmin();
 
           match /chunks/{chunkId} {
-            allow read, write: if isStaff();
+            allow read, create, update: if canUseClass();
+            allow delete: if isAdmin();
           }
         }
 
         match /typing/{entryId} {
-          allow read, write: if isStaff();
+          allow read, create, update: if canUseClass();
+          allow delete: if isAdmin();
         }
       }
     }

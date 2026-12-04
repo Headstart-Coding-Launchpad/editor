@@ -121,7 +121,17 @@ describe('class roster', () => {
   const entry = { displayName: 'Jamie B.', createdAt: 1, createdBy: 'teacher-1' }
   const entryPath = 'classes/maple/roster/r1'
 
-  it('is not public: only teachers and admins read or write roster entries', async () => {
+  // teacher-1 is one of maple's tutors (tests/rules/tutorPrivacy.rules.test.js covers the rest).
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) =>
+      ctx
+        .firestore()
+        .doc('classes/maple')
+        .set({ name: 'Maple', tutorIds: ['teacher-1'] })
+    )
+  })
+
+  it('is not public: only the class tutors and admins read or add roster entries', async () => {
     await assertFails(doc(as.anonymous, entryPath).get())
     await assertFails(doc(as.student, entryPath).get())
     await assertFails(doc(as.student, entryPath).set(entry))
@@ -131,6 +141,7 @@ describe('class roster', () => {
     await assertSucceeds(as.teacher.firestore().collection('classes/maple/roster').get())
     await assertFails(as.student.firestore().collection('classes/maple/roster').get())
     await assertFails(doc(as.student, entryPath).delete())
+    await assertFails(doc(as.teacher, entryPath).delete())
     await assertSucceeds(doc(as.admin, entryPath).delete())
   })
 
@@ -146,18 +157,21 @@ describe('class roster', () => {
     `${entryPath}/work/python-l1__1`,
     `${entryPath}/work/python-l1__1/chunks/0`,
     `${entryPath}/typing/t1`,
-  ])('%s: teachers and admins only', async (path) => {
+  ])('%s: class tutors and admins only; admins delete', async (path) => {
     await assertFails(doc(as.anonymous, path).get())
     await assertFails(doc(as.student, path).get())
     await assertFails(doc(as.student, path).set({ kind: 'code', code: 'print(1)' }))
     await assertSucceeds(doc(as.teacher, path).set({ kind: 'code', code: 'print(1)' }))
+    await assertSucceeds(doc(as.teacher, path).set({ kind: 'code', code: 'print(2)' }))
     await assertSucceeds(doc(as.admin, path).get())
-    await assertSucceeds(doc(as.teacher, path).delete())
+    await assertFails(doc(as.teacher, path).delete())
+    await assertSucceeds(doc(as.admin, path).delete())
   })
 
   it('leaves the parent class record public-read and admin-write', async () => {
     await assertSucceeds(doc(as.anonymous, 'classes/maple').get())
     await assertFails(doc(as.teacher, 'classes/maple').set({ name: 'Maple' }))
+    await assertFails(doc(as.teacher, 'classes/maple').update({ tutorIds: ['teacher-1', 'x'] }))
   })
 })
 

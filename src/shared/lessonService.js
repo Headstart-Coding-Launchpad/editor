@@ -9,6 +9,7 @@ import {
   orderBy,
   query,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore'
@@ -99,6 +100,11 @@ export async function saveClassRecord(input) {
   const record = makeClassRecord(input)
   await setDoc(doc(firestore, CLASS_COLLECTION, record.id), record, { merge: true })
   return record
+}
+
+// The tutor accounts given a class (Admin > Classes). Admin only (firestore.rules).
+export async function setClassTutors(classId, tutorIds) {
+  await updateDoc(doc(firestore, CLASS_COLLECTION, classId), { tutorIds, updatedAt: Date.now() })
 }
 
 const FIRESTORE_BATCH_LIMIT = 500

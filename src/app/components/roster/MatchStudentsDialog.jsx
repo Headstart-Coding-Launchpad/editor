@@ -120,6 +120,11 @@ export default function MatchStudentsDialog({
               </select>
             )}
           </div>
+          {!isFork && classes.length === 0 && (
+            <p style={s.hint}>
+              No class lists are open to you yet. An admin can give you yours in Admin &gt; Classes.
+            </p>
+          )}
           <p style={s.hint}>
             {classId
               ? 'Match each student to their name on the class list. Their work is saved to that name each time they run or submit, so later lessons can pick it up. Only you see these names.'

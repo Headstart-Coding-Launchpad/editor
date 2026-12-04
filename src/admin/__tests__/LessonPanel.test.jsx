@@ -749,6 +749,49 @@ describe('LessonPanel', () => {
     )
   })
 
+  it('gives a class to a tutor from the Classes view (no tutors: admins only)', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel view="classes" />)
+    fireAll({ classes: [{ id: 'maple', name: 'Maple', archived: false }] })
+    act(() => {
+      snapshotCallbacks.users?.({
+        docs: [
+          { id: 'tutor-a', data: () => ({ displayName: 'Sam', role: 'teacher', handle: 'sam' }) },
+          { id: 'ryan-uid', data: () => ({ displayName: 'Ryan', role: 'admin', handle: 'ryan' }) },
+        ],
+      })
+    })
+
+    expect(screen.getByText(/Admins only/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tutors' }))
+    expect(screen.queryByRole('checkbox', { name: /Ryan/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Sam/ }))
+
+    expect(updateDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ __collection: 'classes', __id: 'maple' }),
+      expect.objectContaining({ tutorIds: ['tutor-a'] })
+    )
+  })
+
+  it('shows a class’s tutors and takes one off', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel view="classes" />)
+    fireAll({ classes: [{ id: 'maple', name: 'Maple', archived: false, tutorIds: ['tutor-a'] }] })
+    act(() => {
+      snapshotCallbacks.users?.({
+        docs: [{ id: 'tutor-a', data: () => ({ displayName: 'Sam', role: 'teacher' }) }],
+      })
+    })
+
+    expect(screen.getByText(/Tutors: Sam/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tutors' }))
+    await user.click(screen.getByRole('checkbox', { name: /Sam/ }))
+    expect(updateDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ __collection: 'classes', __id: 'maple' }),
+      expect.objectContaining({ tutorIds: [] })
+    )
+  })
+
   it('forks a stock lesson for a class and opens the fork in Builder', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

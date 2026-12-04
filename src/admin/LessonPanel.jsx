@@ -37,6 +37,7 @@ import {
 import { compareLessonsInLevel, formatLessonLabel, sortLessons } from '../shared/lessonOrder'
 import { validateLesson } from '../builder/lessonUtils'
 import TeacherReportModal from '../app/components/TeacherReportModal'
+import ClassTutorsPicker, { classTutorSummary, useTutorAccounts } from './ClassTutors'
 import { useAuth } from '../auth/useAuth'
 import { saveAfterClassFeedback } from '../app/afterClassFeedback'
 import { AdminCell, AdminTable } from './AdminUi'
@@ -218,7 +219,7 @@ const mapLevels = (snap) =>
 
 const mapClasses = (snap) =>
   snap.docs
-    .map((d) => makeClassRecord({ id: d.id, ...d.data() }))
+    .map((d) => ({ ...makeClassRecord({ id: d.id, ...d.data() }), tutorIds: d.data().tutorIds }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
 // One lesson's reports and feedback are read only when its row is opened. Reports are large
@@ -1041,6 +1042,8 @@ function ClassManager({ classes, loading }) {
   const [saveState, setSaveState] = useState(null)
   // The class whose roster (class list) is open below its row.
   const [openRosterId, setOpenRosterId] = useState(null)
+  const [openTutorsId, setOpenTutorsId] = useState(null)
+  const tutors = useTutorAccounts()
   const activeClasses = classes.filter((cls) => !cls.archived)
   const archivedClasses = classes.filter((cls) => cls.archived)
 
@@ -1082,8 +1085,8 @@ function ClassManager({ classes, loading }) {
         <div>
           <h2 style={s.title}>Classes</h2>
           <p style={s.subtitle}>
-            Admin-only class records used to organise reusable lesson forks, each with its class
-            list of students.
+            Class records used to organise reusable lesson forks, each with its class list of
+            students. A class&rsquo;s list is open only to admins and the tutors you tick.
           </p>
         </div>
       </div>
@@ -1135,8 +1138,19 @@ function ClassManager({ classes, loading }) {
               <div style={s.classPreviewItem}>
                 <span style={s.levelPreviewText}>
                   <strong style={s.levelPreviewTitle}>{cls.name}</strong>
-                  <span style={s.levelPreviewMeta}>{cls.id}</span>
+                  <span style={s.levelPreviewMeta}>
+                    {cls.id} · {classTutorSummary(cls, tutors)}
+                  </span>
                 </span>
+                <button
+                  type="button"
+                  className="btn-ghost-outline"
+                  style={s.levelDeleteBtn}
+                  aria-expanded={openTutorsId === cls.id}
+                  onClick={() => setOpenTutorsId((id) => (id === cls.id ? null : cls.id))}
+                >
+                  Tutors
+                </button>
                 <button
                   type="button"
                   className="btn-ghost-outline"
@@ -1155,6 +1169,7 @@ function ClassManager({ classes, loading }) {
                   Archive
                 </button>
               </div>
+              {openTutorsId === cls.id && <ClassTutorsPicker cls={cls} tutors={tutors} />}
               {openRosterId === cls.id && <ClassRosterEditor cls={cls} />}
             </React.Fragment>
           ))}

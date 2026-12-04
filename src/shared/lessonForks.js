@@ -8,6 +8,13 @@ export function slugifyClassId(value) {
     .replace(/^-+|-+$/g, '')
 }
 
+// Tutor privacy (Ryan, 4 Dec 2026): an admin sees every class; a tutor only those whose `tutorIds`
+// name them. tutorIds is set only by setClassTutors, never through makeClassRecord, so saving or
+// archiving a class (merge writes) keeps its tutors. firestore.rules enforces the same.
+export function classOpenTo(cls, { uid, isAdmin = false } = {}) {
+  return isAdmin || (!!uid && Array.isArray(cls?.tutorIds) && cls.tutorIds.includes(uid))
+}
+
 export function makeClassRecord({
   id,
   name,

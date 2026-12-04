@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { firestore } from '../../shared/firebase'
-import { CLASS_COLLECTION } from '../../shared/lessonForks'
+import { CLASS_COLLECTION, classOpenTo } from '../../shared/lessonForks'
 import { subscribeRoster } from '../../shared/roster/rosterService'
 
 // The live roster of one class ([{ id, displayName, … }], sorted by name), for the tutor's
@@ -28,9 +28,10 @@ export function useClassRoster(classId) {
     : { classId: classId || null, roster: [], loading: !!classId, error: null }
 }
 
-// The active (unarchived) class records, sorted by name, for a stock lesson's class picker.
-// `classes` is publicly readable (firestore.rules); read only while `enabled`.
-export function useClassList(enabled) {
+// The active (unarchived) class records open to this tutor (`viewer`: { uid, isAdmin }; see
+// classOpenTo), sorted by name, for a stock lesson's class picker. `classes` is publicly readable
+// (firestore.rules); read only while `enabled`.
+export function useClassList(enabled, { uid = null, isAdmin = false } = {}) {
   const [classes, setClasses] = useState([])
   useEffect(() => {
     if (!enabled) return undefined
@@ -40,12 +41,12 @@ export function useClassList(enabled) {
         setClasses(
           snap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((cls) => !cls.archived)
+            .filter((cls) => !cls.archived && classOpenTo(cls, { uid, isAdmin }))
             .map((cls) => ({ id: cls.id, name: String(cls.name ?? cls.id) }))
             .sort((a, b) => a.name.localeCompare(b.name))
         ),
       () => setClasses([])
     )
-  }, [enabled])
+  }, [enabled, uid, isAdmin])
   return classes
 }
