@@ -111,15 +111,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Lesson feedback subcollection: teacher or admin can write; teacher or admin can read.
-    // The recursive wildcard path is required for collectionGroup() queries to work.
+    // Lesson notes (the lesson feedback subcollection: the tutor's Feedback button and the
+    // after-class task notes). Tutor privacy (Ryan, 4 Dec 2026): tutors and admins write new
+    // notes; only admins read, change (resolve) or delete them. The recursive wildcard path is
+    // required for collectionGroup() queries to work (Admin > Feedback).
     match /{path=**}/feedback/{feedbackId} {
-      allow read: if request.auth != null
-                  && (request.auth.token.role == 'admin'
-                      || request.auth.token.role == 'teacher');
-      allow write: if request.auth != null
-                   && (request.auth.token.role == 'teacher'
-                       || request.auth.token.role == 'admin');
+      allow create: if isStaff();
+      allow read, update, delete: if isAdmin();
     }
 
     // Lesson report subcollection: one doc per ended session run, written once by the tutor

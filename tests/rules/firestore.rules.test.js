@@ -45,19 +45,21 @@ describe('users', () => {
   })
 })
 
-describe('lesson feedback and session reports', () => {
-  // sessionReports: owner rules in tutorPrivacy.rules.test.js.
-  it.each(['feedback'])('%s: teachers and admins only', async (sub) => {
-    const path = `lessons/lesson-1/${sub}/item-1`
+describe('lesson notes (feedback)', () => {
+  // Tutor privacy: tutors write, only admins read (tutorPrivacy.rules.test.js has the rest).
+  it('lets teachers and admins write, and only admins read', async () => {
+    const path = 'lessons/lesson-1/feedback/item-1'
     await assertFails(doc(as.anonymous, path).get())
     await assertFails(doc(as.student, path).get())
     await assertFails(doc(as.student, path).set({ text: 'x' }))
     await assertSucceeds(doc(as.teacher, path).set({ text: 'x' }))
-    await assertSucceeds(doc(as.teacher, path).get())
+    await assertFails(doc(as.teacher, path).get())
+    await assertSucceeds(doc(as.admin, path).get())
   })
 
-  it('allows collection-group reads of feedback for teachers only', async () => {
-    await assertSucceeds(as.teacher.firestore().collectionGroup('feedback').get())
+  it('allows collection-group reads of feedback for admins only', async () => {
+    await assertSucceeds(as.admin.firestore().collectionGroup('feedback').get())
+    await assertFails(as.teacher.firestore().collectionGroup('feedback').get())
     await assertFails(as.student.firestore().collectionGroup('feedback').get())
   })
 })

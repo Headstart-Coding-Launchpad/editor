@@ -182,3 +182,47 @@ describe('past lesson reports: only the classes a tutor taught', () => {
     await assertFails(student().firestore().collection(REPORTS).get())
   })
 })
+
+describe('lesson notes: tutors write them, only Ryan reads, changes or deletes them', () => {
+  const NOTES = 'lessons/lesson-1/feedback'
+  const note = (by) => ({
+    lessonId: 'lesson-1',
+    taskId: 3,
+    text: 'The hint gives it away',
+    teacherEmail: `${by}@example.test`,
+    submittedAt: 1000,
+  })
+
+  beforeEach(async () => {
+    await seed(`${NOTES}/b1`, note('kim'))
+  })
+
+  it('lets tutor A write a note (the Feedback button and the after-class step use addDoc)', async () => {
+    await assertSucceeds(tutorA().firestore().collection(NOTES).add(note('sam')))
+    await assertSucceeds(
+      tutorA()
+        .firestore()
+        .collection(NOTES)
+        .add({ ...note('sam'), reportId: '1000', source: 'after_class' })
+    )
+  })
+
+  it('keeps tutor A out of every note, their own included', async () => {
+    await assertFails(doc(tutorA(), `${NOTES}/b1`).get())
+    await assertFails(tutorA().firestore().collection(NOTES).get())
+    await assertFails(doc(tutorA(), `${NOTES}/b1`).set(note('sam')))
+    await assertFails(doc(tutorA(), `${NOTES}/b1`).update({ resolved: true }))
+    await assertFails(doc(tutorA(), `${NOTES}/b1`).delete())
+  })
+
+  it('lets Ryan read, resolve and delete notes', async () => {
+    await assertSucceeds(ryan().firestore().collectionGroup('feedback').get())
+    await assertSucceeds(doc(ryan(), `${NOTES}/b1`).update({ resolved: true }))
+    await assertSucceeds(doc(ryan(), `${NOTES}/b1`).delete())
+  })
+
+  it('keeps students out', async () => {
+    await assertFails(student().firestore().collection(NOTES).add(note('kid')))
+    await assertFails(doc(student(), `${NOTES}/b1`).get())
+  })
+})
