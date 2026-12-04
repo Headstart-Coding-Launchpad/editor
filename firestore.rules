@@ -53,9 +53,6 @@ service cloud.firestore {
     // admin-only. `tutorIds` (tutor privacy, Ryan 4 Dec 2026) lists the tutor accounts an admin
     // has given the class in Admin > Classes; a class with no `tutorIds` is admin only.
     match /classes/{classId} {
-      allow read: if true;
-      allow write: if isAdmin();
-
       // An admin, or a tutor (role 'teacher') named in this class's tutorIds. The admin check
       // comes first so an admin's request never reads the class record.
       function canUseClass() {
@@ -64,6 +61,9 @@ service cloud.firestore {
                    && request.auth.token.role == 'teacher'
                    && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.get('tutorIds', []));
       }
+
+      allow read: if true;
+      allow write: if isAdmin();
 
       // Class roster (approved by Ryan 2026-10-14): first name and initial only
       // ({ displayName 1-30 chars, createdAt, createdBy }). NOT public: admins, and the tutors
