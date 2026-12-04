@@ -425,6 +425,9 @@ A Turtle task can mix kinds of check in the same `check` (or
   "── Map 2 of 3 ──" headings and crash messages are never part of the output a
   check reads (on a single map too). Variable checks see only the student's own
   names, not what `turtle` brings in.
+  The Builder shows each run check as a read-only line in plain words, such as
+  `Output contains "done" · set in the lesson file`, with its Hint and × to remove
+  it; change its other fields in the lesson file.
 
 ```yaml
 check:

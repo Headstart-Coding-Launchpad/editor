@@ -64,8 +64,10 @@ Entries written before 2026-09-29 are not tagged.
   (Python, Turtle, Electronics) and `variable_*` on Turtle. See
   [turtle.md](turtle.md#checks). In a Turtle course, output checks judge only what the program
   printed (the "Map 2 of 3" headings and crash messages stay in the console but don't count),
-  and Turtle variable checks see only the student's own names.
-- Affects: turtle, cli (validate, capabilities) · Existing lessons: no changes needed ·
+  and Turtle variable checks see only the student's own names. In the Builder a Turtle task
+  shows these checks (and any type its editor doesn't know) as a read-only plain-words line
+  with an editable Hint and × to remove; editing the hint keeps every other field.
+- Affects: turtle, cli (validate, capabilities), builder · Existing lessons: no changes needed ·
   Resolves: none
 
 - **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
