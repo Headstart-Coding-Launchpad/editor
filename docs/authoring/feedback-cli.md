@@ -12,6 +12,9 @@ once it's dealt with. All commands need CLI credentials (see "CLI credentials" i
 | Platform feedback | `platformFeedback` | Bug reports and feature ideas | Admin > Feedback |
 | Preview review notes | `lessons/{lessonId}/reviewNotes` | An admin's **Feedback** button on the blue strip in the lesson preview (`?preview=true`) | The preview strip, Builder task feedback panel ("Preview notes"); see [below](#preview-review-notes) |
 
+Tutors can write lesson feedback and platform feedback but never read, change or delete it;
+only admins (and the CLI) can (tutor privacy, Ryan 4 Dec 2026, `firestore.rules`).
+
 This is not the feedback inside a session report. A report carries its own rated
 `teacherFeedback` (per session run, given in the same after-class step) and per-task
 `teacherRating`, which the CLI can't read; see
