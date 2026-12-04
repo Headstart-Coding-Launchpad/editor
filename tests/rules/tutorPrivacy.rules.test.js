@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
+import firebase from 'firebase/compat/app'
+import 'firebase/compat/firestore'
 import { createTestEnvironment, STUDENT_ID } from './setup.js'
 
 // Tutor privacy (Ryan, 4 Dec 2026, "Yes tutor privacy"): what a second tutor can reach.
@@ -224,5 +226,54 @@ describe('lesson notes: tutors write them, only Ryan reads, changes or deletes t
   it('keeps students out', async () => {
     await assertFails(student().firestore().collection(NOTES).add(note('kid')))
     await assertFails(doc(student(), `${NOTES}/b1`).get())
+  })
+})
+
+describe('share links and platform feedback: no switching off or overwriting another’s', () => {
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const share = (createdBy) => ({
+    createdAt: new Date(Date.now() - DAY_MS),
+    createdBy,
+    expiresAt: new Date(Date.now() + 29 * DAY_MS),
+    revoked: false,
+    kind: 'python',
+    title: 'Work',
+    payload: '{}',
+  })
+  // Revoking sets revokedAt to the request time; a server timestamp, as shareService does.
+  const revoke = (ctx, id) =>
+    doc(ctx, `sharedWork/${id}`).update({
+      revoked: true,
+      revokedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    })
+
+  beforeEach(async () => {
+    await seed('sharedWork/a', share('tutor-a'))
+    await seed('sharedWork/b', share('tutor-b'))
+    await seed('sharedWork/r', share('ryan-uid'))
+    await seed('platformFeedback/b1', { text: 'Run button sticks', teacherEmail: 'kim@x.test' })
+  })
+
+  it('lets tutor A switch off only their own share links', async () => {
+    await assertSucceeds(revoke(tutorA(), 'a'))
+    await assertFails(revoke(tutorA(), 'b'))
+    await assertFails(revoke(tutorA(), 'r'))
+  })
+
+  it('lets Ryan switch off any share link', async () => {
+    await assertSucceeds(revoke(ryan(), 'b'))
+    await assertSucceeds(revoke(ryan(), 'a'))
+  })
+
+  it('lets tutors send platform feedback but not read, overwrite or delete any', async () => {
+    await assertSucceeds(
+      tutorA().firestore().collection('platformFeedback').add({ text: 'Idea', teacherEmail: 's' })
+    )
+    await assertFails(doc(tutorA(), 'platformFeedback/b1').set({ text: 'gone' }))
+    await assertFails(doc(tutorA(), 'platformFeedback/b1').update({ text: 'gone' }))
+    await assertFails(doc(tutorA(), 'platformFeedback/b1').delete())
+    await assertFails(doc(tutorA(), 'platformFeedback/b1').get())
+    await assertSucceeds(doc(ryan(), 'platformFeedback/b1').update({ archived: true }))
+    await assertFails(student().firestore().collection('platformFeedback').add({ text: 'x' }))
   })
 })

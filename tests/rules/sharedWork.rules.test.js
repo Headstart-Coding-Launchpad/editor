@@ -155,6 +155,15 @@ describe('sharedWork: revoking', () => {
     )
   })
 
+  it('lets a teacher revoke only their own links (tutor privacy), and an admin any', async () => {
+    await seed('ryans', { createdBy: 'admin-1' })
+    await seed('other', { createdBy: 'teacher-2' })
+    const revoke = { revoked: true, revokedAt: FieldValue.serverTimestamp() }
+    await assertFails(doc(as.teacher, 'sharedWork/ryans').update(revoke))
+    await assertFails(doc(as.teacher, 'sharedWork/other').update(revoke))
+    await assertSucceeds(doc(as.admin, 'sharedWork/other').update(revoke))
+  })
+
   it('refuses students and visitors', async () => {
     await seed('a', {})
     await assertFails(

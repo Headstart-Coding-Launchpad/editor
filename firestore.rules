@@ -212,20 +212,19 @@ service cloud.firestore {
                    && request.auth.token.role == 'admin';
     }
 
-    // Platform feedback: teacher or admin can write; admin can read.
+    // Platform feedback: teachers and admins send new items; only admins read, change (archive)
+    // or delete them, so a tutor can't overwrite someone else's (tutor privacy, 4 Dec 2026).
     match /platformFeedback/{feedbackId} {
-      allow read: if request.auth != null
-                  && request.auth.token.role == 'admin';
-      allow write: if request.auth != null
-                   && (request.auth.token.role == 'teacher'
-                       || request.auth.token.role == 'admin');
+      allow create: if isStaff();
+      allow read, update, delete: if isAdmin();
     }
 
     // Share links from "Export work" (StudentModal): a frozen, name-hidden snapshot of one
     // task's work, shown read-only at /share/{shareId}. Anyone may get a link that is not
     // revoked and not past expiresAt (30 days); teachers and admins also read their own and
     // admins list them all (Admin > Shared Work). Teachers and admins create (as themselves,
-    // revoked false, expiry at most 30 days on) and revoke; nothing else changes after.
+    // revoked false, expiry at most 30 days on) and revoke: a tutor only their own links, an
+    // admin any (tutor privacy, 4 Dec 2026); nothing else changes after.
     match /sharedWork/{shareId} {
       function isStaff() {
         return request.auth != null
@@ -256,6 +255,8 @@ service cloud.firestore {
                     && request.resource.data.payload is string
                     && request.resource.data.payload.size() <= 950000;
       allow update: if isStaff()
+                    && (resource.data.createdBy == request.auth.uid
+                        || request.auth.token.role == 'admin')
                     && request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['revoked', 'revokedAt'])
                     && request.resource.data.revoked == true

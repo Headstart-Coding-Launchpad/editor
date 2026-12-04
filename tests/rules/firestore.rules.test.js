@@ -97,6 +97,14 @@ describe('platform feedback', () => {
     await assertFails(doc(as.student, 'platformFeedback/f2').set({ text: 'spam' }))
     await assertSucceeds(doc(as.admin, 'platformFeedback/f1').get())
   })
+
+  it('lets only admins change or delete an item (tutors cannot overwrite)', async () => {
+    await assertSucceeds(doc(as.teacher, 'platformFeedback/f1').set({ text: 'idea' }))
+    await assertFails(doc(as.teacher, 'platformFeedback/f1').set({ text: 'rewritten' }))
+    await assertFails(doc(as.teacher, 'platformFeedback/f1').delete())
+    await assertSucceeds(doc(as.admin, 'platformFeedback/f1').update({ archived: true }))
+    await assertSucceeds(doc(as.admin, 'platformFeedback/f1').delete())
+  })
 })
 
 describe('badge catalogue', () => {

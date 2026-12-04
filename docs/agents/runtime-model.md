@@ -1086,7 +1086,7 @@ Added with explicit user approval (Ryan, 2026-10-14, `docs/architecture/requests
 
 - The payload is a string because Scratch block trees nest deeper than Firestore's map depth limit.
 - **Reads:** anyone may `get` a link while `revoked == false && expiresAt > request.time`; the maker and admins may also get an ended one; only admins may `list` (Admin ▸ Shared Work).
-- **Writes:** teachers and admins create (exact keys, as themselves, `revoked: false`) and revoke (`revoked: true` + `revokedAt` only, nothing else changes); admins may delete. Students never write. Tested by `tests/rules/sharedWork.rules.test.js` under `npm run test:rules`.
+- **Writes:** teachers and admins create (exact keys, as themselves, `revoked: false`) and revoke (`revoked: true` + `revokedAt` only, nothing else changes): a tutor only links they made, an admin any (tutor privacy, 4 Dec 2026); admins may delete. Students never write. Tested by `tests/rules/sharedWork.rules.test.js` under `npm run test:rules`.
 - The id is random (128 bits, `randomShareId`), so links can't be guessed. Expired documents are not cleaned up automatically; the rule stops them showing.
 
 ## localStorage Keys
