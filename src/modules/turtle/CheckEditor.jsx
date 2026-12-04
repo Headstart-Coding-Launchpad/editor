@@ -1,7 +1,7 @@
 import React from 'react'
 import { TURTLE_COMMAND_NAMES } from './checks.js'
 import { COURSE_CHECK_HINTS, COURSE_CHECK_TYPES } from './courseChecks.js'
-import { isCodeCheck } from '../checks'
+import { isCodeCheck, normalizeCheckShape } from '../checks'
 import {
   CheckFeedbackControls,
   CheckValueEditor,
@@ -78,6 +78,67 @@ const NUMBER_OPERATORS = [
   ['less_than', 'less than'],
   ['not_equals', 'not'],
 ]
+
+// Checks this editor can't edit (output, run status, variables, unknown types) are shown in plain
+// words; only their hint can change here.
+const WORDS = {
+  contains: 'contains',
+  not_contains: 'does not contain',
+  equals: 'equals',
+  not_equals: 'does not equal',
+  matches_regex: 'matches',
+  not_matches_regex: 'does not match',
+  type: 'is of type',
+}
+const LINE_COUNT_WORDS = Object.fromEntries(NUMBER_OPERATORS)
+
+function describeLessonFileCheck(raw) {
+  const c = normalizeCheckShape(raw) ?? {}
+  const v =
+    c.value != null && typeof c.value === 'object' ? JSON.stringify(c.value) : (c.value ?? '')
+  // variable_dict_contains → contains, variable_array_nth_item → nth_item, ...
+  const variable = /^variable_/.test(c.type) && c.type.slice(9).replace(/^(dict|array)_/, '')
+  const name = `Variable "${c.name ?? ''}"`
+  if (c.type === 'output' && WORDS[c.operator])
+    return `Output ${WORDS[c.operator]} ${/regex/.test(c.operator) ? `/${v}/` : `"${v}"`}`
+  if (c.type === 'output_line_count')
+    return `Output has ${LINE_COUNT_WORDS[c.operator ?? 'equals'] ?? c.operator} ${v} line${v == 1 ? '' : 's'}`
+  if (c.type === 'output_not_empty') return 'Output is not empty'
+  if (c.type === 'output_empty') return 'Output is empty'
+  if (c.type === 'code_no_error') return 'Code runs with no error'
+  if (variable === 'exists') return `${name} exists`
+  if (variable === 'key_value') return `${name}["${c.key ?? ''}"] equals ${v}`
+  if (variable === 'nth_item') return `${name}[${c.index ?? ''}] equals ${v}`
+  if (WORDS[variable]) return `${name} ${WORDS[variable]} ${v}`
+  return `Check "${c.type ?? '(no type)'}"`
+}
+
+function LessonFileCheckRow({ check, index, total, feedbackEditor, onChange, onRemove }) {
+  return (
+    <div style={s.card}>
+      {total > 1 && <span style={s.index}>#{index + 1}</span>}
+      <div style={s.summary}>
+        {describeLessonFileCheck(check)} <span style={s.muted}>· set in the lesson file</span>
+      </div>
+      {feedbackEditor && (
+        <CheckFeedbackControls check={check} style={s.feedbackControls} onChange={onChange} />
+      )}
+      <input
+        className="te-input"
+        style={s.hint}
+        placeholder="Hint"
+        value={check.hint ?? ''}
+        onChange={(e) => {
+          const { hint: _old, ...rest } = check
+          onChange(e.target.value ? { ...rest, hint: e.target.value } : rest)
+        }}
+      />
+      <button type="button" className="te-check-remove-btn" onClick={onRemove} title="Remove check">
+        ×
+      </button>
+    </div>
+  )
+}
 
 function normalize(checks) {
   if (!checks) return []
@@ -376,12 +437,23 @@ export default function CheckEditor({
         const courseOptions =
           task?.course || COURSE_CHECK_TYPES.includes(check?.type) ? COURSE_OPTIONS : []
         const checkOptions =
-          feedbackEditor && check.type !== 'run_attempted'
+          feedbackEditor && check?.type !== 'run_attempted'
             ? [...CHECK_OPTIONS, ...courseOptions]
             : [...CHECK_OPTIONS, ...courseOptions, RUN_ATTEMPTED_OPTION]
-        const knownType = codeCheck || checkOptions.some(([value]) => value === check.type)
-        const activeCheck = knownType ? check : skeleton('turtle_segment_count')
-        const codeOperator = codeCheck ? subjectOpFromCheck(activeCheck).operator : null
+        if (!codeCheck && !checkOptions.some(([value]) => value === check?.type)) {
+          return (
+            <LessonFileCheckRow
+              key={index}
+              check={check ?? {}}
+              index={index}
+              total={checks.length}
+              feedbackEditor={feedbackEditor}
+              onChange={(updated) => updateCheck(index, updated)}
+              onRemove={() => setChecks(checks.filter((_, i) => i !== index))}
+            />
+          )
+        }
+        const codeOperator = codeCheck ? subjectOpFromCheck(check).operator : null
         return (
           <div key={index} style={s.card}>
             {checks.length > 1 && <span style={s.index}>#{index + 1}</span>}
@@ -393,8 +465,8 @@ export default function CheckEditor({
                 updateCheck(
                   index,
                   e.target.value === 'code'
-                    ? checkFromSubjectOp('code', 'contains', activeCheck)
-                    : skeleton('turtle_segment_count', activeCheck)
+                    ? checkFromSubjectOp('code', 'contains', check)
+                    : skeleton('turtle_segment_count', check)
                 )
               }
             >
@@ -411,7 +483,7 @@ export default function CheckEditor({
                   aria-label="Code comparison"
                   value={codeOperator}
                   onChange={(e) =>
-                    updateCheck(index, checkFromSubjectOp('code', e.target.value, activeCheck))
+                    updateCheck(index, checkFromSubjectOp('code', e.target.value, check))
                   }
                 >
                   {getOperatorOptions('code', codeOperator).map((option) => (
@@ -422,7 +494,7 @@ export default function CheckEditor({
                 </select>
                 <div style={s.codeValue}>
                   <CheckValueEditor
-                    check={activeCheck}
+                    check={check}
                     subject="code"
                     operator={codeOperator}
                     onChange={(updated) => updateCheck(index, updated)}
@@ -434,8 +506,8 @@ export default function CheckEditor({
                 <select
                   className="te-select"
                   aria-label="Turtle check"
-                  value={activeCheck.type}
-                  onChange={(e) => updateCheck(index, skeleton(e.target.value, activeCheck))}
+                  value={check.type}
+                  onChange={(e) => updateCheck(index, skeleton(e.target.value, check))}
                 >
                   {checkOptions.map(([value, label]) => (
                     <option key={value} value={value}>
@@ -443,15 +515,12 @@ export default function CheckEditor({
                     </option>
                   ))}
                 </select>
-                <CheckFields
-                  check={activeCheck}
-                  onChange={(updated) => updateCheck(index, updated)}
-                />
+                <CheckFields check={check} onChange={(updated) => updateCheck(index, updated)} />
               </>
             )}
             {feedbackEditor && (
               <CheckFeedbackControls
-                check={activeCheck}
+                check={check}
                 style={s.feedbackControls}
                 onChange={(updated) => updateCheck(index, updated)}
               />
@@ -460,8 +529,8 @@ export default function CheckEditor({
               className="te-input"
               style={s.hint}
               placeholder="Hint"
-              value={activeCheck.hint ?? ''}
-              onChange={(e) => updateCheck(index, { ...activeCheck, hint: e.target.value })}
+              value={check.hint ?? ''}
+              onChange={(e) => updateCheck(index, { ...check, hint: e.target.value })}
             />
             <button
               type="button"
@@ -533,4 +602,6 @@ const s = {
   feedbackControls: { gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' },
   hint: { gridColumn: '1 / -1' },
   codeValue: { gridColumn: '1 / -1', minWidth: 0 },
+  summary: { gridColumn: '1 / -1', fontFamily: 'var(--font-body)', fontSize: 13, color: '#334155' },
+  muted: { color: '#94a3b8' },
 }
