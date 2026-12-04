@@ -342,7 +342,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lesson?.fork?.classId, session?.classId, session?.classChosenAt]
   )
-  const { roster, loading: rosterLoading } = useClassRoster(sessionClass.classId)
+  const classRoster = useClassRoster(sessionClass.classId)
+  const { roster } = classRoster
   const classList = useClassList(!!lesson && sessionClass.source !== 'fork', user?.uid, role)
   const rosterMatches = useMemo(
     () => activeRosterMatches(session?.rosterMatches, roster),
@@ -1566,7 +1567,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
           classes={classList}
           className={sessionClassName}
           roster={roster}
-          rosterLoading={rosterLoading}
+          rosterLoading={classRoster.loading}
+          rosterError={classRoster.error}
           students={students}
           matches={rosterMatches}
           onPickClass={(classId) => setSessionClass(sessionKey, classId)}

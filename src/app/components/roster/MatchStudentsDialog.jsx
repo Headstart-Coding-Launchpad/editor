@@ -13,6 +13,7 @@ export default function MatchStudentsDialog({
   className = null, // the session class's name, when known
   roster = [],
   rosterLoading = false,
+  rosterError = null, // useClassRoster's error: permission-denied = not given this class
   students = [], // joined students, in grid order
   matches = {}, // { anonymousId: rosterId } (activeRosterMatches)
   onPickClass, // (classId | null) => Promise
@@ -161,7 +162,14 @@ export default function MatchStudentsDialog({
             </div>
           )}
 
-          {classId && (
+          {classId && rosterError && (
+            <p style={s.error} role="alert">
+              {rosterError.code === 'permission-denied'
+                ? 'This class list isn’t open to you: an admin must give you this class in Admin > Classes. It opens here as soon as they do.'
+                : 'Could not load the class list. Check the connection and open this again.'}
+            </p>
+          )}
+          {classId && !rosterError && (
             <>
               {rosterLoading ? (
                 <p style={s.muted}>Loading the class list…</p>

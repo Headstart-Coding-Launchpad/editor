@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 let fire
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({})),
+  doc: vi.fn((_db, col, id) => ({ col, id })),
   onSnapshot: vi.fn((_ref, onNext) => {
     fire = onNext
     return () => {}
@@ -12,7 +13,8 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('../../../shared/firebase', () => ({ firestore: {} }))
 vi.mock('../../../shared/roster/rosterService', () => ({ subscribeRoster: vi.fn() }))
 
-const { useClassList } = await import('../useClassRoster')
+const { useClassList, useClassRoster } = await import('../useClassRoster')
+const { subscribeRoster } = await import('../../../shared/roster/rosterService')
 
 const CLASSES = [
   { id: 'maple', name: 'Maple', tutorIds: ['tutor-a'] },
@@ -42,5 +44,37 @@ describe('useClassList (the tutor’s class picker)', () => {
     const { result } = renderHook(() => useClassList(true, 'ryan', 'admin'))
     emit()
     expect(result.current.map((c) => c.id)).toEqual(['maple', 'oak'])
+  })
+})
+
+describe('useClassRoster when the class is not open to the tutor', () => {
+  const denied = { code: 'permission-denied', message: 'Missing or insufficient permissions.' }
+  const classSnap = (tutorIds) => act(() => fire({ data: () => ({ name: 'Maple', tutorIds }) }))
+
+  beforeEach(() => {
+    fire = null
+    subscribeRoster.mockReset()
+  })
+
+  it('reports the refusal, then opens the list once an admin gives the class, with no reload', () => {
+    subscribeRoster
+      .mockImplementationOnce((_id, _onChange, onError) => {
+        onError(denied)
+        return () => {}
+      })
+      .mockImplementationOnce((_id, onChange) => {
+        onChange([{ id: 'r1', displayName: 'Jamie B.' }])
+        return () => {}
+      })
+    const { result } = renderHook(() => useClassRoster('maple'))
+    expect(result.current.error).toBe(denied)
+    expect(result.current.roster).toEqual([])
+
+    classSnap([]) // the class as it is now: nothing to retry
+    expect(subscribeRoster).toHaveBeenCalledTimes(1)
+    classSnap(['tutor-a']) // an admin ticks the tutor
+    expect(subscribeRoster).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeNull()
+    expect(result.current.roster).toEqual([{ id: 'r1', displayName: 'Jamie B.' }])
   })
 })

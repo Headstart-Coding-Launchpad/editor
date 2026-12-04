@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { collection, onSnapshot } from 'firebase/firestore'
+import { collection, doc, onSnapshot } from 'firebase/firestore'
 import { firestore } from '../../shared/firebase'
 import { CLASS_COLLECTION, classOpenTo } from '../../shared/lessonForks'
 import { subscribeRoster } from '../../shared/roster/rosterService'
@@ -8,6 +8,7 @@ import { subscribeRoster } from '../../shared/roster/rosterService'
 // Match students panel and the Admin roster editor. Empty while there is no class.
 export function useClassRoster(classId) {
   const [state, setState] = useState({ classId: null, roster: [], loading: false, error: null })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!classId) {
@@ -20,7 +21,24 @@ export function useClassRoster(classId) {
       (roster) => setState({ classId, roster, loading: false, error: null }),
       (error) => setState({ classId, roster: [], loading: false, error })
     )
-  }, [classId])
+  }, [classId, attempt])
+
+  // Refused (a tutor the class isn't given to, tutor privacy): try again when an admin changes
+  // the class's tutorIds, so a later grant opens the list without a reload. The record is public.
+  const refused = state.classId === classId && state.error?.code === 'permission-denied'
+  useEffect(() => {
+    if (!refused) return undefined
+    let first = null
+    return onSnapshot(
+      doc(firestore, CLASS_COLLECTION, classId),
+      (snap) => {
+        const tutors = JSON.stringify(snap.data()?.tutorIds ?? [])
+        if (first === null) first = tutors
+        else if (tutors !== first) setAttempt((n) => n + 1)
+      },
+      () => {}
+    )
+  }, [refused, classId])
 
   // Never hand back the previous class's roster while the next one loads.
   return state.classId === (classId || null)

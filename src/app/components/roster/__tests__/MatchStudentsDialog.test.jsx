@@ -21,4 +21,18 @@ describe('MatchStudentsDialog class picker', () => {
     )
     expect(screen.queryByText(/No class lists are open to you yet/)).not.toBeInTheDocument()
   })
+
+  it('tells a tutor on a class fork they were not given that an admin must give it', () => {
+    render(
+      <MatchStudentsDialog
+        onClose={() => {}}
+        classInfo={{ source: 'fork', classId: 'maple' }}
+        className="Maple"
+        rosterError={{ code: 'permission-denied' }}
+        students={[{ anonymousId: 's1', displayName: 'Jo' }]}
+      />
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(/an admin must give you this class/i)
+    expect(screen.queryByText('Jo')).not.toBeInTheDocument()
+  })
 })
