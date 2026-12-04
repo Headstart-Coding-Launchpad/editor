@@ -169,14 +169,21 @@ export async function saveSessionReport(lessonId, sessionId, report) {
   )
 }
 
-// The report this run already saved (End Session's retry), or null. A tutor's read of one not
-// saved yet, or of another's, is refused: that reads as none and their write is refused too.
-export async function fetchSavedSessionReport(lessonId, sessionId) {
-  const ref = doc(firestore, 'lessons', lessonId, 'sessionReports', String(sessionId))
-  const snap = await getDoc(ref).catch((err) => {
-    if (err?.code !== 'permission-denied') throw err
-  })
-  return snap?.exists() ? snap.data() : null
+// Where End Session saves this run's report, and what is saved there already (a retry), or null:
+// [report, saved]. A tutor can't read or write a report there that isn't theirs (no ownerUid,
+// from an old-build tab, or another's; firestore.rules), so theirs goes under `{sessionId}~{uid}`.
+export async function fetchSavedSessionReport(lessonId, report) {
+  const read = (id) =>
+    getDoc(doc(firestore, 'lessons', lessonId, 'sessionReports', id)).catch((err) => {
+      if (err?.code !== 'permission-denied') throw err
+    })
+  let mine = { ...report, sessionId: String(report.sessionId) }
+  let snap = await read(mine.sessionId)
+  if (!snap) {
+    mine = { ...mine, sessionId: `${mine.sessionId}~${report.ownerUid}` }
+    snap = await read(mine.sessionId)
+  }
+  return [mine, snap?.exists() ? snap.data() : null]
 }
 
 // Merges only the after-class `teacherFeedback` block onto an existing report, so a later

@@ -130,9 +130,14 @@ service cloud.firestore {
     // A tutor may also create one with no ownerUid, so a tab still on the old build can end its
     // class; that report is admin only too. End Session's retry (the report saved, the class did
     // not end) rewrites the owner's report with the later work: ownerUid and teacherFeedback stay
-    // as saved (the app carries the feedback over and keeps the saved share links).
+    // as saved (the app carries the feedback over and keeps the saved share links). A tutor may
+    // get a report id with nothing saved, so End Session can tell "none yet" from "not yours";
+    // when the run's report is not theirs (ownerless or another's) theirs goes under
+    // `{sessionId}~{uid}` (fetchSavedSessionReport).
     match /{path=**}/sessionReports/{reportId} {
-      allow read: if isAdmin()
+      allow get: if isAdmin()
+                 || (isStaff() && (resource == null || resource.data.ownerUid == request.auth.uid));
+      allow list: if isAdmin()
                   || (isStaff() && resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin()
                     || (isStaff()

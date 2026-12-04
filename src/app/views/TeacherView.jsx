@@ -797,8 +797,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
       // A share link per student for parents (request #77), made from the live work before
       // endSession wipes it; a retry keeps the saved report's links and feedback.
-      const saved = await fetchSavedSessionReport(lessonId, report.sessionId)
-      report = await withSavedReport(report, saved, endSessionShareLinks)
+      const [mine, saved] = await fetchSavedSessionReport(lessonId, report)
+      report = await withSavedReport(mine, saved, endSessionShareLinks)
     }
     if (report) await saveSessionReport(lessonId, report.sessionId, report)
     await endSession()

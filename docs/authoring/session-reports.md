@@ -16,7 +16,8 @@ reads reports.
   Realtime Database session (`sessions/{lessonId}`) and the teacher-sandbox archive, just before
   the live data is wiped.
 - **Stored** as one Firestore document per session run:
-  `lessons/{lessonId}/sessionReports/{sessionId}`. A class copy (a fork lesson) has its own
+  `lessons/{lessonId}/sessionReports/{sessionId}` (`{startedAt}~{tutor uid}` when the run already
+  has a report that isn't that tutor's, from a tab on an old build). A class copy (a fork lesson) has its own
   lesson id and so its own reports; the source lesson's reports never include a fork's runs.
   Publishing (or republishing) a class copy, and deleting a lesson, deletes that lesson's reports
   and lesson feedback.
@@ -55,7 +56,7 @@ each student's `tasks[]`, even when nobody attempted it.
 |---|---|---|---|
 | `lessonId` | The lesson's id (a fork's own id for a class copy). | Always | 2026-07-13 |
 | `lessonTitle` | The lesson title at session end. | Always (may be null) | 2026-07-13 |
-| `sessionId` | The session's `startedAt` as a string; also the Firestore document id. | Always | 2026-07-13 |
+| `sessionId` | The session's `startedAt` as a string (with `~{tutor uid}` added in the rare case above); also the Firestore document id. | Always | 2026-07-13 |
 | `startedAt` | When the teacher started the session (ms). | Always | 2026-07-13 |
 | `endedAt` | When the session ended (ms). | Always | 2026-07-13 |
 | `appVersion` | The tutor tab's app version (`1.0.985`, or `dev`) when the report was built. Compare with each student's `screenHealth.appVersion` to spot an old page. | Omitted in reports built before 2026-11-20 | 2026-11-20 |

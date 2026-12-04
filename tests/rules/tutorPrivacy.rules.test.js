@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import firebase from 'firebase/compat/app'
 import 'firebase/compat/firestore'
@@ -145,6 +145,19 @@ describe('past lesson reports: only the classes a tutor taught', () => {
   it('keeps reports saved before owners (no ownerUid) to Ryan', async () => {
     await assertFails(doc(tutorA(), `${REPORTS}/old`).get())
     await assertSucceeds(doc(ryan(), `${REPORTS}/old`).get())
+  })
+
+  // End Session's first read: nothing saved yet reads as missing, a report that is not theirs is
+  // refused, and then theirs goes under its own id (`{sessionId}~{uid}`), never into the other.
+  it('lets a tutor tell "none saved yet" from "not yours", and save theirs beside it', async () => {
+    const none = await assertSucceeds(doc(tutorA(), `${REPORTS}/none`).get())
+    expect(none.exists).toBe(false)
+    await assertFails(doc(student(), `${REPORTS}/none`).get())
+    await assertFails(doc(tutorA(), `${REPORTS}/old`).get())
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/old~tutor-a`).get())
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/old~tutor-a`).set(report('tutor-a')))
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/old~tutor-a`).set(report('tutor-a', { x: 1 })))
+    await assertFails(doc(tutorA(), `${REPORTS}/old`).set(report('tutor-a')))
   })
 
   it('lets a tutor save a report only as themselves', async () => {

@@ -373,19 +373,34 @@ describe('session reports (tutor privacy)', () => {
     const report = { sessionId: '1000', ownerUid: 'tutor-a', students: [] }
     beforeEach(() => mockGetDoc.mockReset())
 
-    it('reads back the run’s saved report', async () => {
-      mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => ({ ownerUid: 'a' }) })
-      await expect(fetchSavedSessionReport('demo', 1000)).resolves.toEqual({ ownerUid: 'a' })
+    const lastDocId = async () => (await import('firebase/firestore')).doc.mock.calls.at(-1)[4]
+
+    it('reads back the run’s saved report, or none, under the run’s id', async () => {
+      const saved = { ownerUid: 'tutor-a', shareLinks: [] }
+      mockGetDoc.mockResolvedValueOnce({ exists: () => true, data: () => saved })
+      await expect(fetchSavedSessionReport('demo', report)).resolves.toEqual([report, saved])
       mockGetDoc.mockResolvedValueOnce({ exists: () => false })
-      await expect(fetchSavedSessionReport('demo', 1000)).resolves.toBeNull()
+      await expect(fetchSavedSessionReport('demo', report)).resolves.toEqual([report, null])
+      expect(await lastDocId()).toBe('1000')
     })
 
-    it('reads a refused read (none saved yet, or another tutor’s) as none, other errors fail', async () => {
-      mockGetDoc.mockRejectedValueOnce(denied)
-      await expect(fetchSavedSessionReport('demo', '1000')).resolves.toBeNull()
+    // An old-build tab saved this run with no owner (or another tutor's is there): the tutor can't
+    // read or write it, so theirs goes under its own id and is never refused forever.
+    it('moves to the tutor’s own id when the run’s report is not theirs', async () => {
+      const own = { ownerUid: 'tutor-a', shareLinks: [{ shareId: 's1' }] }
+      mockGetDoc
+        .mockRejectedValueOnce(denied)
+        .mockResolvedValueOnce({ exists: () => true, data: () => own })
+      const [mine, saved] = await fetchSavedSessionReport('demo', report)
+      expect(mine).toEqual({ ...report, sessionId: '1000~tutor-a' })
+      expect(saved).toBe(own)
+      expect(await lastDocId()).toBe('1000~tutor-a')
+    })
+
+    it('fails on any other read error', async () => {
       const offline = Object.assign(new Error('offline'), { code: 'unavailable' })
       mockGetDoc.mockRejectedValueOnce(offline)
-      await expect(fetchSavedSessionReport('demo', '1000')).rejects.toBe(offline)
+      await expect(fetchSavedSessionReport('demo', report)).rejects.toBe(offline)
     })
 
     it('never treats a refused report write as saved', async () => {
