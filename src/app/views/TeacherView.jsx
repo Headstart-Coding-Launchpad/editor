@@ -22,7 +22,7 @@ import {
 } from '../../shared/lessonService'
 import { prepareClassroomLesson } from '../studentTaskContent'
 import { listJoiningStudents } from '../joiningStudents'
-import { buildSessionReport } from '../../shared/lessonReport'
+import { buildSessionReport, reportOwnerUid } from '../../shared/lessonReport'
 import { saveAfterClassFeedback } from '../afterClassFeedback'
 import TeacherFeedbackModal from '../components/TeacherFeedbackModal'
 import LessonNotFound from '../components/LessonNotFound'
@@ -292,7 +292,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     decideBadge,
     revokeBadge,
     setBadgeSettings,
-  } = useSession(sessionKey)
+  } = useSession(sessionKey, { ownerUid: user?.uid ?? null })
   // This tab is on the open session, so a tab that crashes leaves it marked stale, not open.
   useTeacherPresence(sessionKey, {
     open: !!session && session.state !== 'ended',
@@ -794,7 +794,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     if (session?.startedAt) {
       const sessionArchive = await readSessionArchive({ endedAt: Date.now() }).catch(() => null)
       const peerHelpLog = await peerHelp.readPeerHelpForReport().catch(() => null)
-      report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
+      report = {
+        ...buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog)),
+        ownerUid: reportOwnerUid({ role, uid: user?.uid, sessionOwnerUid: session.ownerUid }),
+      }
       // A share link per student for parents (request #77), made from the live work before
       // endSession wipes it. A failure or a slow write never stops the session ending.
       const shareLinks = await withTimeout(

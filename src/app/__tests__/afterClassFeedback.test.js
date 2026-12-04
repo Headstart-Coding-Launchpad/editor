@@ -23,10 +23,26 @@ describe('saveAfterClassFeedback', () => {
     expect(saveReportTeacherFeedback).toHaveBeenCalledWith(
       'demo',
       '1000',
-      expect.objectContaining({ rating: 4, whatWorkedWell: 'Good', whatDidntWork: '' })
+      expect.objectContaining({ rating: 4, whatWorkedWell: 'Good', whatDidntWork: '' }),
+      undefined
     )
     expect(typeof updated.teacherFeedback.submittedAt).toBe('number')
     expect(addReportTaskNote).not.toHaveBeenCalled()
+  })
+
+  it('passes the report’s owner on, so the merge keeps it', async () => {
+    await saveAfterClassFeedback({
+      lessonId: 'demo',
+      report: { ...report, ownerUid: 'tutor-a' },
+      feedback: { rating: 4, whatWorkedWell: '', whatDidntWork: '' },
+      taskNotes: [],
+    })
+    expect(saveReportTeacherFeedback).toHaveBeenCalledWith(
+      'demo',
+      '1000',
+      expect.objectContaining({ rating: 4 }),
+      'tutor-a'
+    )
   })
 
   it('stores each task note in the lesson feedback store, linked by reportId', async () => {

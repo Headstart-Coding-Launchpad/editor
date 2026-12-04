@@ -110,3 +110,75 @@ describe('class lists, saved work and typing: only the classes Ryan gives a tuto
     await assertSucceeds(doc(tutorB(), ENTRY).get())
   })
 })
+
+describe('past lesson reports: only the classes a tutor taught', () => {
+  const REPORTS = 'lessons/lesson-1/sessionReports'
+  const report = (ownerUid, extra = {}) => ({
+    lessonId: 'lesson-1',
+    startedAt: 1000,
+    students: [],
+    ...(ownerUid ? { ownerUid } : {}),
+    ...extra,
+  })
+
+  beforeEach(async () => {
+    await seed(`${REPORTS}/a1`, report('tutor-a'))
+    await seed(`${REPORTS}/b1`, report('tutor-b'))
+    await seed(`${REPORTS}/r1`, report('ryan-uid'))
+    await seed(`${REPORTS}/old`, report(null))
+  })
+
+  const mine = (ctx, uid) => ctx.firestore().collection(REPORTS).where('ownerUid', '==', uid).get()
+
+  it('lets tutor A read and list only their own reports', async () => {
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).get())
+    await assertSucceeds(mine(tutorA(), 'tutor-a'))
+    await assertFails(doc(tutorA(), `${REPORTS}/b1`).get())
+    await assertFails(doc(tutorA(), `${REPORTS}/r1`).get())
+    await assertFails(mine(tutorA(), 'tutor-b'))
+    await assertFails(tutorA().firestore().collection(REPORTS).get())
+    await assertFails(tutorA().firestore().collectionGroup('sessionReports').get())
+  })
+
+  it('keeps reports saved before owners (no ownerUid) to Ryan', async () => {
+    await assertFails(doc(tutorA(), `${REPORTS}/old`).get())
+    await assertSucceeds(doc(ryan(), `${REPORTS}/old`).get())
+  })
+
+  it('lets a tutor save a report only as themselves', async () => {
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a2`).set(report('tutor-a')))
+    await assertFails(doc(tutorA(), `${REPORTS}/a3`).set(report('tutor-b')))
+    await assertFails(doc(tutorA(), `${REPORTS}/a4`).set(report(null)))
+    await assertFails(doc(student(), `${REPORTS}/s1`).set(report(STUDENT_ID)))
+  })
+
+  it('lets tutor A add feedback to their own report only, and change nothing else', async () => {
+    const feedback = { teacherFeedback: { rating: 4 }, ownerUid: 'tutor-a' }
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).set(feedback, { merge: true }))
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).update({ students: [{ x: 1 }] }))
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).update({ ownerUid: 'tutor-b' }))
+    await assertFails(
+      doc(tutorA(), `${REPORTS}/b1`).set({ teacherFeedback: { rating: 1 } }, { merge: true })
+    )
+    await assertFails(doc(tutorA(), `${REPORTS}/old`).update({ teacherFeedback: { rating: 1 } }))
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).delete())
+  })
+
+  it('lets Ryan read, list, change and delete every report, and save one for a tutor', async () => {
+    await assertSucceeds(ryan().firestore().collection(REPORTS).orderBy('startedAt', 'desc').get())
+    await assertSucceeds(
+      ryan().firestore().collectionGroup('sessionReports').orderBy('startedAt', 'desc').get()
+    )
+    await assertSucceeds(doc(ryan(), `${REPORTS}/a1`).get())
+    await assertSucceeds(
+      doc(ryan(), `${REPORTS}/b1`).set({ teacherFeedback: { rating: 5 } }, { merge: true })
+    )
+    await assertSucceeds(doc(ryan(), `${REPORTS}/a5`).set(report('tutor-a')))
+    await assertSucceeds(doc(ryan(), `${REPORTS}/old`).delete())
+  })
+
+  it('keeps students out', async () => {
+    await assertFails(doc(student(), `${REPORTS}/a1`).get())
+    await assertFails(student().firestore().collection(REPORTS).get())
+  })
+})

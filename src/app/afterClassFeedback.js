@@ -18,7 +18,8 @@ export async function saveAfterClassFeedback({
     await saveReportTeacherFeedback(
       reportLessonId,
       String(report.sessionId),
-      updated.teacherFeedback
+      updated.teacherFeedback,
+      report.ownerUid
     )
   }
   const notes = buildReportTaskNotes(report, taskNotes, teacherEmail)

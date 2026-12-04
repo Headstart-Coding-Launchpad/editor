@@ -15,6 +15,7 @@ vi.mock('firebase/firestore', () => ({
   setDoc: (...args) => mockSetDoc(...args),
   deleteDoc: (...args) => mockDeleteDoc(...args),
   query: vi.fn((...args) => ({ query: args })),
+  orderBy: vi.fn((field, dir) => ({ orderBy: field, dir })),
   where: vi.fn((field, op, value) => ({ field, op, value })),
   limit: vi.fn((n) => ({ limit: n })),
   writeBatch: () => ({
@@ -35,6 +36,8 @@ const {
   publishLessonTasks,
   deletePublishedLesson,
   publishLessonFork,
+  fetchSessionReports,
+  saveReportTeacherFeedback,
 } = await import('../lessonService')
 
 describe('lessonService', () => {
@@ -306,6 +309,54 @@ describe('publishLessonTasks', () => {
     expect(mockSetDoc).toHaveBeenCalledWith(
       { firestore: {}, collectionName: 'lessons', id: 'python-1-1' },
       { tasks },
+      { merge: true }
+    )
+  })
+})
+
+describe('session reports (tutor privacy)', () => {
+  beforeEach(() => {
+    mockGetDocs.mockReset()
+    mockSetDoc.mockReset()
+  })
+
+  const snap = (ids) => ({
+    docs: ids.map(([id, startedAt]) => ({ id, data: () => ({ startedAt }) })),
+  })
+
+  it('asks only for the tutor’s own reports, newest first', async () => {
+    mockGetDocs.mockResolvedValue(
+      snap([
+        ['a', 100],
+        ['b', 300],
+        ['c', 200],
+      ])
+    )
+    const reports = await fetchSessionReports('demo', { ownerUid: 'tutor-a' })
+    const [q] = mockGetDocs.mock.calls[0]
+    expect(q.query).toContainEqual({ field: 'ownerUid', op: '==', value: 'tutor-a' })
+    expect(reports.map((r) => r.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('lists every report for an admin, as before', async () => {
+    mockGetDocs.mockResolvedValue(snap([['b', 300]]))
+    await fetchSessionReports('demo')
+    const [q] = mockGetDocs.mock.calls[0]
+    expect(q.query).toContainEqual({ orderBy: 'startedAt', dir: 'desc' })
+    expect(q.query.some((part) => part?.field === 'ownerUid')).toBe(false)
+  })
+
+  it('keeps the owner when feedback is merged onto a report', async () => {
+    await saveReportTeacherFeedback('demo', '1000', { rating: 4 }, 'tutor-a')
+    expect(mockSetDoc).toHaveBeenCalledWith(
+      expect.anything(),
+      { teacherFeedback: { rating: 4 }, ownerUid: 'tutor-a' },
+      { merge: true }
+    )
+    await saveReportTeacherFeedback('demo', '999', { rating: 2 })
+    expect(mockSetDoc).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { teacherFeedback: { rating: 2 } },
       { merge: true }
     )
   })

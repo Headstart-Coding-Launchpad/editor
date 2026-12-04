@@ -8,9 +8,32 @@ vi.mock('../../../shared/lessonService', () => ({
   fetchSessionReports: vi.fn(),
 }))
 
+const authState = { user: null, role: null }
+vi.mock('../../../auth/useAuth', () => ({ useAuth: () => authState }))
+
 describe('TeacherReportsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    authState.user = null
+    authState.role = null
+  })
+
+  it('asks a tutor’s reports only for classes they taught (their ownerUid)', async () => {
+    authState.user = { uid: 'tutor-a' }
+    authState.role = 'teacher'
+    fetchSessionReports.mockResolvedValue([])
+    render(<TeacherReportsPanel lessonId="demo" onClose={vi.fn()} />)
+    await waitFor(() => expect(fetchSessionReports).toHaveBeenCalled())
+    expect(fetchSessionReports).toHaveBeenCalledWith('demo', { ownerUid: 'tutor-a' })
+  })
+
+  it('asks every report for an admin', async () => {
+    authState.user = { uid: 'ryan-uid' }
+    authState.role = 'admin'
+    fetchSessionReports.mockResolvedValue([])
+    render(<TeacherReportsPanel lessonId="demo" onClose={vi.fn()} />)
+    await waitFor(() => expect(fetchSessionReports).toHaveBeenCalled())
+    expect(fetchSessionReports).toHaveBeenCalledWith('demo', {})
   })
 
   it('shows an empty state when there are no past reports', async () => {

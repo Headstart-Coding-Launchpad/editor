@@ -122,16 +122,24 @@ service cloud.firestore {
                        || request.auth.token.role == 'admin');
     }
 
-    // Lesson report subcollection: one doc per ended session run, written once
-    // by the teacher when a session ends or is restarted. Teacher or admin can
-    // read/write; recursive wildcard supports collectionGroup() queries.
+    // Lesson report subcollection: one doc per ended session run, written once by the tutor
+    // when a session ends; recursive wildcard supports collectionGroup() queries (admin only).
+    // Tutor privacy (Ryan, 4 Dec 2026): `ownerUid` is the tutor whose class it was (copied from
+    // the live session; a report an admin ends for a tutor stays theirs). Admins read, change
+    // and delete every report. A tutor reads only their own (their list query filters on
+    // ownerUid), creates only as themselves, and may change only `teacherFeedback` on their
+    // own (after-class feedback). Reports with no ownerUid (saved before this) are admin only.
     match /{path=**}/sessionReports/{reportId} {
-      allow read: if request.auth != null
-                  && (request.auth.token.role == 'admin'
-                      || request.auth.token.role == 'teacher');
-      allow write: if request.auth != null
-                   && (request.auth.token.role == 'teacher'
-                       || request.auth.token.role == 'admin');
+      allow read: if isAdmin()
+                  || (isStaff() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isAdmin()
+                    || (isStaff() && request.resource.data.ownerUid == request.auth.uid);
+      allow update: if isAdmin()
+                    || (isStaff()
+                        && resource.data.ownerUid == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['teacherFeedback']));
+      allow delete: if isAdmin();
     }
 
     // Tutor timing runs: one doc per Finish in the admin preview, written once.

@@ -46,7 +46,8 @@ describe('users', () => {
 })
 
 describe('lesson feedback and session reports', () => {
-  it.each(['feedback', 'sessionReports'])('%s: teachers and admins only', async (sub) => {
+  // sessionReports: owner rules in tutorPrivacy.rules.test.js.
+  it.each(['feedback'])('%s: teachers and admins only', async (sub) => {
     const path = `lessons/lesson-1/${sub}/item-1`
     await assertFails(doc(as.anonymous, path).get())
     await assertFails(doc(as.student, path).get())

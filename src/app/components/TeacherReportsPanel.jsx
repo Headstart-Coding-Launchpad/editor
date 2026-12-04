@@ -11,7 +11,9 @@ export default function TeacherReportsPanel({
   lesson = null,
   onClose,
 }) {
-  const user = useAuth()?.user
+  const { user, role } = useAuth() ?? {}
+  // A tutor sees only the classes they taught; an admin every report (tutor privacy).
+  const ownerUid = role === 'admin' ? null : (user?.uid ?? null)
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -19,7 +21,7 @@ export default function TeacherReportsPanel({
 
   useEffect(() => {
     let cancelled = false
-    fetchSessionReports(lessonId)
+    fetchSessionReports(lessonId, ownerUid ? { ownerUid } : {})
       .then((items) => {
         if (!cancelled) {
           setReports(items)
@@ -35,7 +37,7 @@ export default function TeacherReportsPanel({
     return () => {
       cancelled = true
     }
-  }, [lessonId])
+  }, [lessonId, ownerUid])
 
   useEffect(() => {
     function onKey(e) {

@@ -170,11 +170,12 @@ export async function saveSessionReport(lessonId, sessionId, report) {
 }
 
 // Merges only the after-class `teacherFeedback` block onto an existing report, so a later
-// "Add / Edit feedback" never rewrites the rest of the report.
-export async function saveReportTeacherFeedback(lessonId, sessionId, teacherFeedback) {
+// "Add / Edit feedback" never rewrites the rest of the report. The report's owner goes with it
+// (unchanged on a saved report) so a tutor's write is theirs under firestore.rules.
+export async function saveReportTeacherFeedback(lessonId, sessionId, teacherFeedback, ownerUid) {
   await setDoc(
     doc(firestore, 'lessons', lessonId, 'sessionReports', sessionId),
-    { teacherFeedback },
+    { teacherFeedback, ...(ownerUid ? { ownerUid } : {}) },
     { merge: true }
   )
 }
@@ -185,11 +186,15 @@ export async function addReportTaskNote(lessonId, note) {
   await addDoc(collection(firestore, 'lessons', lessonId, 'feedback'), note)
 }
 
-export async function fetchSessionReports(lessonId) {
-  const q = query(
-    collection(firestore, 'lessons', lessonId, 'sessionReports'),
-    orderBy('startedAt', 'desc')
-  )
+// A lesson's reports, newest first. A tutor passes `ownerUid` and gets only the classes they
+// taught (tutor privacy; firestore.rules refuses the rest). That is one equality filter, sorted
+// here, so it needs no composite index.
+export async function fetchSessionReports(lessonId, { ownerUid = null } = {}) {
+  const reports = collection(firestore, 'lessons', lessonId, 'sessionReports')
+  const q = ownerUid
+    ? query(reports, where('ownerUid', '==', ownerUid))
+    : query(reports, orderBy('startedAt', 'desc'))
   const snap = await getDocs(q)
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+  const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+  return ownerUid ? list.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)) : list
 }

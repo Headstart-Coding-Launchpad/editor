@@ -827,6 +827,29 @@ describe('useSession', () => {
   })
 
   describe('createSession', () => {
+    it('records the tutor who opened it as ownerUid (tutor privacy: reports follow it)', async () => {
+      const { result } = renderHook(() => useSession('lesson-1~sam', { ownerUid: 'tutor-a' }))
+      await act(async () => {
+        await result.current.createSession()
+      })
+      expect(firebaseMocks.set).toHaveBeenCalledWith(
+        { path: 'sessions/lesson-1~sam' },
+        expect.objectContaining({ ownerUid: 'tutor-a' })
+      )
+    })
+
+    it('keeps the owner on Restart, so a class an admin restarts stays the tutor’s', async () => {
+      const { result } = renderHook(() => useSession('lesson-1~sam', { ownerUid: 'ryan-uid' }))
+      fireSession({ state: 'active', ownerUid: 'tutor-a' })
+      await act(async () => {
+        await result.current.restartSession()
+      })
+      expect(firebaseMocks.set).toHaveBeenCalledWith(
+        { path: 'sessions/lesson-1~sam' },
+        expect.objectContaining({ ownerUid: 'tutor-a' })
+      )
+    })
+
     it('initialises lessonOverrideTasks to null', async () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       await act(async () => {

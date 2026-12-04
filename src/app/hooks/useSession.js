@@ -149,8 +149,12 @@ function armEndedCleanup(key) {
  */
 // `lessonId` is the Realtime Database key of the live class (src/shared/sessionKey.js): the lesson id
 // for a link with no tutor on it, `lessonId~handle` for a tutor's own. Every path below is built
-// from it; the session body keeps the real lesson id.
-export function useSession(lessonId, { enabled = true, keepPresenter = false } = {}) {
+// from it; the session body keeps the real lesson id. `ownerUid` (the tutor's window only) is the
+// signed-in tutor, recorded on a new session so its reports stay theirs (tutor privacy).
+export function useSession(
+  lessonId,
+  { enabled = true, keepPresenter = false, ownerUid = null } = {}
+) {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(enabled)
   const [connected, setConnected] = useState(null)
@@ -226,10 +230,12 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
   // ─── Teacher helpers ──────────────────────────────────────────────────────
 
   // A fresh session's fields: Restart always writes them, createSessionIfAbsent only if absent.
-  function initialSessionData() {
+  // The owner carries over a Restart, so a class an admin restarts stays the tutor's.
+  function initialSessionData(owner = ownerUid) {
     return {
       lessonId: lessonIdOfKey(lessonId),
       sessionKey: lessonId,
+      ownerUid: owner,
       state: 'waiting',
       currentTaskId: 1,
       createdAt: Date.now(),
@@ -291,7 +297,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function createSession() {
     cancelEndedCleanup(lessonId)
-    await set(ref(db, `sessions/${lessonId}`), initialSessionData())
+    await set(ref(db, `sessions/${lessonId}`), initialSessionData(session?.ownerUid ?? ownerUid))
     // The payload node lives outside the session, so resetting the session
     // does not clear it on its own.
     await removeSharePayloadsQuietly(`sharedWorkspacePayloads/${lessonId}`)

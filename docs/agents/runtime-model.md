@@ -20,6 +20,7 @@ The Firestore `sharedWork` collection (share links from the tutor's "Export work
 The `typingHistory` session node (teacher-write-only last / best / first typing scores per matched student) was added with explicit user approval (Ryan, 2026-10-14, W3-b typing history: "the tutor client … writes a small teacher-write-only RTDB node … Student reads own") for the authoring request "Typing history: speed and accuracy across lessons on the student card"; numbers only.
 The cross-lesson carry nodes (`sessions/{lessonId}/carryStatus` and the top-level `carryInbox/{lessonId}`, both teacher-written) were added with explicit user approval (Ryan, 2026-10-14, "a carry inbox the tutor writes to" in `docs/architecture/requests-2026-10-14-plan.md`, package W3-a); see "Cross-lesson carry" under Classes below.
 The `exampleOpenLog` node was added with explicit user approval ("example opens", 2026-10-14 build plan, `docs/architecture/requests-2026-10-14-plan.md`) for the authoring request "'See example' button in explainers that opens a worked example in a pop-up"; status only, never code (see the Student writes below).
+The session-level `ownerUid` and the session report's `ownerUid` (tutor privacy) and the class record's `tutorIds` were added with explicit user approval (Ryan, 4 Dec 2026, "Yes tutor privacy"); see "Session Reports" and "Classes".
 The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was added with explicit user approval (Ryan, 20 Nov 2026, sketch and build OK'd); counts and a sanitised error line only, never code (see the Student writes below).
 
 ```json
@@ -29,6 +30,7 @@ The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was a
       "state": "waiting | active | sandbox | ended (a node with no state is leftover stray writes: TeacherView, when the dashboard loads, replaces it with a fresh waiting session, carrying over joiningStudents only)",
       "currentTaskId": 1,
       "createdAt": 1234567890,
+      "ownerUid": "uid of the tutor who opened it (useSession's ownerUid; kept on Restart) | absent on sessions made before 4 Dec 2026. Copied into the session report (tutor privacy)",
       "teacherPresence": "{ [tabId]: true } | absent (each open tutor tab on a waiting/active session; removed by onDisconnect — useTeacherPresence.js)",
       "teacherLeftAt": "number | absent (server time the last tutor tab dropped, set by onDisconnect). No tutor tab for 2 hours makes the session stale: students treat it as no session, and the Admin Open Sessions panel deletes it (also any open session over 12 hours old without these fields) — src/shared/staleSessions.js",
       "startedAt": "1234567890 | null",
@@ -817,7 +819,7 @@ Each task result carries `timeOnTaskMs`: the gap between `taskStartTimes[taskId]
 
 The report's top-level `taskTimeline: [{ taskId, startedAt }]` comes from the session's `taskTimeline` (`buildTaskTimeline`): oldest first, every task the class was moved onto (information tasks included), consecutive repeats collapsed; omitted when the session has none (sessions before 2026-10-09). Code tasks (not quizzes or activities) carry each student's `typing` from their `typingLog` (`typingReportFields` in `src/shared/typingStats.js`: the stored counts plus `charsPerMin`, null under 5 s of active typing); the task summary adds `typingSummary` (`charsPerMin { medianPerMin, minPerMin, maxPerMin, studentCount }`, omitted when no student has a rate, and `correctionsMedian`), omitted when nobody typed. Field reference: `docs/authoring/session-reports.md`.
 
-Read/write access mirrors the `feedback` subcollection: teacher or admin only (see `firestore.rules`; the rule's recursive wildcard already supports admin-wide `collectionGroup()` reads). Teachers view reports via `TeacherReportModal` (shown right after ending a session) and `TeacherReportsPanel` (a persistent list reachable any time from the lesson's Reports button, querying the subcollection ordered by `startedAt` desc; while a session is running, `TeacherView` also passes it a `liveReport` built from the live session, shown as an "In progress" row above the saved reports). Admins browse saved reports from the **Lessons** tab: expand a lesson row to see report counts and a collapsible report list. Export to YAML uses `reportToYamlText` with the same `js-yaml` options as `cli/yaml-converter.mjs`.
+Access (tutor privacy, Ryan 4 Dec 2026; `firestore.rules`): each report carries `ownerUid`, the tutor whose class it was (`reportOwnerUid`: the tutor who ends it, or, when an admin ends it, the session's `ownerUid`). Admins read, change and delete every report (the rule's recursive wildcard supports their `collectionGroup()` reads). A tutor reads only reports with their own `ownerUid`, saves a report only as themselves, and changes only `teacherFeedback` on their own (`saveReportTeacherFeedback` merges it with the unchanged `ownerUid`). Reports with no `ownerUid` (saved before 4 Dec 2026) are admin only; no migration. Teachers view reports via `TeacherReportModal` (shown right after ending a session) and `TeacherReportsPanel` (a persistent list reachable any time from the lesson's Reports button; for an admin the subcollection ordered by `startedAt` desc, for a tutor `fetchSessionReports(lessonId, { ownerUid })`, one equality filter sorted in the browser, so no composite index; while a session is running, `TeacherView` also passes it a `liveReport` built from the live session, shown as an "In progress" row above the saved reports). Admins browse saved reports from the **Lessons** tab: expand a lesson row to see report counts and a collapsible report list. Export to YAML uses `reportToYamlText` with the same `js-yaml` options as `cli/yaml-converter.mjs`.
 
 ```json
 {
@@ -953,6 +955,7 @@ Durable class records are admin-only organisational data used to create reusable
   "id": "maple",
   "name": "Maple",
   "archived": false,
+  "tutorIds": ["uid of each tutor given the class (Admin > Classes > Tutors; absent = admins only)"],
   "createdAt": 1234567890,
   "updatedAt": 1234567890
 }
