@@ -61,6 +61,7 @@ export async function makeSessionShareLinks({
         shareId: created.id,
         url: urlFor(created.id),
         expiresAt: created.expiresAtMs,
+        createdBy: uid,
       }
     } catch (error) {
       return { studentKey, error: error?.message ?? String(error) }

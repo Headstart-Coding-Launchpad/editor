@@ -2,6 +2,8 @@ import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+const auth = vi.hoisted(() => ({ value: null }))
+vi.mock('../../../auth/useAuth', () => ({ useAuth: () => auth.value }))
 vi.mock('../../../shared/exportWork/shareService.js', () => ({
   revokeShareLink: vi.fn(async () => {}),
 }))
@@ -47,5 +49,19 @@ describe('ReportShareLinksSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
     await waitFor(() => expect(screen.getByText('Revoked')).toBeInTheDocument())
     expect(revokeShareLink).toHaveBeenCalledWith('id1')
+  })
+
+  // An admin who ends a tutor's class makes its links: the rules let only their maker or an
+  // admin revoke one, so the tutor is told so instead of being given a button that fails.
+  it.each([
+    [{ uid: 'tutor-a', role: 'teacher' }, false],
+    [{ uid: 'ryan', role: 'admin' }, true],
+  ])('a link made by an admin: %o can revoke it: %s', (who, can) => {
+    auth.value = { user: { uid: who.uid }, role: who.role }
+    const byAdmin = { ...report, shareLinks: [{ ...report.shareLinks[0], createdBy: 'ryan' }] }
+    render(<ReportShareLinksSection report={byAdmin} />)
+    expect(!!screen.queryByRole('button', { name: 'Revoke' })).toBe(can)
+    expect(!!screen.queryByText('Only an admin can revoke this')).toBe(!can)
+    auth.value = null
   })
 })

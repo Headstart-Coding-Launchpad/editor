@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { SHARE_TTL_DAYS } from '../../shared/exportWork/shareLink.js'
 import { revokeShareLink } from '../../shared/exportWork/shareService.js'
+import { useAuth } from '../../auth/useAuth'
 
 const KIND_LABELS = { python: 'Python', scratch: 'Scratch', html: 'Web page' }
 
@@ -16,7 +17,10 @@ async function copyText(text) {
 // The share links made for every student at End Session (report.shareLinks, request #77,
 // src/shared/exportWork/sessionShareLinks.js), shown in TeacherReportModal — which the Reports
 // panel and the Admin lesson panel reuse. Copy one, copy all, or revoke one. Nothing is sent.
+// Only a link's maker or an admin may revoke it (firestore.rules): a tutor whose class an admin
+// ended is told so rather than given a Revoke that fails.
 export default function ReportShareLinksSection({ report }) {
+  const { user, role } = useAuth() ?? {}
   const [copied, setCopied] = useState(null) // a shareId, or 'all'
   const [revoked, setRevoked] = useState({}) // shareId → true | error message
   const links = Array.isArray(report?.shareLinks) ? report.shareLinks : []
@@ -91,13 +95,17 @@ export default function ReportShareLinksSection({ report }) {
                       >
                         {copied === link.shareId ? 'Copied' : 'Copy'}
                       </button>
-                      <button
-                        className="btn-ghost-outline"
-                        style={s.btn}
-                        onClick={() => handleRevoke(link.shareId)}
-                      >
-                        Revoke
-                      </button>
+                      {role !== 'admin' && link.createdBy && link.createdBy !== user?.uid ? (
+                        <span style={s.muted}>Only an admin can revoke this</span>
+                      ) : (
+                        <button
+                          className="btn-ghost-outline"
+                          style={s.btn}
+                          onClick={() => handleRevoke(link.shareId)}
+                        >
+                          Revoke
+                        </button>
+                      )}
                     </>
                   )}
                   {typeof state === 'string' && <span style={s.error}>{state}</span>}

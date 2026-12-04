@@ -573,7 +573,9 @@ checked task. A Python link has **Run**: the code runs in the viewer's browser, 
 `input()` in the output panel; nothing is saved. It is the same name-hidden snapshot
 as Export work's share link (`sharedWork/{id}`, 30 days, revocable). Nothing is sent anywhere.
 The report screen lists them under **Share links for parents** with Open, Copy, Revoke and
-**Copy all**; the Reports panel and Admin lesson panel show the same list.
+**Copy all**; the Reports panel and Admin lesson panel show the same list. Only a link's maker or
+an admin may revoke it: when an admin ended a tutor's class, the tutor sees "Only an admin can
+revoke this" in place of Revoke.
 If ending the class fails after the report saved and the tutor ends again later, the report is
 rewritten with the later work, keeps the links already made and adds links only for students
 who had none (a kept link still shows the work as it was when it was made).
@@ -585,6 +587,7 @@ who had none (a kept link still shows the work as it was when it was made).
 | `shareLinks[].taskId`, `taskTitle` | The task shared. |
 | `shareLinks[].shareId`, `url` | The share document id and its public URL. |
 | `shareLinks[].expiresAt` | When the link stops working (ms). |
+| `shareLinks[].createdBy` | The uid of whoever ended the class (the link's maker). Added 2026-12-04. |
 | `shareLinks[].error` | Instead of the fields above when that student's link couldn't be made (work too big, or the write failed). |
 
 Read them with the CLI (anonymous: `studentKey`, no names):

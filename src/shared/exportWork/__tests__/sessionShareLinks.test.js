@@ -82,6 +82,7 @@ describe('makeSessionShareLinks', () => {
         shareId: 'abc',
         url: 'https://x/#/share/abc',
         expiresAt: 99,
+        createdBy: 'tutor', // only they, or an admin, can revoke it
       },
       expect.objectContaining({ studentKey: studentShareKey('b'), taskId: 1 }),
     ])
