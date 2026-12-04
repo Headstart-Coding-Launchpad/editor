@@ -792,6 +792,42 @@ describe('LessonPanel', () => {
     )
   })
 
+  it('never calls a class’s tutor a removed account while the accounts load or fail', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel view="classes" />)
+    fireAll({ classes: [{ id: 'maple', name: 'Maple', archived: false, tutorIds: ['tutor-a'] }] })
+    expect(screen.queryByText(/removed account/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Tutors: 1/)).toBeInTheDocument()
+
+    act(() => errorCallbacks.users?.(new Error('offline')))
+    await user.click(screen.getByRole('button', { name: 'Tutors' }))
+    expect(screen.getByText(/Could not load the tutor accounts/)).toBeInTheDocument()
+    expect(screen.queryByText(/Loading tutors/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('shows a ticked id with no tutor account as a row that can be unticked', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel view="classes" />)
+    fireAll({
+      classes: [{ id: 'maple', name: 'Maple', archived: false, tutorIds: ['tutor-a', 'gone-1'] }],
+    })
+    act(() => {
+      snapshotCallbacks.users?.({
+        docs: [{ id: 'tutor-a', data: () => ({ displayName: 'Sam', role: 'teacher' }) }],
+      })
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Tutors' }))
+    const gone = screen.getByRole('checkbox', { name: /not a tutor account/ })
+    expect(gone).toBeChecked()
+    await user.click(gone)
+    expect(updateDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ __collection: 'classes', __id: 'maple' }),
+      expect.objectContaining({ tutorIds: ['tutor-a'] })
+    )
+  })
+
   it('forks a stock lesson for a class and opens the fork in Builder', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

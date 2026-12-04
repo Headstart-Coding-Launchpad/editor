@@ -1043,7 +1043,7 @@ function ClassManager({ classes, loading }) {
   // The class whose roster (class list) is open below its row.
   const [openRosterId, setOpenRosterId] = useState(null)
   const [openTutorsId, setOpenTutorsId] = useState(null)
-  const tutors = useTutorAccounts()
+  const tutorAccounts = useTutorAccounts()
   const activeClasses = classes.filter((cls) => !cls.archived)
   const archivedClasses = classes.filter((cls) => cls.archived)
 
@@ -1158,7 +1158,7 @@ function ClassManager({ classes, loading }) {
                   Archive
                 </button>
                 <span style={s.classTutorsRow}>
-                  {classTutorSummary(cls, tutors)}
+                  {classTutorSummary(cls, tutorAccounts.data)}
                   <button
                     type="button"
                     className="btn-ghost-outline"
@@ -1170,7 +1170,7 @@ function ClassManager({ classes, loading }) {
                   </button>
                 </span>
               </div>
-              {openTutorsId === cls.id && <ClassTutorsPicker cls={cls} tutors={tutors} />}
+              {openTutorsId === cls.id && <ClassTutorsPicker cls={cls} accounts={tutorAccounts} />}
               {openRosterId === cls.id && <ClassRosterEditor cls={cls} />}
             </React.Fragment>
           ))}
