@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { TURTLE_COMMAND_NAMES } from './checks.js'
 import { COURSE_CHECK_HINTS, COURSE_CHECK_TYPES } from './courseChecks.js'
-import { isCodeCheck, normalizeCheckShape } from '../checks'
+import { checkMissingOperator, isCodeCheck, normalizeCheckShape } from '../checks'
+import { DEFAULT_TEXT_OPERATOR } from '../../shared/checkHelpers'
 import {
   CheckFeedbackControls,
   CheckValueEditor,
@@ -99,8 +100,9 @@ function describeLessonFileCheck(raw) {
   // variable_dict_contains → contains, variable_array_nth_item → nth_item, ...
   const variable = /^variable_/.test(c.type) && c.type.slice(9).replace(/^(dict|array)_/, '')
   const name = `Variable "${c.name ?? ''}"`
-  if (c.type === 'output' && WORDS[c.operator])
-    return `Output ${WORDS[c.operator]} ${/regex/.test(c.operator) ? `/${v}/` : `"${v}"`}`
+  const op = c.operator || DEFAULT_TEXT_OPERATOR
+  if (c.type === 'output' && WORDS[op])
+    return `Output ${WORDS[op]} ${/regex/.test(op) ? `/${v}/` : `"${v}"`}`
   if (c.type === 'output_line_count')
     return `Output has ${LINE_COUNT_WORDS[c.operator ?? 'equals'] ?? c.operator} ${v} line${v == 1 ? '' : 's'}`
   if (c.type === 'output_not_empty') return 'Output is not empty'
@@ -401,6 +403,14 @@ export default function CheckEditor({
     if (onChange) onChange(next.length ? next : null)
     else onUpdate({ ...task, check: next.length ? next : null, _checkTested: false })
   }
+
+  // As in CheckEditors.jsx: a text check without an operator is stored as "contains".
+  useEffect(() => {
+    if (!checks.some(checkMissingOperator)) return
+    setChecks(
+      checks.map((c) => (checkMissingOperator(c) ? { ...c, operator: DEFAULT_TEXT_OPERATOR } : c))
+    )
+  })
 
   function updateCheck(index, updated) {
     setChecks(checks.map((check, i) => (i === index ? updated : check)))

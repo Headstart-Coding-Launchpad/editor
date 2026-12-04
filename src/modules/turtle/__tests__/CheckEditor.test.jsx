@@ -171,6 +171,14 @@ describe('Turtle CheckEditor: checks set in the lesson file', () => {
     expect(screen.queryByDisplayValue('Number of lines drawn')).toBeNull()
   })
 
+  it('an output check with no operator reads as contains and is saved that way', () => {
+    const onUpdate = vi.fn()
+    const check = { type: 'output', value: 'done' }
+    render(<CheckEditor task={{ check: [check] }} onUpdate={onUpdate} />)
+    expect(screen.getByText('Output contains "done"')).toBeTruthy()
+    expect(onUpdate.mock.lastCall[0].check).toEqual([{ ...check, operator: 'contains' }])
+  })
+
   it('editing or clearing the hint changes only the hint', () => {
     const onUpdate = vi.fn()
     const check = { type: 'variable_equals', name: 'sides', value: '4', hint: 'Old', id: 'v1' }

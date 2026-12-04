@@ -255,7 +255,7 @@ describe('course summaries for the tutor', () => {
 // student's program printed (and the answers typed to it).
 describe('output checks on a course run', () => {
   const crash = 'The rover hit a wall at row 1, column 1.'
-  async function runCourse(maps, { prints = '', crashes = false } = {}) {
+  async function runCourse(maps, { prints = '', crashes = false, catches = false } = {}) {
     const task = { id: 7, course: { type: 'grid', vehicle: 'rover', maps } }
     let console_ = ''
     const result = await runTurtleTask('turtle.forward()', task, {
@@ -265,8 +265,11 @@ describe('output checks on a course run', () => {
       runPython: async (_program, { onOutput }) => {
         if (prints) onOutput(prints, 'stdout', null)
         if (!crashes) return mapRun('success')
+        const run = mapRun('success', { goalReached: false, crashed: true, message: crash })
+        // A bare `except:` swallows the stop: the worker then prints nothing of its own.
+        if (catches) return run
         onOutput(`${crash}\n`, 'stdout', null)
-        return mapRun('success', { goalReached: false, crashed: true, message: crash })
+        return { ...run, turtle: { ...run.turtle, printedHalt: `${crash}\n` } }
       },
     })
     const passes = (check) =>
@@ -310,5 +313,11 @@ describe('output checks on a course run', () => {
     const { passes } = await runCourse([MAP_A], { prints: `${crash}\n`, crashes: true })
     expect(passes({ type: 'output', operator: 'contains', value: 'wall' })).toBe(true)
     expect(passes({ type: 'output_line_count', value: 1 })).toBe(true)
+  })
+
+  it('keeps the same words when the student caught the stop and printed them', async () => {
+    const prints = `Oh no: ${crash}\n`
+    const { passes } = await runCourse([MAP_A], { prints, crashes: true, catches: true })
+    expect(passes({ type: 'output', operator: 'contains', value: 'wall' })).toBe(true)
   })
 })

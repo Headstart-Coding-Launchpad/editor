@@ -916,7 +916,8 @@ self.onmessage = async ({ data }) => {
           variables: _lastVariables,
           variablesPanel: _lastVariablesPanel,
           lineCounts: _lastLineCounts,
-          turtle: turtleResult(),
+          // What was printed here, for runtimeText (../turtle/courseRun.js).
+          turtle: { ...turtleResult(), printedHalt: message },
           stage: { commands: _stageRecorder.commands },
           slowMo,
         })

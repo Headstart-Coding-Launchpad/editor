@@ -59,9 +59,10 @@ export async function runTurtleTask(
       ...callbacks,
       ...(index === 0 ? firstRunOptions : {}),
     })
-    // The worker prints a stopped course's message (a crash, too many moves) into the output.
-    const halt = result?.turtle?.course?.message
-    if (halt) runtimeText.push(`${halt}\n`)
+    // A stopped course's message (a crash, too many moves) as the worker printed it: none when
+    // the student's code caught the stop.
+    const halt = result?.turtle?.printedHalt
+    if (halt) runtimeText.push(halt)
     if (result?.status === 'stopped' || getStopCount() !== stops) {
       return withRuntimeText({ ...(results[0] ?? {}), ...result, status: 'stopped' })
     }
