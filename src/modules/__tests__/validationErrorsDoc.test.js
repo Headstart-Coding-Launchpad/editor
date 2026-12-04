@@ -29,6 +29,7 @@ const ACTIVITY_DEFINITION_FILES = readdirSync(resolve(process.cwd(), 'src/activi
 
 const VALIDATOR_FILES = [
   'cli/validate.mjs',
+  'cli/image-expected.mjs',
   'src/builder/lessonUtils.js',
   'src/shared/lessonValidation.js',
   'src/modules/moduleTaskValidation.js',
@@ -61,7 +62,8 @@ function validatorMessages() {
   const messages = new Set()
   for (const file of VALIDATOR_FILES) {
     const source = readFileSync(resolve(process.cwd(), file), 'utf8')
-    const pattern = /(?:errors|warnings)\.push\(\s*([`'"])([\s\S]*?)\1\s*\)/g
+    // `missing` is cli/image-expected.mjs's errors-or-warnings list.
+    const pattern = /(?:errors|warnings|missing)\.push\(\s*([`'"])([\s\S]*?)\1\s*\)/g
     let match
     while ((match = pattern.exec(source))) {
       messages.add(normalize(match[2].replace(/\$\{[^}]*\}/g, '…')))

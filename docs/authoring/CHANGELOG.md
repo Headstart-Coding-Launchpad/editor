@@ -39,6 +39,23 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-03
 
+- **`lessons changes --since <date|commit>`: what changed in authoring.** Prints the entries of
+  this changelog newer than a date, or added or edited since a platform commit; `--json` gives
+  `date`, `title`, `body`, `affects`, `existingLessons` and `resolves` (the last three `null` on
+  untagged old entries). Offline, no sign-in. See
+  [AUTHORING_GUIDE.md](AUTHORING_GUIDE.md#what-changed-since-last-time-lessons-changes).
+- Affects: cli · Existing lessons: no changes needed · Resolves: none (Deep Review C8)
+
+- **Say a picture is expected (`imageExpected: true`).** An optional field on any task, for
+  pictures attached after upload. While a marked task shows no picture (a Markdown image in
+  `explainer` (an activity with no `explainer`: `description`) or a recap's `leftContent`, a quiz
+  option `image`, or a Real or AI image pair), `lessons validate` warns
+  (upload still works) and `lessons ready` fails with exit 1, naming the tasks. It is kept by
+  YAML/JSON conversion, upload and a Builder save. Mark each task when its picture is planned.
+  See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: cli, all task types · Existing lessons: no changes needed (unmarked tasks are checked
+  as before) · Resolves: none (Deep Review C6)
+
 - **Turtle tasks accept the run checks their runs already evaluate:** `code_no_error`, `output`,
   `output_line_count`, `output_not_empty`, `output_empty` and the `variable_*` checks (and the
   `output_*` aliases) no longer fail validation as an "unknown type". `lessons capabilities` now
@@ -554,7 +571,7 @@ Entries written before 2026-09-29 are not tagged.
   the student is reading it): keep explainers short.
   See [scratch.md](scratch.md#calm-screen).
   - Affects: scratch, lesson (`scratchPaletteClosed`) Â· Existing lessons: palette still starts open (new calm layout and explainer column); opt in with `scratchPaletteClosed: true` after rewording explainers that point at an open palette ("tap Blocks, then drag") Â· Resolves: none
-\n- **Python: the calm code screen.** On a Python code task the Type this out box and a Complete
+- **Python: the calm code screen.** On a Python code task the Type this out box and a Complete
   stage's change view are now one box titled **What to change** above the code (never both). It
   is open when the task opens and folds to one line ("Show what to change" and the first new
   line) after the first passing Run (never a failed one), once per task view; a tap opens it
@@ -972,7 +989,7 @@ Entries written before 2026-09-29 are not tagged.
   are unchanged. Class award pop-ups no longer name the child ("A coder earned a badge"). See
   [badges.md](badges.md).
   - Affects: badges, `badgeHints` Â· Existing lessons: no changes needed; drop any hint or lesson text
-    that says "be the first toâ€¦" for these badges.
+    that says "be the first toâ€¦" for these badges. · Resolves: none (Hub #302)
 
 - **Python errors in plain words, and the error help wins over completion hints.** On Python and
   Turtle tasks, a crashed Run now shows a plain-words card under the output: what went wrong and the

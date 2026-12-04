@@ -11,6 +11,7 @@ import { TASK_ACTIVITY_FORMATS, TASK_ACTIVITY_PATTERNS } from '../src/shared/tas
 import { getBadgeDefinitions } from '../src/badges/registry.pure.js'
 import { BADGE_OPTION_SPECS } from '../src/badges/badgeOptions.js'
 import { readAuthoringRequests } from './authoring-requests.mjs'
+import { IMAGE_EXPECTED_FIELDS } from './image-expected.mjs'
 import { crossLessonCarryField } from '../src/shared/roster/crossLessonCarry.js'
 
 const MODULE_FLAGS = [
@@ -99,7 +100,7 @@ function describeTaskFields() {
     authoredFields: authoredFieldPaths(specs),
   })
   return {
-    common: describe(COMMON_TASK_FIELDS),
+    common: describe([...COMMON_TASK_FIELDS, ...IMAGE_EXPECTED_FIELDS]),
     ...Object.fromEntries(
       Object.entries(TASK_TYPE_FIELDS).map(([type, specs]) => [type, describe(specs)])
     ),

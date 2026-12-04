@@ -122,6 +122,7 @@ Lesson ids are random, so the optional `lessonNumber` (a positive whole number) 
 | `id` | Yes | integer | Sequential task number. |
 | `title` | Yes | string | Short task title. |
 | `explainer` | Yes | string | Markdown shown to students. |
+| `imageExpected` | No | boolean | `true` says this task should show a picture, for pictures attached after upload. Until it shows one (a Markdown image, `![alt](url)` or `![alt][ref]` with its definition, in `explainer` (an activity with no `explainer`: `description`) or a recap's `leftContent`; an `image` on a quiz option; or a Real or AI image pair), `lessons validate` warns and [`lessons ready`](lessons-ready-cli.md) fails. Code blocks, "See example" fences, table cells, comments, `intent` and an introduction slide's `explainer` don't count. Any task type; students and tutors see nothing. |
 | `estimatedMinutes` | No | positive number | Approximate duration in minutes (decimals allowed, e.g. `7.5`); totalled in the builder. |
 | `priority` | No | string | `core` (default) or `optional`. Teacher-facing only; students do not see task priority. |
 | `peerHints` | No | string[] | Up to 6 short hints (≤ 60 characters) a classmate can send when helping on this task (peer help). Helpers see at most 6 hint cards, the lesson's first, then the platform's. They reach the stuck student without teacher review, so keep them general and kind, never the answer. Code tasks only (Python, Turtle, HTML, Scratch). |

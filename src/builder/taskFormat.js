@@ -1,6 +1,5 @@
-// Builder task-format conversions shared by TaskEditor (plan step 2.4). Switching a task's
-// format keeps what every task has (title, description, explainer, authoring metadata...) and
-// lets the target activity's definition decide the rest, so no activity needs Builder code.
+// Builder task-format conversions shared by TaskEditor (plan step 2.4). A switch keeps what
+// every task has (title, explainer, metadata...); the target activity decides the rest.
 import { getActivityUi } from '../activities/registry.js'
 
 // Fields every task format keeps across a format switch.
@@ -18,6 +17,7 @@ export const COMMON_TASK_FIELDS = Object.freeze([
   'badgeHints',
   'intentLastChangedAt',
   'taskLastChangedAt',
+  'imageExpected',
 ])
 
 export function commonTaskFields(task) {

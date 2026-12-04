@@ -339,6 +339,25 @@ await yargs(hideBin(process.argv))
       )
 
       .command(
+        'changes',
+        'Authoring changelog entries since a date or commit (offline, no sign-in)',
+        {
+          since: {
+            type: 'string',
+            demandOption: true,
+            describe: 'YYYY-MM-DD (entries dated after it) or a commit (added or edited since)',
+          },
+          json: { type: 'boolean', describe: 'Print entries as a JSON array' },
+        },
+        cmd(async ({ since, json }) => {
+          const { asksForData, changesSince, formatChanges } = await import('./changes.mjs')
+          const entries = changesSince(since)
+          if (json || asksForData(process.argv)) print(entries)
+          else process.stdout.write(formatChanges(entries))
+        })
+      )
+
+      .command(
         'get <id>',
         'Fetch the full lesson JSON',
         {},
