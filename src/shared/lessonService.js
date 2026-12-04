@@ -162,11 +162,18 @@ export function applyLessonOverride(lesson, overrideTasks) {
 // Fetches/writes the per-session-run report stored under lessons/{lessonId}/sessionReports.
 // One doc per session run, doc ID = the report's sessionId (session.startedAt).
 
+// A tutor writes their report once (firestore.rules). If End Session saved it but then failed to
+// end the class, the retry's rewrite is refused: their own report already saved counts as saved.
 export async function saveSessionReport(lessonId, sessionId, report) {
-  await setDoc(
-    doc(firestore, 'lessons', lessonId, 'sessionReports', sessionId),
-    encodeSessionReportForFirestore(report)
-  )
+  const ref = doc(firestore, 'lessons', lessonId, 'sessionReports', sessionId)
+  try {
+    await setDoc(ref, encodeSessionReportForFirestore(report))
+  } catch (err) {
+    if (err?.code !== 'permission-denied' || !report?.ownerUid) throw err
+    const saved = await getDoc(ref).catch(() => null)
+    if (saved?.exists() && saved.data().ownerUid === report.ownerUid) return
+    throw err
+  }
 }
 
 // Merges only the after-class `teacherFeedback` block onto an existing report, so a later

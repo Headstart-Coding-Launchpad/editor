@@ -127,11 +127,16 @@ service cloud.firestore {
     // and delete every report. A tutor reads only their own (their list query filters on
     // ownerUid), creates only as themselves, and may change only `teacherFeedback` on their
     // own (after-class feedback). Reports with no ownerUid (saved before this) are admin only.
+    // A tutor may also create one with no ownerUid, so a tab still on the old build can end its
+    // class; that report is admin only too. Written once: a retry's rewrite is refused and the
+    // app reads its saved report back instead (saveSessionReport).
     match /{path=**}/sessionReports/{reportId} {
       allow read: if isAdmin()
                   || (isStaff() && resource.data.ownerUid == request.auth.uid);
       allow create: if isAdmin()
-                    || (isStaff() && request.resource.data.ownerUid == request.auth.uid);
+                    || (isStaff()
+                        && (request.resource.data.get('ownerUid', null) == request.auth.uid
+                            || request.resource.data.get('ownerUid', null) == null));
       allow update: if isAdmin()
                     || (isStaff()
                         && resource.data.ownerUid == request.auth.uid

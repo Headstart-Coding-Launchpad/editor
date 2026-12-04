@@ -38,6 +38,7 @@ const {
   publishLessonFork,
   fetchSessionReports,
   saveReportTeacherFeedback,
+  saveSessionReport,
 } = await import('../lessonService')
 
 describe('lessonService', () => {
@@ -359,5 +360,46 @@ describe('session reports (tutor privacy)', () => {
       { teacherFeedback: { rating: 2 } },
       { merge: true }
     )
+  })
+
+  // A tutor's End Session retry after the report saved but the session did not end: the rules
+  // refuse a rewrite, so their own saved report counts as saved and the class can still end.
+  describe('saveSessionReport retry', () => {
+    const denied = Object.assign(new Error('Missing or insufficient permissions.'), {
+      code: 'permission-denied',
+    })
+    const report = { sessionId: '1000', ownerUid: 'tutor-a', students: [] }
+    beforeEach(() => mockGetDoc.mockReset())
+
+    it('treats the tutor’s own report, already saved, as saved', async () => {
+      mockSetDoc.mockRejectedValueOnce(denied)
+      mockGetDoc.mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ ownerUid: 'tutor-a' }),
+      })
+      await expect(saveSessionReport('demo', '1000', report)).resolves.toBeUndefined()
+    })
+
+    it('still fails when the saved report is someone else’s', async () => {
+      mockSetDoc.mockRejectedValueOnce(denied)
+      mockGetDoc.mockResolvedValueOnce({
+        exists: () => true,
+        data: () => ({ ownerUid: 'tutor-b' }),
+      })
+      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(denied)
+    })
+
+    it('still fails when nothing was saved (the read is refused too)', async () => {
+      mockSetDoc.mockRejectedValueOnce(denied)
+      mockGetDoc.mockRejectedValueOnce(denied)
+      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(denied)
+    })
+
+    it('never hides other errors', async () => {
+      const offline = Object.assign(new Error('offline'), { code: 'unavailable' })
+      mockSetDoc.mockRejectedValueOnce(offline)
+      await expect(saveSessionReport('demo', '1000', report)).rejects.toBe(offline)
+      expect(mockGetDoc).not.toHaveBeenCalled()
+    })
   })
 })

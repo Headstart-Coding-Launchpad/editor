@@ -150,8 +150,23 @@ describe('past lesson reports: only the classes a tutor taught', () => {
   it('lets a tutor save a report only as themselves', async () => {
     await assertSucceeds(doc(tutorA(), `${REPORTS}/a2`).set(report('tutor-a')))
     await assertFails(doc(tutorA(), `${REPORTS}/a3`).set(report('tutor-b')))
-    await assertFails(doc(tutorA(), `${REPORTS}/a4`).set(report(null)))
     await assertFails(doc(student(), `${REPORTS}/s1`).set(report(STUDENT_ID)))
+  })
+
+  // A tutor tab still on the build before owners saves with no ownerUid. It must still end its
+  // class once these rules are live; the report it leaves is Ryan's only.
+  it('lets a tutor tab on the old build save an ownerless report it then cannot read', async () => {
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a4`).set(report(null)))
+    await assertFails(doc(tutorA(), `${REPORTS}/a4`).get())
+    await assertFails(doc(tutorA(), `${REPORTS}/a4`).set(report('tutor-a')))
+    await assertFails(doc(tutorA(), `${REPORTS}/old`).set(report(null)))
+  })
+
+  // End Session saved the report but could not end the class; the retry rewrites it. The rewrite
+  // is refused, so the app reads back the saved report and goes on (saveSessionReport).
+  it('refuses a tutor’s rewrite of their saved report but lets them read it back', async () => {
+    await assertFails(doc(tutorA(), `${REPORTS}/a1`).set(report('tutor-a', { endedAt: 2000 })))
+    await assertSucceeds(doc(tutorA(), `${REPORTS}/a1`).get())
   })
 
   it('lets tutor A add feedback to their own report only, and change nothing else', async () => {
