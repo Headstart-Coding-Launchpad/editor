@@ -7,6 +7,10 @@ import { useAuth } from '../../../auth/useAuth'
 
 vi.mock('../../../auth/useAuth', () => ({ useAuth: vi.fn() }))
 
+const signOutMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+vi.mock('firebase/auth', () => ({ signOut: signOutMock }))
+vi.mock('../../../shared/firebase', () => ({ auth: { name: 'auth' } }))
+
 vi.mock('../TeacherView', () => ({
   default: ({ lessonId, sessionKey }) => (
     <div>
@@ -183,6 +187,29 @@ describe('LessonRoute', () => {
       renderRoute('?teacher=true')
       expect(screen.queryByText(/TeacherView/)).toBeNull()
       expect(screen.getByText(/no link name yet/)).toBeInTheDocument()
+    })
+
+    it('offers a tutor with no link name Sign out, and opens their class once they have one', () => {
+      useAuth.mockReturnValue({ user: { uid: 't1' }, role: 'teacher', loading: false })
+      const view = renderRoute('?teacher=true')
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+      expect(signOutMock).toHaveBeenCalledWith({ name: 'auth' })
+
+      // Signed back in: AuthContext reads the new token's handle claim.
+      useAuth.mockReturnValue({
+        user: { uid: 't1' },
+        role: 'teacher',
+        handle: 'sam',
+        loading: false,
+      })
+      view.rerender(
+        <MemoryRouter initialEntries={['/lesson/scratch-1-1?teacher=true']}>
+          <Routes>
+            <Route path="/lesson/:lessonId" element={<LessonRoute />} />
+          </Routes>
+        </MemoryRouter>
+      )
+      expect(screen.getByText(/TeacherView/)).toHaveTextContent('key=scratch-1-1~sam')
     })
 
     it('keeps the Presentation window closed to a tutor with no link name', () => {

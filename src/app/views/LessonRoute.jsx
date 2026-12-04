@@ -1,5 +1,7 @@
 import React from 'react'
 import { useParams, useSearchParams, useLocation, Navigate, Link } from 'react-router-dom'
+import { signOut } from 'firebase/auth'
+import { auth } from '../../shared/firebase'
 import { useAuth } from '../../auth/useAuth'
 import TeacherView from './TeacherView'
 import StudentView from './StudentView'
@@ -47,6 +49,7 @@ export default function LessonRoute() {
       )
     // Tutor privacy (Ryan, 4 Dec 2026): every tutor runs their own `lessonId~handle` class. One
     // with no link name (handle) gets none: the plain lesson-id key is Ryan's (database.rules.json).
+    // Sign out lands on /login and back here; the new sign-in's token carries the new handle.
     if (role === 'teacher' && !normaliseHandle(handle)) {
       return (
         <div className="sv-centre-screen" role="alert">
@@ -54,6 +57,13 @@ export default function LessonRoute() {
             Your account has no link name yet, so it can&rsquo;t run a class. Ask an admin to add
             one in Admin &gt; Accounts, then sign in again. <Link to="/">Home</Link>
           </p>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => signOut(auth).catch(() => {})}
+          >
+            Sign out
+          </button>
         </div>
       )
     }

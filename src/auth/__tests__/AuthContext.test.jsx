@@ -18,6 +18,11 @@ vi.mock('../../shared/firebase', () => ({
   auth: {},
 }))
 
+function HandleProbe() {
+  const { handle, loading } = useAuth()
+  return <div>{loading ? 'loading' : `handle:${handle ?? 'none'}`}</div>
+}
+
 function Probe() {
   const { user, role, loading } = useAuth()
   return <div>{loading ? 'loading' : `user:${user?.uid ?? 'none'} role:${role ?? 'none'}`}</div>
@@ -36,6 +41,29 @@ describe('AuthContext', () => {
   afterEach(() => {
     warnSpy.mockRestore()
     errorSpy.mockRestore()
+  })
+
+  // Tutor privacy: a tutor given a link name signs out and in again (LessonRoute's Sign out).
+  it('picks up a new handle claim when the tutor signs back in', async () => {
+    const firebaseUser = { uid: 'tutor-uid' }
+    let emit
+    authMocks.onAuthStateChanged.mockImplementation((_auth, callback) => {
+      emit = callback
+      return () => {}
+    })
+    authMocks.getIdTokenResult
+      .mockResolvedValueOnce({ claims: { role: 'teacher' } })
+      .mockResolvedValueOnce({ claims: { role: 'teacher', handle: 'sam' } })
+    render(
+      <AuthProvider>
+        <HandleProbe />
+      </AuthProvider>
+    )
+    await act(async () => emit(firebaseUser))
+    expect(screen.getByText('handle:none')).toBeInTheDocument()
+    await act(async () => emit(null))
+    await act(async () => emit(firebaseUser))
+    expect(screen.getByText('handle:sam')).toBeInTheDocument()
   })
 
   it('retries a failed cached token fetch without forcing a network refresh', async () => {
