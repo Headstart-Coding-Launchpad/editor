@@ -27,19 +27,19 @@ describe('useClassList (the tutor’s class picker)', () => {
   })
 
   it('lists only the active classes Ryan gave this tutor', () => {
-    const { result } = renderHook(() => useClassList(true, { uid: 'tutor-a', isAdmin: false }))
+    const { result } = renderHook(() => useClassList(true, 'tutor-a', 'teacher'))
     emit()
     expect(result.current).toEqual([{ id: 'maple', name: 'Maple' }])
   })
 
   it('lists nothing for a tutor with no classes', () => {
-    const { result } = renderHook(() => useClassList(true, { uid: 'tutor-b', isAdmin: false }))
+    const { result } = renderHook(() => useClassList(true, 'tutor-b', 'teacher'))
     emit()
     expect(result.current).toEqual([])
   })
 
   it('lists every active class for an admin', () => {
-    const { result } = renderHook(() => useClassList(true, { uid: 'ryan', isAdmin: true }))
+    const { result } = renderHook(() => useClassList(true, 'ryan', 'admin'))
     emit()
     expect(result.current.map((c) => c.id)).toEqual(['maple', 'oak'])
   })

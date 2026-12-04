@@ -343,10 +343,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     [lesson?.fork?.classId, session?.classId, session?.classChosenAt]
   )
   const { roster, loading: rosterLoading } = useClassRoster(sessionClass.classId)
-  const classList = useClassList(!!lesson && sessionClass.source !== 'fork', {
-    uid: user?.uid,
-    isAdmin: role === 'admin',
-  })
+  const classList = useClassList(!!lesson && sessionClass.source !== 'fork', user?.uid, role)
   const rosterMatches = useMemo(
     () => activeRosterMatches(session?.rosterMatches, roster),
     [session?.rosterMatches, roster]
@@ -766,6 +763,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       topics,
       catalogueBadges,
       appVersion: APP_VERSION,
+      ownerUid: reportOwnerUid({ role, uid: user?.uid, sessionOwnerUid: session?.ownerUid }),
     }
   }
 
@@ -794,10 +792,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     if (session?.startedAt) {
       const sessionArchive = await readSessionArchive({ endedAt: Date.now() }).catch(() => null)
       const peerHelpLog = await peerHelp.readPeerHelpForReport().catch(() => null)
-      report = {
-        ...buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog)),
-        ownerUid: reportOwnerUid({ role, uid: user?.uid, sessionOwnerUid: session.ownerUid }),
-      }
+      report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
       // A share link per student for parents (request #77), made from the live work before
       // endSession wipes it. A failure or a slow write never stops the session ending.
       const shareLinks = await withTimeout(

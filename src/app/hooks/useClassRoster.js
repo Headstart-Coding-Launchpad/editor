@@ -28,10 +28,11 @@ export function useClassRoster(classId) {
     : { classId: classId || null, roster: [], loading: !!classId, error: null }
 }
 
-// The active (unarchived) class records open to this tutor (`viewer`: { uid, isAdmin }; see
+// The active (unarchived) class records open to this tutor (signed-in `uid` and `role`; see
 // classOpenTo), sorted by name, for a stock lesson's class picker. `classes` is publicly readable
 // (firestore.rules); read only while `enabled`.
-export function useClassList(enabled, { uid = null, isAdmin = false } = {}) {
+export function useClassList(enabled, uid = null, role = null) {
+  const isAdmin = role === 'admin'
   const [classes, setClasses] = useState([])
   useEffect(() => {
     if (!enabled) return undefined

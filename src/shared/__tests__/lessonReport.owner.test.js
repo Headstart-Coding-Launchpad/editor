@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { reportOwnerUid } from '../lessonReport'
+import { buildSessionReport, reportOwnerUid } from '../lessonReport'
 
 describe('reportOwnerUid (tutor privacy)', () => {
   it('makes a report the tutor’s who ends it', () => {
@@ -20,5 +20,18 @@ describe('reportOwnerUid (tutor privacy)', () => {
     expect(reportOwnerUid({ role: 'admin', uid: 'ryan-uid', sessionOwnerUid: null })).toBe(
       'ryan-uid'
     )
+  })
+})
+
+describe('buildSessionReport ownerUid', () => {
+  const session = { startedAt: 1000, endedAt: 2000, students: {} }
+  const lesson = { id: 'demo', title: 'Demo', tasks: [] }
+
+  it('records the owner on the saved report', () => {
+    expect(buildSessionReport({ session, lesson, ownerUid: 'tutor-a' }).ownerUid).toBe('tutor-a')
+  })
+
+  it('leaves it out when there is none', () => {
+    expect(buildSessionReport({ session, lesson })).not.toHaveProperty('ownerUid')
   })
 })

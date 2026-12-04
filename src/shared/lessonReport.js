@@ -756,6 +756,7 @@ export function buildSessionReport({
   // peerHelp/{lessonId}, read once by the teacher (src/app/hooks/usePeerHelp.js).
   peerHelp = null,
   appVersion = null, // the tutor tab's app version (R1 health beacon)
+  ownerUid = null, // whose class it was (reportOwnerUid; tutor privacy)
 }) {
   const tasks = flattenTasks(lesson?.tasks ?? []).filter(isReportableTask)
   const studentsSnapshot = session?.students ?? {}
@@ -1085,6 +1086,7 @@ export function buildSessionReport({
     startedAt: session?.startedAt ?? null,
     endedAt: session?.endedAt ?? Date.now(),
     ...(appVersion ? { appVersion } : {}),
+    ...(ownerUid ? { ownerUid } : {}),
     students,
     taskSummary,
     ...(taskTimeline.length > 0 ? { taskTimeline } : {}),
