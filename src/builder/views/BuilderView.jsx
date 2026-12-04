@@ -80,7 +80,8 @@ export default function BuilderView({
   } = useBuilderState({ lesson, onUpdate, defaultSprites, initialTaskId })
 
   useEffect(() => {
-    if (!selectedTaskId || !lesson?.id) {
+    // Lesson notes are admin only (firestore.rules): a tutor never asks.
+    if (!selectedTaskId || !lesson?.id || role !== 'admin') {
       setTaskFeedback([])
       return
     }
@@ -97,7 +98,7 @@ export default function BuilderView({
         setTaskFeedback(items)
       })
       .catch(() => setTaskFeedback([]))
-  }, [lesson?.id, selectedTaskId])
+  }, [lesson?.id, selectedTaskId, role])
 
   // Preview review notes (admins only, by the rules): read-only here, newest first.
   useEffect(() => {

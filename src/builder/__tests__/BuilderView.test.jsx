@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   setDoc: vi.fn(),
   getDoc: vi.fn(),
+  getDocs: vi.fn(),
+  role: 'admin',
+  selectedTaskId: null,
   lessonDoc: { path: 'lessons/incomplete-lesson' },
 }))
 
@@ -18,7 +21,7 @@ vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: vi.fn(() => mocks.lessonDoc),
   getDoc: mocks.getDoc,
-  getDocs: vi.fn(),
+  getDocs: mocks.getDocs,
   query: vi.fn(),
   setDoc: mocks.setDoc,
   where: vi.fn(),
@@ -29,7 +32,7 @@ vi.mock('../../shared/firebase', () => ({
 }))
 
 vi.mock('../../auth/useAuth', () => ({
-  useAuth: () => ({ role: 'admin' }),
+  useAuth: () => ({ role: mocks.role }),
 }))
 
 vi.mock('../../shared/useTypeAssets', () => ({
@@ -42,7 +45,7 @@ const { validateLesson } = await vi.importActual('../lessonUtils')
 
 vi.mock('../hooks/useBuilderState', () => ({
   useBuilderState: ({ lesson }) => ({
-    selectedTaskId: null,
+    selectedTaskId: mocks.selectedTaskId,
     selectedGroupId: null,
     selectTask: vi.fn(),
     selectGroup: vi.fn(),
@@ -147,5 +150,26 @@ describe('BuilderView Firestore save', () => {
     await waitFor(() => expect(onMarkSaved).toHaveBeenCalledOnce())
     expect(mocks.setDoc).toHaveBeenCalledOnce()
     expect(window.alert).not.toHaveBeenCalled()
+  })
+})
+
+describe('BuilderView lesson notes (tutor privacy)', () => {
+  const lesson = { id: 'l1', title: 'L', type: 'python', tasks: [] }
+  beforeEach(() => {
+    mocks.getDocs.mockReset().mockResolvedValue({ docs: [] })
+    mocks.selectedTaskId = 1
+  })
+  afterEach(() => {
+    mocks.role = 'admin'
+    mocks.selectedTaskId = null
+  })
+
+  it.each([
+    ['admin', 1],
+    ['teacher', 0],
+  ])('a %s selecting a task reads its notes %i time(s)', async (role, times) => {
+    mocks.role = role
+    render(<BuilderView lesson={lesson} onUpdate={vi.fn()} onNew={vi.fn()} />)
+    await waitFor(() => expect(mocks.getDocs).toHaveBeenCalledTimes(times))
   })
 })
