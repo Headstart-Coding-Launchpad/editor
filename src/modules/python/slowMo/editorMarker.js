@@ -101,6 +101,9 @@ const slowMoMarkerTheme = EditorView.baseTheme({
   },
   '.cm-slowMoPass': {
     display: 'inline-block',
+    // An inline-block inherits the touch-screen wrap's hanging indent (text-indent: -2ch on
+    // .cm-line), which pulled the label out through the pill's left edge.
+    textIndent: 0,
     marginLeft: '12px',
     padding: '0 8px',
     borderRadius: '999px',
