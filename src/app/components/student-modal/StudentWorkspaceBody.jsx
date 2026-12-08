@@ -529,7 +529,8 @@ export default function StudentWorkspaceBody({
 
   if (mirror === 'view' && ModuleTeacherLiveView) {
     // Tutor code highlights on a view that shows code (Turtle, Arcade: capabilities.highlights),
-    // exactly as the code mirror above; views without a code editor ignore them.
+    // as on the code mirror above (no live cursor: these children do not sync a selection);
+    // views without a code editor ignore them.
     const editorHighlights = {
       teacherHighlights: highlights ?? [],
       mirror: true,

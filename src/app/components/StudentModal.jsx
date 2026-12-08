@@ -518,7 +518,10 @@ export default function StudentModal({
   }
 
   function sendHighlight(entry) {
-    onAddHighlight?.(student.anonymousId, { file: activeFile, ...entry })
+    // Only a files mirror has file tabs; any other code is one file, stored as '' (the child
+    // reads it as that), even if activeFile still names an earlier HTML task's file.
+    const file = mirror === 'files' ? activeFile : ''
+    onAddHighlight?.(student.anonymousId, { file, ...entry })
     setPendingHighlight(null)
     setHighlightNote('')
   }

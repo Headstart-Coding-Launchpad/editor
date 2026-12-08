@@ -120,15 +120,16 @@ describe.each(['turtle', 'arcade'])('tutor code highlights on %s', (type) => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(props.onAddHighlight).toHaveBeenCalledWith(
       'student-1',
-      expect.objectContaining({ from, to, emoji: '💡' })
+      expect.objectContaining({ file: '', from, to, emoji: '💡' })
     )
     unmount()
 
-    // What pushTeacherHighlight stores, read back the way the child's useStudentCodeState does.
+    // What pushTeacherHighlight stores, read back the way the child's useStudentCodeState does
+    // (a code module's activeFile is '').
     const sent = props.onAddHighlight.mock.calls[0][1]
     const stored = { h1: { ...sent, file: encodeFileKey(sent.file), note: sent.note || null } }
     const Workspace = WORKSPACES[type]
-    const cs = childCs(teacherHighlightsFor(stored, null))
+    const cs = childCs(teacherHighlightsFor(stored, ''))
     render(
       <Workspace
         task={{}}
@@ -147,6 +148,31 @@ describe.each(['turtle', 'arcade'])('tutor code highlights on %s', (type) => {
     // "Got it" on the child's side removes it, the same call as on Python.
     editors.last.onHighlightDismiss('h1')
     expect(cs.dismissHighlight).toHaveBeenCalledWith('h1')
+  })
+
+  it("do not come back as pending when the child's typing moves the mirror's selection", () => {
+    render(<StudentModal {...tutorCard(type)} />)
+    act(() => editors.last.onSelectionChange({ from: 0, to: 6 }, { user: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    // CodeMirror maps the old selection through the child's edit: not the tutor's own drag.
+    act(() => editors.last.onSelectionChange({ from: 1, to: 7 }, { user: false }))
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+  })
+
+  it('store as the one code file even when the card was opened on an HTML task', () => {
+    const props = tutorCard(type)
+    const htmlCard = {
+      ...props,
+      lesson: { type: 'html', tasks: [{ id: 1, title: 'Web', entryFile: 'index.html' }] },
+    }
+    const { rerender } = render(<StudentModal {...htmlCard} />)
+    rerender(<StudentModal {...props} />)
+    act(() => editors.last.onSelectionChange({ from: 0, to: 6 }, { user: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(props.onAddHighlight).toHaveBeenCalledWith(
+      'student-1',
+      expect.objectContaining({ file: '' })
+    )
   })
 
   it('are hidden from the child while the tutor broadcasts or edits (as on Python)', () => {

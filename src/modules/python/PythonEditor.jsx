@@ -163,8 +163,13 @@ export default function PythonEditor({
         language="python"
         readOnly={readOnly}
         onChange={onChange}
-        // The selection only: CodeEditor's second argument ({ user }) is not a file name.
-        onSelectionChange={onSelectionChange && ((selection) => onSelectionChange(selection))}
+        // The selection only: CodeEditor's second argument ({ user }) is not a file name. The
+        // tutor's mirror needs it, though: only the tutor's own selecting makes a pending
+        // highlight, not a selection mapped through the child's typing (StudentModal).
+        onSelectionChange={
+          onSelectionChange &&
+          (mirror ? onSelectionChange : (selection) => onSelectionChange(selection))
+        }
         onActivity={onActivity}
         onPick={onPick}
         mirror={mirror}
