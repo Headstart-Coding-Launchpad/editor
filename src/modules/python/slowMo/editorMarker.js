@@ -1,7 +1,6 @@
-// Python slow-mo's marks in the code editor (CodeMirror 6): the line that just ran (a still
-// amber band with a ▶ arrow — no animation, so it suits reduced motion as it is) and a loop pass
-// counter at the end of each loop header line ("pass 3 of 4").
-//
+// Python slow-mo's code-editor marks (CodeMirror 6): the line that just ran (a still amber band
+// with a ▶ arrow, fine for reduced motion) and a "pass 3 of 4" counter on each loop header line.
+// The counter pill sets textIndent 0: it inherited the touch-wrap hanging indent (-2ch).
 // Kept apart from src/shared/CodeEditor.jsx: PythonEditor installs it on demand through the
 // editor's `getView()` handle (applySlowMoMarker). Modelled on errorLine.js's errorLineField: set
 // by an effect, cleared as soon as the code changes.
@@ -101,8 +100,6 @@ const slowMoMarkerTheme = EditorView.baseTheme({
   },
   '.cm-slowMoPass': {
     display: 'inline-block',
-    // An inline-block inherits the touch-screen wrap's hanging indent (text-indent: -2ch on
-    // .cm-line), which pulled the label out through the pill's left edge.
     textIndent: 0,
     marginLeft: '12px',
     padding: '0 8px',
