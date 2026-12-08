@@ -1,7 +1,6 @@
-// A note row under a line of code, for the author's line hints (./codemirror.js; the tutor's
-// notes are bubbles over the code, ./teacherNoteBubbles.js): a block row with an arrow on its top edge pointing
-// at the code, and a pill (mark + words) that wraps inside the visible editor. Each kind sets its
-// colours with --note-bg, --note-line and --note-ink.
+// A note row under a line of code, for the author's line hints (./codemirror.js; tutor notes are
+// ./teacherNoteBubbles.js): a block row with an arrow on its top edge pointing at the code, and a
+// pill (mark + words) wrapping inside the visible editor. Colours: --note-bg, -line and -ink.
 import { EditorView, ViewPlugin } from '@codemirror/view'
 
 /** Left margin (px) putting the pill under the arrow, inside the visible editor width. */
@@ -10,8 +9,7 @@ export function noteMarginLeft(arrowX, pillWidth, visibleWidth) {
 }
 
 // `div.cm-noteRow.<cls>` (role note) > `span.cm-notePill.<cls>Pill` > the mark, `span.<cls>Text`.
-// The arrow points at `from`-`to`, else at the start of the code on the line the row follows. A
-// press on it (not on a button: the caller's) keeps focus in the code, after `onPress`.
+// The arrow points at `from`-`to`, else at the line's code. A press (not on a button) keeps focus.
 const el = (tag, className, textContent = '') =>
   Object.assign(document.createElement(tag), { className, textContent })
 
@@ -32,8 +30,7 @@ export function noteRowDOM(view, cls, mark, words, { from, to, onPress } = {}) {
   return { row, pill }
 }
 
-// What a row's arrow points at: its own range, else the start of its line's code (a spot, so it
-// stays put while the student types after it).
+// What a row's arrow points at: its range, else the start of its line's code (stays put as they type).
 function target(view, row) {
   if (row.dataset.from != null) return [+row.dataset.from, +row.dataset.to]
   const line = view.state.doc.lineAt(view.posAtDOM(row))
@@ -41,9 +38,8 @@ function target(view, row) {
   return [start, start]
 }
 
-// Points each row's arrow at its words (a spot: there; the middle of a one-row range; else its
-// start) and keeps the pill in the visible editor, wrapped to fit: its width counts from the left
-// edge once that is scrolled past, so a scroll sideways does not rewrap a pill at a line's start.
+// Points each row's arrow at its words (a spot; a one-row range's middle; else its start) and wraps
+// the pill to the visible editor, counting from the left edge once scrolled past (no sideways rewrap).
 function measureRows(view) {
   const { scrollDOM } = view
   view.requestMeasure({
@@ -69,20 +65,27 @@ function measureRows(view) {
         return { row, margin, x: arrow, width }
       }),
     write: (rows) => {
-      let rewrapped = false
+      rows = rows.filter((r) => r.x != null)
+      const rewrapped = rows.some((r) => r.row.firstChild.style.maxWidth !== `${r.width}px`)
+      if (rewrapped && !rewrapAllowed(view)) return
       for (const { row, x, margin, width } of rows) {
-        if (x == null) continue
-        rewrapped ||= row.firstChild.style.maxWidth !== `${width}px`
         row.style.setProperty('--note-arrow', `${x}px`)
         Object.assign(row.firstChild.style, { marginLeft: `${margin}px`, maxWidth: `${width}px` })
       }
-      // A pill that wraps differently changes its row's height, which the editor misses in a short
-      // document (CM 6.43): have it measure its line heights again (gutter numbers, clicks).
+      // A rewrap changes the row's height, which a short document misses (CM 6.43): re-measure.
       if (!rewrapped) return
       view.viewState.mustMeasureContent = true
       measureRows(view)
     },
   })
+}
+// A wrap that keeps flipping (a scrollbar coming and going) froze a child's page (8 Dec), so each
+// editor rewraps at most 6 times a second.
+const rewraps = new WeakMap() // view -> { since, count }
+export function rewrapAllowed(view, now = Date.now()) {
+  const r = rewraps.get(view)
+  if (!r || now - r.since > 1000) return Boolean(rewraps.set(view, { since: now, count: 1 }))
+  return ++r.count <= 6
 }
 
 // Measured after every update, and on a scroll (sideways, it moves the visible part of a line).
