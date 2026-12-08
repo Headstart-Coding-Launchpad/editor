@@ -1918,12 +1918,8 @@ export default function ScratchWorkspace({
     // drags: that is when a watching tutor most wants the cursor.
     div.addEventListener('pointermove', (event) => {
       if (!onCursorMoveRef.current && !onBlockDragMoveRef.current) return
-      // The block palette (Blockly's own flyout) is a separate sub-workspace nested
-      // inside this same div, with its own independent pan/scroll — converting a
-      // point over it through the *main* workspace's transform would place the
-      // mirror's dot at a meaningless coordinate, generally off-screen. Detected
-      // here (cheap DOM check) rather than in the rAF below, since `event.target`
-      // is only valid on the event itself.
+      // The palette (flyout) is a nested sub-workspace with its own pan/scroll, so a point over it
+      // must use its transform. Checked here: `event.target` is only valid on the event itself.
       const overFlyout = !!event.target?.closest?.('.blocklyFlyout')
       pendingCursorRef.current = {
         ws,
@@ -1941,10 +1937,8 @@ export default function ScratchWorkspace({
         const now = Date.now()
         if (now - lastCursorSentRef.current < CURSOR_THROTTLE_MS) return
         lastCursorSentRef.current = now
-        // A block actively being dragged in this workspace: stream its live
-        // position too, read straight off Blockly's own drag-tracked coordinate
-        // (no layout involved) so the mirror can follow it in real time instead
-        // of only jumping to the settled position once the drag ends.
+        // A block being dragged here: stream its live position too (Blockly's own coordinate,
+        // no layout) so the mirror follows it rather than jumping when the drag ends.
         const dragging = draggingBlockRef.current
         if (dragging && dragging.ws === pending.ws && onBlockDragMoveRef.current) {
           const block = pending.ws.getBlockById(dragging.blockId)
@@ -1969,6 +1963,7 @@ export default function ScratchWorkspace({
         onCursorMoveRef.current({
           target: flyoutWs ? 'flyout' : 'workspace',
           spriteId: pending.spriteId,
+          tab: 'code',
           x: wsCoord.x,
           y: wsCoord.y,
           down: pending.down,
@@ -2396,11 +2391,8 @@ export default function ScratchWorkspace({
   }, [normExtStates, status, metaPass])
 
   // ── Load external sprite/stage state (mirror) ────────────────────────────────
-  // Read-only mirror instances receive live sprite/clone/backdrop state from a
-  // remote source (Go-Live or broadcast) and must render it without ever running
-  // the interpreter — drawStage() already redraws purely from this state, so a
-  // plain setState here is sufficient and never touches commitSpriteStates
-  // (which would re-fire onSpriteStatesChange and echo the mirror's own state back).
+  // Live sprite/clone/backdrop state from Go-Live or broadcast, drawn without running anything; a
+  // plain setState, never commitSpriteStates (that would echo the mirror's state back).
   useEffect(() => {
     if (!readOnly || !externalSpriteState || status !== 'ready') return
     if (externalSpriteState.spriteStates) {
@@ -2430,10 +2422,21 @@ export default function ScratchWorkspace({
 
   const effectiveCursor = !readOnly || !externalCursor || cursorStale ? null : externalCursor
   const isWorkspaceCursor =
-    effectiveCursor?.target === 'workspace' || effectiveCursor?.target === 'flyout'
+    (effectiveCursor?.target === 'workspace' || effectiveCursor?.target === 'flyout') &&
+    effectiveCursor.x != null // a tab-only payload (child on Costumes/Sounds) draws no dot
+  // Mirror: show the Code/Costumes/Sounds tab the child is on, even once the cursor is stale.
+  const followTab = readOnly ? externalCursor?.tab : null
+  useEffect(() => {
+    if (followTab) setAssetTab(followTab)
+  }, [followTab])
+  // Child: send the open tab (and sprite) at once, and again when a tutor starts watching.
+  useEffect(() => {
+    if (readOnly || status !== 'ready') return
+    const where = { target: 'workspace', spriteId: selectedSpriteId, tab: assetTab }
+    onCursorMoveRef.current?.({ ...where, x: null, y: null, down: false, at: Date.now() })
+  }, [readOnly, status, assetTab, selectedSpriteId, syncNowKey])
 
-  // Follow the source's active sprite tab while a workspace- or flyout-target cursor
-  // is live, so the cursor is never moving on a tab the mirror isn't currently showing.
+  // Follow the source's sprite while its workspace/flyout cursor is live, so the dot is on show.
   useEffect(() => {
     if (!isWorkspaceCursor) return
     if (effectiveCursor.spriteId && effectiveCursor.spriteId !== selectedSpriteId) {
@@ -2442,11 +2445,8 @@ export default function ScratchWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveCursor?.target, effectiveCursor?.spriteId])
 
-  // Render the workspace/flyout cursor as an SVG dot (plus a bigger translucent
-  // yellow halo while a click/drag is held) appended directly into that sprite's
-  // Blockly block-canvas (or, for a flyout-target cursor, the flyout's own nested
-  // sub-workspace canvas) so both inherit that surface's own pan/zoom/scroll
-  // transform automatically — no manual workspace-to-screen conversion needed.
+  // The cursor is an SVG dot (plus a yellow halo while held) inside the sprite's block canvas, or
+  // the flyout's own canvas, so it inherits that surface's pan/zoom with no coordinate maths.
   useEffect(() => {
     if (cursorHaloElRef.current) {
       cursorHaloElRef.current.remove()
