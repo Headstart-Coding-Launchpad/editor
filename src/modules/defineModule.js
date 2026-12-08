@@ -63,7 +63,7 @@ const REQUIRED_CAPABILITY_BOOLEANS = [
   // shows a revealed support stage as a read-only reference (LessonTaskContent)
   // Plan step 4.7 — gates in the student and teacher-monitoring UI:
   'teacherStageReveal', // StudentModal's Reveal menu offers the task's support / complete stages
-  'highlights', // the teacher can highlight code in StudentModal's mirror (needs a code/files mirror)
+  'highlights', // the teacher can highlight code in StudentModal's mirror (a code/files mirror, or a code view)
   'downloadCode', // the student can download the task / sandbox code as a .launchpad file
   'fixedExplainer', // the explainer card sits in its own column (calm Scratch); panes report as instructions + the workspace's own
   'topicLibrary', // the explainer offers the topic library
@@ -436,8 +436,14 @@ function validateUiGates(type, def, workSlot) {
   if ((caps.studentMirror === 'files') !== filesChannel) {
     fail(type, '"capabilities.studentMirror" is "files" exactly when "wire.sandboxChannel" is')
   }
-  if (caps.highlights && !['code', 'files'].includes(caps.studentMirror)) {
-    fail(type, '"capabilities.highlights" needs a "code" or "files" studentMirror')
+  // A 'view' mirror (turtle, arcade) can take highlights when it shows code: its TeacherLiveView
+  // passes the highlight props on to its code editor (StudentWorkspaceBody).
+  const codeView = caps.studentMirror === 'view' && def.meta.language != null
+  if (caps.highlights && !['code', 'files'].includes(caps.studentMirror) && !codeView) {
+    fail(
+      type,
+      '"capabilities.highlights" needs a "code" or "files" studentMirror, or a "view" one with a "meta.language"'
+    )
   }
   if (caps.fixedExplainer && (!caps.sideExplainer || caps.modulePanes)) {
     fail(type, '"capabilities.fixedExplainer" needs "sideExplainer" and no "modulePanes"')

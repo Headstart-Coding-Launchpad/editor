@@ -149,7 +149,7 @@ describe.each(['turtle', 'arcade'])('tutor code highlights on %s', (type) => {
     expect(cs.dismissHighlight).toHaveBeenCalledWith('h1')
   })
 
-  it("are hidden from the child while the tutor broadcasts or edits (as on Python)", () => {
+  it('are hidden from the child while the tutor broadcasts or edits (as on Python)', () => {
     const Workspace = WORKSPACES[type]
     const cs = childCs([{ id: 'h1', from: 0, to: 6, emoji: '💡', note: null }])
     render(

@@ -30,6 +30,11 @@ export default function PythonEditor({
   remoteSelection,
   teacherHighlights,
   onHighlightDismiss,
+  // The tutor's read-only mirror of a child's code (Turtle / Arcade TeacherLiveView in the
+  // student card): `onPick(pos)` for a tapped spot, and `mirror` so clicks never snap off a
+  // locked line (see CodeEditor).
+  onPick,
+  mirror = false,
   readOnly = false,
   pyodideStatus,
   // Python stuck or failed to load ('error'): the prompt's Reload saves the code and reloads
@@ -161,6 +166,8 @@ export default function PythonEditor({
         // The selection only: CodeEditor's second argument ({ user }) is not a file name.
         onSelectionChange={onSelectionChange && ((selection) => onSelectionChange(selection))}
         onActivity={onActivity}
+        onPick={onPick}
+        mirror={mirror}
         remoteSelection={remoteSelection}
         teacherHighlights={teacherHighlights}
         onHighlightDismiss={onHighlightDismiss}

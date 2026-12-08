@@ -687,7 +687,16 @@ export default function StudentModal({
 
   const [activeFile, setActiveFile] = useState(task?.entryFile ?? files[0]?.name ?? '')
   const activeFileObj = files.find((f) => f.name === activeFile) ?? files[0]
-  const mirroredText = (mirror === 'code' ? student.currentCode : activeFileObj?.content) ?? ''
+  // The code the tutor highlights on: the code mirror's, a file's, or a code view's (Turtle,
+  // Arcade: their display state is the code string).
+  const mirroredText =
+    (mirror === 'code'
+      ? student.currentCode
+      : mirror === 'view'
+        ? typeof moduleDisplayState === 'string'
+          ? moduleDisplayState
+          : null
+        : activeFileObj?.content) ?? ''
   const livePending =
     pendingHighlight?.at === pendingAt() ? mapThroughText(pendingHighlight, mirroredText) : null
   if (livePending && livePending !== pendingHighlight) setPendingHighlight(livePending)
@@ -737,7 +746,7 @@ export default function StudentModal({
     !!moduleCaps?.highlights &&
     teacherEditState === 'idle'
   const highlightsForActiveFile = useMemo(
-    () => teacherHighlightsFor(student.teacherHighlights, mirror === 'code' ? null : activeFile),
+    () => teacherHighlightsFor(student.teacherHighlights, mirror === 'files' ? activeFile : null),
     [student.teacherHighlights, mirror, activeFile]
   )
   // A tapped spot shows in the mirror as a marker until it is sent or cleared (a new id per spot,
