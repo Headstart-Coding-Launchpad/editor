@@ -521,6 +521,14 @@ describe('StudentModal', () => {
     expect(screen.queryByRole('menuitem', { name: /Not inside the loop/ })).not.toBeInTheDocument()
   })
 
+  it('shows the loop and colon messages on a Python task', () => {
+    render(<StudentModal {...mkProps({ isLive: true })} />)
+    fireEvent.click(screen.getByRole('button', { name: /Where it goes/ }))
+    expect(screen.getByRole('menuitem', { name: /Not inside the loop/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Symbols/ }))
+    expect(screen.getByRole('menuitem', { name: /Just add a colon/ })).toBeInTheDocument()
+  })
+
   it('forgets a selected range when the task changes before it is sent', async () => {
     const { act } = await import('@testing-library/react')
     const twoTasks = { ...PYTHON_LESSON, tasks: [...PYTHON_LESSON.tasks, { id: 2, title: 'T2' }] }
