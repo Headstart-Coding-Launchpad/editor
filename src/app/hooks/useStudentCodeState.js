@@ -256,23 +256,20 @@ export function useStudentCodeState({
   const [runningTests, setRunningTests] = useState(false)
   const [iframeSrc, setIframeSrc] = useState(null)
   const [inputPrompt, setInputPrompt] = useState(null)
-  // Workspace-owned modules (workSlot.workspaceOwned: Scratch) keep their work in the
-  // workspace. Restored work (reset, stage, complete, teacher edit) is pushed to it as
-  // `pushedWork` with the code stage it came from (`pushedStageIndex`, null = none); a teacher
-  // sandbox push lands in `sandboxPushedWork`. Aliased as scratchExternalState,
-  // scratchActiveStageIndex and scratchSandboxProject.
+  // Workspace-owned modules (workSlot.workspaceOwned: Scratch) keep their work in the workspace.
+  // Restored work (reset, stage, complete, teacher edit) is pushed to it as `pushedWork` with its
+  // code stage (`pushedStageIndex`, null = none); a teacher sandbox push: `sandboxPushedWork`.
+  // Aliased as scratchExternalState, scratchActiveStageIndex and scratchSandboxProject.
   const [sandboxPushedWork, setSandboxPushedWork] = useState(null)
   const [pushedWork, setPushedWork] = useState(null)
   const [pushedStageIndex, setPushedStageIndex] = useState(null)
-  // Generic work slot (module contract v2, plan steps 4.3–4.5) — every module's definition
-  // declares `workSlot` + `checking`: the work value tagged with the module and task it belongs
-  // to — a code string, Arcade's `{ code, arcadeDesign }`, html's `{ files, activeFile }`,
-  // Scratch's reported workspace states, a filesystem tree or a desktop state. Readers only
-  // trust `value` for the module named in `moduleType` (see workValueFor), so a composed lesson
-  // switching modules can never publish, save or check the previous module's work. The old
-  // `code` / `arcadeDesign` / `files` / `activeFile` names are derived from it (codeOfSlot,
-  // filesWorkOfSlot). `interactions` keeps each module's latest workspace interaction
-  // ({ currentDir, openFile }) — carry keeps the directory.
+  // Generic work slot (module contract v2, plan steps 4.3–4.5; every definition declares
+  // `workSlot` + `checking`): the work value tagged with its module and task, a code string,
+  // Arcade's `{ code, arcadeDesign }`, html's `{ files, activeFile }`, Scratch's reported states, a
+  // filesystem tree or a desktop state. Readers trust `value` only for the module in `moduleType`
+  // (workValueFor), so a composed lesson switching modules never publishes, saves or checks the
+  // previous module's work. The old `code` / `arcadeDesign` / `files` / `activeFile` derive from it
+  // (codeOfSlot, filesWorkOfSlot). `interactions`: each module's latest { currentDir, openFile }.
   const [work, setWorkState] = useState(EMPTY_WORK)
   const [interactions, setInteractionsState] = useState({})
   const [editorSelection, setEditorSelection] = useState(null)
@@ -335,9 +332,8 @@ export function useStudentCodeState({
   // opening (`{ moduleType, taskId, passed }`, null when there is none yet), so a typed redraw
   // ticks only when the one before it did not pass. Forgotten whenever the work is replaced from
   // outside, the task changes, is un-solved or the tutor overrides it; kept when a preview of code
-  // the student has since changed finishes (commitLivePass). The task a
-  // live pass ticked (a Run of it hands the attempt over, recordContext); and useScrubPreview's
-  // cancelTypedEdit, for restoreWork (declared before the hook).
+  // the student has since changed finishes (commitLivePass). The task a live pass ticked (a Run
+  // of it hands the attempt over, recordContext); useScrubPreview's cancelTypedEdit (restoreWork).
   const lastRedrawRef = useRef(null)
   const livePassTaskRef = useRef(null)
   const cancelTypedEditRef = useRef(null)
@@ -501,11 +497,10 @@ export function useStudentCodeState({
     setWorkState(EMPTY_WORK)
   }
 
-  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) goes through
-  // the module's normalise; the student's own edits are stored as the workspace reported them.
-  // A workspace-owned module's restored work is pushed to its workspace instead (which reports
-  // it back as an edit), with the code stage it came from when `stageIndex` is given (null for
-  // the starter or complete). Returns the value restored.
+  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) goes through the
+  // module's normalise; the student's own edits are stored as the workspace reported them. A
+  // workspace-owned module's restored work is pushed to its workspace (which reports it back as an
+  // edit), with its code stage when `stageIndex` is given (null: starter or complete). Returns it.
   function restoreWork(moduleType, value, { stageIndex } = {}) {
     const { workSlot } = getModuleDefinition(moduleType)
     const restored = workSlot.normalise(value)
@@ -629,12 +624,11 @@ export function useStudentCodeState({
   }, [lesson])
 
   // Python stuck (the worker died, or has not got ready in time: src/modules/python/
-  // pythonHealth.js, R3) is 'error' too: the code pane shows "Python fell asleep" with one
-  // Reload button. A slow load that finishes after all clears it again.
-  // `pythonStuck` is that flag alone, for a Python workspace only: a plain load error ('error'
-  // without it) keeps Run on so a Run retries the load (initRuntimeIfNeeded), and it never
-  // reaches the tutor as Python stuck. Only a really stuck worker (level 'stuck': it errored, or
-  // 180 s) reaches the tutor; a merely slow load (level 'slow') shows the student the prompt only.
+  // pythonHealth.js, R3) is 'error' too: the code pane shows "Python fell asleep" with one Reload
+  // button; a slow load that finishes after all clears it. `pythonStuck` is that flag alone, for a
+  // Python workspace only: a plain load error ('error' without it) keeps Run on so a Run retries
+  // the load (initRuntimeIfNeeded), never reaching the tutor as Python stuck. Only a really stuck
+  // worker (level 'stuck': errored, or 180 s) reaches the tutor; a slow load only shows the prompt.
   const [pythonWorkerStuck, setPythonWorkerStuck] = useState(isPythonStuck)
   const [pythonLevel, setPythonLevel] = useState(getPythonHealthLevel)
   const pythonStuck = pythonWorkerStuck && usesPythonRuntime(lesson?.type)
@@ -672,12 +666,11 @@ export function useStudentCodeState({
   // The tutor's chip (students/{id}/health, R3): one value derived from every source, so no
   // source can clear another's problem. Sources: Python stuck (pythonStuckForTutor) and each
   // RenderErrorBoundary showing its fallback (setScreenError, by boundary name). A screen error
-  // shows over Python stuck (its fallback hides the Python prompt). Sent when a source changes,
-  // when Python's status changes and when the phase or student changes (a fresh page clears
-  // what an earlier page left); useSession.writeStudentHealth skips a value already on the
-  // node, so a healthy student writes nothing. Own screen only. Outside a live lesson (waiting,
-  // solo, lesson complete) only while the student's node exists: a fresh page there still clears a
-  // stale problem an earlier page left, but never makes a node (third review, 10 Nov).
+  // shows over Python stuck (its fallback hides the Python prompt). Sent when a source, Python's
+  // status, the phase or the student changes (a fresh page clears what an earlier page left);
+  // useSession.writeStudentHealth skips a value already on the node, so a healthy student writes
+  // nothing. Own screen only. Outside a live lesson (waiting, solo, lesson complete) only while the
+  // student's node exists: a fresh page still clears a stale problem, never makes a node (10 Nov).
   const pythonStuckRef = useRef(false)
   const screenErrorsRef = useRef(new Set())
   const hasStudentNode = !!session?.students?.[identity?.anonymousId]
@@ -731,8 +724,7 @@ export function useStudentCodeState({
   // The "Python fell asleep" Reload: save the code (the usual per-task save, or the personal
   // sandbox's), note that this task was reloaded from the prompt so a live lesson brings the own
   // save back (src/app/pythonReload.js), then load the page again: only a fresh page knows the
-  // current worker file after a deploy.
-  // A save that throws (storage full or blocked) never stops the reload.
+  // current worker file after a deploy. A save that throws (storage full) never stops the reload.
   function reloadAfterPythonStuck() {
     try {
       if (inPersonalSandboxRef.current) savePersonalSandboxSnapshot()
@@ -981,11 +973,11 @@ export function useStudentCodeState({
     taskId: currentTaskId,
   })
 
-  // Cross-lesson carry (carryCodeFromLesson / carryBlocksFromLesson; see
-  // src/shared/roster/crossLessonCarry.js) for the class's current task. A live task whose
-  // student has no save of their own holds (LessonTaskContent shows CarryHoldNotice) until the
-  // tutor's client writes their carry status; then the task loads again from the carried work
-  // ('found') or its starter. Solo, presentation and Builder preview never hold.
+  // Cross-lesson carry (carryCodeFromLesson / carryBlocksFromLesson, src/shared/roster/
+  // crossLessonCarry.js) for the class's current task. A live task whose student has no save of
+  // their own holds (LessonTaskContent shows CarryHoldNotice) until the tutor's client writes
+  // their carry status, then loads from the carried work ('found') or its starter. Solo,
+  // presentation and Builder preview never hold.
   function hasOwnTaskWork(taskId) {
     const anonymousId = effectiveIdentity?.anonymousId
     // An activity carry slot: the activity's own saved state for the task (its aux file).
@@ -1176,10 +1168,9 @@ export function useStudentCodeState({
   })
 
   // Request 131: a task un-solved (Reset, the tutor's Mark Fail, any other way) drops a typed
-  // redraw still waiting, queued or running (it never paints over the un-solved state) and
-  // forgets the last preview, so the identical passing code typed again redraws, and the last
-  // redraw's verdict (the transition rule starts again). A redraw of the work restoreWork just put
-  // in (Reset's starter, synced into the editor in the same commit) is kept: it shows that work.
+  // redraw still waiting, queued or running (it never paints over the un-solved state) and forgets
+  // the last preview and its verdict, so identical passing code typed again redraws (the transition
+  // rule starts again). A redraw of the work restoreWork just put in (Reset's starter) is kept.
   useEffect(() => {
     if (!checkPassed) {
       scrubPreview.cancelTypedEdit({ keepCode: restoredCodeRef.current })
@@ -1321,8 +1312,7 @@ export function useStudentCodeState({
     const id = effectiveIdentity
     const currentLesson = lessonRef.current
     const taskId = currentTaskIdRef.current
-    if (!id || !currentLesson) return
-    if (inPersonalSandboxRef.current) return
+    if (!id || !currentLesson || inPersonalSandboxRef.current || isBorrowed(taskId)) return
     // A held task shows no workspace: saving its hidden starter would become "their own work".
     if (crossLessonCarryFor(taskId)?.state === 'hold') return
 
@@ -1398,6 +1388,10 @@ export function useStudentCodeState({
     if (!lesson || !activeIdentity) return
     const task = flattenTasks(lesson.tasks).find((t) => t.id === taskId)
     if (!task) return
+    // Only moving to another task counts as leaving one (a repeat load of this one does not).
+    const trail = codeTrailFor(task, activeIdentity.anonymousId)
+    if (trail?.at != null && String(trail.at) !== String(taskId)) trail.left.add(String(trail.at))
+    if (trail) trail.at = taskId
     if (task.taskType === 'information' || isHostedActivityTask(task)) {
       // No code for an information or activity task (the old `setCode('')` / `setFiles([])`); a
       // state module's work (scratch, filesystem, desktop) is left as it was.
@@ -1408,30 +1402,37 @@ export function useStudentCodeState({
     if (workSlotDefinition(lesson.type)) loadWorkSlotTask(task, taskId, activeIdentity)
   }
 
-  // Ryan, 9 Dec: in a live lesson a code task already loaded this run opens the newest code, the
-  // save of the last task of its module the child was on (saved on leaving); a task not reached
-  // yet opens as before. Returns that task's id or null, records this one. Not Code Arrange.
-  const codeTrailRef = useRef({ key: null, visited: new Set(), last: {} })
-  function newestCodeFrom(task, taskId, moduleType, anonymousId) {
+  // Ryan, 9 Dec: in a live lesson a code task left this run (or edited) opens the newest code, the
+  // save of the task of its module last edited (`last`), then its own save; a task not reached yet
+  // opens as before. Code from another task is `borrowed` until edited: leaving it saves,
+  // auto-checks and moves nothing. In memory per lesson and student; not Code Arrange.
+  const codeTrailRef = useRef({ key: null })
+  function codeTrailFor(task, anonymousId) {
     if (phase !== 'lesson' || teacherPresentation || isModuleHostedActivityTask(task)) return null
     const key = `${lessonId}|${anonymousId}`
-    if (codeTrailRef.current.key !== key)
-      codeTrailRef.current = { key, visited: new Set(), last: {} }
-    const { visited, last } = codeTrailRef.current
-    const from = visited.has(String(taskId)) ? (last[moduleType] ?? null) : null
-    visited.add(String(taskId))
-    last[moduleType] = taskId
-    return from
+    if (codeTrailRef.current.key !== key) codeTrailRef.current = { key, left: new Set(), last: {} }
+    return codeTrailRef.current
+  }
+  const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
+  // The child's own edit in a live lesson: this task's save now holds the newest code.
+  function noteCodeEdit(moduleType) {
+    const trail = codeTrailRef.current
+    const taskId = currentTaskIdRef.current
+    if (!trail.last || phaseRef.current !== 'lesson' || inPersonalSandboxRef.current) return
+    if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
+    trail.last[moduleType] = taskId
+    trail.borrowed = null
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
   // - workspaceOwned (scratch): the workspace loads its own save, carry or starter once the
-  //   previous task's workspace has flushed its save; the slot starts empty, no pushed stage,
-  //   check feedback reset.
-  // - 'code' (python, turtle, arcade, html): the newest code (newestCodeFrom), else the own save
-  //   only in solo, else carryCodeFrom, else the starter (selectPythonTaskCode, or per file
-  //   selectHtmlTaskFiles). Extras (Arcade's design) are that record's, merged with the carry
-  //   source's (selectTaskMeta); html opens its entry file. Check feedback is left alone.
+  //   previous task's workspace has flushed its save; the slot starts empty (until the workspace
+  //   reports), with no pushed stage, and check feedback is reset.
+  // - 'code' (python, turtle, arcade, html): on a live revisit the newest code, else its own save
+  //   (codeTrailFor); else the own save only in solo, else carryCodeFrom, else the starter
+  //   (selectPythonTaskCode, or per file selectHtmlTaskFiles). Extras (Arcade's design): a
+  //   revisit's as saved, else the own record's merged with the carry source's (selectTaskMeta);
+  //   html opens its entry file. Check feedback is left alone.
   // - 'state' (electronics, filesystem, desktop): the own save, else the carry source when the
   //   task carries (carryThroughField), else the starter; the interaction keeps the previous
   //   directory only when carrying; check feedback is reset.
@@ -1449,7 +1450,12 @@ export function useStudentCodeState({
     }
     if (workSlot.kind === 'code') {
       const perFile = definition.storage.layout === 'perFile'
-      const newestFrom = newestCodeFrom(task, taskId, moduleType, activeIdentity.anonymousId)
+      const trail = codeTrailFor(task, activeIdentity.anonymousId)
+      const from = trail?.last[moduleType] ?? null
+      const seen = !!trail && (trail.left.has(String(taskId)) || String(from) === String(taskId))
+      const revisitFrom = seen ? [from ?? taskId, taskId] : []
+      const borrowed = seen && from != null && String(from) !== String(taskId)
+      codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
       const loaded = perFile
         ? selectHtmlTaskFiles({
             tasks: lesson.tasks,
@@ -1460,7 +1466,7 @@ export function useStudentCodeState({
               readStored(sourceTaskId, filename)?.work ?? null,
             onCarryFallback: recordCarryFallback,
             crossLesson: crossLessonCarryFor(taskId),
-            newestFrom,
+            revisitFrom,
           })
         : selectPythonTaskCode({
             tasks: lesson.tasks,
@@ -1473,10 +1479,14 @@ export function useStudentCodeState({
             crossLesson: crossLessonCarryFor(taskId),
             // Reloaded from "Python fell asleep" a moment ago: the own save comes back (R3).
             restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
-            newestFrom,
+            revisitFrom,
           })
-      const own = perFile ? null : readStored(newestFrom ?? taskId)
-      const meta = selectTaskMeta({ tasks: lesson.tasks, task, taskId, workSlot, own, readStored })
+      // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
+      const revisitId = perFile ? null : revisitFrom.find((id) => readStored(id)?.work != null)
+      const revisit = revisitId == null ? null : { ...readStored(revisitId), taskId: revisitId }
+      const own = perFile ? null : readStored(taskId)
+      const metaArgs = { tasks: lesson.tasks, task, taskId, workSlot, own, readStored }
+      const meta = selectTaskMeta({ ...metaArgs, revisit })
       const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
       mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))
       return
@@ -1606,11 +1616,9 @@ export function useStudentCodeState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, currentTaskId, effectiveIdentity?.anonymousId])
 
-  // The teacher's "every task" reference (students.{id}.autoRevealStage) is
-  // re-applied as each task loads, so a student who needs it doesn't depend on
-  // the teacher reopening it by hand every turn. Session-only: the setting lives
-  // on the student's session node. Runs after the load effect above, whose
-  // resetCheckFeedback would otherwise hide an auto-shown solution.
+  // The teacher's "every task" reference (students.{id}.autoRevealStage) is re-applied as each
+  // task loads, so the teacher needn't reopen it every turn. Session-only (the student's session
+  // node). Runs after the load effect above, whose resetCheckFeedback would hide it.
   const autoRevealStage = myStudentData?.autoRevealStage ?? null
   const autoRevealAppliedRef = useRef(null)
   useEffect(() => {
@@ -1712,13 +1720,10 @@ export function useStudentCodeState({
         })
       }
     }
-    // code_arrange is an activity hosted by python/html (its definition's
-    // hostModules), not its own lesson.type, so it needs its own branch here
-    // too — without it, a teacher opening the modal mid-arrangement sees a
-    // blank board (no currentCodeArrangeSlots has ever been written for this
-    // student/task yet) that then jumps straight to whatever the student had
-    // already placed the moment they drop their next tile, instead of
-    // reflecting their in-progress board right away.
+    // code_arrange is hosted by python/html (hostModules), not its own lesson.type, so it needs
+    // its own branch: without it a teacher opening the modal mid-arrangement sees a blank board
+    // (no currentCodeArrangeSlots written yet) that jumps to the student's board on their next
+    // tile, instead of showing their in-progress board at once.
     if (isModuleHostedActivityTask(findTaskById(lesson.tasks, currentTaskId))) {
       writeStudentCodeArrangeSlots?.(identity.anonymousId, codeArrangeSlotStateRef.current)
     }
@@ -1799,11 +1804,10 @@ export function useStudentCodeState({
   }, [myStudentData?.remoteResetPushedAt])
 
   // A teacher reset of a code_arrange task also resets its tiles: 'starter' to an empty board,
-  // 'complete' to the authored solution — the same initialState / solutionState a hosted
-  // activity's reset loads (useActivityState). The effect above resets the code slot ('starter'
-  // restores the empty starter); without this the board kept its tiles over an empty slot, so the
-  // next Run executed (and logged) an empty program. As in useActivityState, the reset already
-  // on the student record when this tab first sees it is history and is never re-applied.
+  // 'complete' to the authored solution, as a hosted activity's reset (useActivityState). The
+  // effect above resets the code slot; without this the board kept its tiles over an empty slot,
+  // so the next Run executed (and logged) an empty program. As in useActivityState, the reset
+  // already on the student record when this tab first sees it is history, never re-applied.
   const seenCodeArrangeResetAtRef = useRef(undefined)
   const remoteResetPushedAt = myStudentData?.remoteResetPushedAt ?? null
   useEffect(() => {
@@ -1892,11 +1896,10 @@ export function useStudentCodeState({
       (phase === 'lesson' &&
         String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
 
-  // Apply teacher-committed work when teacher finishes a live edit. The code and files
-  // branches run once per edit (this effect also re-runs as the Scratch screen becomes ready,
-  // and must not apply a Scratch edit's blocks to a later task of another module).
-  // Known limit: an edit that arrives late is applied to whichever task/screen this device is
-  // on; it carries no target, and adding one would change the Firebase data model.
+  // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
+  // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
+  // apply a Scratch edit's blocks to a later task of another module). Known limit: a late edit
+  // lands on whatever task/screen this device is on (no target; one would change the data model).
   const seenEditAtRef = useRef(null)
   useEffect(() => {
     const editAt = myStudentData?.teacherEditAppliedAt
@@ -2034,9 +2037,8 @@ export function useStudentCodeState({
 
   // Safety net for a code_arrange task: Run executes (and the attempt log records) the code slot,
   // never the tiles. CodeArrangeTaskContainer keeps the slot in step with a complete board, but if
-  // the slot still holds something else at Run (e.g. a reset that landed in the same moment), the
-  // program is assembled from the tiles first, so a complete board never runs an empty program.
-  // Not in the personal or session sandbox, where the slot holds the sandbox's own code.
+  // the slot holds something else at Run (a reset landing that moment), the program is assembled
+  // from the tiles first. Not in the personal or session sandbox (the slot holds its own code).
   function syncCodeArrangeSlotBeforeRun(task) {
     if (!isModuleHostedActivityTask(task)) return
     if (phase === 'sandbox' || inPersonalSandboxRef.current) return
@@ -2727,13 +2729,13 @@ export function useStudentCodeState({
 
   // ─── Editor change handlers ────────────────────────────────────────────────
 
-  // The code editor's change handler (python, turtle, arcade, electronics — the latter sends
-  // its serialised circuit): the new code replaces the code module's code, keeping the rest of
-  // its work (Arcade's design), through the work-slot pipeline.
-  // `origin: 'editor'` marks the student's own edit in the code editor (the Python workspace
-  // passes it only when CodeEditor's onChange says `userEdit`, isUserEditUpdate): only such an
-  // edit may tick a task as it redraws (request 131, commitLivePass). Any other edit (the
-  // editor's sync of a tutor's edit, Reset, carried or restored code; a peer's accepted change,
+  // The code editor's change handler (python, turtle, arcade, electronics, which sends its
+  // serialised circuit): the new code replaces the module's code, keeping the rest of its work
+  // (Arcade's design), through the work-slot pipeline. `origin: 'editor'` marks the student's own
+  // edit (the Python workspace passes it only when CodeEditor's onChange says `userEdit`,
+  // isUserEditUpdate): only such an edit may tick a task as it redraws (request 131,
+  // commitLivePass). Any other edit (the editor's sync of a tutor's edit, Reset, carried or
+  // restored code; a peer's accepted change,
   // copied shared work, Code Arrange tiles; the default) still redraws but never ticks, and
   // restoreWork forgets a typed edit still waiting for its redraw.
   function handleCodeChange(newCode, { origin = null } = {}) {
@@ -2744,6 +2746,7 @@ export function useStudentCodeState({
     // rule (request 131, commitLivePass).
     if (origin !== 'editor') lastRedrawRef.current = null
     else restoredCodeRef.current = null
+    if (newCode !== codeRef.current) noteCodeEdit(moduleType) // not an echo of loaded code
     handleWorkChange(withCode(moduleType, newCode), { moduleType })
     // A scrub task redraws a moment after typing pauses, as a scrub does (useScrubPreview); a
     // typed edit, with the Runs started so far, is what a live pass must still match.
@@ -2762,6 +2765,7 @@ export function useStudentCodeState({
     const next = cloneArcadeDesign(nextDesign)
     const value = { ...workValueFor('arcade'), arcadeDesign: next }
     setWork('arcade', value)
+    noteCodeEdit('arcade')
     if (effectiveIdentity) {
       const { work: stored, meta } = storedWork('arcade', value)
       persistence.saveRunRecord('arcade', effectiveIdentity.anonymousId, currentTaskId, stored, {
@@ -2957,6 +2961,8 @@ export function useStudentCodeState({
       ? current.files.map((f) => (f.name === filename ? { ...f, content } : f))
       : [...current.files, { name: filename, type: getFileType(filename, 'html'), content }]
     if (htmlErrorLocation?.file === filename) setHtmlErrorLocation(null)
+    if (current.files.find((f) => f.name === filename)?.content !== content)
+      noteCodeEdit(definition.type)
     handleFilesWorkChange(
       definition,
       { ...current, files: nextFiles },
@@ -3029,14 +3035,11 @@ export function useStudentCodeState({
     }
   }
 
-  // Live tile-placement mirror for code_arrange tasks — the assembled code
-  // itself only syncs once every blank is filled (see handleCodeChange /
-  // handleFileChange), so without this a teacher watching a student would
-  // see stale code from a previous task until the student finishes, and a
-  // "Go Live to Students" viewer would see nothing move at all. Same two
-  // destinations as handleScratchSpriteState/handleScratchCursor above:
-  // teacherLive for a Go-Live/presentation broadcast, the student's own
-  // currentCodeArrangeSlots record for a teacher passively watching them.
+  // Live tile-placement mirror for code_arrange tasks: the assembled code only syncs once every
+  // blank is filled (handleCodeChange / handleFileChange), so without this a watching teacher
+  // would see a previous task's code until the student finishes, and a "Go Live to Students"
+  // viewer nothing move. Same two destinations as handleScratchSpriteState/handleScratchCursor:
+  // teacherLive for Go Live/presentation, currentCodeArrangeSlots for a teacher watching them.
   function handleCodeArrangeSlotsChange(slotState, { fromTeacher = false } = {}) {
     codeArrangeSlotStateRef.current = slotState
     codeArrangeSlotTaskIdRef.current = currentTaskIdRef.current ?? null
@@ -3061,11 +3064,9 @@ export function useStudentCodeState({
     recordStudentTileMiss?.(effectiveIdentity.anonymousId, currentTaskId, { slotId, tileId })
   }
 
-  // Live drag-position mirror for code_arrange tasks, broadcast-only (Go
-  // Live/presentation) — unlike slot placements there's no per-student
-  // "watch one student" destination for this, since StudentModal only needs
-  // the settled board, not the in-flight drag. Payload is null on drag end
-  // to clear the mirror immediately rather than waiting for it to go stale.
+  // Live drag-position mirror for code_arrange tasks, broadcast-only (Go Live/presentation):
+  // StudentModal needs only the settled board, not the in-flight drag, so there is no per-student
+  // destination. Payload is null on drag end, clearing the mirror at once rather than going stale.
   function handleCodeArrangeDragCursor(payload) {
     if (!identity) return
     if (canPublishTeacherLive()) publishTeacherLive({ codeArrangeCursor: payload })
@@ -3206,7 +3207,7 @@ export function useStudentCodeState({
     const anonymousId = effectiveIdentity?.anonymousId
     const currentLesson = lessonRef.current
     const taskId = currentTaskIdRef.current
-    if (!anonymousId || !currentLesson || taskId == null) return
+    if (!anonymousId || !currentLesson || taskId == null || isBorrowed(taskId)) return
     // Held for a cross-lesson carry: the student never saw the task's workspace.
     if (crossLessonCarryFor(taskId)?.state === 'hold') return
     const task = findTaskById(currentLesson.tasks, taskId)
@@ -3332,7 +3333,7 @@ export function useStudentCodeState({
       // actor reports nothing further.
       if (!actorId) return
       scratchStore.save(moduleType, stored)
-    } else if (actorId) {
+    } else if (actorId && !isBorrowed(currentTaskId)) {
       persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, {
         output,
         runStatus,
@@ -3373,7 +3374,7 @@ export function useStudentCodeState({
     if (canPublishTeacherLive()) {
       publishTeacherLive({ files: wire.toFilesMap(next.files), activeFile: editedFile })
     }
-    if (effectiveIdentity) {
+    if (effectiveIdentity && !isBorrowed(currentTaskId)) {
       persistence.saveWork(moduleType, effectiveIdentity.anonymousId, currentTaskId, changed)
     }
     if (identity && session?.activeStudentView === identity.anonymousId) {
@@ -3452,9 +3453,8 @@ export function useStudentCodeState({
   //   active stage; the workspace reports (and so saves) the change itself.
   // - 'code' modules restore the starter (in a teacher sandbox, a teacherSandboxReset module
   //   restores the teacher's pushed code instead) without saving it, republish, and drop the
-  //   run (html: and the preview). Extras reset through their own pipeline first: Arcade's
-  //   design goes through handleArcadeDesignChange, which saves it with the code as it was
-  //   before the reset.
+  //   run (html: and the preview). Extras reset through their own pipeline first: Arcade's design
+  //   goes through handleArcadeDesignChange, which saves it with the code as it was before reset.
   // - 'state' modules (electronics) restore and save the starter.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
@@ -3554,11 +3554,10 @@ export function useStudentCodeState({
     }
   }
 
-  // One-off reveal of the teacher's live code on the current task (the teacher's
-  // "Reveal live code to all"). Shown at once from local state; the supportRevealLog
-  // entry keeps it across a reload and is what the teacher's views and reports read.
-  // Only while Presentation is broadcasting this task, so a stray command never logs
-  // a reveal of a reference the student never saw.
+  // One-off reveal of the teacher's live code on the current task ("Reveal live code to all").
+  // Shown at once from local state; the supportRevealLog entry keeps it across a reload and is
+  // what the teacher's views and reports read. Only while Presentation broadcasts this task, so a
+  // stray command never logs a reveal of a reference the student never saw.
   function handleRevealTeacherLiveReference() {
     if (!effectiveIdentity) return
     const liveReference = sessionRef.current?.teacherLiveReference ?? session?.teacherLiveReference

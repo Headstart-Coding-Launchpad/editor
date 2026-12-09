@@ -5,12 +5,13 @@ import { resolveLessonPuzzleChecks } from '../shared/puzzle/puzzle.js'
 import { isModuleHostedActivityTask } from '../activities/registry.pure.js'
 import { getModuleDefinition } from '../modules/definitions.js'
 
-// The lesson as the classroom uses it: line-hint markers (#> … / <!--> … -->,
-// src/shared/lineHints.js) stripped from every starter, stage and complete solution (never seen,
-// saved, run, checked, carried or mirrored), kept on each task's runtime-only `lineHintSets`, per
-// task module type. `#@lock` / `puzzle.onlyEdit` become runtime-only `lockSets`, and `max_lines`
-// takes `puzzle.maxLines` (resolveLessonPuzzleChecks). Apply after any session override; never
-// save the result (the Teacher's lesson editor keeps the authored lesson).
+// The lesson as the classroom uses it: line-hint markers (#> … / <!--> … -->, src/shared/
+// lineHints.js) stripped from every starter, stage and complete solution, so the student never
+// sees, saves, runs, checks, carries or mirrors them; the hints stay on each task's runtime-only
+// `lineHintSets` for the editors. Markers follow each task's own module type (a composed lesson's
+// per-task type). `#@lock` / `puzzle.onlyEdit` become each task's runtime-only `lockSets` the same
+// way, and `max_lines` takes `puzzle.maxLines` (resolveLessonPuzzleChecks). Apply after any session
+// override; never save the result (the Teacher's lesson editor keeps the authored lesson).
 export function prepareClassroomLesson(lesson) {
   if (!lesson) return lesson
   const syntaxOf = (type) => getModuleDefinition(type)?.capabilities.lineHints ?? null
@@ -115,15 +116,14 @@ export function selectPythonTaskCode({
   crossLesson = null,
   // The own save wins in any phase (a reload from "Python fell asleep", src/app/pythonReload.js).
   restoreOwn = false,
-  // A task revisited in a live lesson opens this task's save, the newest code (Ryan, 9 Dec).
-  newestFrom = null,
+  // A live revisit: these tasks' saves first (the newest code's, then its own; codeTrailFor).
+  revisitFrom = [],
 }) {
   const crossState = crossLessonState(crossLesson)
   const ownFirst = phase === 'solo' || crossState === 'own' || restoreOwn
-  const ownFrom = newestFrom ?? (ownFirst ? taskId : null)
-  if (ownFrom != null) {
-    const ownSaved = readSavedCode(ownFrom)
-    if (ownSaved != null) return ownSaved.code ?? ''
+  for (const id of [...revisitFrom, ownFirst ? taskId : null]) {
+    const saved = id == null ? null : readSavedCode(id)
+    if (saved != null) return saved.code ?? ''
   }
   if (crossState === 'found' && typeof crossLesson.work?.code === 'string') {
     return crossLesson.work.code
@@ -147,8 +147,16 @@ export function selectPythonTaskCode({
 
 // A code module's record extras (Arcade's design) on load: the own record's, unless the task
 // carries code and workSlot.carryMeta merges them with the extras of the source the code carries
-// from (selectPythonTaskCode's fallback); `chain` is the task and those up its carry chain.
-export function selectTaskMeta({ tasks, task, taskId, workSlot, own, readStored }) {
+// from (selectPythonTaskCode's fallback); `chain` is the task and those up its carry chain. A live
+// revisit's record ({ taskId, meta }) comes as saved, so a deleted sprite stays deleted, unless
+// this task carries from its task (up the chain): then it merges as that carry would.
+export function selectTaskMeta({ tasks, task, taskId, workSlot, own, readStored, revisit = null }) {
+  const chain = []
+  for (let t = task; t && !chain.includes(t); t = findTaskById(tasks, t.carryCodeFrom ?? null))
+    chain.push(t)
+  const viaCarry = chain.slice(1).some((t) => `${t.id}` === `${revisit?.taskId}`)
+  if (revisit && !(viaCarry && workSlot.carryMeta)) return revisit.meta ?? {}
+  if (revisit) return workSlot.carryMeta({ chain, own: null, carried: revisit.meta ?? null })
   if (!workSlot.carryMeta || task.carryCodeFrom == null) return own?.meta ?? {}
   const carried = resolveSavedCarrySource({
     tasks,
@@ -158,9 +166,6 @@ export function selectTaskMeta({ tasks, task, taskId, workSlot, own, readStored 
     readSavedState: readStored,
     hasSavedState: (saved) => saved?.work !== undefined,
   })
-  const chain = []
-  for (let t = task; t && !chain.includes(t); t = findTaskById(tasks, t.carryCodeFrom ?? null))
-    chain.push(t)
   return workSlot.carryMeta({ chain, own: own?.meta ?? null, carried: carried.saved?.meta ?? null })
 }
 
@@ -172,15 +177,15 @@ export function selectHtmlTaskFiles({
   readSavedFile,
   onCarryFallback,
   crossLesson = null,
-  newestFrom = null, // as selectPythonTaskCode, per starter file
+  revisitFrom = [], // as selectPythonTaskCode, per starter file
 }) {
   const fileFallbacks = []
   const crossState = crossLessonState(crossLesson)
-  const ownFrom = newestFrom ?? (phase === 'solo' || crossState === 'own' ? taskId : null)
+  const ownIds = [...revisitFrom, phase === 'solo' || crossState === 'own' ? taskId : null]
   const starterFiles = getStarterStage(task)?.stage?.files ?? task.starterFiles ?? []
   const files = starterFiles.map((file) => {
-    if (ownFrom != null) {
-      const ownSaved = readSavedFile(ownFrom, file.name)
+    for (const id of ownIds) {
+      const ownSaved = id == null ? null : readSavedFile(id, file.name)
       if (ownSaved != null) return { ...file, content: ownSaved }
     }
     // Each starter file by name, like in-lesson carry; a file the earlier lesson didn't have
@@ -289,20 +294,16 @@ export function selectScratchToolboxSnippets({ task, activeStageIndex = null, di
 // ─── Teacher remote reset ───────────────────────────────────────────────────
 
 /**
- * Resolves what a remote-reset action ('starter', 'complete' or 'stage_<n>') should put in
- * front of the student, as the shape that lesson type's workspace holds. Each module declares
- * this as `lifecycle.resetTarget` in its definition.js:
- *
+ * Resolves what a remote-reset action ('starter', 'complete' or 'stage_<n>') puts in front of
+ * the student, in the shape its workspace holds (each module's `lifecycle.resetTarget`):
  *   python / arcade / turtle   { code }
  *   html              { files, entryFile }
  *   scratch           { blocks, stageIndex }   stageIndex is the stage to make active
  *   filesystem        { fs }
  *   desktop           { desktop }
  *   electronics       { circuit }
- *
- * ('reveal_stage_<n>' is handled separately — it reveals a stage rather than replacing the
- * student's work.) Returns null for an unknown lesson type. Pure — the caller applies the
- * result.
+ * ('reveal_stage_<n>' reveals a stage instead, handled separately.) Null for an unknown lesson
+ * type. Pure: the caller applies the result.
  */
 export function resolveRemoteResetTarget(task, action, lessonType, defaults = {}) {
   if (!task || !action) return null

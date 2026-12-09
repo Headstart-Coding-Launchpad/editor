@@ -9,8 +9,10 @@ import {
   readStored,
   renderStudentCodeState,
   taskKey,
+  writeStored,
 } from '../../../test/studentCodeStateHarness'
 import {
+  EMPTY_ARCADE_DESIGN,
   arcadeLesson,
   htmlFile,
   htmlLesson,
@@ -132,5 +134,128 @@ describe('newest code follows the child — html and arcade', () => {
     expect(h.result.current.code).toBe('a = 3')
     goTo(h, 'c2')
     expect(h.result.current.code).toBe('t = 1')
+  })
+})
+
+// Code review, 9 Dec: fallbacks, repeat loads, borrowed code left unedited, Arcade art, resets.
+describe('newest code follows the child — edge cases', () => {
+  const leaveCalls = (h) =>
+    h.writers.logAttempt.mock.calls.filter(([, , payload]) => payload?.auto === 'leave')
+
+  it('5 -> 3 unedited -> 5 keeps the newest code, and 3 keeps its own save', () => {
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('print("one")'))
+    goTo(h, 't3')
+    actSync(() => h.result.current.handleCodeChange('print("newest")'))
+    goTo(h, 't1')
+    expect(h.result.current.code).toBe('print("newest")')
+    // The editor syncing the loaded code back is not an edit (and saves nothing).
+    actSync(() => h.result.current.handleCodeChange('print("newest")'))
+    goTo(h, 't3')
+    expect(h.result.current.code).toBe('print("newest")')
+    goTo(h, 't1')
+    expect(h.result.current.code).toBe('print("newest")')
+    // Never edited on t1, so its save is still the child's own t1 code.
+    goTo(h, 't3')
+    expect(readStored(taskKey('t1')).code).toBe('print("one")')
+  })
+
+  it('borrowed code left unedited is not auto-checked or logged for the older task', () => {
+    const check = { type: 'code', operator: 'contains', value: 'for', hint: 'Use a loop' }
+    const l = pythonLesson()
+    l.tasks[0] = { ...l.tasks[0], check, codeStages: undefined }
+    const h = renderStudentCodeState({ lesson: l, currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('x = 1'))
+    goTo(h, 't3')
+    actSync(() => h.result.current.handleCodeChange('for i in range(3): pass'))
+    goTo(h, 't1')
+    actSync(() => h.result.current.autoCheckOnLeave())
+    expect(leaveCalls(h)).toEqual([])
+    // Once the child edits it, it is theirs: checked and saved as usual.
+    actSync(() => h.result.current.handleCodeChange('for i in range(4): pass'))
+    actSync(() => h.result.current.autoCheckOnLeave())
+    expect(leaveCalls(h)).toHaveLength(1)
+  })
+
+  it('falls back to the revisited task’s own save when the newest save is missing', () => {
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('print("one")'))
+    goTo(h, 't3')
+    actSync(() => h.result.current.handleCodeChange('print("newest")'))
+    localStorage.removeItem(taskKey('t3'))
+    h.update({ currentTaskId: 't1' })
+    expect(h.result.current.code).toBe('print("one")')
+  })
+
+  it('a repeat load of the current task is not a revisit (first visit stays the starter)', () => {
+    writeStored(taskKey('t3'), { code: 'print("old run")' })
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    goTo(h, 't3')
+    expect(h.result.current.code).toBe('# t3 starter')
+    h.update({ phase: 'waiting' })
+    h.update({ phase: 'lesson' })
+    expect(h.result.current.code).toBe('# t3 starter')
+  })
+
+  it('leaving the personal sandbox on a first visit opens the starter, not the sandbox or an old save', () => {
+    writeStored(taskKey('t1'), { code: 'print("old run")' })
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    actSync(() => h.result.current.handleCodeChange('print("sandbox")'))
+    actSync(() => h.result.current.handleLeavePersonalSandbox())
+    expect(h.result.current.code).toBe('print("start")')
+  })
+
+  it('leaving the personal sandbox after editing the task brings the edit back', () => {
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('print("mine")'))
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    actSync(() => h.result.current.handleCodeChange('print("sandbox")'))
+    actSync(() => h.result.current.handleLeavePersonalSandbox())
+    expect(h.result.current.code).toBe('print("mine")')
+  })
+
+  it('html: a file the newest task lacks comes from the revisited task’s own save', () => {
+    const l = htmlLesson()
+    l.tasks[1] = { ...l.tasks[1], starterFiles: [htmlFile('<p>t2</p>')] }
+    delete l.tasks[1].carryCodeFrom
+    const h = renderStudentCodeState({ lesson: l, currentTaskId: 't1' })
+    actSync(() => h.result.current.handleFileChange('style.css', 'p { color: red }'))
+    goTo(h, 't2')
+    actSync(() => h.result.current.handleFileChange('index.html', '<h1>newest</h1>'))
+    goTo(h, 't1')
+    expect(h.result.current.files).toEqual([
+      htmlFile('<h1>newest</h1>'),
+      htmlFile('p { color: red }', 'style.css', 'css'),
+    ])
+    // An echo of the loaded file is not an edit: t1's own index.html save is kept.
+    actSync(() => h.result.current.handleFileChange('index.html', '<h1>newest</h1>'))
+    goTo(h, 't2')
+    expect(readStored(fileKey('t1', 'index.html')).content).toBe('<p>start</p>')
+  })
+
+  it('arcade: the newest design comes as it is, so a deleted sprite stays deleted', () => {
+    // t2 carries from t1 (whose starter art is the "starter" sprite).
+    const h = renderStudentCodeState({ lesson: arcadeLesson(), currentTaskId: 't1' })
+    goTo(h, 't2')
+    actSync(() => h.result.current.handleCodeChange('player = 8'))
+    actSync(() => h.result.current.handleArcadeDesignChange(EMPTY_ARCADE_DESIGN))
+    goTo(h, 't1')
+    expect(h.result.current.code).toBe('player = 8')
+    expect(h.result.current.arcadeDesign).toEqual(EMPTY_ARCADE_DESIGN)
+    goTo(h, 't2')
+    expect(h.result.current.arcadeDesign).toEqual(EMPTY_ARCADE_DESIGN)
+  })
+
+  it('a tutor reset after the load still wins', () => {
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    goTo(h, 't3')
+    actSync(() => h.result.current.handleCodeChange('print("newest")'))
+    goTo(h, 't1')
+    expect(h.result.current.code).toBe('print("newest")')
+    h.updateStudent({ remoteResetPushedAt: 1, remoteResetAction: 'stage_0' })
+    expect(h.result.current.code).toBe('# stage 0')
+    h.updateStudent({ remoteResetPushedAt: 2, remoteResetAction: 'starter' })
+    expect(h.result.current.code).toBe('print("start")')
   })
 })

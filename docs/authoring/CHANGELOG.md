@@ -40,8 +40,8 @@ Entries written before 2026-09-29 are not tagged.
 ## 2026-12-09
 
 - **Going back to a task keeps the newest code.** In a live lesson, a Python, Turtle, Arcade or
-  HTML task the child has already been on opens with the code of the last task of that module
-  they were on, not its starter or carry, so code is never lost going back and forward. A task
+  HTML task the child has already been on opens with the code of the task of that module they
+  last edited, not its starter or carry, so code is never lost going back and forward. A task
   not reached yet still opens with its starter or `carryCodeFrom`. Solo, Scratch and state
   modules are unchanged. Don't write a revisit step that expects the starter back; a tutor reset
   still gives it. See [classroom-behaviours.md](../agents/classroom-behaviours.md#code-carry-through).
