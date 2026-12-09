@@ -47,6 +47,7 @@ export default function LessonCompleteScreen({
   lessonId,
   lessonTitle,
   onOpenPlayground,
+  playgroundLabel = 'Open Playground',
   soloCompanion,
   onTrySoloChallenge,
   onReplayLesson,
@@ -54,7 +55,7 @@ export default function LessonCompleteScreen({
 }) {
   const celebrate = useFirstView(firstViewKey('lesson-complete', lessonId ?? lessonTitle))
   const choices = [
-    onOpenPlayground && { label: 'Open Playground', onClick: onOpenPlayground },
+    onOpenPlayground && { label: playgroundLabel, onClick: onOpenPlayground },
     soloCompanion &&
       onTrySoloChallenge && { label: 'Try the Solo Challenge', onClick: onTrySoloChallenge },
   ].filter(Boolean)

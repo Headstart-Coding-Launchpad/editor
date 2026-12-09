@@ -168,6 +168,7 @@ export default function LessonTaskContent({
   displayAnswer = null,
   isViewingCompletionScreen,
   onOpenPlayground,
+  playgroundLabel,
   soloCompanion,
   onTrySoloChallenge,
   onReplayLesson,
@@ -250,11 +251,10 @@ export default function LessonTaskContent({
   // like the side-rail's explainerCollapsed does.
   const [accordionExplainerCollapsed, setAccordionExplainerCollapsed] = useState(false)
   const [taskPanelSizeRef, taskPanelSize] = useElementSize()
-  // Scratch's Blocks/Stage panes (inside ScratchWorkspace) are reported through their own
-  // dedicated state. Other module-internal togglable state
-  // (Electronics' Breadboard/Code tab, Python's console, Arcade's tab+running, HTML's
-  // active file+preview) is reported by each module's own StudentWorkspace into the
-  // generic `modulePanes` state instead — see MODULE_PANES_TYPES above.
+  // Scratch's Blocks/Stage panes (inside ScratchWorkspace) are reported through their own dedicated
+  // state. Other module-internal togglable state (Electronics' Breadboard/Code tab, Python's
+  // console, Arcade's tab+running, HTML's active file+preview) is reported by each module's own
+  // StudentWorkspace into the generic `modulePanes` state instead — see MODULE_PANES_TYPES above.
   const [scratchCodePanes, setScratchCodePanes] = useState(['blocks', 'stage'])
   const [modulePanes, setModulePanes] = useState([])
   // Quizzes and activities share the no-workspace layout: no explainer rail, no stage
@@ -404,11 +404,10 @@ export default function LessonTaskContent({
 
   // What's actually on screen right now, for the teacher's student list — see the
   // `scratchCodePanes` comment above for why Scratch and the other modules compute this
-  // differently. `hasTaskExplainer` gates this off entirely for tasks with no explainer
-  // to show at all (quizzes, information tasks, sandbox), where compact/useSideExplainer
-  // would otherwise report a phantom always-visible instructions pane.
-  // The presenter's layout ('code' / 'explainer') leaves the other pane out entirely, so it is
-  // never reported as visible.
+  // differently. `hasTaskExplainer` gates this off entirely for tasks with no explainer to show at
+  // all (quizzes, information tasks, sandbox), where compact/useSideExplainer would otherwise
+  // report a phantom always-visible instructions pane. The presenter's layout ('code' /
+  // 'explainer') leaves the other pane out entirely, so it is never reported as visible.
   const showExplainerPane = presenterLayout !== 'code'
   const showCodePane = presenterLayout !== 'explainer'
   const instructionsPaneVisible =
@@ -1001,6 +1000,7 @@ export default function LessonTaskContent({
           lessonId={lessonId}
           lessonTitle={lesson?.title}
           onOpenPlayground={onOpenPlayground}
+          playgroundLabel={playgroundLabel}
           soloCompanion={soloCompanion}
           onTrySoloChallenge={onTrySoloChallenge}
           onReplayLesson={onReplayLesson}
@@ -1170,20 +1170,18 @@ export default function LessonTaskContent({
     </>
   )
 
-  // code_arrange isn't a SplitPane-managed workspace with its own internal per-pane
-  // scrolling like the other fluid-workspace types (python/html/scratch/electronics/arcade
-  // editors) — it's plain flowing content (program lines + tile pool) that can outgrow the
-  // available height, so it needs the editor area itself to scroll instead of clipping it.
-  // While a student is watching a broadcast the workspace goes unselectable, so the
-  // teacher's (or a pinned peer's) code can't be lifted out of it. CSS user-select alone
-  // doesn't cover CodeMirror: its content stays contenteditable while read-only, so
-  // Ctrl+A / Ctrl+C still builds a real selection the browser will happily copy.
-  // Cancelling copy/cut/dragstart on their way into the workspace (capture phase,
-  // before CodeMirror's own handlers fill the clipboard) closes that route (and
-  // right-click Copy) in one place, silently, rather than per module.
-  // Large pastes into a code editor are flagged to the teacher (cs.handleEditorPaste);
-  // copies/cuts from the student's own editor are remembered so moving their own
-  // code around isn't flagged.
+  // code_arrange isn't a SplitPane-managed workspace with its own internal per-pane scrolling like
+  // the other fluid-workspace types (python/html/scratch/electronics/arcade editors) — it's plain
+  // flowing content (program lines + tile pool) that can outgrow the available height, so it needs
+  // the editor area itself to scroll instead of clipping it. While a student is watching a
+  // broadcast the workspace goes unselectable, so the teacher's (or a pinned peer's) code can't be
+  // lifted out of it. CSS user-select alone doesn't cover CodeMirror: its content stays
+  // contenteditable while read-only, so Ctrl+A / Ctrl+C still builds a real selection the browser
+  // will happily copy. Cancelling copy/cut/dragstart on their way into the workspace (capture
+  // phase, before CodeMirror's own handlers fill the clipboard) closes that route (and right-click
+  // Copy) in one place, silently, rather than per module. Large pastes into a code editor are
+  // flagged to the teacher (cs.handleEditorPaste); copies/cuts from the student's own editor are
+  // remembered so moving their own code around isn't flagged.
   function handleOwnCopy(event) {
     const text = codeEditorClipboardText(event)
     if (text) cs.handleEditorCopy?.(text)

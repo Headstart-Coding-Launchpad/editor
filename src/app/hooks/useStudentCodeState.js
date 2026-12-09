@@ -2379,26 +2379,24 @@ export function useStudentCodeState({
     }
   }
 
-  // Request 131: a finished typed redraw (useScrubPreview onPreviewResult) whose own result
-  // passes the task's checks ticks the task, without Run and without running anything: only the
-  // redraw's own result is judged, by the Run's own judgeRun, and on a pass recorded by the Run's
-  // own recordRun (the attempt marked source 'live'), so the tutor's card, Go Live, the report,
-  // the share link and the save see a Run of that code. A Run's extras stay out: no typing stats,
-  // badge signals, name tags, output reset or solo log. A miss does nothing at all (nothing shown,
-  // written or counted).
-  // The transition rule: every finished preview (scrub, run on open, typed redraw) of a task that
-  // liveTickTaskEligible lets tick at all, and of code that is still the work, is judged and
-  // remembered (lastRedrawRef), even one that then bails; a preview of code the student has since
-  // changed is skipped and leaves the verdict before it; a task that can never tick is never
-  // judged. A typed redraw ticks only when the preview judged before it, in this task opening, did
-  // not pass (an error is not a pass). With no earlier judged preview it never ticks (the next
-  // redraw can), so code that already passed (carried, the tutor's, pasted in one go) never ticks
-  // by typing a space.
-  // It also bails on any Run started since the edit (a Run always wins), an edit that was not the
-  // student's own typing, a solved task, another task or module, code changed since the redraw,
-  // a tutor's "not yet" the student has not answered with a Run, or code liveTickEligible leaves
-  // out (the starter's, input()). A failed write never un-ticks (as after a Run); it, and any
-  // throw, is logged. Returns true only when it ticked.
+  // Request 131: a finished typed redraw (useScrubPreview onPreviewResult) whose own result passes
+  // the task's checks ticks the task, without Run and without running anything: only the redraw's
+  // own result is judged, by the Run's own judgeRun, and on a pass recorded by the Run's own
+  // recordRun (the attempt marked source 'live'), so the tutor's card, Go Live, the report, the
+  // share link and the save see a Run of that code. A Run's extras stay out: no typing stats, badge
+  // signals, name tags, output reset or solo log. A miss does nothing at all (nothing shown,
+  // written or counted). The transition rule: every finished preview (scrub, run on open, typed
+  // redraw) of a task that liveTickTaskEligible lets tick at all, and of code that is still the
+  // work, is judged and remembered (lastRedrawRef), even one that then bails; a preview of code the
+  // student has since changed is skipped and leaves the verdict before it; a task that can never
+  // tick is never judged. A typed redraw ticks only when the preview judged before it, in this task
+  // opening, did not pass (an error is not a pass). With no earlier judged preview it never ticks
+  // (the next redraw can), so code that already passed (carried, the tutor's, pasted in one go)
+  // never ticks by typing a space. It also bails on any Run started since the edit (a Run always
+  // wins), an edit that was not the student's own typing, a solved task, another task or module,
+  // code changed since the redraw, a tutor's "not yet" the student has not answered with a Run, or
+  // code liveTickEligible leaves out (the starter's, input()). A failed write never un-ticks (as
+  // after a Run); it, and any throw, is logged. Returns true only when it ticked.
   function commitLivePass({ typed, code, taskId, moduleType, status, outputRaw, result }) {
     try {
       const previous = lastRedrawRef.current
@@ -3046,9 +3044,8 @@ export function useStudentCodeState({
     if (!identity) return
     if (!fromTeacher) supersedeTeacherAnswerEdit()
     if (canPublishTeacherLive()) publishTeacherLive({ codeArrangeSlots: slotState })
-    // Written on every tile placement (a discrete action, like a quiz answer
-    // — not per keystroke), watched or not, so the teacher's StudentCard can
-    // show "X/N slots filled" for the whole class.
+    // Written on every tile placement (a discrete action, like a quiz answer — not per keystroke),
+    // watched or not, so the teacher's StudentCard can show "X/N slots filled" for the whole class.
     if (!teacherPresentation && (phase === 'lesson' || phase === 'sandbox')) {
       writeStudentCodeArrangeSlots?.(identity.anonymousId, slotState)
     }
@@ -3823,9 +3820,8 @@ export function useStudentCodeState({
     return persistence.readWork(moduleType, effectiveIdentity.anonymousId, taskId)?.work ?? null
   }
 
-  // Workspace sharing captures the student's own current state. Built here
-  // rather than in the view because its source, the generic work slot, only
-  // exists inside this hook.
+  // Workspace sharing captures the student's own current state. Built here rather than in the view
+  // because its source, the generic work slot, only exists inside this hook.
   function buildShareSnapshot() {
     const scratchWork = storedWork('scratch').work
     return buildSharedWorkspaceSnapshot({
@@ -4016,7 +4012,8 @@ export function useStudentCodeState({
     // LessonTaskContent holds on 'hold'; Scratch's workspace reads it via crossLessonCarryFor.
     crossLessonCarry,
     crossLessonCarryFor,
-    // Coordination helpers (called by StudentView)
+    // Coordination helpers (called by StudentView); the live lesson's newest code (lesson end).
+    newestCodeTaskId: (type) => codeTrailRef.current.last?.[type] ?? null,
     saveCurrentWork: saveCurrentWorkSnapshot,
     autoCheckOnLeave,
     resetForTaskChange,
