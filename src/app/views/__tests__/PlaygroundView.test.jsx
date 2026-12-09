@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PlaygroundView from '../PlaygroundView'
 
@@ -186,6 +186,47 @@ describe('PlaygroundView', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Keep my playground' }))
       expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("mine")')
+      expect(banner()).toBeNull()
+    })
+
+    it('with a different backup already kept, offers only Keep my playground and changes nothing', () => {
+      const kept = 'headstart___playground__python_module_python_sandbox_kid-1'
+      localStorage.setItem(kept, JSON.stringify({ code: 'print("first")' }))
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("second")' }))
+      renderPlayground('python', `${query}&pick=1`)
+
+      expect(banner()).toHaveTextContent('Your playground already has saved work')
+      expect(screen.queryByRole('button', { name: 'Use lesson code' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Start empty instead' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Keep my playground' })).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem(kept)).code).toBe('print("first")')
+    })
+
+    it('a hand-made or stale link shows no banner and changes nothing', () => {
+      localStorage.removeItem(LESSON_SAVE)
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("mine")' }))
+      renderPlayground('python', query)
+      expect(banner()).toBeNull()
+      cleanup()
+      renderPlayground('python', `${query}&pick=1`)
+      expect(banner()).toBeNull()
+      expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("mine")')
+    })
+
+    it('drops the carry when the playground changes type', () => {
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("quiz")' }))
+      playgroundType = 'python'
+      playgroundSearch = query
+      const { rerender } = render(<PlaygroundView />)
+      expect(banner()).not.toBeNull()
+
+      playgroundType = 'turtle'
+      playgroundSearch = ''
+      rerender(<PlaygroundView />)
+      expect(banner()).toBeNull()
+      playgroundType = 'python'
+      playgroundSearch = 'kit=blank'
+      rerender(<PlaygroundView />)
       expect(banner()).toBeNull()
     })
   })

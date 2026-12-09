@@ -143,9 +143,10 @@ export default function StudentView({
   showPreviewBanner = true,
   initialTaskId = null,
   onTaskChange = null,
-  // A playground's top-bar buttons (Switch kit, Help topics) and the lesson-code banner under the
-  // bar, `(anonymousId) => node` (PlaygroundView). Shown only when the lesson is a playground.
+  // A playground's own top-bar buttons (Switch kit, Help topics; PlaygroundView). Shown only when
+  // the lesson is a playground.
   playgroundControls = null,
+  // A playground's lesson-code line under the top bar, `(anonymousId) => node` (PlaygroundView).
   playgroundBanner = null,
 }) {
   const lessonId = lessonIdProp ?? lessonProp?.id ?? 'preview'
@@ -754,10 +755,11 @@ export default function StudentView({
     </>
   )
 
-  // ─── Teacher-requested share snapshot ────────────────────────────────────── The teacher can put
-  // a student's work in front of the class without them asking. They still cannot build the
-  // snapshot (currentCode is only fresh for the watched student), so their request lands here and
-  // this device answers with a fresh one. Silent to the student: no prompt, no consent step.
+  // ─── Teacher-requested share snapshot ──────────────────────────────────────
+  // The teacher can put a student's work in front of the class without them
+  // asking. They still cannot build the snapshot (currentCode is only fresh for
+  // the watched student), so their request lands here and this device answers
+  // with a fresh one. Silent to the student: no prompt, no consent step.
   const shareSnapshotRequestedAt =
     session?.students?.[identity?.anonymousId]?.shareSnapshotRequestedAt
   const answeredSnapshotRequestRef = useRef(null)
@@ -767,7 +769,8 @@ export default function StudentView({
     if (answeredSnapshotRequestRef.current === shareSnapshotRequestedAt) return
     answeredSnapshotRequestRef.current = shareSnapshotRequestedAt
     requestWorkspaceShare(identity.anonymousId, cs.buildShareSnapshot(), 'teacher').catch(() => {
-      // Nothing to show the student — the teacher sees the request stall and can try again.
+      // Nothing to show the student — the teacher sees the request stall and
+      // can try again.
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shareSnapshotRequestedAt, identity?.anonymousId])
@@ -783,9 +786,10 @@ export default function StudentView({
   }
 
   // Lets the teacher's student list show what a student can currently see (e.g. Scratch's
-  // Instructions/Code and Blocks/Stage tabs) — see LessonTaskContent's visiblePanes comment. Gated
-  // like writeStudentPresence's windowFocused/lastActivityAt writes in useStudentCodeState.js: real
-  // students in a live/sandbox session only, never the teacher's own presentation screen.
+  // Instructions/Code and Blocks/Stage tabs) — see LessonTaskContent's visiblePanes comment.
+  // Gated like writeStudentPresence's windowFocused/lastActivityAt writes in
+  // useStudentCodeState.js: real students in a live/sandbox session only, never the
+  // teacher's own presentation screen.
   const lastVisiblePanesRef = useRef(null)
   // Tagged with the task that reported it: on a task change this still holds the previous
   // task's panes (e.g. an information task's empty list) until the new task reports, and
@@ -834,12 +838,13 @@ export default function StudentView({
     handleSoloNavigate(flatTasks[0]?.id)
   }
 
-  // Teacher-pushed "highlight this tab/panel" or "force this tab/panel" command — either targeted
-  // at this one student (session.students.{id}.teacherPaneCommand) or the whole class
-  // (session.teacherClassPaneCommand). Whichever was pushed more recently wins. Dismissal (per
-  // "clears when the student looks at it") is tracked purely client-side — the whole-class command
-  // is a single shared Firebase node, so one student looking at it must not clear it for everyone
-  // else, and there's no reason to treat the per-student case differently from that.
+  // Teacher-pushed "highlight this tab/panel" or "force this tab/panel" command — either
+  // targeted at this one student (session.students.{id}.teacherPaneCommand) or the whole
+  // class (session.teacherClassPaneCommand). Whichever was pushed more recently wins.
+  // Dismissal (per "clears when the student looks at it") is tracked purely client-side —
+  // the whole-class command is a single shared Firebase node, so one student looking at it
+  // must not clear it for everyone else, and there's no reason to treat the per-student
+  // case differently from that.
   const rawStudentPaneCommand =
     session?.students?.[effectiveIdentity?.anonymousId]?.teacherPaneCommand ?? null
   const rawClassPaneCommand = session?.teacherClassPaneCommand ?? null
@@ -1019,6 +1024,24 @@ export default function StudentView({
     preloadFlatTasks.findIndex((t) => t.id === currentTaskId)
   )
 
+  // "Keep playing with my code" (src/app/playgroundCarry.js): the lesson end's carry, worked out
+  // once per end screen. "Session ended" uses the `live` tasks, as its Open Playground does below.
+  const atLessonEnd = phase === 'ended' || viewingCompletionScreen
+  const endTaskMode = phase === 'ended' ? 'live' : taskDisplayMode
+  const endCarry = useMemo(
+    () =>
+      atLessonEnd && lesson
+        ? lessonEndCarry({
+            lesson,
+            lessonId,
+            anonymousId: identity?.anonymousId,
+            tasks: flattenTasks(filterTasksByMode(lesson.tasks, endTaskMode)),
+            newestTaskIdFor: phase === 'ended' ? cs.newestCodeTaskId : null,
+          })
+        : null,
+    [atLessonEnd, endTaskMode, phase, lesson, lessonId, identity?.anonymousId, cs.newestCodeTaskId]
+  )
+
   // ─── Phase guards ──────────────────────────────────────────────────────────
 
   if (
@@ -1040,14 +1063,9 @@ export default function StudentView({
   const lastLiveCodeTask = [...liveFlatTasks].reverse().find(isCodeTask)
   const lastLiveCodeTaskType = lastLiveCodeTask ? getTaskModuleType(lesson, lastLiveCodeTask) : null
   const canOpenPlaygroundAtEnd = PLAYGROUND_LESSON_TYPES.includes(lastLiveCodeTaskType)
-  // "Keep playing with my code" (src/app/playgroundCarry.js): the final code goes to the playground.
-  const carryArgs = { lesson, lessonId, anonymousId: identity?.anonymousId }
-  const newestTaskId = cs.newestCodeTaskId(lastLiveCodeTaskType)
-  const liveCarry =
-    phase === 'ended' &&
-    lessonEndCarry({ ...carryArgs, tasks: liveFlatTasks, type: lastLiveCodeTaskType, newestTaskId })
-  const handleOpenPlaygroundAtEnd = () =>
-    openLessonEndPlayground(liveCarry, lastLiveCodeTaskType, identity?.anonymousId)
+  function handleOpenPlaygroundAtEnd() {
+    openLessonEndPlayground(endCarry, lastLiveCodeTaskType, identity?.anonymousId)
+  }
 
   if (phase === 'choice') {
     return (
@@ -1096,7 +1114,7 @@ export default function StudentView({
         soloCompanion={soloCompanion}
         onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
         onOpenPlayground={canOpenPlaygroundAtEnd ? handleOpenPlaygroundAtEnd : undefined}
-        playgroundLabel={liveCarry?.label}
+        playgroundLabel={endCarry?.label}
         moments={endScreenMoments}
       />
     )
@@ -1389,11 +1407,9 @@ export default function StudentView({
   const lastCodeTask = [...flatTasks].reverse().find(isCodeTask)
   const lastCodeTaskType = lastCodeTask ? getTaskModuleType(lesson, lastCodeTask) : null
   const canOpenPlayground = isSolo && PLAYGROUND_LESSON_TYPES.includes(lastCodeTaskType)
-  const soloCarry =
-    viewingCompletionScreen &&
-    lessonEndCarry({ ...carryArgs, tasks: flatTasks, type: lastCodeTaskType })
-  const handleOpenPlayground = () =>
-    openLessonEndPlayground(soloCarry, lastCodeTaskType, identity?.anonymousId)
+  function handleOpenPlayground() {
+    openLessonEndPlayground(endCarry, lastCodeTaskType, identity?.anonymousId)
+  }
   // Each module's lifecycle.hasComplete decides; a non-module type (e.g. a composed lesson's
   // information task) keeps the historical files-based rule, which is HTML's.
   const hasCompleteSolution = (
@@ -2216,7 +2232,7 @@ export default function StudentView({
                   displayAnswer={displayAnswer}
                   isViewingCompletionScreen={viewingCompletionScreen}
                   onOpenPlayground={canOpenPlayground ? handleOpenPlayground : undefined}
-                  playgroundLabel={soloCarry?.label}
+                  playgroundLabel={endCarry?.label}
                   soloCompanion={soloCompanion}
                   onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
                   onReplayLesson={handleReplayLesson}
