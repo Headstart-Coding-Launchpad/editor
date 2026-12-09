@@ -122,8 +122,6 @@ const DEFAULT_INTERACTION = Object.freeze({ currentDir: '/', openFile: null })
 const NO_FILES_WORK = Object.freeze({ files: Object.freeze([]), activeFile: '' })
 const EMPTY_TILE_HIGHLIGHTS = Object.freeze([])
 
-// The module definition when `type` is on the generic work slot (declares `workSlot`), else null.
-// Every module is since plan step 4.5.
 // A workspace that runs on the shared Pyodide (Python, Turtle, Electronics): the only ones that
 // can be "Python stuck" (R3).
 function usesPythonRuntime(type) {
@@ -131,16 +129,15 @@ function usesPythonRuntime(type) {
   return !!init && init === initPyodide
 }
 
+// The module definition when `type` declares `workSlot` (every module since plan step 4.5).
 function workSlotDefinition(type) {
   const definition = getModuleDefinition(type)
   return definition?.workSlot ? definition : null
 }
 
-// Whether a work-slot module's work is code the student writes — a code string or files
-// (capabilities.sandboxState 'code' / 'files': python, turtle, arcade, electronics, html) — rather
-// than a structured state (scratch, filesystem, desktop). An information task clears code work.
-// (Plan step 4.8: read from the sandbox kind rather than `meta.language`, which is the same set
-// for every built-in module, so a text module without a code language still speaks `code`.)
+// Whether a work-slot module's work is code the student writes, from capabilities.sandboxState
+// 'code' / 'files' (python, turtle, arcade, electronics, html; plan step 4.8, not meta.language),
+// rather than a structured state (scratch, filesystem, desktop). An info task clears code work.
 function isCodeWork(definition) {
   const kind = definition?.capabilities.sandboxState
   return kind === 'code' || kind === 'files'
@@ -280,11 +277,9 @@ export function useStudentCodeState({
   const [interactions, setInteractionsState] = useState({})
   const [editorSelection, setEditorSelection] = useState(null)
   const [editorActivity, setEditorActivity] = useState(null)
-  // Runtime error-line highlight (see src/shared/errorLine.js errorLineField).
-  // errorLine: Python's failing line number (single-file editor).
-  // htmlErrorLocation: { file, line } — HTML/JS has multiple files/tabs, so the
-  // errored file name travels with the line number; the workspace only shows
-  // the highlight while that file's tab is active.
+  // Runtime error-line highlight (src/shared/errorLine.js errorLineField). errorLine: Python's
+  // failing line (single-file editor). htmlErrorLocation: { file, line }, as HTML/JS has several
+  // files; the workspace shows the highlight only while that file's tab is active.
   const [errorLine, setErrorLine] = useState(null)
   const [htmlErrorLocation, setHtmlErrorLocation] = useState(null)
   const [inPersonalSandbox, setInPersonalSandbox] = useState(false)
@@ -308,10 +303,9 @@ export function useStudentCodeState({
   // answers"): their logged attempts carry teacherAssisted for the report.
   const teacherAssistedTaskIdsRef = useRef(new Set())
   const appliedTeacherAnswerEditAtRef = useRef(null)
-  // A teacher's "Edit answers" tiles for a code_arrange task: `{ slots, taskId, at }`, applied once
-  // to that task's board by CodeArrangeTaskContainer (which then acknowledges it) and dropped when
-  // the student moves to another task, so it never lands on a different task's board or over the
-  // student's later placements.
+  // A teacher's "Edit answers" tiles for a code_arrange task (`{ slots, taskId, at }`), applied
+  // once to that task's board by CodeArrangeTaskContainer (which acknowledges it) and dropped when
+  // the student moves task, so it never lands on another task's board or later placements.
   const [teacherCodeArrangeEdit, setTeacherCodeArrangeEdit] = useState(null)
   // A teacher "Start again" / "Complete" reset of a code_arrange task: `{ slots, taskId, at }`,
   // applied to that task's tiles by CodeArrangeTaskContainer (which then acknowledges it) so the
@@ -357,11 +351,10 @@ export function useStudentCodeState({
   const pendingRuntimeCodeRef = useRef(null)
   const idleFeedbackTimerRef = useRef(null)
   const htmlSupportAttemptsRef = useRef(new Map())
-  // Latest code_arrange tile-placement state (owned by CodeArrangeTaskContainer,
-  // mirrored here purely so the "teacher starts watching" effect below can
-  // publish it immediately — see handleCodeArrangeSlotsChange — and so Run can
-  // assemble the program from the tiles if the code slot has lost it. The task
-  // id is the task the board reported for.
+  // Latest code_arrange tile placement (owned by CodeArrangeTaskContainer), mirrored here so the
+  // "teacher starts watching" effect below can publish it at once (handleCodeArrangeSlotsChange)
+  // and Run can assemble the program from the tiles if the code slot lost it; the task id is the
+  // task the board reported for.
   const codeArrangeSlotStateRef = useRef({})
   const codeArrangeSlotTaskIdRef = useRef(null)
 
@@ -388,11 +381,9 @@ export function useStudentCodeState({
   const lessonRef = useLatestRef(lesson)
   const currentTaskIdRef = useLatestRef(currentTaskId)
   const phaseRef = useLatestRef(phase)
-  // Turtle module only — mirrors turtleResult so currentTeacherLivePayload (built inside
-  // useTeacherLivePublish, which only receives refs) can read the latest snapshot without
-  // a stale closure. See setTurtleResult(result.turtle ?? null) below: it's set in the same
-  // handler/render pass as setRunStatus, so the "publish on tracked value change" effect
-  // (keyed on runStatus) always sees the fresh value the next time it fires.
+  // Turtle only: mirrors turtleResult so currentTeacherLivePayload (built in useTeacherLivePublish,
+  // which gets refs only) reads the latest without a stale closure; set in the same pass as
+  // setRunStatus, so the runStatus-keyed publish effect always sees the fresh value.
   const turtleResultRef = useLatestRef(turtleResult)
   const stageResultRef = useLatestRef(stageResult)
   const arcadeDesignWriteTimerRef = useRef(null)
@@ -567,11 +558,10 @@ export function useStudentCodeState({
     setIframeSrc(null)
   }
 
-  // Saves restored work (show stage, show complete, a persisting remote reset, the Reset
-  // button of a state module): code-string modules save the cleared run alongside the code,
-  // the shape savePythonCode wrote; others (html's files, one record per file) save the work
-  // through their storage adapter. Nothing is saved for missing work (a Scratch stage without
-  // blocks).
+  // Saves restored work (show stage, show complete, a persisting remote reset, the Reset button of
+  // a state module): code-string modules save the cleared run with the code, the shape
+  // savePythonCode wrote; others (html's files, one record per file) save the work through their
+  // storage adapter. Nothing is saved for missing work (a Scratch stage without blocks).
   function persistRestoredWork(moduleType, value) {
     const definition = getModuleDefinition(moduleType)
     const { workSlot } = definition
@@ -629,10 +619,8 @@ export function useStudentCodeState({
   useEffect(() => {
     const mod = getLessonModule(lesson?.type)
     if (!lesson || !mod?.runtime?.init || mod.runtime.isReady()) return
-    // No progress callback — nothing currently displays the raw progress text (the
-    // loading banner just shows a static message), and passing one here previously
-    // clobbered pyodideStatus's 'loading'/'ready'/'error' enum with human-readable
-    // progress strings for most of the load, breaking the banner and Run-button state.
+    // No progress callback: nothing shows the raw progress text, and passing one once clobbered
+    // pyodideStatus's 'loading'/'ready'/'error' enum, breaking the banner and Run-button state.
     setPyodideStatus('loading')
     mod.runtime
       .init()
@@ -810,19 +798,15 @@ export function useStudentCodeState({
   }, [currentTaskId, supportStageReveals, supportStageVisibility])
   const offeredSupportStageIndex = supportStageOffers[currentTaskId] ?? null
 
-  // Teacher-live-code support reference: Presentation View's independent
-  // teacherLiveReference broadcast (separate from teacherLive, which drives
-  // the all-or-nothing "Go Live" force takeover) shown as a read-only
-  // reference. Only the tutor turns it off; the student has no close control.
-  // Two ways in (see docs/agents/classroom-behaviours.md):
+  // Teacher-live-code support reference: Presentation View's teacherLiveReference broadcast
+  // (separate from teacherLive, the all-or-nothing "Go Live" takeover) shown read-only; only the
+  // tutor turns it off. Two ways in (see docs/agents/classroom-behaviours.md):
   // - pinned ("Keep showing live code"): students.{id}.teacherLiveReferenceVisible or
-  //   session.teacherLiveReferenceVisibleToAll — shows on every task until unpinned;
-  //   a per-student `false` hides the class pin for that student (getTeacherLivePin);
+  //   session.teacherLiveReferenceVisibleToAll, on every task until unpinned; a per-student
+  //   `false` hides the class pin for that student (getTeacherLivePin);
   // - one-off ("Reveal live code"): a supportRevealLog entry for this task
   //   (TEACHER_LIVE_REVEAL_KEY), so it drops off on the next task like a stage reveal.
-  // Deriving this reactively — rather than via an explicit "clear" write — is
-  // what makes it auto-clear the instant Presentation closes or moves to a
-  // different task.
+  // Derived reactively (no "clear" write), so it clears the instant Presentation closes or moves.
   const teacherLivePin = getTeacherLivePin(
     myStudentData?.teacherLiveReferenceVisible,
     session?.teacherLiveReferenceVisibleToAll
@@ -835,11 +819,9 @@ export function useStudentCodeState({
     session?.teacherLiveReference?.taskId === currentTaskId
   const teacherLiveReferencePinned = !!teacherLivePin && teacherLiveReferenceActive
 
-  // Log a pinned reference once per pin — on the first task it actually shows —
-  // not on every task while it stays pinned (that made the teacher's "Support"
-  // chip reappear on every task). A one-off reveal is logged when it is revealed
-  // (StudentModal writes it; "Reveal live code to all" lands in the remote-reset
-  // effect below), so it needs nothing here.
+  // Log a pinned reference once per pin, on the first task it shows, not on every task while
+  // pinned (that made the teacher's "Support" chip reappear on every task). A one-off reveal is
+  // logged when revealed (StudentModal; "Reveal live code to all" in the remote-reset effect).
   const loggedTeacherLivePinsRef = useRef(new Set())
   useEffect(() => {
     if (!teacherLiveReferencePinned) return
@@ -1426,15 +1408,30 @@ export function useStudentCodeState({
     if (workSlotDefinition(lesson.type)) loadWorkSlotTask(task, taskId, activeIdentity)
   }
 
+  // Ryan, 9 Dec: in a live lesson a code task already loaded this run opens the newest code, the
+  // save of the last task of its module the child was on (saved on leaving); a task not reached
+  // yet opens as before. Returns that task's id or null, records this one. Not Code Arrange.
+  const codeTrailRef = useRef({ key: null, visited: new Set(), last: {} })
+  function newestCodeFrom(task, taskId, moduleType, anonymousId) {
+    if (phase !== 'lesson' || teacherPresentation || isModuleHostedActivityTask(task)) return null
+    const key = `${lessonId}|${anonymousId}`
+    if (codeTrailRef.current.key !== key)
+      codeTrailRef.current = { key, visited: new Set(), last: {} }
+    const { visited, last } = codeTrailRef.current
+    const from = visited.has(String(taskId)) ? (last[moduleType] ?? null) : null
+    visited.add(String(taskId))
+    last[moduleType] = taskId
+    return from
+  }
+
   // Loads a work-slot module's work for a task, per its workSlot.kind:
   // - workspaceOwned (scratch): the workspace loads its own save, carry or starter once the
-  //   previous task's workspace has flushed its save; the slot starts empty (until the
-  //   workspace reports), with no pushed stage, and check feedback is reset.
-  // - 'code' (python, turtle, arcade, html): the own save only in solo, else carry-through
-  //   (carryCodeFrom), else the starter — selectPythonTaskCode, or per file selectHtmlTaskFiles
-  //   for a per-file module. The extras (Arcade's design) are the own record's in any phase, merged
-  //   with the carry source's (selectTaskMeta), else the starter's; html opens its entry file.
-  //   Check feedback is left alone.
+  //   previous task's workspace has flushed its save; the slot starts empty, no pushed stage,
+  //   check feedback reset.
+  // - 'code' (python, turtle, arcade, html): the newest code (newestCodeFrom), else the own save
+  //   only in solo, else carryCodeFrom, else the starter (selectPythonTaskCode, or per file
+  //   selectHtmlTaskFiles). Extras (Arcade's design) are that record's, merged with the carry
+  //   source's (selectTaskMeta); html opens its entry file. Check feedback is left alone.
   // - 'state' (electronics, filesystem, desktop): the own save, else the carry source when the
   //   task carries (carryThroughField), else the starter; the interaction keeps the previous
   //   directory only when carrying; check feedback is reset.
@@ -1452,6 +1449,7 @@ export function useStudentCodeState({
     }
     if (workSlot.kind === 'code') {
       const perFile = definition.storage.layout === 'perFile'
+      const newestFrom = newestCodeFrom(task, taskId, moduleType, activeIdentity.anonymousId)
       const loaded = perFile
         ? selectHtmlTaskFiles({
             tasks: lesson.tasks,
@@ -1462,6 +1460,7 @@ export function useStudentCodeState({
               readStored(sourceTaskId, filename)?.work ?? null,
             onCarryFallback: recordCarryFallback,
             crossLesson: crossLessonCarryFor(taskId),
+            newestFrom,
           })
         : selectPythonTaskCode({
             tasks: lesson.tasks,
@@ -1474,8 +1473,9 @@ export function useStudentCodeState({
             crossLesson: crossLessonCarryFor(taskId),
             // Reloaded from "Python fell asleep" a moment ago: the own save comes back (R3).
             restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
+            newestFrom,
           })
-      const own = perFile ? null : readStored(taskId)
+      const own = perFile ? null : readStored(newestFrom ?? taskId)
       const meta = selectTaskMeta({ tasks: lesson.tasks, task, taskId, workSlot, own, readStored })
       const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
       mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))

@@ -181,7 +181,8 @@ preview or Submit, a `'workspace'`-run module's report through `handleWorkspaceR
 derived) or hook form (`starter`, `stage`, `complete`, `sandbox`, `fromResetTarget`, `stored`,
 `fromStored`; `codeWorkSlot()` and `filesWorkSlot()` build them), plus `empty(task)`,
 `normalise(work)` (applied whenever work is restored, never to the student's own edits),
-`kind` (`'code'`: own save restored only in solo, carry via `carryCodeFrom`, restoring clears
+`kind` (`'code'`: own save restored only in solo, a task revisited in a live lesson opens the
+newest code (docs/agents/classroom-behaviours.md), carry via `carryCodeFrom`, restoring clears
 the run output; `'state'`: own save always restored, carry via `carryThroughField`), the flags
 `taskReset`, `teacherSandboxReset`, `remoteResetPersists`, `teacherEdit`, `workspaceOwned`
 (scratch; the workspace loads its own work and receives restored work as pushed state), and

@@ -5,21 +5,16 @@ import { resolveLessonPuzzleChecks } from '../shared/puzzle/puzzle.js'
 import { isModuleHostedActivityTask } from '../activities/registry.pure.js'
 import { getModuleDefinition } from '../modules/definitions.js'
 
-/**
- * The lesson as the classroom uses it: author line-hint markers (#> … / <!--> … -->, see
- * src/shared/lineHints.js) stripped from every starter, stage and complete solution, so the
- * student never sees, saves, runs, checks, carries or mirrors them, with the hints kept on each
- * task's runtime-only `lineHintSets` for the editors. Each task's markers follow its own module
- * type (a composed lesson's per-task type). `#@lock` markers and `puzzle.onlyEdit` become each
- * task's runtime-only `lockSets` the same way, and a `max_lines` check gets its limit from
- * `puzzle.maxLines` (resolveLessonPuzzleChecks). Apply after any session override; never save
- * the result (the Teacher's lesson editor keeps the authored lesson).
- */
+// The lesson as the classroom uses it: line-hint markers (#> … / <!--> … -->,
+// src/shared/lineHints.js) stripped from every starter, stage and complete solution (never seen,
+// saved, run, checked, carried or mirrored), kept on each task's runtime-only `lineHintSets`, per
+// task module type. `#@lock` / `puzzle.onlyEdit` become runtime-only `lockSets`, and `max_lines`
+// takes `puzzle.maxLines` (resolveLessonPuzzleChecks). Apply after any session override; never
+// save the result (the Teacher's lesson editor keeps the authored lesson).
 export function prepareClassroomLesson(lesson) {
   if (!lesson) return lesson
   const syntaxOf = (type) => getModuleDefinition(type)?.capabilities.lineHints ?? null
-  // Only student-edited code: not information, activity or Code Arrange tasks (whose tiles keep
-  // their text as written).
+  // Only student-edited code: not information, activity or Code Arrange tasks (tiles as written).
   const taskSyntax = (task) =>
     isCodeTask(task) && !isModuleHostedActivityTask(task)
       ? syntaxOf(getTaskModuleType(lesson, task))
@@ -118,13 +113,16 @@ export function selectPythonTaskCode({
   readSavedCode,
   onCarryFallback,
   crossLesson = null,
-  // The student's own save wins in any phase (a reload from "Python fell asleep",
-  // src/app/pythonReload.js).
+  // The own save wins in any phase (a reload from "Python fell asleep", src/app/pythonReload.js).
   restoreOwn = false,
+  // A task revisited in a live lesson opens this task's save, the newest code (Ryan, 9 Dec).
+  newestFrom = null,
 }) {
   const crossState = crossLessonState(crossLesson)
-  if (phase === 'solo' || crossState === 'own' || restoreOwn) {
-    const ownSaved = readSavedCode(taskId)
+  const ownFirst = phase === 'solo' || crossState === 'own' || restoreOwn
+  const ownFrom = newestFrom ?? (ownFirst ? taskId : null)
+  if (ownFrom != null) {
+    const ownSaved = readSavedCode(ownFrom)
     if (ownSaved != null) return ownSaved.code ?? ''
   }
   if (crossState === 'found' && typeof crossLesson.work?.code === 'string') {
@@ -174,13 +172,15 @@ export function selectHtmlTaskFiles({
   readSavedFile,
   onCarryFallback,
   crossLesson = null,
+  newestFrom = null, // as selectPythonTaskCode, per starter file
 }) {
   const fileFallbacks = []
   const crossState = crossLessonState(crossLesson)
+  const ownFrom = newestFrom ?? (phase === 'solo' || crossState === 'own' ? taskId : null)
   const starterFiles = getStarterStage(task)?.stage?.files ?? task.starterFiles ?? []
   const files = starterFiles.map((file) => {
-    if (phase === 'solo' || crossState === 'own') {
-      const ownSaved = readSavedFile(taskId, file.name)
+    if (ownFrom != null) {
+      const ownSaved = readSavedFile(ownFrom, file.name)
       if (ownSaved != null) return { ...file, content: ownSaved }
     }
     // Each starter file by name, like in-lesson carry; a file the earlier lesson didn't have
