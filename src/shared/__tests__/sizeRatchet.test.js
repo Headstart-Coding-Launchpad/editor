@@ -27,6 +27,14 @@
 // Ryan OK 1 Dec 2026: 'yes merge build noises' (Beat Maker noises: 215629 -> 215954).
 // Ryan OK 1 Dec 2026: 'Yes merge scratch fixes' (Scratch loading, tutor answer view and work-loss fixes: totals 215954 -> 216192, useStudentCodeState.js 3997 -> 4041, TeacherView.jsx 1774 -> 1785).
 // Ryan OK 2 Dec 2026: 'Yes merge all!' (Scratch sprite saving, Reveal solution, modal selection fix, tutor pins and note bubbles: totals 216192 -> 217127).
+// Ryan OK 3 Dec 2026: 'Yes merge cursor fix' (tutor cursor and pins stay put as a child's code updates: 217127 -> 217197).
+// Ryan OK 3 Dec 2026: 'Yes build bars, and yes build logo f please' (logo F and un-squashed top bars: 217197 -> 217289, +92).
+// Ryan OK 3 Dec 2026: 'yes logo size' (slim two-row phone bar and logo review fixes: 217289 -> 217439).
+// Ryan OK 3 Dec 2026: 'Yes feedback size' (kinder falling words, tutor got/missed words, side quests,
+// two tutor badges: 217197 -> 217276).
+// Ryan OK 3 Dec 2026: 'Yes file size' (playground Open file and Save file: 217518 -> 217726).
+// Ryan OK 3 Dec 2026: 'Yes tabs size' (idea tabs in the What to change box: 217726 -> 217907).
+// Ryan OK 9 Dec 2026: 'Yes merge playground carry' (lesson end opens the playground with the child's final code: 217907 -> 218126, +219).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

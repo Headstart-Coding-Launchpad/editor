@@ -1,3 +1,5 @@
+import { hasCopyText } from '../../shared/copyIdeas'
+import { copyIdeasOf } from '../../shared/copyIdeasOf'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Banner from '../../shared/Banner'
 import { getLessonModule } from '../../modules/registry'
@@ -166,6 +168,7 @@ export default function LessonTaskContent({
   displayAnswer = null,
   isViewingCompletionScreen,
   onOpenPlayground,
+  playgroundLabel,
   soloCompanion,
   onTrySoloChallenge,
   onReplayLesson,
@@ -910,14 +913,14 @@ export default function LessonTaskContent({
 
   const hintTone = failSettled ? 'nudge' : hintToneNow
   const hasGreenLine =
-    anyChangeViewOnScreen || (typeof task?.copyCode === 'string' && !!task.copyCode.trim())
+    anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
     ? 'Have a go, then tap Run to see what happens.'
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
-        ? `Stuck? Look at the green line, then tap ${runWord} to try it.`
+        ? `Stuck? Look at the code to change, then tap ${runWord} to try it.`
         : `Have a go, then tap ${runWord} to see what happens.`
   const hintBox = calmHintDocked ? (
     <TaskHintBox
@@ -999,6 +1002,7 @@ export default function LessonTaskContent({
           lessonId={lessonId}
           lessonTitle={lesson?.title}
           onOpenPlayground={onOpenPlayground}
+          playgroundLabel={playgroundLabel}
           soloCompanion={soloCompanion}
           onTrySoloChallenge={onTrySoloChallenge}
           onReplayLesson={onReplayLesson}

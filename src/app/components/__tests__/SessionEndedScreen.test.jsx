@@ -114,6 +114,19 @@ describe('SessionEndedScreen', () => {
     expect(onOpenPlayground).toHaveBeenCalledOnce()
   })
 
+  it('says Keep playing with my code when the lesson code goes with it', () => {
+    render(
+      <SessionEndedScreen
+        onContinueSolo={vi.fn()}
+        onOpenPlayground={vi.fn()}
+        playgroundLabel="Keep playing with my code"
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Keep playing with my code' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open Playground' })).not.toBeInTheDocument()
+  })
+
   it("shows the student's coding moments as a sticker sheet", () => {
     render(
       <SessionEndedScreen

@@ -296,6 +296,7 @@ export function KeyboardStudentView({
         onChange={onChange}
         onSubmit={onSubmit}
         readOnly={readOnly}
+        teacher={teacher}
         device={device}
         history={history}
       />

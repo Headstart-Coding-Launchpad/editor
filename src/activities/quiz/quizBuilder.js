@@ -68,7 +68,7 @@ export function toQuizTask(task) {
     ? renumberQuizOptions(task.options)
     : makeDefaultQuizOptions()
   const answer = options.some((option) => option.id === task.check?.value) ? task.check.value : ''
-  const { copyCode: _copyCode, ...rest } = task
+  const { copyCode: _copyCode, copyIdeas: _copyIdeas, ...rest } = task
   return {
     ...rest,
     taskType: 'quiz',

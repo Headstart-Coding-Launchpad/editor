@@ -37,6 +37,46 @@ describe('CopyCodeEditDialog', () => {
     expect(onSave).toHaveBeenCalledWith('class', 'for i in range(3):\n    print(i)')
   })
 
+  it('on an idea-tabs task, saving blank text keeps the tabs (no override) and says so', () => {
+    const onSave = vi.fn()
+    const props = { studentName: 'Jamie', taskTitle: 'Ideas', hasOwnOverride: false }
+    const { unmount } = render(
+      <CopyCodeEditDialog
+        {...props}
+        ideas
+        initialText=""
+        onSave={onSave}
+        onClearStudent={() => {}}
+        onClose={() => {}}
+      />
+    )
+    expect(screen.getByText(/Leave it empty to show the idea tabs/)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('copy-code-save-class'))
+    fireEvent.change(screen.getByTestId('code-editor'), { target: { value: '  \n' } })
+    fireEvent.click(screen.getByTestId('copy-code-save-student'))
+    fireEvent.change(screen.getByTestId('code-editor'), { target: { value: 'x = 1' } })
+    fireEvent.click(screen.getByTestId('copy-code-save-student'))
+    expect(onSave.mock.calls).toEqual([
+      ['class', null],
+      ['student', null],
+      ['student', 'x = 1'],
+    ])
+    unmount()
+    // Other tasks: blank text still hides the box, as before.
+    render(
+      <CopyCodeEditDialog
+        {...props}
+        initialText=""
+        onSave={onSave}
+        onClearStudent={() => {}}
+        onClose={() => {}}
+      />
+    )
+    expect(screen.getByText(/Clear the text to hide the box/)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('copy-code-save-class'))
+    expect(onSave).toHaveBeenLastCalledWith('class', '')
+  })
+
   it('closes on Escape, but not when the editor already used it (autocomplete popup)', () => {
     const onClose = vi.fn()
     render(

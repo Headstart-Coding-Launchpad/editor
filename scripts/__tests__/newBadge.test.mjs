@@ -142,8 +142,12 @@ describe('planNewBadge', () => {
     const definition = byPath['src/badges/definitions/team_player.js']
     expect(definition).toContain('blurb: "Helped the team\'s project.",')
     expect(definition).not.toContain('rule')
-    expect(byPath['src/badges/registry.pure.js']).toMatch(/carefulChecker,\n {2}teamPlayer,\n\]/)
-    expect(byPath['docs/CODEBASE_MAP.md']).toContain('`careful_checker.js`, `team_player.js`) |')
+    expect(byPath['src/badges/registry.pure.js']).toMatch(
+      /understandingTheExplainer,\n {2}teamPlayer,\n\]/
+    )
+    expect(byPath['docs/CODEBASE_MAP.md']).toContain(
+      '`understanding_the_explainer.js`, `team_player.js`) |'
+    )
     expect(byPath['docs/authoring/badges.md']).toContain(
       '| 🫶 Team Player | `team_player` | Tutor-only: never suggested | – |'
     )

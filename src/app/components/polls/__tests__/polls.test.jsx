@@ -28,8 +28,8 @@ describe('TeacherPollControl', () => {
       onDismiss: vi.fn(() => Promise.resolve()),
       ...overrides,
     }
-    render(<TeacherPollControl {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: /Poll/ }))
+    // Opened from Class tools (ClassToolsMenu), which owns open/close.
+    render(<TeacherPollControl {...props} open onClose={vi.fn()} />)
     return props
   }
 

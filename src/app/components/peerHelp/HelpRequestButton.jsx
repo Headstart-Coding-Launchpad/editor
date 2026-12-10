@@ -17,7 +17,8 @@ export default function HelpRequestButton({ requested, onAskTeacher, style }) {
       title={requested ? 'Your tutor knows you need help' : 'Ask your tutor for help'}
       aria-label={requested ? 'Help requested' : 'Need Help'}
     >
-      {requested ? `${HELP_BUTTON_LABEL} requested` : HELP_BUTTON_LABEL}
+      {HELP_BUTTON_LABEL}
+      {requested && <span className="help-request__word"> requested</span>}
     </button>
   )
 }

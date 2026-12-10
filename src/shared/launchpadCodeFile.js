@@ -67,11 +67,16 @@ export function makeLaunchpadFilename(name = 'my-python-code') {
 }
 
 export function downloadLaunchpadCodeFile(codeFile, name) {
-  const blob = new Blob([JSON.stringify(codeFile, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
+  const json = JSON.stringify(codeFile, null, 2)
+  downloadTextFile(json, makeLaunchpadFilename(name), 'application/json')
+}
+
+// Downloads text as a file (also the Python playground's Save file, a plain .py).
+export function downloadTextFile(text, filename, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = makeLaunchpadFilename(name)
+  anchor.download = filename
   anchor.click()
   // Deferred: revoking synchronously can abort the download in some browsers
   // before they've started reading the blob.

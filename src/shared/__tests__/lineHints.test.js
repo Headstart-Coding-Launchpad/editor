@@ -23,7 +23,7 @@ describe('line hint syntaxes', () => {
     expect(isLineHintSyntax(null)).toBe(false)
   })
 
-  it('is declared by the Python, Turtle and HTML modules only', () => {
+  it('is declared by the Python, Turtle, HTML and Electronics modules only', () => {
     const declared = Object.fromEntries(
       MODULE_TYPES.map((type) => [type, getModuleDefinition(type).capabilities.lineHints ?? null])
     )
@@ -31,6 +31,7 @@ describe('line hint syntaxes', () => {
       python: 'python',
       turtle: 'python',
       html: 'html',
+      electronics: 'python',
     })
   })
 })
@@ -319,6 +320,78 @@ describe('stripTaskLineHints', () => {
     const task = { id: 1, starterCode: '#> Hint\nx = 1' }
     expect(stripTaskLineHints(task, null)).toBe(task)
     expect(stripTaskLineHints(task, 'arcade')).toBe(task)
+  })
+})
+
+describe('stripTaskLineHints (Electronics boards)', () => {
+  const pico = (code) => ({
+    id: 'mcu1',
+    type: 'microcontroller',
+    props: { boardType: 'MicroPython', code },
+  })
+  const board = (code) => ({ components: [pico(code)], wires: [] })
+  const AUTHORED = 'from machine import Pin\n#> Pin 15 drives the LED\nled = Pin(15, Pin.OUT)'
+  const SHOWN = 'from machine import Pin\nled = Pin(15, Pin.OUT)'
+  const HINT = { line: 2, text: 'Pin 15 drives the LED', target: 'led = Pin(15, Pin.OUT)' }
+
+  it("strips the Micro Controller's code on every board and lists the hints", () => {
+    const task = {
+      id: 1,
+      microcontroller: { enabled: true, starterCode: AUTHORED },
+      starterCircuit: board(AUTHORED),
+      completeCircuit: board(`${AUTHORED}\nled.value(1)`),
+      codeStages: [
+        { label: 'Starter', role: 'starter', circuit: board(AUTHORED) },
+        { label: 'Support 1', role: 'support', code: '' },
+      ],
+    }
+    const result = stripTaskLineHints(task, 'python')
+    expect(result.codeStages[0].circuit.components[0].props.code).toBe(SHOWN)
+    expect(result.codeStages[1]).toBe(task.codeStages[1])
+    expect(result.starterCircuit.components[0].props.code).toBe(SHOWN)
+    expect(result.completeCircuit.components[0].props.code).toBe(`${SHOWN}\nled.value(1)`)
+    expect(result.microcontroller).toEqual({ enabled: true, starterCode: SHOWN })
+    expect(JSON.stringify(result)).not.toContain('#>')
+    expect(getTaskLineHintSets(result)).toEqual([[HINT], [HINT], [HINT], [HINT]])
+    expect(result.lineHintSets.map((set) => set.source)).toEqual([
+      'starter',
+      'starter',
+      'starter',
+      'complete',
+    ])
+    // The authored task is untouched, and stripping twice changes nothing more.
+    expect(task.starterCircuit.components[0].props.code).toBe(AUTHORED)
+    expect(stripTaskLineHints(result, 'python')).toBe(result)
+  })
+
+  it("strips an older board's microcontroller code, listing one program kept twice once", () => {
+    const old = { components: [], microcontroller: { code: AUTHORED, starterCode: AUTHORED } }
+    const result = stripTaskLineHints({ id: 1, starterCircuit: old }, 'python')
+    expect(result.starterCircuit.microcontroller).toEqual({ code: SHOWN, starterCode: SHOWN })
+    expect(getTaskLineHintSets(result)).toEqual([[HINT]])
+  })
+
+  it('adds no keys a board did not have', () => {
+    const result = stripTaskLineHints({ id: 1, starterCircuit: board(AUTHORED) }, 'python')
+    expect(Object.keys(result.starterCircuit).sort()).toEqual(['components', 'wires'])
+    const old = { microcontroller: { code: AUTHORED } }
+    const stripped = stripTaskLineHints({ id: 1, starterCircuit: old }, 'python')
+    expect(stripped.starterCircuit).toEqual({ microcontroller: { code: SHOWN } })
+    expect(Object.keys(stripped.starterCircuit.microcontroller)).toEqual(['code'])
+  })
+
+  it('leaves a board without markers, or with no line-hint syntax, as it is', () => {
+    const task = { id: 1, starterCircuit: board(SHOWN), codeStages: [{ circuit: board(SHOWN) }] }
+    expect(stripTaskLineHints(task, 'python')).toBe(task)
+    const marked = { id: 1, starterCircuit: board(AUTHORED) }
+    expect(stripTaskLineHints(marked, null)).toBe(marked)
+  })
+
+  it("strips a lesson's sandbox starter board too", () => {
+    const lesson = { id: 'l', tasks: [], sandboxStarterCircuit: board(AUTHORED) }
+    const result = stripLessonLineHints(lesson, () => 'python', 'python')
+    expect(result.sandboxStarterCircuit.components[0].props.code).toBe(SHOWN)
+    expect(stripLessonLineHints(lesson, () => null, null)).toBe(lesson)
   })
 })
 

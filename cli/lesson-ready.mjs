@@ -70,7 +70,8 @@ export const NOT_COVERED = Object.freeze([
 
 /** The CLI validation with the draft flag ignored, so a Draft gets every check rule. */
 export function validateAsPublished(lesson) {
-  const { errors, warnings } = validateLessonForMcp({ ...lesson, draft: false })
+  const published = { ...lesson, draft: false }
+  const { errors, warnings } = validateLessonForMcp(published, { requirePictures: true })
   return {
     status: errors.length === 0 ? PASS : FAIL,
     wasDraft: lesson?.draft === true,

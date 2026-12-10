@@ -270,3 +270,94 @@ describe('copyAnchorRows with the starter', () => {
     })
   })
 })
+
+describe('copyAnchorRows anchor indentation', () => {
+  const starter = [
+    'def chart(names):',
+    '    totals = []',
+    '    for name in names:',
+    '        total = len(name)',
+    '        totals.append(total)',
+    '        print(total)',
+    '    for name in names:',
+    '        print(name)',
+    '    if names:',
+    '        print(name)',
+    'print(total)',
+    '',
+  ].join('\n')
+  const anchorLines = (fields) =>
+    copyAnchorRows({ code: '    plt.show()', starter, ...fields }).anchor
+
+  it('shows the one matching starter line with its real indentation, after and before', () => {
+    expect(anchorLines({ after: 'totals.append(total)' })).toEqual({
+      lines: ['        totals.append(total)'],
+      position: 'after',
+    })
+    expect(anchorLines({ before: '  totals = []  ' }).lines).toEqual(['    totals = []'])
+  })
+
+  it('uses the indent that several matching lines share', () => {
+    expect(anchorLines({ after: 'print(name)' }).lines).toEqual(['        print(name)'])
+    expect(anchorLines({ after: 'for name in names:' }).lines).toEqual(['    for name in names:'])
+  })
+
+  it('keeps the author’s text with no match, or matches at different indents', () => {
+    expect(anchorLines({ after: 'plt.title(question)' }).lines).toEqual(['plt.title(question)'])
+    expect(anchorLines({ after: 'print(total)' }).lines).toEqual(['print(total)'])
+  })
+
+  it('leaves the typed rows as written and still marks an extension', () => {
+    const anchored = copyAnchorRows({
+      code: '        totals.append(total, 1)\n    plt.show()',
+      after: 'total = len(name)',
+      starter,
+    })
+    expect(anchored.anchor.lines).toEqual(['        total = len(name)'])
+    expect(anchored.rows.map((row) => row.text)).toEqual([
+      '        totals.append(total, 1)',
+      '    plt.show()',
+    ])
+    expect(anchored.rows[0].inline.kind).toBe('insert')
+  })
+})
+
+// Ryan, 3 Dec 2026: the box shows both starter lines the typed lines slot between.
+describe('copyAnchorRows the line on the other side', () => {
+  const starter = ['a = 1', 'b = 2', '', '    c = 3', 'd = 4', 'b = 2', ''].join('\n')
+  const beside = (fields) => copyAnchorRows({ code: 'x = 9', starter, ...fields }).beside
+  const besideIn = (code, fields) =>
+    copyAnchorRows({ code: 'x = 9', starter: code, ...fields }).beside
+
+  it('copyAfter: the next starter line, below, with its indent and blank lines skipped', () => {
+    expect(beside({ after: 'a = 1' })).toEqual({ lines: ['b = 2'], position: 'before' })
+    expect(beside({ after: 'c = 3' })).toEqual({ lines: ['d = 4'], position: 'before' })
+    expect(besideIn('a = 1\n\n    c = 3', { after: 'a = 1' })).toEqual({
+      lines: ['    c = 3'],
+      position: 'before',
+    })
+  })
+
+  it('copyBefore: the starter line above it', () => {
+    expect(beside({ before: 'd = 4' })).toEqual({ lines: ['    c = 3'], position: 'after' })
+  })
+
+  it('none at the start or end, with no starter, or an anchor named more than once', () => {
+    expect(beside({ before: 'a = 1' })).toBeUndefined()
+    expect(besideIn('a = 1\nz = 0', { after: 'z = 0' })).toBeUndefined()
+    expect(copyAnchorRows({ code: 'x = 9', after: 'a = 1' }).beside).toBeUndefined()
+    expect(beside({ after: 'b = 2' })).toBeUndefined()
+    expect(beside({ after: 'not in the starter' })).toBeUndefined()
+  })
+
+  it('none when a typed line repeats or extends the anchor or that line', () => {
+    const typed = (code) => copyAnchorRows({ code, starter, after: 'a = 1' }).beside
+    expect(typed('x = 9\nb = 2')).toBeUndefined()
+    expect(typed('b = 2 + 1')).toBeUndefined()
+    expect(typed('a = 1 + 1')).toBeUndefined()
+    expect(typed('a = 1')).toBeUndefined()
+    expect(typed('x = 9')).toEqual({ lines: ['b = 2'], position: 'before' })
+    // A new line that only looks like one of them (a small swap) is still an insert.
+    expect(typed('b = 3')).toEqual({ lines: ['b = 2'], position: 'before' })
+  })
+})

@@ -36,17 +36,13 @@ export function useSideQuests({
   )
   const taskId = task?.id ?? null
   const anonymousId = identity?.anonymousId ?? null
-  const available = canShowSideQuests({
-    quests,
-    moduleType,
-    phase,
-    checkPassed,
-    isViewingPrev,
-    inPersonalSandbox,
-    teacherPresentation,
-  })
   // Status reaches the teacher only from a real student in a live lesson.
   const live = phase === 'lesson' && !teacherPresentation && !previewMode && !!anonymousId
+  const gates = { quests, moduleType, phase, checkPassed, isViewingPrev, inPersonalSandbox }
+  const reachable = canShowSideQuests({ ...gates, teacherPresentation })
+  // A live lesson only one student has joined offers none; one already open stays open.
+  const studentCount = live ? Object.keys(session?.students ?? {}).length : undefined
+  const offered = reachable && canShowSideQuests({ ...gates, studentCount })
   // The side-quest's code is kept in localStorage for a real student (live or solo); a preview
   // or the presentation window keeps it in memory only.
   const persist = !teacherPresentation && !previewMode && !!anonymousId
@@ -62,7 +58,7 @@ export function useSideQuests({
 
   const openIndex =
     open &&
-    available &&
+    reachable &&
     String(open.taskId) === String(taskId) &&
     quests.some((q) => q.index === open.index)
       ? open.index
@@ -87,14 +83,14 @@ export function useSideQuests({
 
   const openQuest = useCallback(
     (index) => {
-      if (!available || !quests.some((q) => q.index === index)) return
+      if (!offered || !quests.some((q) => q.index === index)) return
       setOpen({ taskId, index })
       if (live) {
         writeOpen(index)
         recordSideQuestOpened?.(anonymousId, taskId, index)?.catch?.(() => {})
       }
     },
-    [available, quests, taskId, live, writeOpen, recordSideQuestOpened, anonymousId]
+    [offered, quests, taskId, live, writeOpen, recordSideQuestOpened, anonymousId]
   )
 
   const closeQuest = useCallback(() => {
@@ -142,7 +138,7 @@ export function useSideQuests({
 
   return {
     quests,
-    available,
+    available: offered || openIndex != null,
     live,
     watched,
     syncCode,

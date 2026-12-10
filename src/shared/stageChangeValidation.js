@@ -1,5 +1,5 @@
 // Lesson validation for the change view (platform request 134): a code stage's `show` and a
-// task's `copyAfter` / `copyBefore`. Shared by the Builder and the CLI through the python, turtle
+// task's `copyAfter` / `copyBefore` and `copyIdeas`. Shared by the Builder and the CLI through the python, turtle
 // and arcade module definitions' validateTask. Messages are in docs/authoring/validation-errors.md.
 import { getStageRole, getStarterStage } from './taskStages.js'
 import {
@@ -8,6 +8,7 @@ import {
   lessonStageChange,
   stageShowsChange,
 } from './stageChange.js'
+import { COPY_IDEA_FIELDS, COPY_IDEAS_LIMITS, hasCopyText } from './copyIdeas.js'
 
 export const STAGE_SHOW_VALUES = ['full', 'change']
 
@@ -39,6 +40,12 @@ export function validateStageChange(task, n, errors, warnings, { changeView = fa
     }
   })
 
+  checkCopyAnchor(task, `Task ${n}`, starterLines, errors, warnings)
+  checkCopyIdeas(task, n, starterLines, errors, warnings, changeView)
+}
+
+// A task's (or an idea's) copyAfter / copyBefore, its messages headed `where`.
+function checkCopyAnchor(task, where, starterLines, errors, warnings) {
   // A blank place line is unset (the Builder holds the chosen mode with no text yet, and the
   // export drops it), so it is neither an error nor a warning.
   const present = COPY_ANCHOR_FIELDS.filter(
@@ -47,19 +54,19 @@ export function validateStageChange(task, n, errors, warnings, { changeView = fa
   if (!present.length) return
   // Without copyCode the export drops every place line, so each is only ignored: a warning per
   // field, and no error about what it holds.
-  if (!(typeof task?.copyCode === 'string' && task.copyCode.trim())) {
+  if (!hasCopyText(task?.copyCode)) {
     for (const field of present) {
-      warnings.push(`Task ${n} ${field} has no copyCode to place; it is ignored`)
+      warnings.push(`${where} ${field} has no copyCode to place; it is ignored`)
     }
     return
   }
   for (const field of present) {
     if (typeof task[field] !== 'string') {
-      errors.push(`Task ${n} ${field} must be the text of one line of code`)
+      errors.push(`${where} ${field} must be the text of one line of code`)
     }
   }
   if (present.length === 2) {
-    errors.push(`Task ${n} has both copyAfter and copyBefore; use one`)
+    errors.push(`${where} has both copyAfter and copyBefore; use one`)
   }
   // The named line should be in the code the student starts from. Carried code can't be read
   // here, so a task that carries is not checked.
@@ -68,10 +75,39 @@ export function validateStageChange(task, n, errors, warnings, { changeView = fa
     const text = typeof task[field] === 'string' ? task[field].trim() : ''
     if (text && !starterLines.has(text)) {
       warnings.push(
-        `Task ${n} ${field} "${text}" is not a line of the starter code, so students may not find it`
+        `${where} ${field} "${text}" is not a line of the starter code, so students may not find it`
       )
     }
   }
+}
+
+// Idea tabs (copyIdeas.js): 2 to 4 ideas, each a title and copyCode placed as copyCode is.
+function checkCopyIdeas(task, n, starterLines, errors, warnings, changeView) {
+  const ideas = task?.copyIdeas
+  if (ideas == null) return
+  const { min, max, title } = COPY_IDEAS_LIMITS
+  if (!changeView)
+    return warnings.push(`Task ${n} copyIdeas works in Python lessons only; it is ignored`)
+  if (!Array.isArray(ideas) || ideas.length < min || ideas.length > max) {
+    return errors.push(`Task ${n} copyIdeas must be a list of ${min} to ${max} ideas`)
+  }
+  if (hasCopyText(task.copyCode)) errors.push(`Task ${n} has both copyCode and copyIdeas; use one`)
+  ideas.forEach((idea, index) => {
+    const where = `Task ${n} idea ${index + 1}`
+    if (!idea || typeof idea !== 'object' || Array.isArray(idea)) {
+      return errors.push(`${where} must be an object with emoji, title and copyCode`)
+    }
+    if (!hasCopyText(idea.title)) errors.push(`${where} needs a title`)
+    else if (idea.title.trim().length > title) {
+      warnings.push(`${where} title is over ${title} characters, so its tab may wrap`)
+    }
+    if (!hasCopyText(idea.copyCode)) errors.push(`${where} needs copyCode`)
+    else checkCopyAnchor(idea, where, starterLines, errors, warnings)
+    const extra = Object.keys(idea).filter((key) => !COPY_IDEA_FIELDS.includes(key))
+    if (extra.length)
+      warnings.push(`${where} has unknown fields (${extra.join(', ')}); they are ignored`)
+    if (!hasCopyText(idea.emoji)) warnings.push(`${where} has no emoji`)
+  })
 }
 
 // A stage's changeNote; a Complete stage's change view (show unset too) a small enough step.

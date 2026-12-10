@@ -139,6 +139,12 @@ isn't listed here, so add a row whenever you add a message.
 | `Task … has both copyAfter and copyBefore; use one` | Both place lines are set. | Keep one. |
 | `Task … copyAfter has no copyCode to place; it is ignored` (warning) | A place line without `copyCode` (one warning per field; the export drops it, so no other message for it). | Add `copyCode` or remove the field. |
 | `Task … copyAfter "…" is not a line of the starter code, so students may not find it` (warning) | The place line is not in the starter (tasks that carry code are not checked). | Copy the line exactly from the starter. |
+| `Task … copyIdeas must be a list of 2 to 4 ideas` | `copyIdeas` is not a list, or has fewer than 2 or more than 4 ideas. | Give 2 to 4 ideas, or use `copyCode` for one. |
+| `Task … has both copyCode and copyIdeas; use one` | Both are set; `copyCode` would win and hide the tabs. | Keep one. |
+| `Task … idea … must be an object with emoji, title and copyCode` / `needs a title` / `needs copyCode` | An idea is not an object, or lacks its title or code. | Give each idea a `title` and `copyCode`. |
+| `Task … idea … copyAfter …` (as the `copyAfter` rows above) | An idea's place line, checked as the task's. | As above. |
+| `Task … idea … title is over 24 characters, so its tab may wrap` / `has no emoji` / `has unknown fields (…); they are ignored` (warnings) | A long title, a missing emoji, or a field other than `emoji`, `title`, `copyCode`, `copyAfter`, `copyBefore`. | Shorten the title, add an emoji, remove the field. |
+| `Task … copyIdeas works in Python lessons only; it is ignored` (warning) | `copyIdeas` on a Turtle or Arcade Kit task. | Remove it, or use `copyCode`. |
 | `Task ID … is used by … and … - renumber task IDs before publishing` (warning, **Builder only**) | Two tasks share an `id`. | Renumber the task ids. |
 
 ## Composed lessons and carry-through
@@ -565,6 +571,15 @@ Rules shared by every activity with an `items` list (Binary, Keyboard, Mouse; Mo
 | `Task …: panels must only list network, history or lookback.` | `panels` is not a list, or names something else. | Write `panels: [network, history]` (add `lookback` for the Remembers dial). |
 | `Task …: passAt must be a whole number of 1 or more.` | `passAt` is not a whole number of at least 1. | Use a whole number such as `20`. |
 | `Task …: passAt cannot be more than rounds.` | `passAt` is higher than the number of `rounds`, so the task could never pass. | Use a `passAt` up to `rounds`, or raise `rounds`. |
+
+## Expected pictures (`imageExpected`)
+
+Any task; see [lesson-schema.md](lesson-schema.md#common-task-fields).
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `Task … imageExpected must be true or false` (**CLI only**, warning) | `imageExpected` is something else, for example `"yes"`. It still counts as marked. | Write `imageExpected: true`, or remove it. |
+| `Expected pictures are missing (imageExpected) on …: add each picture to the task, or remove imageExpected` (**CLI only**; a warning in `lessons validate`, an error in `lessons ready`) | The named tasks are marked `imageExpected` but show no picture. | Add each picture (attach it after upload), or remove the mark. |
 
 ## Code-arrange tasks
 

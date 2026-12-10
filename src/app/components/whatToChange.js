@@ -1,9 +1,11 @@
 // Helpers for the calm code screen's "What to change" box (WhatToChangeBox.jsx).
 
-/** The first added line of change rows ({ type, text }), for the folded box's preview. */
-export function firstAddedLine(rows) {
-  const row = (rows ?? []).find((item) => item?.type === 'add' && String(item.text).trim())
-  return row ? String(row.text).trim() : ''
+/** The folded box's preview: "+ " and the first added line of change rows ({ type, text }); with
+ * `orChange`, the first changed line (no "+") when none is added (an idea that swaps a line). */
+export function firstAddedLine(rows, orChange = false) {
+  const shows = (item) => item?.type === 'add' || (orChange && item?.type === 'change')
+  const row = (rows ?? []).find((item) => shows(item) && String(item.text).trim())
+  return row ? `${row.type === 'add' ? '+ ' : ''}${String(row.text).trim()}` : ''
 }
 
 // The header action ("Show all the code"): a quiet link-style button, still 44px tall to tap.

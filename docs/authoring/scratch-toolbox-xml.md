@@ -81,6 +81,7 @@ You may use any name and colour for a custom category, but prefer the standard n
 | `motion_turnright` | turn right |
 | `motion_turnleft` | turn left |
 | `motion_pointindirection` | point in direction |
+| `motion_pointtowards` | point towards |
 | `motion_gotoxy` | go to x/y |
 | `motion_goto` | go to |
 | `motion_glidesecstoxy` | glide secs to x/y |

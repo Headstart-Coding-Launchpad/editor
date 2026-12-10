@@ -1,15 +1,16 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PlaygroundView from '../PlaygroundView'
 
 let playgroundType = 'python'
 let playgroundSearch = ''
+const navigate = vi.fn()
 
 vi.mock('react-router-dom', () => ({
   useParams: () => ({ type: playgroundType }),
   useSearchParams: () => [new URLSearchParams(playgroundSearch)],
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigate,
   Navigate: ({ to, replace }) => (
     <a data-testid="redirect" data-replace={String(replace)} href={to} />
   ),
@@ -20,7 +21,12 @@ vi.mock('../../components/PlaygroundKitChooser', () => ({
 }))
 
 vi.mock('../StudentView', () => ({
-  default: ({ lesson }) => <output data-testid="lesson">{JSON.stringify(lesson)}</output>,
+  default: ({ lesson, playgroundBanner }) => (
+    <>
+      <output data-testid="lesson">{JSON.stringify(lesson)}</output>
+      {playgroundBanner?.('kid-1')}
+    </>
+  ),
 }))
 
 function renderPlayground(type, search = type === 'python' ? 'kit=blank' : '') {
@@ -137,5 +143,91 @@ describe('PlaygroundView', () => {
 
     expect(screen.getByTestId('chooser')).toBeInTheDocument()
     expect(screen.queryByTestId('redirect')).not.toBeInTheDocument()
+  })
+
+  // Lesson end -> playground carry (Ryan, 9 Dec 2026, sketch OK).
+  describe('arriving with code from a lesson', () => {
+    const SLOT = 'headstart___playground__python_1_kid-1'
+    const LESSON_SAVE = 'headstart_quiz-1_2_kid-1'
+    const query = 'kit=blank&from=quiz-1&task=2&title=Build+a+Quiz+Game'
+    const banner = () => document.querySelector('.playground-carry')
+    beforeEach(() => {
+      localStorage.clear()
+      navigate.mockClear()
+      localStorage.setItem(LESSON_SAVE, JSON.stringify({ code: 'print("quiz")' }))
+    })
+
+    it('says whose code it is, offers Start empty instead and drops the query', () => {
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("quiz")' }))
+      renderPlayground('python', query)
+
+      expect(banner()).toHaveTextContent('Your code from Build a Quiz Game')
+      expect(navigate).toHaveBeenCalledWith('/playground/python?kit=blank', { replace: true })
+      fireEvent.click(screen.getByRole('button', { name: 'Start empty instead' }))
+      expect(localStorage.getItem(SLOT)).toBeNull()
+      expect(banner()).toBeNull()
+    })
+
+    it('with playground work already there, asks; Use lesson code keeps the old code first', () => {
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("mine")' }))
+      renderPlayground('python', `${query}&pick=1`)
+
+      expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("mine")')
+      fireEvent.click(screen.getByRole('button', { name: 'Use lesson code' }))
+      expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("quiz")')
+      const kept = 'headstart___playground__python_module_python_sandbox_kid-1'
+      expect(JSON.parse(localStorage.getItem(kept)).code).toBe('print("mine")')
+      expect(banner()).toHaveTextContent('your earlier playground code is kept')
+    })
+
+    it('Keep my playground leaves the playground as it was', () => {
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("mine")' }))
+      renderPlayground('python', `${query}&pick=1`)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Keep my playground' }))
+      expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("mine")')
+      expect(banner()).toBeNull()
+    })
+
+    it('with a different backup already kept, offers only Keep my playground and changes nothing', () => {
+      const kept = 'headstart___playground__python_module_python_sandbox_kid-1'
+      localStorage.setItem(kept, JSON.stringify({ code: 'print("first")' }))
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("second")' }))
+      renderPlayground('python', `${query}&pick=1`)
+
+      expect(banner()).toHaveTextContent('Your playground already has saved work')
+      expect(screen.queryByRole('button', { name: 'Use lesson code' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Start empty instead' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Keep my playground' })).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem(kept)).code).toBe('print("first")')
+    })
+
+    it('a hand-made or stale link shows no banner and changes nothing', () => {
+      localStorage.removeItem(LESSON_SAVE)
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("mine")' }))
+      renderPlayground('python', query)
+      expect(banner()).toBeNull()
+      cleanup()
+      renderPlayground('python', `${query}&pick=1`)
+      expect(banner()).toBeNull()
+      expect(JSON.parse(localStorage.getItem(SLOT)).code).toBe('print("mine")')
+    })
+
+    it('drops the carry when the playground changes type', () => {
+      localStorage.setItem(SLOT, JSON.stringify({ code: 'print("quiz")' }))
+      playgroundType = 'python'
+      playgroundSearch = query
+      const { rerender } = render(<PlaygroundView />)
+      expect(banner()).not.toBeNull()
+
+      playgroundType = 'turtle'
+      playgroundSearch = ''
+      rerender(<PlaygroundView />)
+      expect(banner()).toBeNull()
+      playgroundType = 'python'
+      playgroundSearch = 'kit=blank'
+      rerender(<PlaygroundView />)
+      expect(banner()).toBeNull()
+    })
   })
 })

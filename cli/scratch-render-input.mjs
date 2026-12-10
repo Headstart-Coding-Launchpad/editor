@@ -208,6 +208,7 @@ export function assignStableIds(state) {
 // block file has none of those, so its values are added as extra options.
 const CONTEXT_FIELDS = {
   TO: 'sprites',
+  TOWARDS: 'sprites',
   TOUCHINGOBJECTMENU: 'sprites',
   DISTANCETOMENU: 'sprites',
   CLONE_OPTION: 'sprites',

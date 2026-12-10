@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import PythonEditor from './PythonEditor'
 import { taskShowsBlocks } from '../../shared/blockGuides'
 import { BlocksButton, EmojiButton } from './EditorToolButtons'
+import PlaygroundFileButtons from './PlaygroundFileButtons'
 import '../../shared/calmCode/calmCode.css'
 import { taskKeyCode } from './keyRow.js'
 import { getTaskLineHintSets } from '../../shared/lineHints'
@@ -14,6 +15,8 @@ import {
   CollapseTabButton,
 } from '../../app/components/CollapsiblePanelControls'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
+import { hasCopyText } from '../../shared/copyIdeas'
+import { copyIdeasOf } from '../../shared/copyIdeasOf'
 import { starterCodeOf } from '../moduleContract'
 import TaskVariablesPanel from '../../shared/variablesPanel/TaskVariablesPanel.jsx'
 import { useVariableLinks } from '../../shared/variablesPanel/useVariableLinks.js'
@@ -59,6 +62,7 @@ const CODE_ROW_COMPACT = 500
 const CODE_ROW_TIGHT = 440
 
 export default function StudentWorkspace({
+  lesson,
   task: lessonTask,
   cs,
   lessonId,
@@ -155,11 +159,11 @@ export default function StudentWorkspace({
   // Calm screen: only the calm host (LessonTaskContent, on capabilities.calmCodeScreen) passes
   // `whatToChange`, so its presence is the switch (no import of this module's definition here).
   const calm = !!whatToChange
+  const copyIdeas = copyIdeasOf(task, 'python')
   const showCopyCode =
-    typeof task?.copyCode === 'string' &&
-    !!task.copyCode.trim() &&
-    !(calm && whatToChange.hideCopyCode)
-  // The code row (calm screen): Code, Emoji, Topic library, Blocks, Reset Code, Run Tests, Run.
+    (hasCopyText(task?.copyCode) || !!copyIdeas) && !(calm && whatToChange.hideCopyCode)
+  // The code row (calm screen): Code, Emoji, Topic library, (playground: Open file, Save file),
+  // Blocks, Reset Code, Run Tests, Run.
   // The Emoji button types into the editor through editorApiRef; Blocks is this device's setting
   // (useBlockGuidesOn), hidden for a task with showBlocks: false. Off the calm screen those two
   // stay in the editor's own toolbar (the same EditorToolButtons).
@@ -431,6 +435,8 @@ export default function StudentWorkspace({
       {showCopyCode && (
         <CopyCodePanel
           code={task.copyCode}
+          ideas={copyIdeas}
+          rememberAs={`${lessonId}:${task.id}`}
           language="python"
           after={task.copyAfter}
           before={task.copyBefore}
@@ -473,6 +479,14 @@ export default function StudentWorkspace({
             </button>
           )}
           <div style={s.editorActions}>
+            {lesson?.isPlayground && (
+              <PlaygroundFileButtons
+                cs={cs}
+                task={lessonTask}
+                short={codeRowCompact}
+                tight={codeRowTight}
+              />
+            )}
             {calm && showBlocks && (
               <BlocksButton className="calm-row-btn" showLabel={!codeRowCompact} />
             )}

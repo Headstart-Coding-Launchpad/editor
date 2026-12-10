@@ -1,4 +1,5 @@
 import { validateLessonCore } from '../src/shared/lessonValidation.js'
+import { checkExpectedPictures } from './image-expected.mjs'
 
 // CLI lesson validation. The rules and their wording are shared with the Builder
 // (src/shared/lessonValidation.js, each module definition's validateTask and the activity
@@ -31,10 +32,15 @@ function rejectDuplicateTaskIds({ flat, errors }) {
   })
 }
 
-export function validateLessonForMcp(lesson) {
+// `requirePictures` (lessons ready): a missing expected picture is an error, not a warning.
+export function validateLessonForMcp(lesson, { requirePictures = false } = {}) {
   const { errors, warnings } = validateLessonCore(lesson, {
     envelope: requireDescription,
-    beforeTasks: rejectDuplicateTaskIds,
+    beforeTasks: (context) => {
+      rejectDuplicateTaskIds(context)
+      const missing = requirePictures ? context.errors : context.warnings
+      checkExpectedPictures(context.flat, { warnings: context.warnings, missing })
+    },
   })
   return { valid: errors.length === 0, errors, warnings }
 }

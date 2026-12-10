@@ -18,6 +18,7 @@ import {
   pythonKitLessonId,
   saveLastKitId,
 } from '../playgroundKits'
+import { applyPlaygroundCarry, arrivalState, readPlaygroundCarry } from '../playgroundCarry'
 
 const PLAYGROUND_TYPES = new Set(PLAYGROUND_LESSON_TYPES)
 
@@ -66,6 +67,19 @@ export default function PlaygroundView() {
   useEffect(() => {
     if (openedKitId) saveLastKitId(openedKitId)
   }, [openedKitId])
+  // Code from a lesson's end (src/app/playgroundCarry.js): read once, then the query is dropped so
+  // a reload opens the playground as it is. It belongs to the playground it arrived in: another
+  // type or kit drops it. A choice that changed the code remounts the workspace (`loads`).
+  const [carry, setCarry] = useState(() => readPlaygroundCarry(searchParams, type))
+  const [loads, setLoads] = useState(0)
+  const carryHome = carry && lesson?.id === `__playground__${type}` && carry.type === type
+  useEffect(() => {
+    if (carry && !carryHome) setCarry(null)
+  }, [carry, carryHome])
+  const carryPath = searchParams.has('from') && (kit ? kitPath(kit) : `/playground/${type}`)
+  useEffect(() => {
+    if (carryPath) navigate(carryPath, { replace: true })
+  }, [carryPath, navigate])
 
   if (ownPlaygroundKit) return <Navigate to={kitPath(ownPlaygroundKit)} replace />
   if (showChooser) return <KitChooserScreen onPick={(picked) => navigate(kitPath(picked))} />
@@ -88,16 +102,70 @@ export default function PlaygroundView() {
     </>
   )
 
+  const choose = (anonymousId, choice) => {
+    const result = choice && applyPlaygroundCarry(carry, anonymousId, choice)
+    if (result === 'kept' || result === 'applied') setLoads((n) => n + 1)
+    const done = result === 'blocked' || choice !== 'empty' ? result : 'empty'
+    setCarry(result ? { ...carry, done } : null)
+  }
+  const banner = (anonymousId) =>
+    carryHome && (
+      <PlaygroundCarryBanner
+        carry={carry}
+        anonymousId={anonymousId}
+        onChoose={(choice) => choose(anonymousId, choice)}
+      />
+    )
+
   return (
     <StudentView
-      // A new kit is a new lesson: remount so nothing carries over from the last one.
-      key={lesson.id}
+      // A new kit is a new lesson (and a carry choice new code): remount, nothing carries over.
+      key={`${lesson.id}#${loads}`}
       lessonId={lesson.id}
       lesson={lesson}
       forceSolo
       allowUnrestrictedTaskNavigation
       playgroundControls={controls}
+      playgroundBanner={banner}
     />
+  )
+}
+
+// One line under the top bar (sketch OK, 9 Dec): whose code this is, and the one choice. What it
+// offers is worked out once on arrival (arrivalState); after a choice it shows that choice's
+// outcome. Nothing destructive is offered when the child's work could not be kept.
+const CARRY_BANNERS = {
+  carried: ['', [['Start empty instead', 'empty']]],
+  pick: [
+    ' is ready',
+    [
+      ['Use lesson code', 'lesson'],
+      ['Keep my playground', null],
+    ],
+  ],
+  blocked: [
+    ' is ready. Your playground already has saved work, so it stays as it is.',
+    [['Keep my playground', null]],
+  ],
+  kept: [' (your earlier playground code is kept)', []],
+  applied: ['', []],
+}
+function PlaygroundCarryBanner({ carry, anonymousId, onChoose }) {
+  const [arrival] = useState(() => arrivalState(carry, anonymousId))
+  const banner = CARRY_BANNERS[carry.done ?? arrival]
+  if (!banner) return null
+  return (
+    <div className="playground-carry" role="status">
+      <span>
+        Your code from <strong>{carry.title || 'your lesson'}</strong>
+        {banner[0]}
+      </span>
+      {banner[1].map(([label, choice]) => (
+        <button key={label} type="button" onClick={() => onChoose(choice)}>
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 

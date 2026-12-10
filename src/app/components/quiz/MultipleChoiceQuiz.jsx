@@ -251,9 +251,9 @@ export default function MultipleChoiceQuiz({
 
             if (pictureMode && optionHasPicture(option)) {
               const caption = optionText.trim()
-              // The tick badge: ✓ on the chosen card (or the revealed right answer), ✗ on a
-              // chosen wrong answer once a tutor's view reveals the verdict.
-              const badge = isWrong ? '✗' : active || isCorrect ? '✓' : null
+              // The badge: ● on the chosen card; ✓ and ✗ only for a revealed verdict, so a
+              // wrong pick never wears a tick.
+              const badge = isWrong ? '✗' : isCorrect ? '✓' : active ? '●' : null
               const ring = verdict ? verdict.border : colour.active
               // The verdict in words for screen readers (the tick and colour are aria-hidden).
               const verdictWords = isWrong

@@ -11,28 +11,26 @@ import ClassCountdownPill from './ClassCountdownPill'
 import { useCountdownRemaining } from '../hooks/useClassCountdown'
 import { formatClock } from '../../shared/timeAgo'
 
-// The button's own text: the time left while a countdown runs ("⏱ 4:52"), "⏱ 0:00" in amber
-// once it ends, else "⏱ Countdown". Ticks on its own so the top bar does not re-render.
-// While it runs the accessible name carries the time too ("Class countdown: 4:52 left").
-function CountdownButtonText({ countdown, serverTimeOffset }) {
+// The time left while a countdown runs ("4:52"), "0:00" in amber once it ends, else nothing: shown
+// on the Class tools button and its Countdown row. Ticks on its own so the top bar does not.
+export function CountdownClock({ countdown, serverTimeOffset }) {
   const remainingMs = useCountdownRemaining(countdown, serverTimeOffset)
-  if (remainingMs == null) return <>⏱ Countdown</>
+  if (remainingMs == null) return null
   const ended = remainingMs <= 0
-  const clock = formatClock(Math.ceil(Math.max(remainingMs, 0) / 1000))
   return (
-    <span className={ended ? 'teacher-top-row__countdown-ended' : undefined}>
-      <span style={s.srOnly}>
-        {ended ? 'Class countdown: time’s up' : `Class countdown: ${clock} left`}
-      </span>
-      <span aria-hidden="true">⏱ {clock}</span>
+    <span
+      className={ended ? 'teacher-top-row__countdown-ended' : undefined}
+      title={ended ? 'Class countdown: time’s up' : 'Class countdown: time left'}
+    >
+      {formatClock(Math.ceil(Math.max(remainingMs, 0) / 1000))}
     </span>
   )
 }
 
 /**
- * The teacher's ⏱ Countdown button and popover (TeacherSessionControls): quick presets, custom
- * minutes, +1 min and Stop. The countdown shows on every student screen and the presentation
- * window, survives task changes and locks nothing at zero (see useClassCountdown).
+ * The teacher's ⏱ Countdown popover, opened from Class tools (ClassToolsMenu): quick presets,
+ * custom minutes, +1 min and Stop. The countdown shows on every student screen and the
+ * presentation window, survives task changes and locks nothing at zero (see useClassCountdown).
  */
 export default function ClassCountdownControl({
   countdown,
@@ -40,8 +38,9 @@ export default function ClassCountdownControl({
   onStart,
   onAddTime,
   onClear,
+  open,
+  onClose,
 }) {
-  const [open, setOpen] = useState(false)
   const [customMinutes, setCustomMinutes] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -51,11 +50,11 @@ export default function ClassCountdownControl({
   useEffect(() => {
     if (!open) return undefined
     function onDown(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) onClose()
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [open])
+  }, [open, onClose])
 
   async function run(action) {
     setBusy(true)
@@ -74,7 +73,7 @@ export default function ClassCountdownControl({
 
   async function handleStart(minutes) {
     const ok = await run(() => onStart(Math.round(minutes * MINUTE_MS)))
-    if (ok) setOpen(false)
+    if (ok) onClose()
   }
 
   async function handleCustomStart(e) {
@@ -90,17 +89,6 @@ export default function ClassCountdownControl({
 
   return (
     <div ref={wrapRef} style={s.wrap}>
-      <button
-        type="button"
-        className="btn-ghost teacher-session-controls__action"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        // While a countdown runs the button's text names it, time included.
-        aria-label={running ? undefined : 'Class countdown'}
-        title="Show a countdown on every student screen and the presentation window"
-      >
-        <CountdownButtonText countdown={countdown} serverTimeOffset={serverTimeOffset} />
-      </button>
       {open && (
         <div style={s.panel} className="ui-popover" role="group" aria-label="Class countdown">
           {running && (
@@ -123,7 +111,7 @@ export default function ClassCountdownControl({
                 style={{ ...s.item, ...s.stop }}
                 disabled={busy}
                 onClick={async () => {
-                  if (await run(onClear)) setOpen(false)
+                  if (await run(onClear)) onClose()
                 }}
               >
                 Stop
@@ -178,17 +166,6 @@ export default function ClassCountdownControl({
 }
 
 const s = {
-  srOnly: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    padding: 0,
-    margin: -1,
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
-    whiteSpace: 'nowrap',
-    border: 0,
-  },
   wrap: { position: 'relative', display: 'inline-block' },
   panel: {
     position: 'absolute',

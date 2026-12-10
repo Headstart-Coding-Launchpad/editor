@@ -9,6 +9,7 @@ export default function SessionEndedScreen({
   soloCompanion,
   onTrySoloChallenge,
   onOpenPlayground,
+  playgroundLabel = 'Open Playground',
   moments = [],
 }) {
   const workedOnCount = savedCodeTaskCount + savedOtherTaskCount
@@ -98,7 +99,7 @@ export default function SessionEndedScreen({
         </div>
         {onOpenPlayground && (
           <button type="button" className="lesson-complete__again" onClick={onOpenPlayground}>
-            Open Playground
+            {playgroundLabel}
           </button>
         )}
       </div>

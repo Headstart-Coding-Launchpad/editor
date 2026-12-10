@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ActivityCorrect from '../ui/ActivityCorrect.jsx'
 import TypingHistoryLine from './TypingHistoryLine.jsx'
 import { showsTypingHistory, typingHistoryForMode } from '../../shared/typingHistory.js'
@@ -43,12 +43,44 @@ function Stats({ result }) {
   )
 }
 
+// Tutor only (sketch OK'd 3 Dec 2026), with counts as words repeat; no counts: the plain list.
+function TutorWordLists({ words, result }) {
+  const count = (key, i) => result[key]?.[i] ?? 0
+  const groups = result.gotByWord
+    ? [
+        ['missed', '✗ Missed (practise these)', '✗ ', (i) => count('missedByWord', i)],
+        ['got', '✓ Got', '✓ ', (i) => count('gotByWord', i)],
+        ['unseen', 'Not seen yet', '', (i) => +!(count('missedByWord', i) + count('gotByWord', i))],
+      ]
+    : [['all', null, '', () => 1]]
+  return groups.map(([id, heading, mark, countOf]) => {
+    const shown = words.map((word, i) => [word, countOf(i), i]).filter(([, n]) => n > 0)
+    return shown.length ? (
+      <div
+        key={id}
+        className={`act-falling-words act-falling-words--${id}`}
+        data-testid={heading ? `falling-words-${id}` : undefined}
+      >
+        {heading && <p className="act-falling-words-head">{heading}</p>}
+        {shown.map(([word, n, i]) => (
+          <code key={i} className="act-falling-chip">
+            {mark}
+            {word}
+            {n > 1 && <small>×{n}</small>}
+          </code>
+        ))}
+      </div>
+    ) : null
+  })
+}
+
 export default function FallingWordsView({
   task,
   state,
   onChange,
   onSubmit,
   readOnly = false,
+  teacher = false,
   device = {},
   // The student's typing history (src/shared/typingHistory.js), shown with `showHistory`.
   history = null,
@@ -204,16 +236,7 @@ export default function FallingWordsView({
           </p>
         )}
       </div>
-      {readOnly && (
-        <p className="act-target-text" style={{ fontSize: '1rem' }}>
-          {(task?.words ?? []).map((word, i) => (
-            <React.Fragment key={i}>
-              {i > 0 && ' '}
-              <code className="act-falling-chip">{word}</code>
-            </React.Fragment>
-          ))}
-        </p>
-      )}
+      {readOnly && <TutorWordLists words={task?.words ?? []} result={teacher ? result : {}} />}
       {!readOnly && (
         <>
           <div

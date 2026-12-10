@@ -32,8 +32,20 @@ export function getMirrorLockSets(task, { mirror, isSessionSandbox = false }) {
   return getTaskLockSets(task)
 }
 
-// How many of the hints show on `code` (what the editor displays: chooseLineHints).
-export function countShownLineHints(code, hintSets) {
-  if (typeof code !== 'string' || !hintSets) return 0
-  return chooseLineHints(code, hintSets).length
+// The code the tutor's mirror shows (what highlights and the 💡 hint count are on): the
+// student's code on a code mirror, the active file's on any other but a view, and on a view what
+// its code editor shows (the module's `mirrorCode`, e.g. Electronics' MicroPython; else a string
+// display state; null when it shows no code).
+export function getMirroredCode(mirror, { code, fileContent, displayState, definition, task }) {
+  if (mirror === 'code') return code
+  if (mirror !== 'view') return fileContent
+  if (definition?.mirrorCode) return definition.mirrorCode(displayState, task)
+  return typeof displayState === 'string' ? displayState : null
+}
+
+// How many of the task's hints show on the mirrored `code` (what the editor displays:
+// chooseLineHints), or null when there are none to show (getMirrorLineHintSets `options`).
+export function countMirrorLineHints(task, code, options) {
+  const sets = getMirrorLineHintSets(task, options)
+  return sets && typeof code === 'string' ? chooseLineHints(code, sets).length : null
 }

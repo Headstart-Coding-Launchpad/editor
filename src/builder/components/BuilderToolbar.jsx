@@ -1,4 +1,5 @@
 import React from 'react'
+import { LogoWithArea } from '../../shared/brand/Logo'
 
 export default function BuilderToolbar({
   dirty,
@@ -19,7 +20,7 @@ export default function BuilderToolbar({
 }) {
   return (
     <header style={s.topBar}>
-      <span style={s.logo}>Head Start Coding - LaunchPad | Lesson Builder</span>
+      <LogoWithArea area="Lesson Builder" compact="auto" />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {dirty && <span style={s.dirtyDot} title="Unsaved changes" />}
 
@@ -109,12 +110,6 @@ const s = {
     padding: '0 16px',
     height: 52,
     flexShrink: 0,
-  },
-  logo: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    fontSize: '1rem',
-    color: '#ffffff',
   },
   dirtyDot: {
     width: 8,

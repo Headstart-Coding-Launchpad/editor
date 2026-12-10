@@ -184,11 +184,13 @@ export function canShowSideQuests({
   isViewingPrev = false,
   inPersonalSandbox = false,
   teacherPresentation = false,
+  // A live lesson's joined students (Ryan, 3 Dec 2026: none for a class of one). Left out: no limit.
+  studentCount,
 }) {
   if (!Array.isArray(quests) || quests.length === 0) return false
   if (!supportsSideQuests(moduleType)) return false
   if (teacherPresentation || inPersonalSandbox || !checkPassed) return false
-  if (phase === 'lesson') return !isViewingPrev
+  if (phase === 'lesson') return !isViewingPrev && !(studentCount < 2)
   return phase === 'solo'
 }
 

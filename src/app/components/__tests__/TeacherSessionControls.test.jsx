@@ -32,14 +32,22 @@ function openMore() {
   fireEvent.click(screen.getByRole('button', { name: /^More/ }))
 }
 
+// Countdown, Rate, Poll and the video call sit in Class tools (ClassToolsMenu).
+function openClassTools() {
+  fireEvent.click(screen.getByRole('button', { name: /Class tools/ }))
+}
+function openVideoCall(name) {
+  openClassTools()
+  fireEvent.click(screen.getByRole('button', { name }))
+}
+
 describe('TeacherSessionControls', () => {
-  it('keeps one calm row: Present, Countdown, Rate, Add Video Call, End Session, More', () => {
+  it('keeps one calm row: Present, Class tools, End Session, More', () => {
     renderControls({
       onStartClassCountdown: vi.fn(),
       onAddClassCountdownTime: vi.fn(),
       onClearClassCountdown: vi.fn(),
       onUpdateVideoCallLink: vi.fn(),
-      rateControl: <button type="button">Rate</button>,
       peerHelpMenu: <button type="button">Peer help</button>,
       onGoLive: vi.fn(),
     })
@@ -49,9 +57,7 @@ describe('TeacherSessionControls', () => {
     )
     expect(names).toEqual([
       'Open the presentation window',
-      'Class countdown',
-      'Rate',
-      '📹 Add Video Call',
+      '🧰 Class tools ▾',
       'End Session',
       'More ▾',
     ])
@@ -141,17 +147,20 @@ describe('TeacherSessionControls', () => {
     expect(props.onOpenReports).toHaveBeenCalledOnce()
   })
 
-  it('hides Edit Lesson and the quick poll button by default', () => {
-    renderControls({ onLaunchPoll: vi.fn() })
+  it('hides Edit Lesson and the quick poll by default', () => {
+    renderControls({ onLaunchPoll: vi.fn(), onUpdateVideoCallLink: vi.fn() })
+    openClassTools()
+    expect(screen.queryByRole('button', { name: /Poll/ })).not.toBeInTheDocument()
     openMore()
     expect(screen.queryByRole('button', { name: 'Edit Lesson' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Poll/ })).not.toBeInTheDocument()
   })
 
-  it('shows the quick poll button when extra class tools are on', () => {
+  it('offers the quick poll in Class tools when extra class tools are on', () => {
     window.localStorage.setItem('headstart_extra_class_tools', '1')
     renderControls({ onLaunchPoll: vi.fn() })
-    expect(screen.getByRole('button', { name: /Poll/ })).toBeInTheDocument()
+    openClassTools()
+    expect(screen.getByRole('button', { name: '📊 Poll' })).toBeInTheDocument()
   })
 
   it('delegates opening the edit lesson modal', () => {
@@ -172,13 +181,15 @@ describe('TeacherSessionControls', () => {
   })
 
   describe('video call link', () => {
-    it('does not show the video call button when onUpdateVideoCallLink is not provided', () => {
+    it('does not offer the video call when onUpdateVideoCallLink is not provided', () => {
       renderControls()
       expect(screen.queryByRole('button', { name: /Video Call/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Class tools/ })).not.toBeInTheDocument()
     })
 
     it('shows "Add Video Call" when no link is set yet', () => {
       renderControls({ onUpdateVideoCallLink: vi.fn() })
+      openClassTools()
       expect(screen.getByRole('button', { name: '📹 Add Video Call' })).toBeInTheDocument()
     })
 
@@ -187,6 +198,7 @@ describe('TeacherSessionControls', () => {
         session: { state: 'active', videoCallLink: 'https://zoom.us/j/123' },
         onUpdateVideoCallLink: vi.fn(),
       })
+      openClassTools()
       expect(screen.getByRole('button', { name: '📹 Video Call' })).toBeInTheDocument()
     })
 
@@ -194,7 +206,7 @@ describe('TeacherSessionControls', () => {
       const onUpdateVideoCallLink = vi.fn().mockResolvedValue(undefined)
       renderControls({ onUpdateVideoCallLink })
 
-      fireEvent.click(screen.getByRole('button', { name: '📹 Add Video Call' }))
+      openVideoCall('📹 Add Video Call')
       fireEvent.change(screen.getByPlaceholderText('https://zoom.us/j/…'), {
         target: { value: 'https://zoom.us/j/123' },
       })
@@ -211,7 +223,7 @@ describe('TeacherSessionControls', () => {
         .mockRejectedValue(new Error('Video call link must be a valid http(s) URL.'))
       renderControls({ onUpdateVideoCallLink })
 
-      fireEvent.click(screen.getByRole('button', { name: '📹 Add Video Call' }))
+      openVideoCall('📹 Add Video Call')
       fireEvent.change(screen.getByPlaceholderText('https://zoom.us/j/…'), {
         target: { value: 'not-a-url' },
       })
@@ -229,7 +241,7 @@ describe('TeacherSessionControls', () => {
         onUpdateVideoCallLink,
       })
 
-      fireEvent.click(screen.getByRole('button', { name: '📹 Video Call' }))
+      openVideoCall('📹 Video Call')
       fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -249,8 +261,8 @@ describe('TeacherSessionControls', () => {
         onBroadcastVideoCallLink,
       })
 
-      // Send to all lives in the video call popover, so the row keeps one Video Call button.
-      fireEvent.click(screen.getByRole('button', { name: '📹 Video Call' }))
+      // Send to all lives in the video call popover, opened from Class tools.
+      openVideoCall('📹 Video Call')
       fireEvent.click(screen.getByRole('button', { name: '📹 Send to all' }))
 
       expect(onBroadcastVideoCallLink).toHaveBeenCalledTimes(1)

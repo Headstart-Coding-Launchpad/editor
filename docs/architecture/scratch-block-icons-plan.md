@@ -61,6 +61,7 @@ For Blockly labels, import the catalog/helper into `src/modules/scratch/scratch.
 | `motion_turnright` | turn right | ↪️ turn right | Right rotation. |
 | `motion_turnleft` | turn left | ↩️ turn left | Left rotation. |
 | `motion_pointindirection` | point in direction | 🧭 point in direction | Direction/compass cue. |
+| `motion_pointtowards` | point towards | 👉 point towards | Pointing at a target. |
 | `motion_gotoxy` | go to x/y | 🎯 go to x/y | Move to exact target coordinates. |
 | `motion_goto` | go to | 📍 go to | Move to a named place. |
 | `motion_glidesecstoxy` | glide secs to x/y | 🛝 glide secs to x/y | Smooth slide-like movement. |

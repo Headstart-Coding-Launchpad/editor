@@ -153,7 +153,7 @@ Global button behaviour is defined in [src/index.css](../src/index.css). Use the
 |---|---|
 | `btn-primary` | Main forward action on the current surface, such as Run, Start, Save, Create, Publish |
 | `btn-secondary` | Important secondary action, especially purple actions in teacher/admin surfaces |
-| `btn-ghost` | Low-emphasis action on purple or other dark coloured bars only. It is white text on a white wash, so it disappears on a light surface |
+| `btn-ghost` | Low-emphasis action on purple or other dark coloured bars only. It is white text on a white wash, so it disappears on a light surface; the exception is inside a `.ui-popover` (always white), where `index.css` gives it dark, full-width, left-aligned rows (the phone bar's menu styles its own) |
 | `btn-ghost-outline` | Low-emphasis action on white/light surfaces |
 | `btn-danger` | Destructive or irreversible action, and Stop while something runs |
 | `btn-success` | A completed outcome on the button itself, such as Saved |
@@ -225,6 +225,17 @@ Recommendations:
 - Use amber for waiting, paused, sandbox warning, or "attention needed".
 - Use blue for neutral preview/info states.
 - Keep feedback text short and close to the thing it describes.
+
+## The Logo
+
+The Head Start Coding - LaunchPad logo (option F, Ryan 3 Dec 2026) is one component, `src/shared/brand/Logo.jsx`; never type the name as a text wordmark.
+
+- `tone="purple"` on the purple bars and cards, `tone="light"` on white or grey pages (the loading screen, an ended share link).
+- Bars use `compact="auto"`: the full logo on a PC, the compact one (company disc, divider, rocket) below 1180px, phone included. `TopBar` also goes compact while the full logo would cut the lesson title or the controls, and its one-row bar (student, tutor, presentation) shows the rocket alone (`compact="rocket"`) below 900px.
+- A staff area's name goes after a divider with `LogoWithArea` ("Admin", "Lesson Builder", "Account").
+- Its screen-reader name is `LOGO_NAME`, "Head Start Coding - LaunchPad"; tests find it with `getByRole('img', { name: LOGO_NAME })`.
+- The tab icon is the F rocket (`src/assets/brand/rocket-icon.svg`, linked from `index.html`); a nudge adds a red dot (`nudgeAlert.js`).
+- Use the artwork unaltered; add a size with `height`, never by editing the paths or pictures.
 
 ## Icons And Visual Affordances
 

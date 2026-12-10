@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SplitPane from '../../shared/SplitPane'
 import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
+import { useKeyboardInset } from '../../shared/resultPane/useKeyboardInset.js'
 import OutputPanel from '../../app/components/OutputPanel'
 import PythonEditor from '../python/PythonEditor.jsx'
 import {
@@ -51,7 +52,7 @@ const CONTROL_SLIDE_RANGE_PX = 64
 // Semantic colours from docs/UI_STYLE_GUIDE.md. Everything else in this file's chrome
 
 const HIDDEN_EDGE_HOLE_ROWS = 1
-const BOARD_SCALE_MIN = 0.5
+const BOARD_SCALE_MIN = 0.3
 const BOARD_SCALE_MAX = 1.5
 const BOARD_SCALE_STEP = 0.1
 // Breathing room kept around the board when auto-fitting it to the pane.
@@ -105,15 +106,25 @@ export default function ElectronicsWorkspace({
   forcedTabToken,
   onActivity,
   isInSandbox,
-  // Forced-live viewers lock the output panel's collapse state to the
-  // broadcast source's, continuously (not a one-time seed) — see
-  // python/StudentWorkspace.jsx's identical pattern and
-  // publishOutputCollapsed (useTeacherLivePublish.js). null/undefined means
-  // "not forced" — the component's own local toggle state applies.
+  // Forced-live viewers follow the broadcast source's output fold continuously, as in
+  // python/StudentWorkspace.jsx (publishOutputCollapsed, useTeacherLivePublish.js);
+  // null/undefined means "not forced", so the local toggle applies.
   forcedOutputCollapsed = null,
   onOutputCollapsedChange,
   // The task allows Python block brackets in the code tab (see PythonEditor.jsx).
   showBlocks = true,
+  // More OutputPanel props: the student's input() box, or the tutor's read-only mirror of it.
+  outputProps = null,
+  // false: the caller shows the output itself (a shared snapshot), so no Output panel or rail.
+  showOutput = true,
+  // A phone (useIsMobile): the Output goes under the board instead of beside it.
+  isMobile = false,
+  // The task's 💡 line hints for the MicroPython tab (getTaskLineHintSets), or null.
+  lineHints = null,
+  // Tutor code highlights on the MicroPython tab (PythonEditor props: teacherHighlights etc.).
+  editorHighlights = null,
+  // onCodeShownChange(shown): the MicroPython tab is on screen (the tutor's highlight bar shows).
+  onCodeShownChange,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -128,6 +139,9 @@ export default function ElectronicsWorkspace({
   const [wireColor, setWireColor] = useState('auto')
   const [boardScale, setBoardScale] = useState(1)
   const isTouchDevice = useIsTouchDevice()
+  const stacked = isMobile && showOutput
+  // An on-screen keyboard over the stacked Output (Python's useKeyboardInset): pad it into view.
+  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: stacked })
   // Mirrors `hasCodeTab` below, not `showCodeTab`: a task whose Micro Controller comes
   // from the circuit rather than `task.microcontroller.enabled` still gets the MicroPython
   // tab, so it should get the output panel open alongside it.
@@ -143,6 +157,17 @@ export default function ElectronicsWorkspace({
       return resolved
     })
   }
+  // Printing, a crash or each new input() opens the Output (as for Turtle); read-only never publishes.
+  const isAsking = outputProps?.inputPrompt != null
+  const hasOutput = !!output?.trim() || runStatus === 'error'
+  const openOutputRef = useRef(null)
+  openOutputRef.current = () => {
+    if (!localOutputCollapsed || forcedOutputCollapsed != null) return
+    if (!readOnly || !onOutputCollapsedChange) setOutputCollapsed(false)
+  }
+  useEffect(() => {
+    if (isAsking || hasOutput) openOutputRef.current()
+  }, [isAsking, hasOutput]) // on a change only: a child's Hide holds
   const selectedTab = activeTab ?? tab
   const selected = circuit.components.find((c) => c.id === selectedId) ?? null
   // "Fixed" locks a part's structure for students; setup mode still edits it freely.
@@ -230,6 +255,12 @@ export default function ElectronicsWorkspace({
   useEffect(() => {
     onTabChange?.(selectedTab)
   }, [selectedTab, onTabChange])
+  // Before paint (no bar flash on the Breadboard tab); null on unmount (e.g. a Turtle task next).
+  const codeShown = selectedTab === 'code' && hasCodeTab
+  useLayoutEffect(() => {
+    onCodeShownChange?.(codeShown)
+    return () => onCodeShownChange?.(null)
+  }, [codeShown, onCodeShownChange])
 
   // Fit the board to the pane on load, and keep it fitted as the pane resizes - the
   // explainer opening and closing changes the available width substantially. Stops as
@@ -956,8 +987,10 @@ export default function ElectronicsWorkspace({
                   ? onStopMicroPython
                   : onRunMicroPython
             }
-            editorStyle={s.codeEditor}
             showBlocks={showBlocks}
+            lineHints={lineHints}
+            {...editorHighlights}
+            editorStyle={{ ...s.codeEditor, ...editorHighlights?.editorStyle }}
           />
         </div>
       ) : (
@@ -1291,7 +1324,59 @@ export default function ElectronicsWorkspace({
     </div>
   )
 
-  if (!hasCodeTab) return breadboard
+  if (!hasCodeTab || !showOutput) return breadboard
+
+  const outputRail = (style) => (
+    <button
+      style={style}
+      onClick={forcedOutputCollapsed !== null ? undefined : () => setOutputCollapsed(false)}
+      title={forcedOutputCollapsed !== null ? 'Output (collapsed by the presenter)' : undefined}
+    >
+      Output
+    </button>
+  )
+  const outputPanel = (
+    <OutputPanel
+      output={output}
+      runStatus={runStatus}
+      running={running}
+      checkPassed={checkPassed}
+      hasCheck
+      fill
+      collapsible={false} // Hide folds the column; a second fold hid what the run printed
+      {...outputProps}
+      leadingActions={
+        forcedOutputCollapsed === null && (
+          <button style={s.collapseOutput} onClick={() => setOutputCollapsed(true)}>
+            Hide
+          </button>
+        )
+      }
+    />
+  )
+
+  // Phones: a right-hand column is too narrow to type an input() answer in, so the Output goes
+  // under the board at full width, as on the Python and Turtle screens ('below').
+  if (stacked) {
+    return (
+      <div ref={keyboardInsetRef} style={s.belowStack} data-layout="below">
+        <div
+          style={
+            keyboardInset
+              ? { ...s.belowStackInner, paddingBottom: keyboardInset }
+              : s.belowStackInner
+          }
+        >
+          <div style={s.belowBoard}>{breadboard}</div>
+          {outputCollapsed ? (
+            outputRail({ ...s.outputRail, ...s.outputRailBelow })
+          ) : (
+            <div style={s.belowOutput}>{outputPanel}</div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <SplitPane
@@ -1299,32 +1384,9 @@ export default function ElectronicsWorkspace({
       defaultSplit={72}
       rightCollapsed={outputCollapsed}
       collapsedRightWidth={44}
-      collapsedRight={
-        <button
-          style={s.outputRail}
-          onClick={forcedOutputCollapsed !== null ? undefined : () => setOutputCollapsed(false)}
-          title={forcedOutputCollapsed !== null ? 'Output (collapsed by the presenter)' : undefined}
-        >
-          Output
-        </button>
-      }
+      collapsedRight={outputRail(s.outputRail)}
       left={breadboard}
-      right={
-        <OutputPanel
-          output={output}
-          runStatus={runStatus}
-          checkPassed={checkPassed}
-          hasCheck
-          fill
-          leadingActions={
-            forcedOutputCollapsed === null && (
-              <button style={s.collapseOutput} onClick={() => setOutputCollapsed(true)}>
-                Hide
-              </button>
-            )
-          }
-        />
-      }
+      right={outputPanel}
     />
   )
 }

@@ -88,3 +88,36 @@ describe('SoloNav count label', () => {
     expect(css).not.toMatch(/data-mode='fits'\][^{]*solo-nav__short/)
   })
 })
+
+// Phone student bar (logo F sketch, Ryan OK 3 Dec 2026): the nav gets the bar's second row, with
+// Previous at one end, "Task N of M" in the middle and Next at the other.
+describe('SoloNav on a phone', () => {
+  it('reads ‹ "N of M" › in the top bar, 44px targets (slim phone bar)', () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    try {
+      render(nav({ compact: true, currentIndex: 1 }))
+      expect(screen.getByText('2 of 3')).toHaveClass('solo-nav__long')
+      const prev = screen.getByRole('button', { name: 'Previous' })
+      const next = screen.getByRole('button', { name: 'Next' })
+      expect(prev).toHaveTextContent('‹')
+      expect(next).toHaveTextContent('›')
+      for (const b of [prev, next]) expect(b.style.minHeight).toBe('44px')
+    } finally {
+      window.innerWidth = width
+    }
+  })
+})
+
+describe('SoloNav on a tablet', () => {
+  it('shortens Previous to ‹ in the top bar only, keeping its name', () => {
+    const width = window.innerWidth
+    window.innerWidth = 768
+    try {
+      render(nav({ compact: true, currentIndex: 1 }))
+      expect(screen.getByRole('button', { name: 'Previous' })).toHaveTextContent('‹')
+    } finally {
+      window.innerWidth = width
+    }
+  })
+})

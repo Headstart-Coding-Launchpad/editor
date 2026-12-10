@@ -265,6 +265,9 @@ export default function StudentWorkspace({
             code={code}
             readOnly={readOnly}
             onChange={readOnly ? undefined : handleCodeChange}
+            // The tutor's code highlights, as on Python (hidden while viewing, broadcast or edited).
+            teacherHighlights={readOnly ? [] : cs.teacherHighlights}
+            onHighlightDismiss={readOnly ? undefined : cs.dismissHighlight}
             pyodideStatus="ready"
             onRunShortcut={readOnly ? undefined : running ? stop : run}
             showBlocks={taskShowsBlocks(task)}

@@ -380,8 +380,9 @@ shadow) offers "random position", "mouse pointer", and every sprite on stage:
 A similar shape backs `control_create_clone_of`'s `CLONE_OPTION`, which takes
 only `_myself_` or a sprite `id` (no `_random_` and no `_mouse_`),
 `sensing_touchingobject`'s `TOUCHINGOBJECTMENU`
-(which adds `_edge_`), and `sensing_distanceto`'s `DISTANCETOMENU` (no
-`_random_` option). A costume/backdrop-target menu —
+(which adds `_edge_`), `sensing_distanceto`'s `DISTANCETOMENU` (no
+`_random_` option), and `motion_pointtowards`'s `TOWARDS` (`_mouse_` for
+"mouse-pointer", `_random_` for "random direction", or a sprite `id`). A costume/backdrop-target menu —
 `looks_switchcostumeto`'s `COSTUME`, `looks_switchbackdropto` /
 `event_whenbackdropswitchesto`'s `BACKDROP` — takes the costume/backdrop's
 `name` directly, since those have no separate id.
@@ -1035,7 +1036,7 @@ Available opcodes for `toolbox` XML, `block_used`, `blocks_in_order`, `block_cou
 - `motion_movesteps` · `motion_turnright` · `motion_turnleft`
 - `motion_gotoxy` · `motion_goto`
 - `motion_glidesecstoxy` · `motion_glideto`
-- `motion_pointindirection` · `motion_ifonedge_bounce`
+- `motion_pointindirection` · `motion_pointtowards` · `motion_ifonedge_bounce`
 - `motion_setx` · `motion_sety` · `motion_changexby` · `motion_changeyby`
 - `motion_xposition` · `motion_yposition` · `motion_direction`
 - `motion_setrotationstyle`

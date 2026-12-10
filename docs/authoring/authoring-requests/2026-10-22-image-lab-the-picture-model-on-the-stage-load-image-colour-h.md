@@ -1,6 +1,6 @@
 # Image Lab: the picture model on the Stage (load_image, colour helpers, snapshot, Save my picture)
 
-- **Status:** planned
+- **Status:** shipped
 - **Kind:** module
 - **Requested by:** Ryan (approved by Ryan), 2026-10-22
 - **Lessons blocked:** none yet
