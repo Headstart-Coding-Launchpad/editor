@@ -114,6 +114,8 @@ export default function ElectronicsWorkspace({
   showBlocks = true,
   // More OutputPanel props: the student's input() box, or the tutor's read-only mirror of it.
   outputProps = null,
+  // false: the caller shows the output itself (a shared snapshot), so no Output panel or rail.
+  showOutput = true,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -1302,7 +1304,7 @@ export default function ElectronicsWorkspace({
     </div>
   )
 
-  if (!hasCodeTab) return breadboard
+  if (!hasCodeTab || !showOutput) return breadboard
 
   return (
     <SplitPane

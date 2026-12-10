@@ -39,6 +39,7 @@ export default function ElectronicsTeacherLiveView({
       onActivity={onActivity}
       isInSandbox={isInSandbox}
       title="Electronics"
+      showOutput={showOutput}
       // The watched student's output and input() question, read only, as for Python.
       {...(watched && {
         output: watched.currentOutput ?? '',

@@ -70,6 +70,7 @@ describe('ElectronicsTeacherLiveView', () => {
     )
     expect(workspaceProps.current.output).toBeUndefined()
     expect(workspaceProps.current.outputProps).toBeUndefined()
+    expect(workspaceProps.current.showOutput).toBe(false) // no second, empty Output panel
   })
 
   it('passes no student output when it is not watching a student (the tutor editing their own)', () => {
