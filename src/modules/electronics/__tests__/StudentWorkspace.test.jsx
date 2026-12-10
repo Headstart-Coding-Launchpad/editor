@@ -137,7 +137,7 @@ describe('electronics StudentWorkspace — forced-live output-collapse threading
 
 describe('electronics StudentWorkspace — print and input()', () => {
   const task = { microcontroller: { enabled: true } }
-  function renderAsking({ isViewingPrev = false } = {}) {
+  function renderAsking({ isViewingPrev = false, isMobile = false } = {}) {
     const cs = {
       ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)),
       output: 'Name? ',
@@ -155,10 +155,17 @@ describe('electronics StudentWorkspace — print and input()', () => {
         isViewingPrev={isViewingPrev}
         isForcedTeacherLive={false}
         isTeacherEditing={false}
+        isMobile={isMobile}
       />
     )
     return cs
   }
+
+  it('asks under the board on a phone, where the typing box has the full width', () => {
+    renderAsking({ isMobile: true })
+    const box = screen.getByPlaceholderText('Type your input…')
+    expect(box.closest('[data-layout="below"]')).not.toBeNull()
+  })
 
   it('hands each typed letter and the answer to the code state (the tutor mirror and the program)', () => {
     const cs = renderAsking()

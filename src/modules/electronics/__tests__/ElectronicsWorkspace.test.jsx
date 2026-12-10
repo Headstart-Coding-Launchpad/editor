@@ -698,6 +698,58 @@ describe('ElectronicsWorkspace — forced-live output-collapse lock', () => {
   })
 })
 
+describe('ElectronicsWorkspace — where the Output goes', () => {
+  it('draws no Output panel or rail when showOutput is false (the caller shows the output)', () => {
+    render(
+      <ElectronicsWorkspace
+        circuit={DEFAULT_CIRCUIT}
+        onChange={vi.fn()}
+        showCodeTab
+        showOutput={false}
+        output="hi\n"
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'MicroPython' })).toBeInTheDocument()
+    expect(screen.queryByTestId('output-panel')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Output' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
+  })
+
+  it('puts the Output under the board on a phone, so the input() box is full width', () => {
+    const { container } = render(
+      <ElectronicsWorkspace
+        circuit={DEFAULT_CIRCUIT}
+        onChange={vi.fn()}
+        showCodeTab
+        isMobile
+        output="Name? "
+        outputProps={{ inputPrompt: 'Name? ', onInputSubmit: vi.fn() }}
+      />
+    )
+
+    const stack = container.querySelector('[data-layout="below"]')
+    expect(stack).not.toBeNull()
+    expect(stack.contains(screen.getByTestId('output-panel'))).toBe(true)
+    expect(screen.getByPlaceholderText('Type your input…')).toBeInTheDocument()
+
+    // Hide folds it to a rail under the board, which opens it again.
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByTestId('output-panel')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Output' }))
+    expect(screen.getByTestId('output-panel')).toBeInTheDocument()
+  })
+
+  it('keeps the Output beside the board on a computer', () => {
+    const { container } = render(
+      <ElectronicsWorkspace circuit={DEFAULT_CIRCUIT} onChange={vi.fn()} showCodeTab />
+    )
+
+    expect(container.querySelector('[data-layout="below"]')).toBeNull()
+    expect(screen.getByTestId('output-panel')).toBeInTheDocument()
+  })
+})
+
 describe('boardFitScale (auto-fit zoom)', () => {
   const board = { boardWidth: 1000, boardHeight: 600 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import SplitPane from '../../shared/SplitPane'
 import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
+import { useKeyboardInset } from '../../shared/resultPane/useKeyboardInset.js'
 import OutputPanel from '../../app/components/OutputPanel'
 import PythonEditor from '../python/PythonEditor.jsx'
 import {
@@ -116,6 +117,8 @@ export default function ElectronicsWorkspace({
   outputProps = null,
   // false: the caller shows the output itself (a shared snapshot), so no Output panel or rail.
   showOutput = true,
+  // A phone (useIsMobile): the Output goes under the board instead of beside it.
+  isMobile = false,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -130,6 +133,9 @@ export default function ElectronicsWorkspace({
   const [wireColor, setWireColor] = useState('auto')
   const [boardScale, setBoardScale] = useState(1)
   const isTouchDevice = useIsTouchDevice()
+  const stacked = isMobile && showOutput
+  // An on-screen keyboard over the stacked Output (Python's useKeyboardInset): pad it into view.
+  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: stacked })
   // Mirrors `hasCodeTab` below, not `showCodeTab`: a task whose Micro Controller comes
   // from the circuit rather than `task.microcontroller.enabled` still gets the MicroPython
   // tab, so it should get the output panel open alongside it.
@@ -1306,41 +1312,67 @@ export default function ElectronicsWorkspace({
 
   if (!hasCodeTab || !showOutput) return breadboard
 
+  const outputRail = (style) => (
+    <button
+      style={style}
+      onClick={forcedOutputCollapsed !== null ? undefined : () => setOutputCollapsed(false)}
+      title={forcedOutputCollapsed !== null ? 'Output (collapsed by the presenter)' : undefined}
+    >
+      Output
+    </button>
+  )
+  const outputPanel = (
+    <OutputPanel
+      output={output}
+      runStatus={runStatus}
+      running={running}
+      checkPassed={checkPassed}
+      hasCheck
+      fill
+      collapsible={false} // Hide folds the column; a second fold hid what the run printed
+      {...outputProps}
+      leadingActions={
+        forcedOutputCollapsed === null && (
+          <button style={s.collapseOutput} onClick={() => setOutputCollapsed(true)}>
+            Hide
+          </button>
+        )
+      }
+    />
+  )
+
+  // Phones: a right-hand column is too narrow to type an input() answer in, so the Output goes
+  // under the board at full width, as on the Python and Turtle screens ('below').
+  if (stacked) {
+    return (
+      <div ref={keyboardInsetRef} style={s.belowStack} data-layout="below">
+        <div
+          style={
+            keyboardInset
+              ? { ...s.belowStackInner, paddingBottom: keyboardInset }
+              : s.belowStackInner
+          }
+        >
+          <div style={s.belowBoard}>{breadboard}</div>
+          {outputCollapsed ? (
+            outputRail({ ...s.outputRail, ...s.outputRailBelow })
+          ) : (
+            <div style={s.belowOutput}>{outputPanel}</div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <SplitPane
       style={s.split}
       defaultSplit={72}
       rightCollapsed={outputCollapsed}
       collapsedRightWidth={44}
-      collapsedRight={
-        <button
-          style={s.outputRail}
-          onClick={forcedOutputCollapsed !== null ? undefined : () => setOutputCollapsed(false)}
-          title={forcedOutputCollapsed !== null ? 'Output (collapsed by the presenter)' : undefined}
-        >
-          Output
-        </button>
-      }
+      collapsedRight={outputRail(s.outputRail)}
       left={breadboard}
-      right={
-        <OutputPanel
-          output={output}
-          runStatus={runStatus}
-          running={running}
-          checkPassed={checkPassed}
-          hasCheck
-          fill
-          collapsible={false} // Hide folds the column; a second fold hid what the run printed
-          {...outputProps}
-          leadingActions={
-            forcedOutputCollapsed === null && (
-              <button style={s.collapseOutput} onClick={() => setOutputCollapsed(true)}>
-                Hide
-              </button>
-            )
-          }
-        />
-      }
+      right={outputPanel}
     />
   )
 }

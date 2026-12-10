@@ -23,6 +23,7 @@ export default function StudentWorkspace({
   onVisiblePanesChange,
   highlightedPanes,
   forcedPaneCommand,
+  isMobile = false,
 }) {
   const forcedTab =
     forcedPaneCommand?.panes?.find((p) => p === 'breadboard' || p === 'code') ?? null
@@ -122,6 +123,7 @@ export default function StudentWorkspace({
       forcedTab={forcedTab}
       forcedTabToken={forcedPaneCommand?.pushedAt ?? null}
       title="Electronics"
+      isMobile={isMobile}
     />
   )
 }

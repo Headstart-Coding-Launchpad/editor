@@ -135,7 +135,7 @@ print("Micro Controller running")
 
 When a student runs MicroPython, `Pin` output values are sent to the circuit through a private GPIO protocol rather than through visible console output. A high GPIO pin acts like a 3.3V signal source referenced to the Micro Controller's `GND`; a low GPIO pin is tied to `GND`. The visual circuit updates while the program runs and stays in the final state after the run so students can see the result on the breadboard.
 
-`print()` and `input()` work as on the Python screen. Printed lines show in the Output beside the board, which opens by itself when a run prints, crashes or asks. `input("Name? ")` shows the question with a typing box under it; the answer is echoed and handed back to the program, and Stop clears the box. A watching tutor sees the output, the question and what the student is typing, read only, and the student's card says "Waiting for input".
+`print()` and `input()` work as on the Python screen. Printed lines show in the Output beside the board (under it on a phone, so the typing box has the full width), which opens by itself when a run prints, crashes or asks. `input("Name? ")` shows the question with a typing box under it; the answer is echoed and handed back to the program, and Stop clears the box. A watching tutor sees the output, the question and what the student is typing, read only, and the student's card says "Waiting for input".
 
 ### 16×2 I²C LCD
 
