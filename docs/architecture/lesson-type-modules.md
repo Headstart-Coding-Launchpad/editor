@@ -55,7 +55,8 @@ Required booleans: `sideExplainer` (explainer as a side rail, else an accordion)
 student's stage reference), `unifiedStages` (Starter/Complete live in `codeStages` roles; the
 unified remote-reset selector and read-only support references), `teacherStageReveal`
 (StudentModal's Reveal menu), `highlights` (teacher code highlights; needs a `'code'`/`'files'`
-mirror), `downloadCode` (`.launchpad` download), `fixedExplainer` (Scratch: the explainer card in its own column
+mirror, or a `'view'` one with a `meta.language` whose TeacherLiveView passes StudentWorkspaceBody's
+`editorHighlights` to its code editor, e.g. Electronics' MicroPython tab), `downloadCode` (`.launchpad` download), `fixedExplainer` (Scratch: the explainer card in its own column
 beside the workspace, whose Blocks/Stage panes are reported separately; needs `sideExplainer`, no
 `modulePanes`), `topicLibrary`.
 
@@ -83,7 +84,7 @@ task's `scrub` field: `{ liveRerun: 'preview' | 'none', needsImport, inputCall }
 | `studentMirror` | How StudentModal mirrors a watched student: `'code'`, `'files'` (= the files wire channel), `'blocks'`, `'view'` (the module's `TeacherLiveView`) |
 | `cardSummary` (optional) | StudentCard line: `'output'` (first output lines; "Waiting for input" while an `input()` prompt is open), `'blocks'` (edited, or the starter blocks untouched), `'fs'`, `'drawing'` (turtle: the last run's outcome and output), `'page'` (html: a small picture of the page from the last Run, rebuilt on Run only), null |
 | `rosterWork` (optional) | What the tutor's client saves to a matched student's class roster after a Run or submission (`src/shared/roster/`): `'code'` (python, turtle), `'files'` (html; needs the files wire channel), `'blocks'` (scratch, parsed with `wire.fromCode`), null (default: nothing saved) |
-| `lineHints` (optional) | Author line-hint marker syntax in starter code and stages (`src/shared/lineHints.js`): `'python'` (`#> …`; python, turtle), `'html'` (`<!--> … -->`; html), null (none). The classroom strips markers per task by this (`prepareClassroomLesson`); a trailing marker hints a new empty last line. The module's student editor still has to pass `getTaskLineHintSets(task)` to its `CodeEditor` |
+| `lineHints` (optional) | Author line-hint marker syntax in starter code and stages (`src/shared/lineHints.js`): `'python'` (`#> …`; python, turtle, electronics: stripped from each board's Micro Controller code), `'html'` (`<!--> … -->`; html), null (none). The classroom strips markers per task by this (`prepareClassroomLesson`); a trailing marker hints a new empty last line. The module's student editor still has to pass `getTaskLineHintSets(task)` to its `CodeEditor` |
 | `peerHelp` (optional) | `{ anchors: 'lines' \| 'scripts', hints: 'python' \| 'html' \| 'blocks' }` or null (default): a classmate can help with this module's work (`src/shared/peerHelp.js`). `anchors` is what feedback attaches to (`'lines'` also allows suggested edits); `hints` picks the platform's preset hint list. Read through `peerHelpCapability` (`src/app/peerHelpAnchors.js`). Python, Turtle, HTML: lines; Scratch: scripts |
 | `focusPanes` (optional) | Extra `{ id, label }` panes the teacher can highlight/force |
 | `teacherEditor` (optional) | `{ surface: 'code'\|'files'\|'blocks'\|'view', workspace?, design? }`, declared exactly when `workSlot.teacherEdit` is |
