@@ -866,6 +866,7 @@ export default function StudentModal({
     teacherEditState === 'idle' &&
     onRequestTeacherEdit &&
     supportsTeacherEdit &&
+    !isCodeArrangeTask && // an arrange board is edited with its tiles ("Edit answers"), not as text
     !isInformation &&
     !isQuiz
   )

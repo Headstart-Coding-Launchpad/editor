@@ -211,6 +211,28 @@ describe('tutor edit of a code_arrange board', () => {
   })
 })
 
+// The Tools menu's plain code Edit opens a text editor; on an arrange board the only edit is the
+// tile arranger ("Edit answers").
+describe('Edit on a code_arrange task', () => {
+  it('offers no plain code Edit, only the tile arranger', () => {
+    render(
+      <StudentModal
+        {...mkProps({
+          lesson: CODE_ARRANGE_LESSON,
+          onRequestTeacherEdit: vi.fn(),
+          onTeacherAnswerEdit: vi.fn(),
+        })}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    const codeEdit = screen
+      .getAllByRole('button')
+      .filter((b) => b.textContent.startsWith('✏') && !b.textContent.includes('Edit answers'))
+    expect(codeEdit).toHaveLength(0)
+    expect(screen.getByRole('button', { name: '✏️ Edit answers' })).toBeInTheDocument()
+  })
+})
+
 // Tutor tile highlights: "👀 Highlight tiles" turns a tap on a blank into a highlight for the
 // student (with the note typed so far), a second tap removes it, and Clear all removes them all.
 describe('tutor tile highlights', () => {
