@@ -247,7 +247,7 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
   })
 
   it.each([
-    ['highlights', ['python', 'html', 'electronics']],
+    ['highlights', ['python', 'arcade', 'turtle', 'html', 'electronics']],
     ['downloadCode', ['python']],
     ['fixedExplainer', ['scratch']],
     [

@@ -30,8 +30,9 @@ export default function PythonEditor({
   remoteSelection,
   teacherHighlights,
   onHighlightDismiss,
-  // The tutor's read-only mirror (Electronics TeacherLiveView): `onPick(pos)` for a tapped spot,
-  // and `mirror` so clicks never snap off a locked line (CodeEditor).
+  // The tutor's read-only mirror of a child's code (Turtle / Arcade / Electronics TeacherLiveView
+  // in the student card): `onPick(pos)` for a tapped spot, and `mirror` so clicks never snap off
+  // a locked line (see CodeEditor).
   onPick,
   mirror = false,
   readOnly = false,

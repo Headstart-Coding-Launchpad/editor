@@ -85,7 +85,8 @@ export default defineModule({
     ],
     stageReveal: 'offer',
     teacherStageReveal: false,
-    highlights: false,
+    // Tutor code highlights on the code in the 'view' mirror (TeacherLiveView), as on Python.
+    highlights: true,
     downloadCode: false,
     typingStats: true,
     fixedExplainer: false,

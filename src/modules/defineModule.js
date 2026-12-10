@@ -439,7 +439,8 @@ function validateUiGates(type, def, workSlot) {
   if ((caps.studentMirror === 'files') !== filesChannel) {
     fail(type, '"capabilities.studentMirror" is "files" exactly when "wire.sandboxChannel" is')
   }
-  // A 'view' mirror with a language (electronics) passes highlights on to its code editor.
+  // A 'view' mirror (turtle, arcade, electronics) can take highlights when it shows code: its
+  // TeacherLiveView passes the highlight props on to its code editor (StudentWorkspaceBody).
   const codeView = caps.studentMirror === 'view' && def.meta.language != null
   if (caps.highlights && !['code', 'files'].includes(caps.studentMirror) && !codeView) {
     fail(

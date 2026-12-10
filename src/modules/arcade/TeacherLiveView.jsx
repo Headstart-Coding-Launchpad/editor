@@ -14,6 +14,9 @@ export default function TeacherLiveView({
   onActivity,
   activeWorkspace = 'code',
   onWorkspaceChange,
+  // StudentModal's tutor code highlights: PythonEditor props (teacherHighlights,
+  // onSelectionChange, onPick, onHighlightDismiss, mirror, editorStyle), or null.
+  editorHighlights = null,
 }) {
   const design = designProp ?? student?.currentArcadeDesign ?? designForCodeTab(task, 'starter')
   const canDrawSprites = allowsArcadeTool(task, 'sprites')
@@ -94,6 +97,7 @@ export default function TeacherLiveView({
           onChange={onChange}
           onActivity={onActivity}
           pyodideStatus="ready"
+          {...editorHighlights}
         />
       </div>
       <details style={s.design} open>
