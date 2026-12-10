@@ -30,4 +30,36 @@ describe('ElectronicsTeacherLiveView', () => {
     expect(workspaceProps.current.onActivity).toBe(onActivity)
     expect(workspaceProps.current.isInSandbox).toBe(true)
   })
+
+  it("shows the watched student's output and input() question read only, as for Python", () => {
+    render(
+      <ElectronicsTeacherLiveView
+        task={{}}
+        displayState={null}
+        student={{
+          currentOutput: 'hi\nName? ',
+          lastRunStatus: 'success',
+          currentInputPrompt: 'Name? ',
+          currentInput: 'Sa',
+          checkPassed: true,
+        }}
+        showMarks={false}
+      />
+    )
+
+    expect(workspaceProps.current.output).toBe('hi\nName? ')
+    expect(workspaceProps.current.checkPassed).toBe(false)
+    expect(workspaceProps.current.outputProps).toEqual({
+      hideStatus: true,
+      inputPrompt: 'Name? ',
+      inputReadOnly: true,
+      mirroredInputValue: 'Sa',
+    })
+  })
+
+  it('passes no student output when it is not watching a student (the tutor editing their own)', () => {
+    render(<ElectronicsTeacherLiveView task={{}} displayState={null} readOnly={false} />)
+    expect(workspaceProps.current.outputProps).toBeUndefined()
+    expect(workspaceProps.current.output).toBeUndefined()
+  })
 })

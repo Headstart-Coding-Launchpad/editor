@@ -5,6 +5,8 @@ import { DEFAULT_CIRCUIT, parseCircuit, serializeCircuit } from './circuit'
 
 export default function ElectronicsTeacherLiveView({
   task,
+  student,
+  showMarks = true,
   displayState,
   readOnly = true,
   onChange,
@@ -35,6 +37,18 @@ export default function ElectronicsTeacherLiveView({
       onActivity={onActivity}
       isInSandbox={isInSandbox}
       title="Electronics"
+      // The watched student's output and input() question, read only, as for Python.
+      {...(student && {
+        output: student.currentOutput ?? '',
+        runStatus: student.lastRunStatus ?? null,
+        checkPassed: showMarks && !!student.checkPassed,
+        outputProps: {
+          hideStatus: !showMarks,
+          inputPrompt: student.currentInputPrompt ?? null,
+          inputReadOnly: true,
+          mirroredInputValue: student.currentInput ?? '',
+        },
+      })}
     />
   )
 }
