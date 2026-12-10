@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { EditorState } from '@codemirror/state'
-import { buildSlowMoDecorations, setSlowMoMarker, slowMoMarkerField } from '../editorMarker.js'
+import { EditorView } from '@codemirror/view'
+import { lineWrapExtension } from '../../../../shared/codemirror.js'
+import {
+  applySlowMoMarker,
+  buildSlowMoDecorations,
+  setSlowMoMarker,
+  slowMoMarkerField,
+} from '../editorMarker.js'
 
 const doc = EditorState.create({ doc: 'total = 0\nfor n in [4, 7]:\n    total += n\n' }).doc
 
@@ -37,5 +44,25 @@ describe('slow-mo editor marker', () => {
     expect(state.field(slowMoMarkerField).size).toBeGreaterThan(0)
     state = state.update({ changes: { from: 0, insert: '# ' } }).state
     expect(state.field(slowMoMarkerField).size).toBe(0)
+  })
+
+  // Touch screens wrap lines with a hanging indent (text-indent: -2ch on .cm-line). An
+  // inline-block inherits it, which pulled the pass label out through the pill's left edge.
+  it('keeps the pass label inside its pill when lines wrap', () => {
+    const parent = document.createElement('div')
+    document.body.appendChild(parent)
+    const view = new EditorView({
+      state: EditorState.create({ doc: doc.toString(), extensions: [lineWrapExtension(true)] }),
+      parent,
+    })
+    try {
+      applySlowMoMarker(view, { line: 3, passes: [{ line: 2, label: 'pass 1 of 2' }] })
+      const pill = view.dom.querySelector('.cm-slowMoPass')
+      expect(pill).not.toBeNull()
+      expect(['0', '0px']).toContain(getComputedStyle(pill).textIndent)
+    } finally {
+      view.destroy()
+      parent.remove()
+    }
   })
 })

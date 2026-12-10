@@ -76,6 +76,8 @@ export default function StudentWorkspaceBody({
   isCodeArrangeTask,
   ModuleTeacherLiveView,
   moduleDisplayState,
+  // The code a 'view' mirror's editor shows (getMirroredCode; null when none shows).
+  mirroredCode = null,
   files,
   activeFile,
   setActiveFile,
@@ -89,7 +91,7 @@ export default function StudentWorkspaceBody({
   iframeRef,
   canHighlight,
   pendingHighlight,
-  // The module's code language (definition `language`): picks the ready messages.
+  // The module's code language (definition `meta.language`): picks the ready messages.
   codeLanguage = null,
   highlights,
   onMirrorSelectionChange,
@@ -137,6 +139,8 @@ export default function StudentWorkspaceBody({
     student.currentCodeArrangeSlots ?? null,
     answerEditing
   )
+  // A 'view' mirror's code editor is on screen (onCodeShownChange; null = always): the bar shows.
+  const [viewCodeShown, setViewCodeShown] = useState(null)
   // Teacher edits of an activity chain on the latest edited state, not the last render's, so
   // an activity UI that updates several times in one event never loses a step.
   const activityEditRef = useRef(null)
@@ -528,8 +532,19 @@ export default function StudentWorkspaceBody({
   }
 
   if (mirror === 'view' && ModuleTeacherLiveView) {
+    // Tutor code highlights on a code view (Turtle, Arcade, Electronics: capabilities.highlights),
+    // as on the code mirror (no live cursor); views without a code editor ignore them.
+    const editorHighlights = {
+      teacherHighlights: highlights ?? [],
+      mirror: true,
+      onSelectionChange: canHighlight ? onMirrorSelectionChange : undefined,
+      onPick: canHighlight ? onMirrorPick : undefined,
+      onHighlightDismiss: onDismissHighlight,
+      editorStyle: canHighlight ? s.editorHighlightMode : undefined,
+    }
     return (
       <>
+        {viewCodeShown !== false && highlightComposer}
         <ModuleTeacherLiveView
           task={task}
           lesson={lesson}
@@ -538,8 +553,8 @@ export default function StudentWorkspaceBody({
           liveState={moduleDisplayState}
           lineHints={lineHints}
           lockedLines={lockedLines}
-          peekBand={peekBandFor(typeof moduleDisplayState === 'string' ? moduleDisplayState : '')}
-          runCounts={runCountsFor(typeof moduleDisplayState === 'string' ? moduleDisplayState : '')}
+          peekBand={peekBandFor(mirroredCode ?? '')}
+          runCounts={runCountsFor(mirroredCode ?? '')}
           readOnly
           onChange={undefined}
           onActivity={undefined}
@@ -547,12 +562,14 @@ export default function StudentWorkspaceBody({
           activeStage={null}
           resultOnly={resultOnly}
           showMarks={showMarks}
+          editorHighlights={editorHighlights}
+          onCodeShownChange={setViewCodeShown}
         />
         {/* Turtle's name-tag panel (showVariables); nothing for tasks without one. */}
         <TaskVariablesPanel
           task={task}
           synced={student.currentVariables ?? null}
-          code={typeof moduleDisplayState === 'string' ? moduleDisplayState : ''}
+          code={mirroredCode ?? ''}
           audience="tutor"
           hidden={isSessionSandbox || resultOnly}
           style={s.variablesPanel}

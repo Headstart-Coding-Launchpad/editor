@@ -21,6 +21,7 @@ import {
   isSharingAllowed,
 } from '../../shared/taskUtils'
 import { PLAYGROUND_LESSON_TYPES, getTaskModuleType, isCodeTask } from '../../shared/composedLesson'
+import { lessonEndCarry, openLessonEndPlayground } from '../playgroundCarry'
 import TutorLiveBanner from '../components/TutorLiveBanner'
 import {
   deriveStudentLiveDisplay,
@@ -145,6 +146,8 @@ export default function StudentView({
   // A playground's own top-bar buttons (Switch kit, Help topics; PlaygroundView). Shown only when
   // the lesson is a playground.
   playgroundControls = null,
+  // A playground's lesson-code line under the top bar, `(anonymousId) => node` (PlaygroundView).
+  playgroundBanner = null,
 }) {
   const lessonId = lessonIdProp ?? lessonProp?.id ?? 'preview'
   const sessionKey = sessionKeyProp ?? lessonId
@@ -928,8 +931,10 @@ export default function StudentView({
   // ─── Navigation handlers ───────────────────────────────────────────────────
 
   function handleSoloNavigate(taskId) {
-    // The completion screen is not a real task: never touch currentTaskId/cs for it.
+    // The completion screen is not a real task: currentTaskId stays. The task's work is saved, as
+    // Next saves it, so "Keep playing with my code" (playgroundCarry.js) takes what was on screen.
     if (isCompletionPseudoTaskId(taskId)) {
+      cs.saveCurrentWork()
       setViewingCompletionScreen(true)
       setViewingTaskId(null)
       return
@@ -1019,6 +1024,24 @@ export default function StudentView({
     preloadFlatTasks.findIndex((t) => t.id === currentTaskId)
   )
 
+  // "Keep playing with my code" (src/app/playgroundCarry.js): the lesson end's carry, worked out
+  // once per end screen. "Session ended" uses the `live` tasks, as its Open Playground does below.
+  const atLessonEnd = phase === 'ended' || viewingCompletionScreen
+  const endTaskMode = phase === 'ended' ? 'live' : taskDisplayMode
+  const endCarry = useMemo(
+    () =>
+      atLessonEnd && lesson
+        ? lessonEndCarry({
+            lesson,
+            lessonId,
+            anonymousId: identity?.anonymousId,
+            tasks: flattenTasks(filterTasksByMode(lesson.tasks, endTaskMode)),
+            newestTaskIdFor: phase === 'ended' ? cs.newestCodeTaskId : null,
+          })
+        : null,
+    [atLessonEnd, endTaskMode, phase, lesson, lessonId, identity?.anonymousId, cs.newestCodeTaskId]
+  )
+
   // ─── Phase guards ──────────────────────────────────────────────────────────
 
   if (
@@ -1034,16 +1057,14 @@ export default function StudentView({
   const staffLessonId = previewMode || teacherPresentation ? lessonId : null
   if (!lesson) return <LessonNotFound loadFailed={loadFailed} staffLessonId={staffLessonId} />
 
-  // Computed independently of `phase` (unlike the main lastCodeTaskType/canOpenPlayground
-  // below, which reflect whichever taskDisplayMode the student is currently in) because the
-  // "Session ended" screen renders from an early return, before the live/solo task-filtering
-  // below runs, and always reflects a lesson the student was doing live.
+  // From the `live` tasks, not taskDisplayMode's (the lastCodeTaskType below): "Session ended"
+  // renders from this early return, before that filtering, and is always a live lesson.
   const liveFlatTasks = flattenTasks(filterTasksByMode(lesson.tasks, 'live'))
   const lastLiveCodeTask = [...liveFlatTasks].reverse().find(isCodeTask)
   const lastLiveCodeTaskType = lastLiveCodeTask ? getTaskModuleType(lesson, lastLiveCodeTask) : null
   const canOpenPlaygroundAtEnd = PLAYGROUND_LESSON_TYPES.includes(lastLiveCodeTaskType)
   function handleOpenPlaygroundAtEnd() {
-    window.location.hash = `#/playground/${lastLiveCodeTaskType}`
+    openLessonEndPlayground(endCarry, lastLiveCodeTaskType, identity?.anonymousId)
   }
 
   if (phase === 'choice') {
@@ -1093,6 +1114,7 @@ export default function StudentView({
         soloCompanion={soloCompanion}
         onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
         onOpenPlayground={canOpenPlaygroundAtEnd ? handleOpenPlaygroundAtEnd : undefined}
+        playgroundLabel={endCarry?.label}
         moments={endScreenMoments}
       />
     )
@@ -1380,16 +1402,13 @@ export default function StudentView({
   // SoloNav's Previous/Next step relative to a single index, so while the completion screen is
   // showing, that index must point at its pseudo entry (always last), not the real task's slot.
   const currentIndexForNav = viewingCompletionScreen ? flatTasksForNav.length - 1 : currentIndex
-  // Composed lessons can mix module types, so the lesson's own `.type` (or the type of
-  // whichever task the student happens to be on) isn't a reliable answer to "what
-  // playground should this lead to." Resolve it from the last *code* task instead —
-  // the module the student actually finished the lesson working in — skipping any
-  // trailing information/quiz tasks that have no module of their own.
+  // The playground is the last *code* task's module (composed lessons mix types; trailing
+  // information/quiz tasks have none), not the lesson's `.type` or the current task's.
   const lastCodeTask = [...flatTasks].reverse().find(isCodeTask)
   const lastCodeTaskType = lastCodeTask ? getTaskModuleType(lesson, lastCodeTask) : null
   const canOpenPlayground = isSolo && PLAYGROUND_LESSON_TYPES.includes(lastCodeTaskType)
   function handleOpenPlayground() {
-    window.location.hash = `#/playground/${lastCodeTaskType}`
+    openLessonEndPlayground(endCarry, lastCodeTaskType, identity?.anonymousId)
   }
   // Each module's lifecycle.hasComplete decides; a non-module type (e.g. a composed lesson's
   // information task) keeps the historical files-based rule, which is HTML's.
@@ -1758,6 +1777,7 @@ export default function StudentView({
         right={topBarRight}
         singleRow
       />
+      {isPlayground && playgroundBanner?.(effectiveIdentity?.anonymousId)}
       {teacherPresentation && (
         <ClassCountdownEndedStrip
           countdown={classCountdown}
@@ -2212,6 +2232,7 @@ export default function StudentView({
                   displayAnswer={displayAnswer}
                   isViewingCompletionScreen={viewingCompletionScreen}
                   onOpenPlayground={canOpenPlayground ? handleOpenPlayground : undefined}
+                  playgroundLabel={endCarry?.label}
                   soloCompanion={soloCompanion}
                   onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
                   onReplayLesson={handleReplayLesson}

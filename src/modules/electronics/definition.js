@@ -16,6 +16,7 @@ import {
   DEFAULT_CIRCUIT,
   cloneCircuit,
   evaluateElectronicsCheck,
+  getMicrocontrollerCode,
   parseCircuit,
   serializeCircuit,
 } from './circuit.js'
@@ -55,7 +56,7 @@ export default defineModule({
     ],
     stageReveal: 'offer',
     teacherStageReveal: true,
-    highlights: false,
+    highlights: true, // on the MicroPython tab (TeacherLiveView), the bar only while it is open
     downloadCode: false,
     fixedExplainer: false,
     topicLibrary: true,
@@ -73,6 +74,15 @@ export default defineModule({
     sandboxState: 'code',
     teacherFillHeight: true,
     run: 'runtime',
+    lineHints: 'python', // `#> …` markers in every board's Micro Controller code (lineHints.js)
+  },
+  // The MicroPython the tutor's mirror shows (highlights, hint count), as ElectronicsWorkspace
+  // does: the Micro Controller's code, else an enabled task's starter code; null with no tab.
+  mirrorCode: (displayState, task) => {
+    const circuit = parseCircuit(displayState, DEFAULT_CIRCUIT)
+    if (circuit.components.some((component) => component.type === 'microcontroller'))
+      return getMicrocontrollerCode(circuit)
+    return task?.microcontroller?.enabled === true ? (task.microcontroller.starterCode ?? '') : null
   },
   // MicroPython drives the circuit while it runs (onCodeUpdate), so the work changes mid-run.
   runResult: { errorLine: false, turtle: false, liveCode: true, stage: false },

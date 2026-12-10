@@ -55,7 +55,9 @@ Required booleans: `sideExplainer` (explainer as a side rail, else an accordion)
 student's stage reference), `unifiedStages` (Starter/Complete live in `codeStages` roles; the
 unified remote-reset selector and read-only support references), `teacherStageReveal`
 (StudentModal's Reveal menu), `highlights` (teacher code highlights; needs a `'code'`/`'files'`
-mirror), `downloadCode` (`.launchpad` download), `fixedExplainer` (Scratch: the explainer card in its own column
+mirror, or a `'view'` mirror with a `meta.language` whose `TeacherLiveView` spreads
+`editorHighlights` into its code editor, as Turtle, Arcade and Electronics' MicroPython tab do;
+a view whose display state is not the code string adds `mirrorCode`), `downloadCode` (`.launchpad` download), `fixedExplainer` (Scratch: the explainer card in its own column
 beside the workspace, whose Blocks/Stage panes are reported separately; needs `sideExplainer`, no
 `modulePanes`), `topicLibrary`.
 
@@ -83,7 +85,7 @@ task's `scrub` field: `{ liveRerun: 'preview' | 'none', needsImport, inputCall }
 | `studentMirror` | How StudentModal mirrors a watched student: `'code'`, `'files'` (= the files wire channel), `'blocks'`, `'view'` (the module's `TeacherLiveView`) |
 | `cardSummary` (optional) | StudentCard line: `'output'` (first output lines; "Waiting for input" while an `input()` prompt is open), `'blocks'` (edited, or the starter blocks untouched), `'fs'`, `'drawing'` (turtle: the last run's outcome and output), `'page'` (html: a small picture of the page from the last Run, rebuilt on Run only), null |
 | `rosterWork` (optional) | What the tutor's client saves to a matched student's class roster after a Run or submission (`src/shared/roster/`): `'code'` (python, turtle), `'files'` (html; needs the files wire channel), `'blocks'` (scratch, parsed with `wire.fromCode`), null (default: nothing saved) |
-| `lineHints` (optional) | Author line-hint marker syntax in starter code and stages (`src/shared/lineHints.js`): `'python'` (`#> …`; python, turtle), `'html'` (`<!--> … -->`; html), null (none). The classroom strips markers per task by this (`prepareClassroomLesson`); a trailing marker hints a new empty last line. The module's student editor still has to pass `getTaskLineHintSets(task)` to its `CodeEditor` |
+| `lineHints` (optional) | Author line-hint marker syntax in starter code and stages (`src/shared/lineHints.js`): `'python'` (`#> …`; python, turtle, electronics: stripped from each board's Micro Controller code), `'html'` (`<!--> … -->`; html), null (none). The classroom strips markers per task by this (`prepareClassroomLesson`); a trailing marker hints a new empty last line. The module's student editor still has to pass `getTaskLineHintSets(task)` to its `CodeEditor` |
 | `peerHelp` (optional) | `{ anchors: 'lines' \| 'scripts', hints: 'python' \| 'html' \| 'blocks' }` or null (default): a classmate can help with this module's work (`src/shared/peerHelp.js`). `anchors` is what feedback attaches to (`'lines'` also allows suggested edits); `hints` picks the platform's preset hint list. Read through `peerHelpCapability` (`src/app/peerHelpAnchors.js`). Python, Turtle, HTML: lines; Scratch: scripts |
 | `focusPanes` (optional) | Extra `{ id, label }` panes the teacher can highlight/force |
 | `teacherEditor` (optional) | `{ surface: 'code'\|'files'\|'blocks'\|'view', workspace?, design? }`, declared exactly when `workSlot.teacherEdit` is |
@@ -181,7 +183,8 @@ preview or Submit, a `'workspace'`-run module's report through `handleWorkspaceR
 derived) or hook form (`starter`, `stage`, `complete`, `sandbox`, `fromResetTarget`, `stored`,
 `fromStored`; `codeWorkSlot()` and `filesWorkSlot()` build them), plus `empty(task)`,
 `normalise(work)` (applied whenever work is restored, never to the student's own edits),
-`kind` (`'code'`: own save restored only in solo, carry via `carryCodeFrom`, restoring clears
+`kind` (`'code'`: own save restored only in solo, a task revisited in a live lesson opens the
+newest code (docs/agents/classroom-behaviours.md), carry via `carryCodeFrom`, restoring clears
 the run output; `'state'`: own save always restored, carry via `carryThroughField`), the flags
 `taskReset`, `teacherSandboxReset`, `remoteResetPersists`, `teacherEdit`, `workspaceOwned`
 (scratch; the workspace loads its own work and receives restored work as pushed state), and
