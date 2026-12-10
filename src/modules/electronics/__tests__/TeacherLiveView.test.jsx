@@ -60,9 +60,19 @@ describe('electronics mirrorCode', () => {
     ).toBe('led.on()')
     expect(
       electronics.mirrorCode(serializeCircuit(DEFAULT_CIRCUIT), {
-        microcontroller: { starterCode: 'print(1)' },
+        microcontroller: { enabled: true, starterCode: 'print(1)' },
       })
     ).toBe('print(1)')
-    expect(electronics.mirrorCode(null, null)).toBe('')
+    expect(
+      electronics.mirrorCode(serializeCircuit(DEFAULT_CIRCUIT), {
+        microcontroller: { enabled: true },
+      })
+    ).toBe('')
+  })
+
+  it('is null when there is no MicroPython tab (so no 💡 hints are counted)', () => {
+    const task = { microcontroller: { enabled: false, starterCode: '#> hint\nprint(1)' } }
+    expect(electronics.mirrorCode(serializeCircuit(DEFAULT_CIRCUIT), task)).toBeNull()
+    expect(electronics.mirrorCode(null, null)).toBeNull()
   })
 })

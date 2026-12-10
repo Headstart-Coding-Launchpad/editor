@@ -297,7 +297,7 @@ The teacher's live pointer, fading ink and text highlights from the Presentation
 | `StudentSideQuestView.jsx` | The student's open side-quest in the modal: `SideQuestViewToggle` (Main task / 🗺️ Side-quest) and the default view (status: runs, errors, done, probably stuck; their side-quest work read-only from `sideQuestCode` through `StudentWorkspaceBody`) |
 | `TileHighlightBar.jsx` | Strip above a drag-and-drop board for tutor tile highlights: in "👀 Highlight tiles" mode the instructions, the optional note for the next tap, Clear all and Done; otherwise the count and Clear all while any is on |
 | `constants.js` | StudentModal highlight emoji options and shared modal constants |
-| `mirrorLineHints.js` | `getMirrorLineHintSets(task, { mirror, file, isSessionSandbox })` — the task's line hint sets for the mirrored code/file (same `getTaskLineHintSets` the student editor uses; none in a session sandbox); `countShownLineHints(code, sets)` for the modal header's 💡 chip. Display only, no new data |
+| `mirrorLineHints.js` | `getMirrorLineHintSets(task, { mirror, file, isSessionSandbox })` — the task's line hint sets for the mirrored code/file (same `getTaskLineHintSets` the student editor uses; none in a session sandbox); `getMirroredCode(mirror, { code, fileContent, displayState, definition, task })` — the code the mirror shows (a `view` module's `mirrorCode`, e.g. Electronics' MicroPython, else a string display state; null when none shows), which highlights, peek bands, run counts and name tags read; `countMirrorLineHints(task, code, options)` for the modal header's 💡 chip. Display only, no new data |
 
 ### Teacher View Sub-modules (`src/app/views/teacher/`)
 

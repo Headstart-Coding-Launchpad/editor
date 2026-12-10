@@ -76,13 +76,13 @@ export default defineModule({
     run: 'runtime',
     lineHints: 'python', // `#> …` markers in every board's Micro Controller code (lineHints.js)
   },
-  // The MicroPython the tutor's mirror shows (highlights, hint count): the Micro Controller's
-  // code, or the task's starter code on a board without one, as ElectronicsWorkspace shows it.
+  // The MicroPython the tutor's mirror shows (highlights, hint count), as ElectronicsWorkspace
+  // does: the Micro Controller's code, else an enabled task's starter code; null with no tab.
   mirrorCode: (displayState, task) => {
     const circuit = parseCircuit(displayState, DEFAULT_CIRCUIT)
-    return circuit.components.some((component) => component.type === 'microcontroller')
-      ? getMicrocontrollerCode(circuit)
-      : (task?.microcontroller?.starterCode ?? '')
+    if (circuit.components.some((component) => component.type === 'microcontroller'))
+      return getMicrocontrollerCode(circuit)
+    return task?.microcontroller?.enabled === true ? (task.microcontroller.starterCode ?? '') : null
   },
   // MicroPython drives the circuit while it runs (onCodeUpdate), so the work changes mid-run.
   runResult: { errorLine: false, turtle: false, liveCode: true, stage: false },

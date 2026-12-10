@@ -116,8 +116,7 @@ export default function ElectronicsWorkspace({
   showBlocks = true,
   // The task's 💡 line hints for the MicroPython tab (getTaskLineHintSets), or null.
   lineHints = null,
-  // Tutor code highlights on the MicroPython tab: PythonEditor props (teacherHighlights,
-  // onHighlightDismiss; the tutor's mirror adds onSelectionChange, onPick, mirror, editorStyle).
+  // Tutor code highlights on the MicroPython tab (PythonEditor props: teacherHighlights etc.).
   editorHighlights = null,
   // onCodeShownChange(shown): the MicroPython tab is on screen (the tutor's highlight bar shows).
   onCodeShownChange,
@@ -237,10 +236,11 @@ export default function ElectronicsWorkspace({
   useEffect(() => {
     onTabChange?.(selectedTab)
   }, [selectedTab, onTabChange])
-  // Before paint, so the tutor's highlight bar never flashes on the Breadboard tab.
+  // Before paint (no bar flash on the Breadboard tab); null on unmount (e.g. a Turtle task next).
   const codeShown = selectedTab === 'code' && hasCodeTab
   useLayoutEffect(() => {
     onCodeShownChange?.(codeShown)
+    return () => onCodeShownChange?.(null)
   }, [codeShown, onCodeShownChange])
 
   // Fit the board to the pane on load, and keep it fitted as the pane resizes - the

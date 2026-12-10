@@ -1,6 +1,6 @@
 import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import StudentModal from '../StudentModal'
 import ElectronicsStudentWorkspace from '../../../modules/electronics/StudentWorkspace'
 import { prepareClassroomLesson } from '../../studentTaskContent'
@@ -33,6 +33,19 @@ vi.mock('../../../shared/markdown', () => ({
   MarkdownRenderer: ({ content }) => <div>{content}</div>,
 }))
 vi.mock('../../../shared/TopicLibraryView', () => ({ TopicLibraryDialog: () => null }))
+// The composed-lesson case below shows a Turtle task too (no canvas in jsdom).
+vi.mock('../../../modules/turtle/draw.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  drawTurtleCommands: () => {},
+  sizeCanvasToDisplay: () => false,
+}))
+vi.mock('../../../shared/resultPane/useWorkspaceLayout.js', () => ({
+  useWorkspaceLayout: () => ({ ref: () => {}, layout: 'side', inset: 0 }),
+}))
+
+beforeAll(() => {
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => null)
+})
 
 const HINT = 'Pin 15 is where the LED wire goes'
 const AUTHORED = [
@@ -189,6 +202,28 @@ describe('Electronics MicroPython: line hints and tutor highlights, as on Python
     // Got it on Sam's side removes it, the same call as on Python.
     editors.last.onHighlightDismiss('h1')
     expect(cs.dismissHighlight).toHaveBeenCalledWith('h1')
+  })
+
+  it('gives the tutor the code bar back when Sam moves from the Breadboard tab to a Turtle task', () => {
+    // A composed lesson: Electronics then Turtle. The tutor watches Sam on the Breadboard tab
+    // (no code bar), then Sam advances to the Turtle task, where the bar shows as on main.
+    const electronicsTask = { ...blinkLesson().tasks[0], moduleType: 'electronics' }
+    const turtleTask = { id: 2, title: 'Draw a square', moduleType: 'turtle' }
+    const lesson = { id: 'lesson-1', type: 'composed', tasks: [electronicsTask, turtleTask] }
+    const props = tutorCard(lesson)
+    const { rerender } = render(<StudentModal {...props} />)
+    expect(screen.getByRole('button', { name: 'MicroPython' })).toBeInTheDocument()
+    expect(screen.queryByTestId('highlight-composer')).not.toBeInTheDocument()
+
+    rerender(
+      <StudentModal
+        {...props}
+        student={{ ...props.student, currentCode: 'import turtle\nt = turtle.Turtle()\n' }}
+        session={{ state: 'active', currentTaskId: 2 }}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'MicroPython' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('highlight-composer')).toBeInTheDocument()
   })
 
   it('hides the highlights and hints from Sam while the tutor broadcasts or edits', () => {

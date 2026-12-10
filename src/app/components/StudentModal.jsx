@@ -688,8 +688,7 @@ export default function StudentModal({
 
   const [activeFile, setActiveFile] = useState(task?.entryFile ?? files[0]?.name ?? '')
   const activeFileObj = files.find((f) => f.name === activeFile) ?? files[0]
-  // The code the tutor highlights on and counts 💡 hints in (getMirroredCode: a code view's is
-  // its string display state for Turtle/Arcade, or the module's mirrorCode for Electronics).
+  // The code the tutor highlights on and counts 💡 hints in (mirrorLineHints getMirroredCode).
   const mirroredCode = getMirroredCode(mirror, {
     code: student.currentCode,
     fileContent: activeFileObj?.content,
@@ -718,7 +717,7 @@ export default function StudentModal({
       ? null
       : countMirrorLineHints(task, mirroredCode, {
           mirror,
-          file: activeFileObj?.name,
+          file: activeFileObj?.name ?? null,
           isSessionSandbox,
         })
 
@@ -2032,6 +2031,7 @@ export default function StudentModal({
                       isCodeArrangeTask={isCodeArrangeTask}
                       ModuleTeacherLiveView={ModuleTeacherLiveView}
                       moduleDisplayState={moduleDisplayState}
+                      mirroredCode={mirroredCode}
                       files={files}
                       activeFile={activeFile}
                       setActiveFile={setActiveFile}
