@@ -130,6 +130,11 @@ const STAGE_CHECK_FIELDS = {
   stage_text_shown: ['text', 'operator'],
 }
 
+// Every module with the name-tag panel (the showVariables task field): python and turtle. Their
+// runs capture the variables these checks and the predictions read.
+const hasShowVariables = (moduleDefinition) =>
+  !!moduleDefinition?.taskFields?.some((field) => field.name === 'showVariables')
+
 // Check-type registry definitions (see ../checkRegistry.js). Evaluated against the
 // variables captured after a run (`context.variables`).
 export const CHECKS = [
@@ -140,6 +145,7 @@ export const CHECKS = [
     requiresRun: true,
     submitAllowed: false,
     contextKey: 'variables',
+    appliesTo: hasShowVariables,
     evaluate: evaluatePythonCheck,
   })),
   {
@@ -168,9 +174,7 @@ export const CHECKS = [
     requiresRun: true,
     submitAllowed: false,
     contextKey: 'variablePredictions',
-    // Every module with the name-tag panel (the showVariables task field): python and turtle.
-    appliesTo: (moduleDefinition) =>
-      !!moduleDefinition?.taskFields?.some((field) => field.name === 'showVariables'),
+    appliesTo: hasShowVariables,
     evaluate: evaluateVariablesPredictedCheck,
     validate: validateVariablesPredictedCheck,
   },
@@ -186,8 +190,7 @@ export const CHECKS = [
     requiresRun: true,
     submitAllowed: false,
     contextKey: 'variablePredictions',
-    appliesTo: (moduleDefinition) =>
-      !!moduleDefinition?.taskFields?.some((field) => field.name === 'showVariables'),
+    appliesTo: hasShowVariables,
     evaluate: evaluateTypesPredictedCheck,
     validate: validateTypesPredictedCheck,
   },

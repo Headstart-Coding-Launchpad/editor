@@ -11,6 +11,7 @@ import {
   normalizeChecks,
   normalizeFeedbackChecks,
   evaluateSingleCheck,
+  outputForChecks,
   isCodeCheck,
   isRunAttemptedCheck,
   resolveTestCheck,
@@ -2649,7 +2650,9 @@ export function useStudentCodeState({
         const passed =
           result.status !== 'error' &&
           checks.length > 0 &&
-          checks.every((c) => evaluateSingleCheck(c, accumulated, checkContext))
+          checks.every((c) =>
+            evaluateSingleCheck(c, outputForChecks(accumulated, result), checkContext)
+          )
         results.push({
           id: test.id,
           name: test.name || `Test ${results.length + 1}`,
