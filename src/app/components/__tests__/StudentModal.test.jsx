@@ -189,6 +189,28 @@ describe('code_arrange tasks', () => {
   })
 })
 
+// "Edit answers" on a code_arrange task: the tutor places a tile and the student's slots update.
+describe('tutor edit of a code_arrange board', () => {
+  it('pushes the new tile placement to the student', () => {
+    const onTeacherAnswerEdit = vi.fn()
+    render(
+      <StudentModal
+        {...mkProps(
+          { lesson: CODE_ARRANGE_LESSON, onTeacherAnswerEdit },
+          { currentCodeArrangeSlots: { L1: 'L2' } }
+        )}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    fireEvent.click(screen.getByRole('button', { name: '✏️ Edit answers' }))
+    fireEvent.click(screen.getByText('print(1)'))
+    fireEvent.click(screen.getByTestId('code-arrange-slot-L2'))
+    expect(onTeacherAnswerEdit).toHaveBeenCalledWith('student-1', {
+      codeArrangeSlots: { L1: 'L2', L2: 'L1' },
+    })
+  })
+})
+
 // Tutor tile highlights: "👀 Highlight tiles" turns a tap on a blank into a highlight for the
 // student (with the note typed so far), a second tap removes it, and Clear all removes them all.
 describe('tutor tile highlights', () => {

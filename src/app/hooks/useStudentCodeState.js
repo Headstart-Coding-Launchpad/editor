@@ -1850,10 +1850,13 @@ export function useStudentCodeState({
     if (edit.taskId != null && String(edit.taskId) !== String(currentTaskIdRef.current)) return
     if (viewingTaskId !== null) return
     const task = findTaskById(lesson.tasks, currentTaskId)
-    if (isModuleHostedActivityTask(task) && edit.codeArrangeSlots) {
+    // Firebase drops an empty slot map, so an edit that took the last tile off the board arrives
+    // with no codeArrangeSlots at all: on an arrangement that is the empty board.
+    const emptiesBoard = edit.codeArrangeSlots == null && edit.answer == null
+    if (isModuleHostedActivityTask(task) && (edit.codeArrangeSlots || emptiesBoard)) {
       teacherAssistedTaskIdsRef.current.add(currentTaskId)
       setTeacherCodeArrangeEdit({
-        slots: edit.codeArrangeSlots,
+        slots: edit.codeArrangeSlots ?? {},
         taskId: currentTaskId,
         at: edit.at,
       })
