@@ -35,6 +35,8 @@
 // Ryan OK 3 Dec 2026: 'Yes file size' (playground Open file and Save file: 217518 -> 217726).
 // Ryan OK 3 Dec 2026: 'Yes tabs size' (idea tabs in the What to change box: 217726 -> 217907).
 // Ryan OK 9 Dec 2026: 'Yes merge playground carry' (lesson end opens the playground with the child's final code: 217907 -> 218126, +219).
+// Ryan OK 10 Dec 2026, up to +320, for tutor privacy (218398 -> 218695, +297; useSession.js 2728 -> 2734,
+// LessonPanel.jsx 1924 -> 1940, TeacherView.jsx 1783 -> 1785).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
