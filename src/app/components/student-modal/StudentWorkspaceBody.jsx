@@ -89,7 +89,7 @@ export default function StudentWorkspaceBody({
   iframeRef,
   canHighlight,
   pendingHighlight,
-  // The module's code language (definition `language`): picks the ready messages.
+  // The module's code language (definition `meta.language`): picks the ready messages.
   codeLanguage = null,
   highlights,
   onMirrorSelectionChange,

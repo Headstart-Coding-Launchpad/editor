@@ -51,7 +51,7 @@ const CONTROL_SLIDE_RANGE_PX = 64
 // Semantic colours from docs/UI_STYLE_GUIDE.md. Everything else in this file's chrome
 
 const HIDDEN_EDGE_HOLE_ROWS = 1
-const BOARD_SCALE_MIN = 0.5
+const BOARD_SCALE_MIN = 0.3
 const BOARD_SCALE_MAX = 1.5
 const BOARD_SCALE_STEP = 0.1
 // Breathing room kept around the board when auto-fitting it to the pane.

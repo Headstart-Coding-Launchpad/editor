@@ -310,7 +310,7 @@ describe('ElectronicsWorkspace — forcedTab (teacher force-switch)', () => {
 })
 
 describe('ElectronicsWorkspace — breadboard zoom', () => {
-  it('starts at 100% and zooms in/out via the toolbar buttons, clamped to the 50–150% range', () => {
+  it('starts at 100% and zooms in/out via the toolbar buttons, clamped to the 30–150% range', () => {
     render(<ElectronicsWorkspace circuit={DEFAULT_CIRCUIT} onChange={vi.fn()} />)
 
     expect(screen.getByText('100%')).toBeInTheDocument()
@@ -322,7 +322,7 @@ describe('ElectronicsWorkspace — breadboard zoom', () => {
     expect(screen.getByText('150%')).toBeInTheDocument()
 
     for (let i = 0; i < 20; i++) fireEvent.click(zoomOut)
-    expect(screen.getByText('50%')).toBeInTheDocument()
+    expect(screen.getByText('30%')).toBeInTheDocument()
   })
 
   it('zooms with Ctrl+wheel but leaves plain wheel scrolling alone', () => {
@@ -715,6 +715,10 @@ describe('boardFitScale (auto-fit zoom)', () => {
         minScale: TOUCH_FIT_MIN_SCALE,
       })
     ).toBe(TOUCH_FIT_MIN_SCALE)
+  })
+
+  it('Fit shows the whole board in a squeezed pane, down to 30%', () => {
+    expect(boardFitScale({ availableWidth: 380, availableHeight: 600, ...board })).toBe(0.38)
   })
 
   it('returns null before the pane has any space', () => {

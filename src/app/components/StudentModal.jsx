@@ -2060,7 +2060,7 @@ export default function StudentModal({
                       canHighlight={canHighlight}
                       pendingHighlight={livePending}
                       onMirrorPick={handleMirrorPick}
-                      codeLanguage={moduleDefinition?.language ?? null}
+                      codeLanguage={moduleDefinition?.meta?.language ?? null}
                       highlights={mirrorHighlights}
                       onMirrorSelectionChange={handleMirrorSelectionChange}
                       onDismissHighlight={handleDismissHighlight}

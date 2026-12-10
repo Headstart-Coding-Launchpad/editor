@@ -58,6 +58,18 @@ describe('LessonCompleteScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Playground' }))
     expect(onOpenPlayground).toHaveBeenCalledOnce()
   })
+
+  it('says Keep playing with my code when the lesson code goes with it', () => {
+    render(
+      <LessonCompleteScreen
+        onOpenPlayground={vi.fn()}
+        playgroundLabel="Keep playing with my code"
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Keep playing with my code' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open Playground' })).not.toBeInTheDocument()
+  })
 })
 
 // Fun moment (option C, Ryan 16 Nov): finishing a lesson is a party. The title bounces in letter
