@@ -37,6 +37,17 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-10
+
+- **Electronics: `print()` and `input()` work as in Python.** A Micro Controller program's
+  printed lines now show in the Output as soon as they print (before, they were folded away
+  under a second "Show"), and `input()` asks with a typing box under the Output (before, the
+  question printed and the run waited forever). The answer goes back to the program; Stop clears
+  the box. A watching tutor sees the output, question and typed answer, read only.
+  See [electronics.md](electronics.md#micropython).
+- Affects: electronics · Existing lessons: no changes needed (Electronics tasks can now use
+  `input()`) · Resolves: none (Ryan, 10 Dec)
+
 ## 2026-12-09
 
 - **Going back to a task keeps the newest code.** In a live lesson, a Python, Turtle, Arcade or
