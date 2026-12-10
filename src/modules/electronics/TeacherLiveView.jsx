@@ -7,6 +7,7 @@ export default function ElectronicsTeacherLiveView({
   task,
   student,
   showMarks = true,
+  showOutput = true, // false: the caller shows the output itself, or not at all
   displayState,
   readOnly = true,
   onChange,
@@ -14,6 +15,7 @@ export default function ElectronicsTeacherLiveView({
   onActivity,
   isInSandbox,
 }) {
+  const watched = showOutput ? student : null
   const circuit = useMemo(() => parseCircuit(displayState, DEFAULT_CIRCUIT), [displayState])
   function handleLegacyCodeChange(nextCode) {
     onChange?.(
@@ -38,15 +40,16 @@ export default function ElectronicsTeacherLiveView({
       isInSandbox={isInSandbox}
       title="Electronics"
       // The watched student's output and input() question, read only, as for Python.
-      {...(student && {
-        output: student.currentOutput ?? '',
-        runStatus: student.lastRunStatus ?? null,
-        checkPassed: showMarks && !!student.checkPassed,
+      {...(watched && {
+        output: watched.currentOutput ?? '',
+        runStatus: watched.lastRunStatus ?? null,
+        running: watched.currentInputPrompt != null, // asking: no old "Ran OK"
+        checkPassed: showMarks && !!watched.checkPassed,
         outputProps: {
           hideStatus: !showMarks,
-          inputPrompt: student.currentInputPrompt ?? null,
+          inputPrompt: watched.currentInputPrompt ?? null,
           inputReadOnly: true,
-          mirroredInputValue: student.currentInput ?? '',
+          mirroredInputValue: watched.currentInput ?? '',
         },
       })}
     />

@@ -49,12 +49,27 @@ describe('ElectronicsTeacherLiveView', () => {
 
     expect(workspaceProps.current.output).toBe('hi\nName? ')
     expect(workspaceProps.current.checkPassed).toBe(false)
+    expect(workspaceProps.current.running).toBe(true) // still asking: no old 'Ran OK'
     expect(workspaceProps.current.outputProps).toEqual({
       hideStatus: true,
       inputPrompt: 'Name? ',
       inputReadOnly: true,
       mirroredInputValue: 'Sa',
     })
+  })
+
+  it('leaves the output to the caller when showOutput is false (a shared snapshot)', () => {
+    const student = { currentOutput: 'hi\n', currentInputPrompt: 'Name? ' }
+    render(
+      <ElectronicsTeacherLiveView
+        task={{}}
+        displayState={null}
+        student={student}
+        showOutput={false}
+      />
+    )
+    expect(workspaceProps.current.output).toBeUndefined()
+    expect(workspaceProps.current.outputProps).toBeUndefined()
   })
 
   it('passes no student output when it is not watching a student (the tutor editing their own)', () => {
