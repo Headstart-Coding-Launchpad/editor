@@ -49,6 +49,7 @@ export async function runTurtleTask(
   const results = []
   const runtimeText = []
   const withRuntimeText = (result) => (runtimeText.length ? { ...result, runtimeText } : result)
+  const merged = (c) => withRuntimeText(mergeCourseRunResults(c, results, task?.id))
   for (let index = 0; index < count; index += 1) {
     if (count > 1 && !(index === 0 && ownMapExpected)) {
       runtimeText.push(courseMapHeading(index, count))
@@ -59,24 +60,18 @@ export async function runTurtleTask(
       ...callbacks,
       ...(index === 0 ? firstRunOptions : {}),
     })
-    // A stopped course's message (a crash, too many moves) as the worker printed it: none when
-    // the student's code caught the stop.
-    const halt = result?.turtle?.printedHalt
-    if (halt) runtimeText.push(halt)
+    // A stopped course's printed message (crash, too many moves); none if the code caught it.
+    if (result?.turtle?.printedHalt) runtimeText.push(result.turtle.printedHalt)
     if (result?.status === 'stopped' || getStopCount() !== stops) {
       return withRuntimeText({ ...(results[0] ?? {}), ...result, status: 'stopped' })
     }
     results.push(result)
     // The student's own map (turtle.course_map) replaces the task's maps: one map, this run.
     const ownMap = index === 0 ? studentMapOf(course, result) : null
-    if (ownMap) {
-      return withRuntimeText(
-        mergeCourseRunResults({ ...course, maps: [ownMap] }, results, task?.id)
-      )
-    }
+    if (ownMap) return merged({ ...course, maps: [ownMap] })
     if (result?.status === 'error') break
   }
-  return withRuntimeText(mergeCourseRunResults(course, results, task?.id))
+  return merged(course)
 }
 
 // The student's own map text from a map's run on a studentMap course, or null.

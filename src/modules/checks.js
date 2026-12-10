@@ -247,22 +247,13 @@ export function moduleReportsRunStatus(moduleDefinition) {
 
 // Modules whose check context carries the student's source (Scratch judges its blocks itself;
 // Filesystem and Desktop have no code).
-function moduleChecksCode(moduleDefinition) {
-  return (
-    moduleHasRunButton(moduleDefinition) &&
-    typeof moduleDefinition.checking?.buildContext === 'function'
-  )
-}
-
+const moduleChecksCode = (m) =>
+  moduleHasRunButton(m) && typeof m.checking?.buildContext === 'function'
 // Modules whose Run hands its text output to the checks (Arcade and Scratch runs have none).
-function moduleHasRunOutput(moduleDefinition) {
-  return ['runtime', 'preview'].includes(moduleDefinition?.capabilities?.run)
-}
+const moduleHasRunOutput = (m) => ['runtime', 'preview'].includes(m?.capabilities?.run)
 
-/**
- * The part of a run's console `output` that checks judge: without the lines the runtime added
- * itself (`result.runtimeText`, in the order shown: ./turtle/courseRun.js).
- */
+// The part of a run's console `output` that checks judge: without the lines the runtime added
+// itself (`result.runtimeText`, in the order shown: ./turtle/courseRun.js).
 export function outputForChecks(output, result) {
   let kept = ''
   let rest = output

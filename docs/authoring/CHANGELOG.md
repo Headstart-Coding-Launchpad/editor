@@ -37,6 +37,38 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-10
+
+- **Electronics: `print()` and `input()` work as in Python.** A Micro Controller program's
+  printed lines now show in the Output as soon as they print (before, they were folded away
+  under a second "Show"), and `input()` asks with a typing box under the Output (before, the
+  question printed and the run waited forever). The answer goes back to the program; Stop clears
+  the box. A watching tutor sees the output, question and typed answer, read only.
+  See [electronics.md](electronics.md#micropython).
+- Affects: electronics · Existing lessons: no changes needed (Electronics tasks can now use
+  `input()`) · Resolves: none (Ryan, 10 Dec)
+- **Line hints in Electronics MicroPython.** The Micro Controller's code now takes `#> …` line
+  hints, as Python does: write them in `props.code` on the starter, stage or complete board, and
+  the MicroPython tab shows each as a 💡 row under the next line. The classroom strips them from
+  every board, so they are never part of the student's code (not saved, run, checked or carried).
+  Before this, a `#>` line showed to students as a plain comment. `#@lock`, `#@peek` and `#@count`
+  lines are stripped too but do nothing yet in Electronics. Tutors can also highlight lines of
+  the MicroPython code from the student window. See [electronics.md](electronics.md#line-hints).
+- Affects: electronics · Existing lessons: no changes needed (a `#>` comment already in a board's
+  code now shows as a hint instead of a comment) · Resolves: none (Ryan, Electronics parity
+  sketch, 10 Dec)
+
+## 2026-12-09
+
+- **Going back to a task keeps the newest code.** In a live lesson, a Python, Turtle, Arcade or
+  HTML task the child has already been on opens with the code of the task of that module they
+  last edited, not its starter or carry, so code is never lost going back and forward. A task
+  not reached yet still opens with its starter or `carryCodeFrom`. Solo, Scratch and state
+  modules are unchanged. Don't write a revisit step that expects the starter back; a tutor reset
+  still gives it. See [classroom-behaviours.md](../agents/classroom-behaviours.md#code-carry-through).
+- Affects: python, turtle, arcade, html · Existing lessons: no changes needed · Resolves: none
+  (Ryan, 9 Dec)
+
 ## 2026-12-03
 
 - **`lessons changes --since <date|commit>`: what changed in authoring.** Prints the entries of

@@ -2773,6 +2773,44 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   text-decoration-thickness: 2px;
 }
 
+/* "Your code from <lesson>" under the playground's top bar (PlaygroundView.jsx, lesson-end carry):
+   one calm line, its choices as quiet links on the right. */
+.playground-carry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding: 8px 18px;
+  background: #fff4d6;
+  border-bottom: 2px solid #fba504;
+  color: var(--colour-text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.playground-carry > span {
+  margin-right: auto;
+}
+
+.playground-carry button {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--colour-primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.playground-carry button:hover {
+  text-decoration-thickness: 2px;
+}
+
 /* A tablet keeps the two choices side by side. */
 @media (max-width: 900px) {
   .lesson-complete__primary {

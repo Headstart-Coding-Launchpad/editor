@@ -189,6 +189,48 @@ describe('code_arrange tasks', () => {
   })
 })
 
+// "Edit answers" on a code_arrange task: the tutor places a tile and the student's slots update.
+describe('tutor edit of a code_arrange board', () => {
+  it('pushes the new tile placement to the student', () => {
+    const onTeacherAnswerEdit = vi.fn()
+    render(
+      <StudentModal
+        {...mkProps(
+          { lesson: CODE_ARRANGE_LESSON, onTeacherAnswerEdit },
+          { currentCodeArrangeSlots: { L1: 'L2' } }
+        )}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    fireEvent.click(screen.getByRole('button', { name: '✏️ Edit answers' }))
+    fireEvent.click(screen.getByText('print(1)'))
+    fireEvent.click(screen.getByTestId('code-arrange-slot-L2'))
+    expect(onTeacherAnswerEdit).toHaveBeenCalledWith('student-1', {
+      codeArrangeSlots: { L1: 'L2', L2: 'L1' },
+    })
+  })
+})
+
+// On an arrange board the only edit is the tile arranger, not the plain code Edit.
+describe('Edit on a code_arrange task', () => {
+  it('offers no plain code Edit, only the tile arranger', () => {
+    render(
+      <StudentModal
+        {...mkProps({
+          lesson: CODE_ARRANGE_LESSON,
+          onRequestTeacherEdit: vi.fn(),
+          onTeacherAnswerEdit: vi.fn(),
+        })}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    const codeEdit = screen
+      .getAllByRole('button')
+      .filter((b) => b.textContent.startsWith('✏') && !b.textContent.includes('Edit answers'))
+    expect(codeEdit).toHaveLength(0)
+  })
+})
+
 // Tutor tile highlights: "👀 Highlight tiles" turns a tap on a blank into a highlight for the
 // student (with the note typed so far), a second tap removes it, and Clear all removes them all.
 describe('tutor tile highlights', () => {
@@ -519,6 +561,14 @@ describe('StudentModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Where it goes/ }))
     expect(screen.getByRole('menuitem', { name: /Add it here/ })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /Not inside the loop/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the loop and colon messages on a Python task', () => {
+    render(<StudentModal {...mkProps({ isLive: true })} />)
+    fireEvent.click(screen.getByRole('button', { name: /Where it goes/ }))
+    expect(screen.getByRole('menuitem', { name: /Not inside the loop/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Symbols/ }))
+    expect(screen.getByRole('menuitem', { name: /Just add a colon/ })).toBeInTheDocument()
   })
 
   it('forgets a selected range when the task changes before it is sent', async () => {

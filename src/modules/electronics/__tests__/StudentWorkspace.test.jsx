@@ -134,3 +134,80 @@ describe('electronics StudentWorkspace — forced-live output-collapse threading
     expect(cs.publishOutputCollapsed).toHaveBeenCalledWith(true)
   })
 })
+
+describe('electronics StudentWorkspace — print and input()', () => {
+  const task = { microcontroller: { enabled: true } }
+  function renderAsking({ isViewingPrev = false, isMobile = false } = {}) {
+    const cs = {
+      ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)),
+      output: 'Name? ',
+      running: true,
+      inputPrompt: 'Name? ',
+      handleInputSubmit: vi.fn(),
+      handleInputChange: vi.fn(),
+    }
+    render(
+      <StudentWorkspace
+        lesson={{ type: 'electronics', tasks: [] }}
+        task={task}
+        cs={cs}
+        viewingTaskId={null}
+        isViewingPrev={isViewingPrev}
+        isForcedTeacherLive={false}
+        isTeacherEditing={false}
+        isMobile={isMobile}
+      />
+    )
+    return cs
+  }
+
+  it('asks under the board on a phone, where the typing box has the full width', () => {
+    renderAsking({ isMobile: true })
+    const box = screen.getByPlaceholderText('Type your input…')
+    expect(box.closest('[data-layout="below"]')).not.toBeNull()
+  })
+
+  it('hands each typed letter and the answer to the code state (the tutor mirror and the program)', () => {
+    const cs = renderAsking()
+    const box = screen.getByPlaceholderText('Type your input…')
+    fireEvent.change(box, { target: { value: 'Sam' } })
+    expect(cs.handleInputChange).toHaveBeenCalledWith('Sam')
+    fireEvent.submit(box.closest('form'))
+    expect(cs.handleInputSubmit).toHaveBeenCalledWith('Sam')
+  })
+
+  it('opens the Output again when input() asks after the child hid what the run printed', () => {
+    const props = { lesson: { type: 'electronics', tasks: [] }, task, viewingTaskId: null }
+    const cs = { ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)), output: 'hi\n', running: true }
+    const { rerender } = render(<StudentWorkspace {...props} cs={cs} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    rerender(
+      <StudentWorkspace {...props} cs={{ ...cs, output: 'hi\nName? ', inputPrompt: 'Name? ' }} />
+    )
+    expect(screen.getByPlaceholderText('Type your input…')).toBeInTheDocument()
+  })
+
+  it('shows no typing box on a read-only view (an earlier task)', () => {
+    renderAsking({ isViewingPrev: true })
+    expect(screen.queryByPlaceholderText('Type your input…')).toBeNull()
+  })
+
+  it('never opens an Output the presenter has folded, even when the run asks', () => {
+    const cs = { ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)), output: 'hi\n' }
+    render(
+      <StudentWorkspace
+        lesson={{ type: 'electronics', tasks: [] }}
+        task={task}
+        cs={cs}
+        viewingTaskId={null}
+        isViewingPrev={false}
+        isForcedTeacherLive
+        displayOutput="hi\n"
+        displayOutputCollapsed
+        isTeacherEditing={false}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Output' })).toBeInTheDocument()
+    expect(cs.publishOutputCollapsed).not.toHaveBeenCalled()
+  })
+})

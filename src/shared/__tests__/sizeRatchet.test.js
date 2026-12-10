@@ -34,9 +34,7 @@
 // two tutor badges: 217197 -> 217276).
 // Ryan OK 3 Dec 2026: 'Yes file size' (playground Open file and Save file: 217518 -> 217726).
 // Ryan OK 3 Dec 2026: 'Yes tabs size' (idea tabs in the What to change box: 217726 -> 217907).
-// Ryan OK 4 Dec 2026 10:02: 'Yes build check ro w' (the ask: "needs the code size limit raised by
-// about 150 lines") for Turtle run checks and the Builder's lesson-file check row: totals
-// 217907 -> 218062 (with the review fixes), useStudentCodeState.js 4041 -> 4044.
+// Ryan OK 9 Dec 2026: 'Yes merge playground carry' (lesson end opens the playground with the child's final code: 217907 -> 218126, +219).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

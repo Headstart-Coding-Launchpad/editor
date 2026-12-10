@@ -1,42 +1,42 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 4993,
+      "lines": 4964,
       "suppressions": 7,
       "inlineStyles": 20
     },
     "app/hooks/useStudentCodeState.js": {
-      "lines": 4044,
+      "lines": 4041,
       "suppressions": 19,
       "inlineStyles": 0
     },
     "app/hooks/useSession.js": {
-      "lines": 2734,
+      "lines": 2728,
       "suppressions": 0,
       "inlineStyles": 0
     },
     "modules/scratch/scratch.js": {
-      "lines": 2733,
+      "lines": 2695,
       "suppressions": 0,
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2580,
-      "suppressions": 4,
-      "inlineStyles": 7
+      "lines": 2585,
+      "suppressions": 3,
+      "inlineStyles": 4
     },
     "app/views/StudentView.jsx": {
       "lines": 2513,
-      "suppressions": 6,
+      "suppressions": 5,
       "inlineStyles": 12
     },
     "admin/LessonPanel.jsx": {
-      "lines": 1997,
+      "lines": 1924,
       "suppressions": 0,
-      "inlineStyles": 17
+      "inlineStyles": 15
     },
     "app/views/TeacherView.jsx": {
-      "lines": 1785,
+      "lines": 1783,
       "suppressions": 6,
       "inlineStyles": 4
     },
@@ -45,15 +45,15 @@
       "suppressions": 0,
       "inlineStyles": 0
     },
-    "modules/scratch/scratchEditors.jsx": {
-      "lines": 1581,
+    "activities/station/station.js": {
+      "lines": 1562,
       "suppressions": 0,
-      "inlineStyles": 45
+      "inlineStyles": 0
     }
   },
   "totals": {
-    "lines": 218062,
-    "suppressions": 165,
-    "inlineStyles": 1082
+    "lines": 218398,
+    "suppressions": 163,
+    "inlineStyles": 1030
   }
 }

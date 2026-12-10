@@ -168,6 +168,7 @@ export default function LessonTaskContent({
   displayAnswer = null,
   isViewingCompletionScreen,
   onOpenPlayground,
+  playgroundLabel,
   soloCompanion,
   onTrySoloChallenge,
   onReplayLesson,
@@ -1001,6 +1002,7 @@ export default function LessonTaskContent({
           lessonId={lessonId}
           lessonTitle={lesson?.title}
           onOpenPlayground={onOpenPlayground}
+          playgroundLabel={playgroundLabel}
           soloCompanion={soloCompanion}
           onTrySoloChallenge={onTrySoloChallenge}
           onReplayLesson={onReplayLesson}

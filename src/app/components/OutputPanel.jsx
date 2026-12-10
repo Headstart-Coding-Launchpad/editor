@@ -406,6 +406,7 @@ const s = {
   },
   input: {
     flex: 1,
+    minWidth: 0, // a narrow column (Electronics) still shows the ↵ button
     ...CODE_FONT_STYLE,
     fontSize: '14px',
     border: 'none',
