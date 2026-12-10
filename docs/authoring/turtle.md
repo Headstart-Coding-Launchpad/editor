@@ -399,7 +399,7 @@ Real turtle colour arguments all work: a name (`"red"`), a hex string
 
 ## Checks
 
-A Turtle task can mix two kinds of check in the same `check` (or
+A Turtle task can mix kinds of check in the same `check` (or
 `feedbackChecks`) list. Every check in the list must pass.
 
 - **Turtle checks** (below) evaluate the finished run's recorded state, so a
@@ -414,6 +414,20 @@ A Turtle task can mix two kinds of check in the same `check` (or
   `"for "` also matches `forward`, and a code regex never sees a space:
   `\s`, `\n`, `^`/`$` and the `m` flag don't work there. Detect a loop with
   the regex `for\w+inrange\(` or with `contains` `"for * in range("`.
+
+- **Run checks** shared with Python also work, because a Turtle program is a
+  Python run: `output`, `output_line_count`, `output_not_empty`,
+  `output_empty`, `code_no_error` (the run finished without an error) and the
+  `variable_*` checks. Fields are as in
+  [python.md](python.md#output-and-code-checks-shared-with-html). In
+  [course mode](#course-mode-course) with several maps, the checks read what the
+  program printed on every map, and variables are the first map's. The console's
+  "── Map 2 of 3 ──" headings and crash messages are never part of the output a
+  check reads (on a single map too). Variable checks see only the student's own
+  names, not what `turtle` brings in.
+  The Builder shows each run check as a read-only line in plain words, such as
+  `Output contains "done" · set in the lesson file`, with its Hint and × to remove
+  it; change its other fields in the lesson file.
 
 ```yaml
 check:
@@ -457,20 +471,23 @@ The Builder and `node cli/cli.mjs lessons validate` apply the same rules to
 Turtle checks and feedback checks:
 
 - The `type` must be one of the eight turtle types above, a course check
-  ([Course mode](#course-mode-course)), a generic `code`
-  check (including legacy aliases like `code_contains`), `run_attempted`
+  ([Course mode](#course-mode-course)), a generic `code`, `output` or
+  `output_line_count` check (including legacy aliases like `code_contains` and
+  `output_contains`), `output_not_empty`, `output_empty`, `code_no_error`, a
+  `variable_*` check, `run_attempted`
   (completion checks only), `variables_predicted` or `types_predicted` (with
   `showVariables.mode: predict`; see [Name-tag panel](#name-tag-panel-showvariables)),
   `runs_predicted` or `line_run_count` (see [Run counts](#run-counts-runcounts-count)), or
   `max_lines`.
-- A `code` check needs a `value`.
+- A `code`, `output` or `output_line_count` check needs a `value`; a
+  `variable_*` check needs a `name` (and a `value`, except `variable_exists`).
 - `turtle_position` needs both `x` and `y`.
 - `turtle_heading`, `turtle_segment_count`, `turtle_path_length` and
   `turtle_stamp_count` need a `value`.
 - `turtle_command_used` needs a `command` from the list above.
 - `turtle_color_used` needs a `color`.
 
-`test-checks` reports turtle checks as `skipped`, because they need a real run —
+`test-checks` reports turtle and run checks as `skipped`, because they need a real run —
 use the Builder preview to confirm a complete solution passes. Code checks
 don't need a run.
 

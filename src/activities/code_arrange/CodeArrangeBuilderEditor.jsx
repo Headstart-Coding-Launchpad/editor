@@ -4,6 +4,7 @@ import {
   evaluateFeedbackCheckResults,
   evaluateSingleCheck,
   normalizeChecks,
+  outputForChecks,
 } from '../../modules/checks'
 import {
   assembleCodeArrangement,
@@ -88,6 +89,7 @@ export default function CodeArrangeEditor({ task, onUpdate }) {
 
   const [previewSlotState, setPreviewSlotState] = useState({})
   const [previewOutput, setPreviewOutput] = useState('')
+  const previewRuntimeTextRef = useRef(undefined)
   const [previewRunStatus, setPreviewRunStatus] = useState(null)
   const [previewRunning, setPreviewRunning] = useState(false)
   const [previewIframeSrc, setPreviewIframeSrc] = useState(null)
@@ -275,6 +277,7 @@ export default function CodeArrangeEditor({ task, onUpdate }) {
           onInputRequired: (p) => setPreviewInputPrompt(p),
         })
         setPreviewInputPrompt(null)
+        previewRuntimeTextRef.current = result.runtimeText
 
         if (result.status === 'stopped') return
 
@@ -295,7 +298,7 @@ export default function CodeArrangeEditor({ task, onUpdate }) {
             ran: true,
           }
           const passed = normalizeChecks(task.check).every((c) =>
-            evaluateSingleCheck(c, accumulated, context)
+            evaluateSingleCheck(c, outputForChecks(accumulated, result), context)
           )
           setPreviewCheckPassed(passed)
           setPreviewCheckAttempted(true)
@@ -363,10 +366,11 @@ export default function CodeArrangeEditor({ task, onUpdate }) {
   const previewComplete = isArrangementComplete(task, previewSlotState)
   const feedbackPreview =
     task.check && previewCheckAttempted
-      ? evaluateFeedbackCheckResults(task, previewOutput, {
-          code: previewAssembled ?? '',
-          status: previewRunStatus,
-        })
+      ? evaluateFeedbackCheckResults(
+          task,
+          outputForChecks(previewOutput, { runtimeText: previewRuntimeTextRef.current }),
+          { code: previewAssembled ?? '', status: previewRunStatus }
+        )
       : []
 
   return (

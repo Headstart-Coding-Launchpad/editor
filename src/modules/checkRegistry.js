@@ -16,8 +16,8 @@
 //     evaluate(check, output, ctx) → boolean,
 //     validate?(check, { n, kind, task }) → string[],  // complete authoring messages
 //                      // ("Task N ..."); run for Builder + CLI by lessonValidation.js
-//     appliesTo?(moduleDefinition) → boolean,  // a core check usable by only some modules
-//                      // (run_attempted); `lessons capabilities` lists it on those modules
+//     appliesTo?(moduleDefinition) → boolean,  // other modules whose runtime evaluates it
+//                      // (core and shared checks); see checkWorksOnModule
 //   }
 
 export const CHECK_TIMINGS = ['on_run', 'on_change', 'on_submit']
@@ -58,6 +58,16 @@ function freezeDefinition(def) {
     requiresRun: def.requiresRun === true,
     submitAllowed: def.submitAllowed === true,
   })
+}
+
+// Whether a module evaluates a check type: its own, one it inherits, or one whose `appliesTo`
+// names it. `lessons capabilities` and the Turtle validator both ask this.
+export function checkWorksOnModule(def, moduleDefinition) {
+  return (
+    def.owner === `module:${moduleDefinition.type}` ||
+    !!moduleDefinition.inheritsCheckTypes?.includes(def.type) ||
+    def.appliesTo?.(moduleDefinition) === true
+  )
 }
 
 export function createCheckRegistry(defs = []) {

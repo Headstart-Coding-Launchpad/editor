@@ -245,6 +245,27 @@ export function moduleReportsRunStatus(moduleDefinition) {
   return moduleDefinition?.capabilities?.run === 'runtime'
 }
 
+// Modules whose check context carries the student's source (Scratch judges its blocks itself;
+// Filesystem and Desktop have no code).
+const moduleChecksCode = (m) =>
+  moduleHasRunButton(m) && typeof m.checking?.buildContext === 'function'
+// Modules whose Run hands its text output to the checks (Arcade and Scratch runs have none).
+const moduleHasRunOutput = (m) => ['runtime', 'preview'].includes(m?.capabilities?.run)
+
+// The part of a run's console `output` that checks judge: without the lines the runtime added
+// itself (`result.runtimeText`, in the order shown: ./turtle/courseRun.js).
+export function outputForChecks(output, result) {
+  let kept = ''
+  let rest = output
+  for (const text of result?.runtimeText ?? []) {
+    const at = rest.indexOf(text)
+    if (at === -1) continue
+    kept += rest.slice(0, at)
+    rest = rest.slice(at + text.length)
+  }
+  return kept + rest
+}
+
 export function isRunAttemptedCheck(check) {
   return check?.type === RUN_ATTEMPTED_CHECK_TYPE
 }
@@ -269,6 +290,7 @@ export function completionToleratesRunError(check) {
 // exactly one owner and RUN_REQUIRED / SUBMIT_ALLOWED can be derived from the defs.
 export const CORE_CHECKS = [
   coreCheck('output', {
+    appliesTo: moduleHasRunOutput,
     requiresRun: true,
     evaluate: (check, output) => {
       if (check.value == null) return false
@@ -282,6 +304,7 @@ export const CORE_CHECKS = [
     },
   }),
   coreCheck('output_line_count', {
+    appliesTo: moduleHasRunOutput,
     requiresRun: true,
     evaluate: (check, output) => {
       if (check.value == null) return false
@@ -289,14 +312,17 @@ export const CORE_CHECKS = [
     },
   }),
   coreCheck('output_not_empty', {
+    appliesTo: moduleHasRunOutput,
     requiresRun: true,
     evaluate: (_check, output) => normalizeOutput(output).length > 0,
   }),
   coreCheck('output_empty', {
+    appliesTo: moduleHasRunOutput,
     requiresRun: true,
     evaluate: (_check, output) => normalizeOutput(output).length === 0,
   }),
   coreCheck('code_no_error', {
+    appliesTo: moduleReportsRunStatus,
     requiresRun: true,
     contextKey: 'status',
     evaluate: (_check, _output, context = {}) => context.status === 'success',
@@ -311,14 +337,14 @@ export const CORE_CHECKS = [
   coreCheck('run_attempted', {
     requiresRun: true,
     contextKey: 'ran',
-    // Core checks apply to every code module; this one only to those with a Run button
-    // (`lessons capabilities` lists it per module; moduleTaskValidation.js rejects the rest).
+    // moduleTaskValidation.js rejects it on modules without a Run button.
     appliesTo: moduleHasRunButton,
     evaluate: (check, _output, context = {}) =>
       context.ran === true &&
       (check.requireSuccess !== true || !RUN_FAILED_STATUSES.includes(context.status)),
   }),
   coreCheck('code', {
+    appliesTo: moduleChecksCode,
     contextKey: 'code',
     evaluate: (check, _output, context = {}) => {
       // Generic `code` checks are shared across Python/HTML/Arcade/Turtle. When

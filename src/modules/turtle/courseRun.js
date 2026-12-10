@@ -4,6 +4,8 @@
  * turtle at that map's start, one after another. The results are merged into one run result.
  *
  * - Several maps: the output gets a "── Map 2 of 3 ──" line before each map's own output.
+ * - Those lines and crash messages are listed in the result's `runtimeText`: the console shows
+ *   them, the output checks leave them out (outputForChecks, ../checks.js).
  * - The first map's run carries `firstRunOptions` (the name-tag panel capture, slow-mo
  *   recording), so the panel and slow-mo follow map 1; later maps run plainly.
  * - A run that errors (a real Python error) ends there: later maps are 'not_run'. A crash is not
@@ -45,8 +47,12 @@ export async function runTurtleTask(
   // "Map 1 of 3" heading.
   const ownMapExpected = !!course.studentMap && codeCallsCourseMap(code)
   const results = []
+  const runtimeText = []
+  const withRuntimeText = (result) => (runtimeText.length ? { ...result, runtimeText } : result)
+  const merged = (c) => withRuntimeText(mergeCourseRunResults(c, results, task?.id))
   for (let index = 0; index < count; index += 1) {
     if (count > 1 && !(index === 0 && ownMapExpected)) {
+      runtimeText.push(courseMapHeading(index, count))
       callbacks.onOutput?.(courseMapHeading(index, count), 'stdout', null)
     }
     const program = buildTurtleProgram(code, { course: courseRunSpec(course, index, task?.id) })
@@ -54,16 +60,18 @@ export async function runTurtleTask(
       ...callbacks,
       ...(index === 0 ? firstRunOptions : {}),
     })
+    // A stopped course's printed message (crash, too many moves); none if the code caught it.
+    if (result?.turtle?.printedHalt) runtimeText.push(result.turtle.printedHalt)
     if (result?.status === 'stopped' || getStopCount() !== stops) {
-      return { ...(results[0] ?? {}), ...result, status: 'stopped' }
+      return withRuntimeText({ ...(results[0] ?? {}), ...result, status: 'stopped' })
     }
     results.push(result)
     // The student's own map (turtle.course_map) replaces the task's maps: one map, this run.
     const ownMap = index === 0 ? studentMapOf(course, result) : null
-    if (ownMap) return mergeCourseRunResults({ ...course, maps: [ownMap] }, results, task?.id)
+    if (ownMap) return merged({ ...course, maps: [ownMap] })
     if (result?.status === 'error') break
   }
-  return mergeCourseRunResults(course, results, task?.id)
+  return merged(course)
 }
 
 // The student's own map text from a map's run on a studentMap course, or null.
