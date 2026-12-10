@@ -391,17 +391,12 @@ function stripCircuitCode(circuit, stripCode) {
     if (result !== code) changed = true
     return result
   }
-  const components = Array.isArray(circuit.components)
-    ? circuit.components.map((component) => {
-        if (component?.type !== 'microcontroller' || typeof component.props?.code !== 'string') {
-          return component
-        }
-        const code = strip(component.props.code)
-        return code === component.props.code
-          ? component
-          : { ...component, props: { ...component.props, code } }
-      })
-    : circuit.components
+  const stripPart = (part) => {
+    if (part?.type !== 'microcontroller') return part
+    const code = strip(part.props?.code)
+    return code === part.props?.code ? part : { ...part, props: { ...part.props, code } }
+  }
+  const components = Array.isArray(circuit.components) && circuit.components.map(stripPart)
   let microcontroller = circuit.microcontroller
   if (microcontroller && typeof microcontroller === 'object') {
     for (const key of ['code', 'starterCode']) {
@@ -409,7 +404,12 @@ function stripCircuitCode(circuit, stripCode) {
       if (code !== microcontroller[key]) microcontroller = { ...microcontroller, [key]: code }
     }
   }
-  return changed ? { ...circuit, components, microcontroller } : circuit
+  if (!changed) return circuit
+  // Only the keys the board has: a board without `components` / `microcontroller` gets none.
+  const next = { ...circuit }
+  if (components) next.components = components
+  if (microcontroller !== circuit.microcontroller) next.microcontroller = microcontroller
+  return next
 }
 
 // Where a task's code can hold markers, in the order its hint sets are listed: the starter

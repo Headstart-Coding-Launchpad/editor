@@ -371,6 +371,15 @@ describe('stripTaskLineHints (Electronics boards)', () => {
     expect(getTaskLineHintSets(result)).toEqual([[HINT]])
   })
 
+  it('adds no keys a board did not have', () => {
+    const result = stripTaskLineHints({ id: 1, starterCircuit: board(AUTHORED) }, 'python')
+    expect(Object.keys(result.starterCircuit).sort()).toEqual(['components', 'wires'])
+    const old = { microcontroller: { code: AUTHORED } }
+    const stripped = stripTaskLineHints({ id: 1, starterCircuit: old }, 'python')
+    expect(stripped.starterCircuit).toEqual({ microcontroller: { code: SHOWN } })
+    expect(Object.keys(stripped.starterCircuit.microcontroller)).toEqual(['code'])
+  })
+
   it('leaves a board without markers, or with no line-hint syntax, as it is', () => {
     const task = { id: 1, starterCircuit: board(SHOWN), codeStages: [{ circuit: board(SHOWN) }] }
     expect(stripTaskLineHints(task, 'python')).toBe(task)
