@@ -169,6 +169,17 @@ describe('electronics StudentWorkspace — print and input()', () => {
     expect(cs.handleInputSubmit).toHaveBeenCalledWith('Sam')
   })
 
+  it('opens the Output again when input() asks after the child hid what the run printed', () => {
+    const props = { lesson: { type: 'electronics', tasks: [] }, task, viewingTaskId: null }
+    const cs = { ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)), output: 'hi\n', running: true }
+    const { rerender } = render(<StudentWorkspace {...props} cs={cs} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    rerender(
+      <StudentWorkspace {...props} cs={{ ...cs, output: 'hi\nName? ', inputPrompt: 'Name? ' }} />
+    )
+    expect(screen.getByPlaceholderText('Type your input…')).toBeInTheDocument()
+  })
+
   it('shows no typing box on a read-only view (an earlier task)', () => {
     renderAsking({ isViewingPrev: true })
     expect(screen.queryByPlaceholderText('Type your input…')).toBeNull()

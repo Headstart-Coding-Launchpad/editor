@@ -105,11 +105,9 @@ export default function ElectronicsWorkspace({
   forcedTabToken,
   onActivity,
   isInSandbox,
-  // Forced-live viewers lock the output panel's collapse state to the
-  // broadcast source's, continuously (not a one-time seed) — see
-  // python/StudentWorkspace.jsx's identical pattern and
-  // publishOutputCollapsed (useTeacherLivePublish.js). null/undefined means
-  // "not forced" — the component's own local toggle state applies.
+  // Forced-live viewers follow the broadcast source's output fold continuously, as in
+  // python/StudentWorkspace.jsx (publishOutputCollapsed, useTeacherLivePublish.js);
+  // null/undefined means "not forced", so the local toggle applies.
   forcedOutputCollapsed = null,
   onOutputCollapsedChange,
   // The task allows Python block brackets in the code tab (see PythonEditor.jsx).
@@ -145,13 +143,17 @@ export default function ElectronicsWorkspace({
       return resolved
     })
   }
-  // A run that prints, crashes or asks opens the Output (as for Turtle); a fold in between holds.
-  const outputWantsOpen =
-    outputProps?.inputPrompt != null || !!output?.trim() || runStatus === 'error'
+  // Printing, a crash or each new input() opens the Output (as for Turtle); read-only never publishes.
+  const isAsking = outputProps?.inputPrompt != null
+  const hasOutput = !!output?.trim() || runStatus === 'error'
+  const openOutputRef = useRef(null)
+  openOutputRef.current = () => {
+    if (!localOutputCollapsed || forcedOutputCollapsed != null) return
+    if (!readOnly || !onOutputCollapsedChange) setOutputCollapsed(false)
+  }
   useEffect(() => {
-    if (outputWantsOpen && forcedOutputCollapsed == null && localOutputCollapsed)
-      setOutputCollapsed(false)
-  }, [outputWantsOpen])
+    if (isAsking || hasOutput) openOutputRef.current()
+  }, [isAsking, hasOutput]) // on a change only: a child's Hide holds
   const selectedTab = activeTab ?? tab
   const selected = circuit.components.find((c) => c.id === selectedId) ?? null
   // "Fixed" locks a part's structure for students; setup mode still edits it freely.
