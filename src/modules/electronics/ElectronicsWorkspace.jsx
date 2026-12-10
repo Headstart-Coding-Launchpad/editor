@@ -114,6 +114,8 @@ export default function ElectronicsWorkspace({
   onOutputCollapsedChange,
   // The task allows Python block brackets in the code tab (see PythonEditor.jsx).
   showBlocks = true,
+  // More OutputPanel props: the student's input() box, or the tutor's read-only mirror of it.
+  outputProps = null,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -143,6 +145,13 @@ export default function ElectronicsWorkspace({
       return resolved
     })
   }
+  // A run that prints, crashes or asks opens the Output (as for Turtle); a fold in between holds.
+  const outputWantsOpen =
+    outputProps?.inputPrompt != null || !!output?.trim() || runStatus === 'error'
+  useEffect(() => {
+    if (outputWantsOpen && forcedOutputCollapsed == null && localOutputCollapsed)
+      setOutputCollapsed(false)
+  }, [outputWantsOpen])
   const selectedTab = activeTab ?? tab
   const selected = circuit.components.find((c) => c.id === selectedId) ?? null
   // "Fixed" locks a part's structure for students; setup mode still edits it freely.
@@ -1313,9 +1322,12 @@ export default function ElectronicsWorkspace({
         <OutputPanel
           output={output}
           runStatus={runStatus}
+          running={running}
           checkPassed={checkPassed}
           hasCheck
           fill
+          collapsible={false} // Hide folds the column; a second fold hid what the run printed
+          {...outputProps}
           leadingActions={
             forcedOutputCollapsed === null && (
               <button style={s.collapseOutput} onClick={() => setOutputCollapsed(true)}>

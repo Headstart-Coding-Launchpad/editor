@@ -134,3 +134,62 @@ describe('electronics StudentWorkspace — forced-live output-collapse threading
     expect(cs.publishOutputCollapsed).toHaveBeenCalledWith(true)
   })
 })
+
+describe('electronics StudentWorkspace — print and input()', () => {
+  const task = { microcontroller: { enabled: true } }
+  function renderAsking({ isViewingPrev = false } = {}) {
+    const cs = {
+      ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)),
+      output: 'Name? ',
+      running: true,
+      inputPrompt: 'Name? ',
+      handleInputSubmit: vi.fn(),
+      handleInputChange: vi.fn(),
+    }
+    render(
+      <StudentWorkspace
+        lesson={{ type: 'electronics', tasks: [] }}
+        task={task}
+        cs={cs}
+        viewingTaskId={null}
+        isViewingPrev={isViewingPrev}
+        isForcedTeacherLive={false}
+        isTeacherEditing={false}
+      />
+    )
+    return cs
+  }
+
+  it('hands each typed letter and the answer to the code state (the tutor mirror and the program)', () => {
+    const cs = renderAsking()
+    const box = screen.getByPlaceholderText('Type your input…')
+    fireEvent.change(box, { target: { value: 'Sam' } })
+    expect(cs.handleInputChange).toHaveBeenCalledWith('Sam')
+    fireEvent.submit(box.closest('form'))
+    expect(cs.handleInputSubmit).toHaveBeenCalledWith('Sam')
+  })
+
+  it('shows no typing box on a read-only view (an earlier task)', () => {
+    renderAsking({ isViewingPrev: true })
+    expect(screen.queryByPlaceholderText('Type your input…')).toBeNull()
+  })
+
+  it('never opens an Output the presenter has folded, even when the run asks', () => {
+    const cs = { ...makeCs(serializeCircuit(DEFAULT_CIRCUIT)), output: 'hi\n' }
+    render(
+      <StudentWorkspace
+        lesson={{ type: 'electronics', tasks: [] }}
+        task={task}
+        cs={cs}
+        viewingTaskId={null}
+        isViewingPrev={false}
+        isForcedTeacherLive
+        displayOutput="hi\n"
+        displayOutputCollapsed
+        isTeacherEditing={false}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Output' })).toBeInTheDocument()
+    expect(cs.publishOutputCollapsed).not.toHaveBeenCalled()
+  })
+})

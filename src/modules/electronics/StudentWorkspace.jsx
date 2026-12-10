@@ -108,6 +108,14 @@ export default function StudentWorkspace({
       checkPassed={isForcedTeacherLive ? displayCheckPassed : cs.checkPassed}
       forcedOutputCollapsed={isForcedTeacherLive ? (displayOutputCollapsed ?? false) : null}
       onOutputCollapsedChange={cs.publishOutputCollapsed}
+      // input() asks in the Output as on the Python screen, on the student's own run only.
+      outputProps={
+        !readOnly && {
+          inputPrompt: cs.inputPrompt ?? null,
+          onInputSubmit: cs.handleInputSubmit,
+          onInputChange: cs.handleInputChange,
+        }
+      }
       activeTab={isTeacherEditing ? teacherLiveWorkspace : undefined}
       onTabChange={handleTabChange}
       highlightedTabs={highlightedPanes}
