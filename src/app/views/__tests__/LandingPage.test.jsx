@@ -20,9 +20,9 @@ describe('LandingPage', () => {
     render(<LandingPage />)
   })
 
-  it('shows the brand logo text', () => {
+  it('shows the brand logo', () => {
     render(<LandingPage />)
-    expect(screen.getByText(/Head Start Coding/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })).toBeInTheDocument()
   })
 
   it('shows the "Join a lesson" heading for a student (no teacher param)', () => {

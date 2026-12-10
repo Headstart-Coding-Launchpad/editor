@@ -2,7 +2,7 @@ import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClassCountdownPill from '../ClassCountdownPill'
-import ClassCountdownControl from '../ClassCountdownControl'
+import ClassCountdownControl, { CountdownClock } from '../ClassCountdownControl'
 import TimesUpBanner from '../TimesUpBanner'
 import TeacherSessionControls from '../TeacherSessionControls'
 
@@ -83,8 +83,8 @@ describe('ClassCountdownControl', () => {
       onClear: vi.fn(() => Promise.resolve()),
       ...overrides,
     }
-    render(<ClassCountdownControl {...props} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Class countdown/ }))
+    // Opened from Class tools (ClassToolsMenu), which owns open/close.
+    render(<ClassCountdownControl {...props} open onClose={vi.fn()} />)
     return props
   }
 
@@ -127,27 +127,41 @@ describe('ClassCountdownControl', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   })
 
-  it('names the button with the time left while a countdown runs', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(NOW)
+  it('closes after starting and after Stop', async () => {
+    const onClose = vi.fn()
     render(
       <ClassCountdownControl
-        countdown={countdownEndingIn(125_000)}
-        onStart={vi.fn()}
+        countdown={countdownEndingIn(60_000)}
+        onStart={vi.fn(() => Promise.resolve())}
         onAddTime={vi.fn()}
-        onClear={vi.fn()}
+        onClear={vi.fn(() => Promise.resolve())}
+        open
+        onClose={onClose}
       />
     )
-    expect(screen.getByRole('button', { name: 'Class countdown: 2:05 left' })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    )
-    act(() => vi.advanceTimersByTime(130_000))
-    expect(screen.getByRole('button', { name: 'Class countdown: time’s up' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole('button', { name: '5 min' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2))
   })
 })
 
-describe('TeacherSessionControls countdown button', () => {
+describe('CountdownClock', () => {
+  it('shows the time left, then 0:00 in amber, and nothing with no countdown', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+    const { container, rerender } = render(
+      <CountdownClock countdown={countdownEndingIn(125_000)} />
+    )
+    expect(container).toHaveTextContent('2:05')
+    act(() => vi.advanceTimersByTime(130_000))
+    expect(screen.getByText('0:00')).toHaveClass('teacher-top-row__countdown-ended')
+    rerender(<CountdownClock countdown={null} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('TeacherSessionControls countdown (in Class tools)', () => {
   const baseProps = {
     onOpenPresentationWindow: vi.fn(),
     onOpenReports: vi.fn(),
@@ -161,14 +175,15 @@ describe('TeacherSessionControls countdown button', () => {
     onClearClassCountdown: vi.fn(),
   }
 
-  it('shows the countdown button while the session runs, even in the narrow layout', () => {
+  it('offers Countdown while the session runs, even in the narrow layout', () => {
     Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 900 })
     render(<TeacherSessionControls {...baseProps} session={{ state: 'active' }} />)
-    expect(screen.getByRole('button', { name: 'Class countdown' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Class tools/ }))
+    expect(screen.getByRole('button', { name: '⏱ Countdown' })).toBeInTheDocument()
   })
 
   it('hides it before the session starts', () => {
     render(<TeacherSessionControls {...baseProps} session={{ state: 'waiting' }} />)
-    expect(screen.queryByRole('button', { name: 'Class countdown' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Class tools/ })).not.toBeInTheDocument()
   })
 })

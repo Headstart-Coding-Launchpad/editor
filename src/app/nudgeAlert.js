@@ -1,14 +1,21 @@
 // Browser attention effects for a teacher "nudge" (see useNudgeAlert). Each
 // helper is best-effort: a browser that blocks audio, lacks the Notification
 // API or has no favicon link simply skips that effect.
+import rocketIcon from '../assets/brand/rocket-icon.svg?raw'
 
 export const NUDGE_TITLE = '👋 Your teacher needs you!'
 export const NUDGE_NOTIFICATIONS_DISMISSED_KEY = 'headstart_nudge_notifications_dismissed'
 
+// The tab icon (index.html: the F rocket, unaltered) with a red dot at its top right, like an app
+// with something new; the view widens up and right to make room for the dot.
+const RED_DOT = '<circle cx="58" cy="6" r="15" fill="#ef4444" stroke="#fff" stroke-width="3"/>'
 const NUDGE_FAVICON =
   'data:image/svg+xml,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#f59e0b"/><text x="50" y="68" font-size="56" text-anchor="middle">👋</text></svg>'
+    rocketIcon
+      .trim()
+      .replace('viewBox="0 0 64 64"', 'viewBox="0 -11 75 75"')
+      .replace(/<\/svg>$/, `${RED_DOT}</svg>`)
   )
 
 // Alternates the tab title (and favicon) between the page's own and the nudge

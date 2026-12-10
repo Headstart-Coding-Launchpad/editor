@@ -9,6 +9,7 @@ import {
   scratchBlockBadgeIcon,
 } from '../../shared/scratchBlockCatalog'
 import { VALUE_INPUT_DEFAULTS, numberShadow } from './blockInputs.js'
+import { directionTowards, targetPosition } from './motionTargets.js'
 import {
   DEFAULT_SPRITE_SOUNDS,
   getSynthSound,
@@ -117,6 +118,22 @@ export function spriteDropdownLabel(sp) {
 
 function spriteDropdownOptions(field) {
   return blocklyContextFor(field).sprites.map((sp) => [spriteDropdownLabel(sp), sp.id])
+}
+
+// A sprite-target menu (go to, glide to, point towards, touching, distance to): the special
+// targets first, then this workspace's sprites with thumbnails.
+const MOVE_TARGETS = [
+  ['random position', '_random_'],
+  ['mouse pointer', '_mouse_'],
+]
+function spriteTargetField(name, specials) {
+  return {
+    type: 'field_sprite_dropdown',
+    name,
+    options: function () {
+      return [...specials, ...spriteDropdownOptions(this)]
+    },
+  }
 }
 
 export function setVariableContext(variables) {
@@ -373,65 +390,40 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
     [numberInput('X', 0), numberInput('Y', 0)],
     '#4C97FF'
   ),
-  motion_goto: {
-    init() {
-      this.jsonInit({
-        type: 'motion_goto',
-        message0: blockMessage('motion_goto', 'go to %1'),
-        args0: blockArgs('motion_goto', [
-          {
-            type: 'field_sprite_dropdown',
-            name: 'TO',
-            options: function () {
-              return [
-                ['random position', '_random_'],
-                ['mouse pointer', '_mouse_'],
-                ...spriteDropdownOptions(this),
-              ]
-            },
-          },
-        ]),
-        previousStatement: null,
-        nextStatement: null,
-        colour: '#4C97FF',
-      })
-    },
-  },
+  motion_goto: blockStatement(
+    'motion_goto',
+    'go to %1',
+    [spriteTargetField('TO', MOVE_TARGETS)],
+    '#4C97FF'
+  ),
   motion_glidesecstoxy: blockStatement(
     'motion_glidesecstoxy',
     'glide %1 secs to x: %2 y: %3',
     [numberInput('SECS', 1), numberInput('X', 0), numberInput('Y', 0)],
     '#4C97FF'
   ),
-  motion_glideto: {
-    init() {
-      this.jsonInit({
-        type: 'motion_glideto',
-        message0: blockMessage('motion_glideto', 'glide %1 secs to %2'),
-        args0: blockArgs('motion_glideto', [
-          numberInput('SECS', 1),
-          {
-            type: 'field_sprite_dropdown',
-            name: 'TO',
-            options: function () {
-              return [
-                ['random position', '_random_'],
-                ['mouse pointer', '_mouse_'],
-                ...spriteDropdownOptions(this),
-              ]
-            },
-          },
-        ]),
-        previousStatement: null,
-        nextStatement: null,
-        colour: '#4C97FF',
-      })
-    },
-  },
+  motion_glideto: blockStatement(
+    'motion_glideto',
+    'glide %1 secs to %2',
+    [numberInput('SECS', 1), spriteTargetField('TO', MOVE_TARGETS)],
+    '#4C97FF'
+  ),
   motion_pointindirection: blockStatement(
     'motion_pointindirection',
     'point in direction %1',
     [numberInput('DIRECTION', 90)],
+    '#4C97FF'
+  ),
+  // Scratch's menu: mouse-pointer, random direction, then the sprites.
+  motion_pointtowards: blockStatement(
+    'motion_pointtowards',
+    'point towards %1',
+    [
+      spriteTargetField('TOWARDS', [
+        ['mouse-pointer', '_mouse_'],
+        ['random direction', '_random_'],
+      ]),
+    ],
     '#4C97FF'
   ),
   motion_ifonedge_bounce: blockStatement(
@@ -715,17 +707,10 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
         type: 'sensing_touchingobject',
         message0: blockMessage('sensing_touchingobject', 'touching %1?'),
         args0: blockArgs('sensing_touchingobject', [
-          {
-            type: 'field_sprite_dropdown',
-            name: 'TOUCHINGOBJECTMENU',
-            options: function () {
-              return [
-                ['mouse-pointer', '_mouse_'],
-                ['edge', '_edge_'],
-                ...spriteDropdownOptions(this),
-              ]
-            },
-          },
+          spriteTargetField('TOUCHINGOBJECTMENU', [
+            ['mouse-pointer', '_mouse_'],
+            ['edge', '_edge_'],
+          ]),
         ]),
         output: 'Boolean',
         colour: '#5CB1D6',
@@ -996,13 +981,7 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
         type: 'sensing_distanceto',
         message0: blockMessage('sensing_distanceto', 'distance to %1'),
         args0: blockArgs('sensing_distanceto', [
-          {
-            type: 'field_sprite_dropdown',
-            name: 'DISTANCETOMENU',
-            options: function () {
-              return [['mouse-pointer', '_mouse_'], ...spriteDropdownOptions(this)]
-            },
-          },
+          spriteTargetField('DISTANCETOMENU', [['mouse-pointer', '_mouse_']]),
         ]),
         output: 'Number',
         colour: '#5CB1D6',
@@ -1212,6 +1191,7 @@ export const DEFAULT_TOOLBOX = {
         { kind: 'block', type: 'motion_turnright' },
         { kind: 'block', type: 'motion_turnleft' },
         { kind: 'block', type: 'motion_pointindirection' },
+        { kind: 'block', type: 'motion_pointtowards' },
         { kind: 'block', type: 'motion_gotoxy' },
         { kind: 'block', type: 'motion_goto' },
         { kind: 'block', type: 'motion_glidesecstoxy' },
@@ -2015,20 +1995,8 @@ async function runBlockBody(block, context) {
       await tick()
       break
     case 'motion_goto': {
-      const to = block.getFieldValue('TO')
-      if (to === '_random_') {
-        state.x = Math.round(Math.random() * 480 - 240)
-        state.y = Math.round(Math.random() * 360 - 180)
-      } else if (to === '_mouse_') {
-        state.x = signal.mouseX ?? 0
-        state.y = signal.mouseY ?? 0
-      } else {
-        const target = context.allSprites?.find((sp) => sp.id === to)
-        if (target) {
-          state.x = target.state.x
-          state.y = target.state.y
-        }
-      }
+      const to = targetPosition(block.getFieldValue('TO'), context)
+      if (to) Object.assign(state, to)
       clampSprite(state)
       onUpdate({ ...state })
       await tick()
@@ -2043,20 +2011,8 @@ async function runBlockBody(block, context) {
     }
     case 'motion_glideto': {
       const secs = numberValue(block, 'SECS', context, 1)
-      const to = block.getFieldValue('TO')
-      let targetX, targetY
-      if (to === '_random_') {
-        targetX = Math.round(Math.random() * 480 - 240)
-        targetY = Math.round(Math.random() * 360 - 180)
-      } else if (to === '_mouse_') {
-        targetX = signal.mouseX ?? 0
-        targetY = signal.mouseY ?? 0
-      } else {
-        const target = context.allSprites?.find((sp) => sp.id === to)
-        targetX = target ? target.state.x : state.x
-        targetY = target ? target.state.y : state.y
-      }
-      await glide(state, targetX, targetY, secs, onUpdate, signal)
+      const to = targetPosition(block.getFieldValue('TO'), context) ?? state
+      await glide(state, to.x, to.y, secs, onUpdate, signal)
       break
     }
     case 'motion_pointindirection':
@@ -2064,6 +2020,15 @@ async function runBlockBody(block, context) {
       onUpdate({ ...state })
       await tick()
       break
+    case 'motion_pointtowards': {
+      const towards = block.getFieldValue('TOWARDS')
+      const to = targetPosition(towards, context)
+      if (towards === '_random_') state.direction = Math.round(Math.random() * 359) - 179
+      else if (to) state.direction = directionTowards(state, to)
+      onUpdate({ ...state })
+      await tick()
+      break
+    }
 
     case 'looks_sayforsecs':
       state.bubble = stringValue(block, 'MESSAGE', context)
@@ -2558,11 +2523,8 @@ function evaluateReporter(block, context) {
     case 'sensing_timer':
       return (Date.now() - (context.signal.timerStart ?? Date.now())) / 1000
     case 'sensing_distanceto': {
-      const target = block.getFieldValue('DISTANCETOMENU')
-      if (target === '_mouse_')
-        return Math.hypot(state.x - (signal.mouseX ?? 0), state.y - (signal.mouseY ?? 0))
-      const sp = allSprites?.find((s) => s.id === target)
-      return sp ? Math.hypot(state.x - sp.state.x, state.y - sp.state.y) : 0
+      const to = targetPosition(block.getFieldValue('DISTANCETOMENU'), context)
+      return to ? Math.hypot(state.x - to.x, state.y - to.y) : 0
     }
     default:
       return ''

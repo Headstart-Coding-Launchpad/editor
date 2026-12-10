@@ -21,6 +21,7 @@ import {
   isSharingAllowed,
 } from '../../shared/taskUtils'
 import { PLAYGROUND_LESSON_TYPES, getTaskModuleType, isCodeTask } from '../../shared/composedLesson'
+import { lessonEndCarry, openLessonEndPlayground } from '../playgroundCarry'
 import TutorLiveBanner from '../components/TutorLiveBanner'
 import {
   deriveStudentLiveDisplay,
@@ -88,6 +89,7 @@ import {
 import { usePreloadNeighbourImages } from '../../shared/preloadImages'
 import SoloNav from '../components/SoloNav'
 import SharedWorkspacePanel from '../components/SharedWorkspacePanel'
+import StudentBarControls from '../components/StudentBarControls'
 import { applySharedWorkspaceCopy, describeShareError } from '../sharedWorkspacePayload'
 import SharedWorkspaceViewer from '../components/SharedWorkspaceViewer'
 import { useRuntimeAway, rememberRuntime } from '../../modules/scratch/runtimeMemory.js'
@@ -144,6 +146,8 @@ export default function StudentView({
   // A playground's own top-bar buttons (Switch kit, Help topics; PlaygroundView). Shown only when
   // the lesson is a playground.
   playgroundControls = null,
+  // A playground's lesson-code line under the top bar, `(anonymousId) => node` (PlaygroundView).
+  playgroundBanner = null,
 }) {
   const lessonId = lessonIdProp ?? lessonProp?.id ?? 'preview'
   const sessionKey = sessionKeyProp ?? lessonId
@@ -927,8 +931,10 @@ export default function StudentView({
   // ─── Navigation handlers ───────────────────────────────────────────────────
 
   function handleSoloNavigate(taskId) {
-    // The completion screen is not a real task: never touch currentTaskId/cs for it.
+    // The completion screen is not a real task: currentTaskId stays. The task's work is saved, as
+    // Next saves it, so "Keep playing with my code" (playgroundCarry.js) takes what was on screen.
     if (isCompletionPseudoTaskId(taskId)) {
+      cs.saveCurrentWork()
       setViewingCompletionScreen(true)
       setViewingTaskId(null)
       return
@@ -1018,6 +1024,24 @@ export default function StudentView({
     preloadFlatTasks.findIndex((t) => t.id === currentTaskId)
   )
 
+  // "Keep playing with my code" (src/app/playgroundCarry.js): the lesson end's carry, worked out
+  // once per end screen. "Session ended" uses the `live` tasks, as its Open Playground does below.
+  const atLessonEnd = phase === 'ended' || viewingCompletionScreen
+  const endTaskMode = phase === 'ended' ? 'live' : taskDisplayMode
+  const endCarry = useMemo(
+    () =>
+      atLessonEnd && lesson
+        ? lessonEndCarry({
+            lesson,
+            lessonId,
+            anonymousId: identity?.anonymousId,
+            tasks: flattenTasks(filterTasksByMode(lesson.tasks, endTaskMode)),
+            newestTaskIdFor: phase === 'ended' ? cs.newestCodeTaskId : null,
+          })
+        : null,
+    [atLessonEnd, endTaskMode, phase, lesson, lessonId, identity?.anonymousId, cs.newestCodeTaskId]
+  )
+
   // ─── Phase guards ──────────────────────────────────────────────────────────
 
   if (
@@ -1033,16 +1057,14 @@ export default function StudentView({
   const staffLessonId = previewMode || teacherPresentation ? lessonId : null
   if (!lesson) return <LessonNotFound loadFailed={loadFailed} staffLessonId={staffLessonId} />
 
-  // Computed independently of `phase` (unlike the main lastCodeTaskType/canOpenPlayground
-  // below, which reflect whichever taskDisplayMode the student is currently in) because the
-  // "Session ended" screen renders from an early return, before the live/solo task-filtering
-  // below runs, and always reflects a lesson the student was doing live.
+  // From the `live` tasks, not taskDisplayMode's (the lastCodeTaskType below): "Session ended"
+  // renders from this early return, before that filtering, and is always a live lesson.
   const liveFlatTasks = flattenTasks(filterTasksByMode(lesson.tasks, 'live'))
   const lastLiveCodeTask = [...liveFlatTasks].reverse().find(isCodeTask)
   const lastLiveCodeTaskType = lastLiveCodeTask ? getTaskModuleType(lesson, lastLiveCodeTask) : null
   const canOpenPlaygroundAtEnd = PLAYGROUND_LESSON_TYPES.includes(lastLiveCodeTaskType)
   function handleOpenPlaygroundAtEnd() {
-    window.location.hash = `#/playground/${lastLiveCodeTaskType}`
+    openLessonEndPlayground(endCarry, lastLiveCodeTaskType, identity?.anonymousId)
   }
 
   if (phase === 'choice') {
@@ -1092,6 +1114,7 @@ export default function StudentView({
         soloCompanion={soloCompanion}
         onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
         onOpenPlayground={canOpenPlaygroundAtEnd ? handleOpenPlaygroundAtEnd : undefined}
+        playgroundLabel={endCarry?.label}
         moments={endScreenMoments}
       />
     )
@@ -1379,16 +1402,13 @@ export default function StudentView({
   // SoloNav's Previous/Next step relative to a single index, so while the completion screen is
   // showing, that index must point at its pseudo entry (always last), not the real task's slot.
   const currentIndexForNav = viewingCompletionScreen ? flatTasksForNav.length - 1 : currentIndex
-  // Composed lessons can mix module types, so the lesson's own `.type` (or the type of
-  // whichever task the student happens to be on) isn't a reliable answer to "what
-  // playground should this lead to." Resolve it from the last *code* task instead —
-  // the module the student actually finished the lesson working in — skipping any
-  // trailing information/quiz tasks that have no module of their own.
+  // The playground is the last *code* task's module (composed lessons mix types; trailing
+  // information/quiz tasks have none), not the lesson's `.type` or the current task's.
   const lastCodeTask = [...flatTasks].reverse().find(isCodeTask)
   const lastCodeTaskType = lastCodeTask ? getTaskModuleType(lesson, lastCodeTask) : null
   const canOpenPlayground = isSolo && PLAYGROUND_LESSON_TYPES.includes(lastCodeTaskType)
   function handleOpenPlayground() {
-    window.location.hash = `#/playground/${lastCodeTaskType}`
+    openLessonEndPlayground(endCarry, lastCodeTaskType, identity?.anonymousId)
   }
   // Each module's lifecycle.hasComplete decides; a non-module type (e.g. a composed lesson's
   // information task) keeps the historical files-based rule, which is HTML's.
@@ -1554,8 +1574,13 @@ export default function StudentView({
     await clearClassCountdown?.()
   }
 
+  const barName = isPresentationStudentViewer
+    ? `Other Student — ${session.teacherLive.sourceStudentName ?? 'Student'}`
+    : teacherPresentation
+      ? null
+      : identity?.displayName
   const topBarRight = teacherPresentation ? (
-    <div style={s.presentationControls}>
+    <div style={s.presentationControls} className="presentation-controls">
       <ClassCountdownPill
         countdown={classCountdown}
         serverTimeOffset={serverTimeOffset}
@@ -1603,121 +1628,121 @@ export default function StudentView({
       />
     </div>
   ) : (
-    <div style={s.topBarTaskControls}>
-      {isPlayground && playgroundControls}
-      <ClassCountdownPill
-        countdown={classCountdown}
-        serverTimeOffset={serverTimeOffset}
-        variant={goLiveOn ? 'presentation' : 'student'}
-      />
-      {!previewMode && <SoundsToggleButton soundsOff={!!session?.badgeSettings?.soundsOff} />}
-      {previewMode && !lessonProp && lesson && (
-        <TimingRunControl
-          lessonId={lessonId}
-          lesson={lesson}
-          taskId={viewingTaskId ?? currentTaskId}
+    <StudentBarControls
+      lead={isPlayground && playgroundControls}
+      countdown={
+        <ClassCountdownPill
+          countdown={classCountdown}
+          serverTimeOffset={serverTimeOffset}
+          variant={goLiveOn ? 'presentation' : 'student'}
         />
-      )}
-      {(phase === 'lesson' || phase === 'sandbox') && (
-        <CodingMomentsPill
-          moments={badgeCelebrations.moments}
-          muted={badgeCelebrations.muted}
-          onMutedChange={badgeCelebrations.setMuted}
-          soundsOff={!!session?.badgeSettings?.soundsOff}
-        />
-      )}
-      {canRequestHelp && (
-        <HelpRequestButton
-          requested={myNeedsHelp}
-          onAskTeacher={handleHelpTap}
-          style={s.needHelpBtn}
-        />
-      )}
-      {canShareWorkspace && (
-        <button
-          type="button"
-          className="btn-ghost"
-          style={s.needHelpBtn}
-          onClick={sharePending ? handleCancelShare : handleShareWorkspace}
-          title={
-            sharePending
-              ? 'Your tutor is checking it before the class sees it. Tap to take it back.'
-              : 'Offer your work to the class (your tutor checks it first)'
-          }
-          aria-label={sharePending ? 'Waiting for your tutor to approve' : 'Share with class'}
-        >
-          {/* Says who it is waiting for: a bare "⏳ Waiting" left students guessing. */}
-          {sharePending ? '⏳ Tutor checking…' : '📤 Share'}
-        </button>
-      )}
-      {canOptOutOfShowIt && (
-        <button
-          type="button"
-          className="btn-ghost"
-          style={s.needHelpBtn}
-          aria-pressed={showItOptedOut}
-          onClick={() =>
+      }
+      sounds={
+        !previewMode && (
+          <SoundsToggleButton soundsOff={!!session?.badgeSettings?.soundsOff} labelled={isMobile} />
+        )
+      }
+      timing={
+        previewMode &&
+        !lessonProp &&
+        lesson && (
+          <TimingRunControl
+            lessonId={lessonId}
+            lesson={lesson}
+            taskId={viewingTaskId ?? currentTaskId}
+          />
+        )
+      }
+      moments={
+        (phase === 'lesson' || phase === 'sandbox') && (
+          <CodingMomentsPill
+            moments={badgeCelebrations.moments}
+            muted={badgeCelebrations.muted}
+            onMutedChange={badgeCelebrations.setMuted}
+            soundsOff={!!session?.badgeSettings?.soundsOff}
+            labelled={isMobile}
+          />
+        )
+      }
+      help={
+        canRequestHelp && (
+          <HelpRequestButton
+            requested={myNeedsHelp}
+            onAskTeacher={handleHelpTap}
+            style={s.needHelpBtn}
+          />
+        )
+      }
+      share={
+        canShareWorkspace && {
+          pending: sharePending,
+          onShare: handleShareWorkspace,
+          onCancel: handleCancelShare,
+        }
+      }
+      notToday={
+        canOptOutOfShowIt && {
+          optedOut: showItOptedOut,
+          onToggle: () =>
             Promise.resolve(setShowItOptOut(identity.anonymousId, !showItOptedOut)).catch((err) =>
               console.warn('[showIt] could not save not today', err)
-            )
-          }
-          title={
-            showItOptedOut
-              ? "Your tutor won't show your work on the big screen today. Tap to allow it again."
-              : "Tap if you don't want your work on the big screen today."
-          }
-        >
-          {showItOptedOut ? '🙈 Not today ✓' : '🙈 Not today'}
-        </button>
-      )}
-      {canSeeSharedWork && (
-        <SharedWorkspacePanel
-          sharedWorkspaces={session?.sharedWorkspaces}
-          viewerId={identity?.anonymousId}
-          onOpen={handleOpenSharedWorkspace}
-        />
-      )}
-      {shareError && (
-        <span style={s.shareError} role="alert" title={shareError}>
-          {shareError}
-        </span>
-      )}
-      {taskProgressControl}
-      {isSandbox && canDownloadCode ? (
-        <button
-          className="btn-ghost"
-          style={s.downloadCodeBtn}
-          onClick={handleDownloadLessonSandboxCode}
-        >
-          Download sandbox code
-        </button>
-      ) : (
-        !isSolo &&
-        !isForcedTeacherLive &&
-        currentDownloadableTask && (
+            ),
+        }
+      }
+      sharedWork={
+        canSeeSharedWork && (
+          <SharedWorkspacePanel
+            sharedWorkspaces={session?.sharedWorkspaces}
+            viewerId={identity?.anonymousId}
+            onOpen={handleOpenSharedWorkspace}
+          />
+        )
+      }
+      shareError={shareError}
+      dots={!(isMobile && isSolo) && taskProgressControl}
+      download={
+        isSandbox && canDownloadCode ? (
           <button
             className="btn-ghost"
             style={s.downloadCodeBtn}
-            onClick={handleDownloadCurrentCode}
+            onClick={handleDownloadLessonSandboxCode}
           >
-            Download code
+            Download sandbox code
           </button>
+        ) : (
+          !isSolo &&
+          !isForcedTeacherLive &&
+          currentDownloadableTask && (
+            <button
+              className="btn-ghost"
+              style={s.downloadCodeBtn}
+              onClick={handleDownloadCurrentCode}
+            >
+              Download code
+            </button>
+          )
         )
-      )}
-      {isSolo && !isPlayground && (
-        <SoloNav
-          flatTasks={flatTasksForNav}
-          currentIndex={currentIndexForNav}
-          displayTotal={
-            flatTasksForNav.length - (completionPseudoTask && !viewingCompletionScreen ? 1 : 0)
-          }
-          cs={cs}
-          canNavigateNextSolo={canNavigateNextSolo}
-          onNavigate={handleSoloNavigate}
-          compact
-        />
-      )}
-    </div>
+      }
+      nav={
+        isSolo &&
+        !isPlayground && (
+          <SoloNav
+            flatTasks={flatTasksForNav}
+            currentIndex={currentIndexForNav}
+            displayTotal={
+              flatTasksForNav.length - (completionPseudoTask && !viewingCompletionScreen ? 1 : 0)
+            }
+            cs={cs}
+            canNavigateNextSolo={canNavigateNextSolo}
+            onNavigate={handleSoloNavigate}
+            compact
+          />
+        )
+      }
+      live={!isSolo && { tasks: flatTasks, currentTaskId, viewingTaskId, onView: setViewingTaskId }}
+      name={!isSolo && barName}
+      news={Object.keys(session?.sharedWorkspaces ?? {}).length + badgeCelebrations.moments.length}
+    />
   )
 
   const transitionKey = `${phase}-${cs.inPersonalSandbox ? 'personal-sandbox' : (viewingTaskId ?? currentTaskId)}`
@@ -1746,19 +1771,13 @@ export default function StudentView({
         lessonTitle={lesson.title}
         lessonLevel={lesson.level}
         lessonNumber={lesson.lessonNumber}
-        displayName={
-          isPresentationStudentViewer
-            ? `Other Student — ${session.teacherLive.sourceStudentName ?? 'Student'}`
-            : teacherPresentation
-              ? null
-              : identity?.displayName
-        }
+        displayName={barName}
         isSandbox={isSandbox}
         isSolo={teacherPresentation ? undefined : isSolo}
         right={topBarRight}
         singleRow
-        shortBrand={teacherPresentation}
       />
+      {isPlayground && playgroundBanner?.(effectiveIdentity?.anonymousId)}
       {teacherPresentation && (
         <ClassCountdownEndedStrip
           countdown={classCountdown}
@@ -2213,6 +2232,7 @@ export default function StudentView({
                   displayAnswer={displayAnswer}
                   isViewingCompletionScreen={viewingCompletionScreen}
                   onOpenPlayground={canOpenPlayground ? handleOpenPlayground : undefined}
+                  playgroundLabel={endCarry?.label}
                   soloCompanion={soloCompanion}
                   onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
                   onReplayLesson={handleReplayLesson}
@@ -2352,7 +2372,6 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     gap: 8,
-    flexWrap: 'nowrap',
     justifyContent: 'flex-end',
     minWidth: 0,
   },
@@ -2372,16 +2391,6 @@ const s = {
     textAlign: 'center',
     whiteSpace: 'nowrap',
     flexShrink: 0,
-  },
-  // One row that never wraps (the top bar keeps a fixed height): the task dots shrink or scroll
-  // inside the space that's left, and every other control keeps its natural width.
-  topBarTaskControls: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'nowrap',
-    gap: 8,
-    minWidth: 0,
-    justifyContent: 'flex-end',
   },
   downloadCodeBtn: {
     fontSize: 13,
@@ -2408,15 +2417,6 @@ const s = {
     padding: '5px 10px',
     whiteSpace: 'nowrap',
     flexShrink: 0,
-  },
-  shareError: {
-    fontSize: 12,
-    color: 'var(--colour-danger)',
-    maxWidth: 180,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    flexShrink: 1,
   },
   pauseOverlay: {
     position: 'fixed',

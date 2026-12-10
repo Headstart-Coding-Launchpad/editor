@@ -95,6 +95,7 @@ describe('scratch fence parser', () => {
       'looks_switchbackdropto'
     )
     expect(findScratchBlock('glide (2) secs to (Balloon)')?.opcode).toBe('motion_glideto')
+    expect(findScratchBlock('point towards (mouse-pointer v)')?.opcode).toBe('motion_pointtowards')
     expect(findScratchBlock('play sound (pop) until done')?.opcode).toBe('sound_playuntildone')
     for (const block of SCRATCH_BLOCK_CATALOG) {
       expect(findScratchBlock(block.sample)?.opcode, block.sample).toBe(block.opcode)

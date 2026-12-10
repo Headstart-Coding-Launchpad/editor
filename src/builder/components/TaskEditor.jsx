@@ -241,6 +241,7 @@ export default function TaskEditor({
       'copyCode',
       'copyAfter',
       'copyBefore',
+      'copyIdeas',
     ])
       delete next[field]
     onUpdate(next)
@@ -437,6 +438,7 @@ export default function TaskEditor({
         copyCode: _copyCode,
         copyAfter: _copyAfter,
         copyBefore: _copyBefore,
+        copyIdeas: _copyIdeas,
         interactionMode: _im,
         _checkTested,
         lines: _lines,
@@ -932,6 +934,13 @@ export default function TaskEditor({
       {showsCopyCode && (
         <Field label="Copy code panel" hint="optional">
           <div style={s.copyCodeEditor}>
+            {/* Idea tabs are edited in the lesson file for now; the Builder keeps them. */}
+            {Array.isArray(task.copyIdeas) && (
+              <p className="te-tab-empty" data-testid="task-editor-copy-ideas">
+                Idea tabs: {task.copyIdeas.map((i) => [i?.emoji, i?.title].join(' ')).join(' · ')}.
+                Edit them in the lesson file (copyIdeas); leave Copy code off.
+              </p>
+            )}
             <label className="te-check-toggle" style={{ alignSelf: 'flex-start' }}>
               <input
                 type="checkbox"

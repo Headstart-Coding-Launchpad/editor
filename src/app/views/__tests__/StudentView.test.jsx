@@ -1131,7 +1131,7 @@ describe('StudentView', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('offers Open Playground for the lesson type on the session ended screen', async () => {
+    it('offers Keep playing with my code (the lesson type) on the session ended screen', async () => {
       mocks.useSession.mockReturnValue(mkLiveSession())
       const user = userEvent.setup()
       const originalHash = window.location.hash
@@ -1141,9 +1141,10 @@ describe('StudentView', () => {
       mocks.useSession.mockReturnValue(mkLiveSession({ state: 'ended' }))
       rerender(<StudentView lessonId="python-1-1" />)
 
-      const playgroundBtn = await screen.findByRole('button', { name: 'Open Playground' })
+      // The code shown was saved as the session ended, so it goes to the playground.
+      const playgroundBtn = await screen.findByRole('button', { name: 'Keep playing with my code' })
       await user.click(playgroundBtn)
-      expect(window.location.hash).toBe('#/playground/python')
+      expect(window.location.hash).toMatch(/^#\/playground\/python\?kit=blank&from=python-1-1&/)
 
       window.location.hash = originalHash
     })
@@ -1713,7 +1714,7 @@ describe('StudentView', () => {
       ],
     }
 
-    it('shows a completion screen with a working Open Playground link after Next off the last task', async () => {
+    it('shows a completion screen with a working playground button after Next off the last task', async () => {
       const user = userEvent.setup()
       const originalHash = window.location.hash
       render(
@@ -1732,9 +1733,10 @@ describe('StudentView', () => {
       expect(await screen.findByText('Lesson complete!')).toBeInTheDocument()
       expect(screen.getByText('Task 3 of 3')).toBeInTheDocument()
 
-      const playgroundBtn = screen.getByRole('button', { name: 'Open Playground' })
+      // Next saved the last task's code, so the button carries it to the playground.
+      const playgroundBtn = screen.getByRole('button', { name: 'Keep playing with my code' })
       await user.click(playgroundBtn)
-      expect(window.location.hash).toBe('#/playground/python')
+      expect(window.location.hash).toMatch(/^#\/playground\/python\?kit=blank&.*task=2/)
 
       window.location.hash = originalHash
     })
@@ -1756,7 +1758,7 @@ describe('StudentView', () => {
       expect(screen.queryByText('Lesson complete!')).not.toBeInTheDocument()
     })
 
-    it('resolves Open Playground from the last code task, not a trailing non-code task, on a composed lesson', async () => {
+    it('resolves the playground from the last code task, not a trailing non-code task, on a composed lesson', async () => {
       const user = userEvent.setup()
       render(
         <StudentView
@@ -1787,10 +1789,44 @@ describe('StudentView', () => {
       // The lesson's last real task (Recap) has no module of its own — the button
       // must fall back to the last *code* task (Python), not disappear or point at
       // whatever the raw composed lesson's meaningless top-level `.type` resolves to.
-      const playgroundBtn = screen.getByRole('button', { name: 'Open Playground' })
+      const playgroundBtn = screen.getByRole('button', { name: 'Keep playing with my code' })
       const originalHash = window.location.hash
       await user.click(playgroundBtn)
-      expect(window.location.hash).toBe('#/playground/python')
+      expect(window.location.hash).toMatch(/^#\/playground\/python\?kit=blank&.*task=2/)
+      window.location.hash = originalHash
+    })
+
+    // Fun moment (Ryan, 9 Dec 2026, sketch OK): the child finishes a lesson, the big button says
+    // "Keep playing with my code", and the playground opens with their final code in it.
+    it('carries the final code into the playground with Keep playing with my code', async () => {
+      const user = userEvent.setup()
+      const originalHash = window.location.hash
+      const slot = 'headstart___playground__python_1_student-1'
+      localStorage.removeItem(slot)
+      localStorage.setItem(
+        'headstart_python-solo-carry-1_2_student-1',
+        JSON.stringify({ code: 'print("my quiz game")', output: 'my quiz game' })
+      )
+      const lesson = { ...twoTaskPythonLesson, id: 'python-solo-carry-1', title: 'Quiz Game' }
+      render(<StudentView lessonId="python-solo-carry-1" forceSolo lesson={lesson} />)
+
+      await waitFor(() => expect(screen.getByLabelText('code')).toHaveValue('print("one")'))
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      await waitFor(() =>
+        expect(screen.getByLabelText('code')).toHaveValue('print("my quiz game")')
+      )
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      await screen.findByText('Lesson complete!')
+      expect(screen.queryByRole('button', { name: 'Open Playground' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Keep playing with my code' }))
+      expect(window.location.hash).toBe(
+        '#/playground/python?kit=blank&from=python-solo-carry-1&task=2&title=Quiz+Game'
+      )
+      expect(JSON.parse(localStorage.getItem(slot))).toMatchObject({
+        code: 'print("my quiz game")',
+      })
+      localStorage.removeItem(slot)
       window.location.hash = originalHash
     })
 

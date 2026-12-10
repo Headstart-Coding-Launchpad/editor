@@ -37,6 +37,126 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-10
+
+- **Electronics: `print()` and `input()` work as in Python.** A Micro Controller program's
+  printed lines now show in the Output as soon as they print (before, they were folded away
+  under a second "Show"), and `input()` asks with a typing box under the Output (before, the
+  question printed and the run waited forever). The answer goes back to the program; Stop clears
+  the box. A watching tutor sees the output, question and typed answer, read only.
+  See [electronics.md](electronics.md#micropython).
+- Affects: electronics · Existing lessons: no changes needed (Electronics tasks can now use
+  `input()`) · Resolves: none (Ryan, 10 Dec)
+- **Line hints in Electronics MicroPython.** The Micro Controller's code now takes `#> …` line
+  hints, as Python does: write them in `props.code` on the starter, stage or complete board, and
+  the MicroPython tab shows each as a 💡 row under the next line. The classroom strips them from
+  every board, so they are never part of the student's code (not saved, run, checked or carried).
+  Before this, a `#>` line showed to students as a plain comment. `#@lock`, `#@peek` and `#@count`
+  lines are stripped too but do nothing yet in Electronics. Tutors can also highlight lines of
+  the MicroPython code from the student window. See [electronics.md](electronics.md#line-hints).
+- Affects: electronics · Existing lessons: no changes needed (a `#>` comment already in a board's
+  code now shows as a hint instead of a comment) · Resolves: none (Ryan, Electronics parity
+  sketch, 10 Dec)
+
+## 2026-12-09
+
+- **Going back to a task keeps the newest code.** In a live lesson, a Python, Turtle, Arcade or
+  HTML task the child has already been on opens with the code of the task of that module they
+  last edited, not its starter or carry, so code is never lost going back and forward. A task
+  not reached yet still opens with its starter or `carryCodeFrom`. Solo, Scratch and state
+  modules are unchanged. Don't write a revisit step that expects the starter back; a tutor reset
+  still gives it. See [classroom-behaviours.md](../agents/classroom-behaviours.md#code-carry-through).
+- Affects: python, turtle, arcade, html · Existing lessons: no changes needed · Resolves: none
+  (Ryan, 9 Dec)
+
+## 2026-12-03
+
+- **`lessons changes --since <date|commit>`: what changed in authoring.** Prints the entries of
+  this changelog newer than a date, or added or edited since a platform commit; `--json` gives
+  `date`, `title`, `body`, `affects`, `existingLessons` and `resolves` (the last three `null` on
+  untagged old entries). Offline, no sign-in. See
+  [AUTHORING_GUIDE.md](AUTHORING_GUIDE.md#what-changed-since-last-time-lessons-changes).
+- Affects: cli · Existing lessons: no changes needed · Resolves: none (Deep Review C8)
+
+- **Say a picture is expected (`imageExpected: true`).** An optional field on any task, for
+  pictures attached after upload. While a marked task shows no picture (a Markdown image in
+  `explainer` (an activity with no `explainer`: `description`) or a recap's `leftContent`, a quiz
+  option `image`, or a Real or AI image pair), `lessons validate` warns
+  (upload still works) and `lessons ready` fails with exit 1, naming the tasks. It is kept by
+  YAML/JSON conversion, upload and a Builder save. Mark each task when its picture is planned.
+  See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: cli, all task types · Existing lessons: no changes needed (unmarked tasks are checked
+  as before) · Resolves: none (Deep Review C6)
+
+- **New Scratch Motion block: `point towards` (`motion_pointtowards`).** Turns the sprite to face
+  the mouse pointer, another sprite or a random direction, as in Scratch (90 is right, 0 is up;
+  the direction it sets is in Scratch's -179 to 180, so facing left reads -90).
+  Its menu field is `TOWARDS`: `_mouse_`, `_random_` or a sprite `id`, e.g.
+  `{ "type": "motion_pointtowards", "fields": { "TOWARDS": "_mouse_" } }`; in Markdown write
+  `point towards [mouse-pointer]`. It sits after `point in direction` in the default palette, so
+  tasks with no `toolbox` show it; a custom `toolbox` shows it only once you add it. Checks
+  (`block_used`, `fieldValues: { "TOWARDS": "_mouse_" }`), `prebuiltStacks`, `.sb3` export and
+  `hsc scratch render` all take it. Also, the "left-right" rotation style now mirrors a sprite
+  whenever it points left (Scratch's rule), so `point in direction (-90)` and a bounce off the
+  right edge face left; before, only directions between 90 and 270 did. See
+  [scratch.md](scratch.md).
+- Affects: scratch · Existing lessons: no changes needed (left-right sprites pointing up-left or
+  down-right now face the way Scratch shows them) · Resolves: none
+
+- **Idea tabs for make it your own tasks (`copyIdeas`, Python).** Give a task 2 to 4 ideas, each
+  `{ emoji, title, copyCode, copyAfter or copyBefore }`, and the "What to change" box shows a tab
+  per idea under "Pick one idea (or try them all)", each with its own change, so the choices need
+  no comment lines in the code. In a one-line idea, a small swap of the starter line right next to
+  the place line shows as one **Change** row; longer ideas only add. Which tab is open is the
+  child's own, per task; checks are unchanged. Not with `copyCode`; ignored, with a warning,
+  outside Python; never shown on quiz, Code Arrange or information tasks. The tutor sees the same
+  tabs; a tutor's Type this out text replaces them, and saving it empty keeps the tabs. The printed
+  lesson lists each idea that shows. See [python-tasks.md](python-tasks.md#idea-tabs-copyideas).
+- Affects: python, builder, cli · Existing lessons: no changes needed (a make it your own task
+  can move its comment ideas into `copyIdeas`) · Resolves: none
+
+- **Falling words is kinder after a miss and no longer takes points off.** A missed token costs no
+  points (it cost 5); instead each miss slows the game by a quarter, up to 1.75 times slower (new
+  tokens and the ones on screen), and each cleared token eases it a tenth back. The task still
+  passes when the round runs out, so no lesson's pass changes; scores from now on read a little
+  higher than older ones with misses. The round result gains `gotByWord` and `missedByWord`
+  (counts per `words` entry), which the tutor sees live as Missed / Got / Not seen yet, and the
+  card reads `8 got · 4 missed` with the missed words. Lesson text that says a miss loses points
+  should drop that line. See [keyboard.md](activities/keyboard.md#falling-words-falling_words).
+- Affects: keyboard · Existing lessons: no changes needed (reword any text saying a miss costs
+  points) · Resolves: none
+
+- **Side-quests are not offered in a live lesson only one student has joined.** They appear when a
+  second student joins; solo practice is unchanged. See
+  [Side-quests](AUTHORING_GUIDE.md#side-quests).
+- Affects: python, turtle, html · Existing lessons: no changes needed · Resolves: none
+
+- **Two new tutor-only badges:** 🦉 Recap Hero (`recap_hero`) and 💭 Understanding the Explainer
+  (`understanding_the_explainer`). Awarded by hand only, never suggested; see
+  [badges.md](badges.md).
+- Affects: badges · Existing lessons: no changes needed · Resolves: none
+
+- **The change boxes say each change as a word in a filled pill, and the Copy code box shows both
+  neighbours.** Rows lose their `+`, `-`, `±` and `→` signs: **Add** (green), **Change** (one amber
+  row for a small swap inside a line, in place of **Remove** and **Add**), **Remove** (red) and
+  **Indent** (violet; the indent note is violet too). The anchors keep their quiet blue "after this
+  line" / "before this line". With `copyAfter` / `copyBefore` and a starter, the "What to change" /
+  "Type this out" box also shows the starter line on the other side of the typed lines, so they
+  read as slotting in between: worked out from the starter, no new field. It is left out when the
+  place line matches no single starter line, there is no line on that side, or a `copyCode` line
+  repeats or extends either line. Lesson text that says "the green line with +" should say "the
+  green **Add** line".
+- Affects: python, turtle, arcade · Existing lessons: no changes needed (reword any text naming
+  the `+` or `±` signs) · Resolves: none
+
+- **The `copyAfter` / `copyBefore` place line now shows at its indentation in the starter code.**
+  Before, a `copyAfter` written without leading spaces showed at the left edge, so the `copyCode`
+  lines looked nested under it. When the text matches one starter line (or several indented alike),
+  that starter line is shown; otherwise the text shows as written. `copyCode` lines still show as
+  written, so they need the indentation they have in the program.
+- Affects: python, turtle, arcade · Existing lessons: no changes needed unless a `copyCode` was
+  written without its indentation · Resolves: none
+
 ## 2026-12-02
 
 - **A tutor's Reveal solution (or auto-reveal) on a Scratch task now shows the child the answer.**
@@ -471,7 +591,7 @@ Entries written before 2026-09-29 are not tagged.
   the student is reading it): keep explainers short.
   See [scratch.md](scratch.md#calm-screen).
   - Affects: scratch, lesson (`scratchPaletteClosed`) Â· Existing lessons: palette still starts open (new calm layout and explainer column); opt in with `scratchPaletteClosed: true` after rewording explainers that point at an open palette ("tap Blocks, then drag") Â· Resolves: none
-\n- **Python: the calm code screen.** On a Python code task the Type this out box and a Complete
+- **Python: the calm code screen.** On a Python code task the Type this out box and a Complete
   stage's change view are now one box titled **What to change** above the code (never both). It
   is open when the task opens and folds to one line ("Show what to change" and the first new
   line) after the first passing Run (never a failed one), once per task view; a tap opens it
@@ -889,7 +1009,7 @@ Entries written before 2026-09-29 are not tagged.
   are unchanged. Class award pop-ups no longer name the child ("A coder earned a badge"). See
   [badges.md](badges.md).
   - Affects: badges, `badgeHints` Â· Existing lessons: no changes needed; drop any hint or lesson text
-    that says "be the first toâ€¦" for these badges.
+    that says "be the first toâ€¦" for these badges. · Resolves: none (Hub #302)
 
 - **Python errors in plain words, and the error help wins over completion hints.** On Python and
   Turtle tasks, a crashed Run now shows a plain-words card under the output: what went wrong and the

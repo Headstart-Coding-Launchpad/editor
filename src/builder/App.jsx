@@ -5,6 +5,7 @@ import { firestore } from '../shared/firebase'
 import { decodeLessonFromFirestore } from '../shared/lessonBlocksCodec'
 import { useAuth } from '../auth/useAuth'
 import BuilderView from './views/BuilderView'
+import { LogoWithArea } from '../shared/brand/Logo'
 
 const LS_KEY = 'headstart_builder_current'
 
@@ -101,7 +102,7 @@ export default function BuilderApp() {
       <div style={s.centreScreen}>
         <div style={s.card} className="card">
           <div style={s.cardHeader}>
-            <span style={s.logo}>Head Start Coding - LaunchPad | Lesson Builder</span>
+            <LogoWithArea area="Lesson Builder" height={28} />
           </div>
           <div style={s.cardBody}>
             <p style={s.message}>
@@ -215,12 +216,6 @@ const s = {
   cardHeader: {
     background: 'var(--colour-primary)',
     padding: '20px 24px 16px',
-  },
-  logo: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    color: 'var(--colour-secondary)',
-    fontSize: '1rem',
   },
   cardBody: {
     padding: '20px 24px',

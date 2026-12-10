@@ -93,6 +93,7 @@ tasks:
     explainer: |               # required — Markdown shown to students
       Instructions here.
     estimatedMinutes: 5        # optional — approximate duration, totalled in the builder
+    imageExpected: true         # optional — a picture is still to come: lessons ready fails until the task shows one
     priority: core              # optional — core (default) | optional; teacher-facing only
     allowSharing: true          # optional — let students share this workspace with the class (teacher approves)
     peerHints:                  # optional — extra hints a classmate can send when helping (peer help)
@@ -125,6 +126,7 @@ tasks:
 | `id` | No | integer | If omitted, the task gets its position in the lesson (1, 2, 3 … counting subtasks). Give every task an `id` or none: mixing them can give two tasks the same id (an explicit `id: 3` on task 1 clashes with task 3's position), which fails validation. |
 | `title` | Yes | string | Short task title. |
 | `explainer` | Yes in final mode | string | Markdown shown to students. Draft permits it to be omitted. |
+| `imageExpected` | No | boolean | `true`: the task should show a picture. `lessons validate` warns and `lessons ready` fails until it does. See [lesson-schema.md](lesson-schema.md#common-task-fields). |
 | `estimatedMinutes` | No | positive number | Approximate duration in minutes (decimals allowed, e.g. `7.5`); totalled in the builder. |
 | `priority` | No | string | `core` (default) or `optional`. Teacher-facing only; students do not see task priority. |
 | `peerHints` | No | list of strings | Up to 6 short hints (≤ 60 characters; helpers see at most 6 hint cards) a classmate can send when helping on this task (peer help). Keep them general and kind, never the answer. Not valid on `quiz` or `information` tasks. |

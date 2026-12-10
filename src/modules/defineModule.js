@@ -63,7 +63,7 @@ const REQUIRED_CAPABILITY_BOOLEANS = [
   // shows a revealed support stage as a read-only reference (LessonTaskContent)
   // Plan step 4.7 — gates in the student and teacher-monitoring UI:
   'teacherStageReveal', // StudentModal's Reveal menu offers the task's support / complete stages
-  'highlights', // the teacher can highlight code in StudentModal's mirror (needs a code/files mirror)
+  'highlights', // the teacher can highlight code in StudentModal's mirror (a code/files mirror, or a code view)
   'downloadCode', // the student can download the task / sandbox code as a .launchpad file
   'fixedExplainer', // the explainer card sits in its own column (calm Scratch); panes report as instructions + the workspace's own
   'topicLibrary', // the explainer offers the topic library
@@ -110,6 +110,9 @@ export const STAGE_REVEAL_KINDS = Object.freeze(['progressive', 'offer'])
 // - 'view'  the module's TeacherLiveView fed its display state (arcade, turtle, filesystem,
 //           desktop, electronics)
 export const STUDENT_MIRROR_KINDS = Object.freeze(['code', 'files', 'blocks', 'view'])
+// `mirrorCode(displayState, task)` (optional): the code a 'view' mirror's editor shows when the
+// display state is not that code (electronics: the board's MicroPython), for tutor highlights and
+// the hint count; without it a string display state is the code (turtle, arcade).
 // What a StudentCard shows under the name for a code task (optional; null = the generic
 // "HTML project" / "No run yet" line): the first lines of console output ('output'), whether
 // blocks were edited ('blocks'), whether the file tree changed ('fs'), the last run's turtle
@@ -293,7 +296,7 @@ export const WORK_SLOT_FLAGS = Object.freeze([
 //   the "choose the Code format" notice instead of the workspace (`missingStarterLabel` names
 //   what is missing, e.g. 'starter files'; null when missingStarter is always false).
 // - copyStarterToComplete(task) → the updates "Reset to starter code" applies ({} = nothing).
-// - printTask(task, { esc }) → the module's section of the printable lesson (HTML, '' = none).
+// - printTask(task, { esc, ideas }) → the module's section of the printable lesson (HTML, '' = none).
 // Data:
 // - sandboxStarterEditor: the lesson sandbox-starter editor in the Builder's Sandbox starter
 //   modal: 'code' (a Python editor on `sandboxStarter`), 'blocks' (the Scratch starter blocks,
@@ -436,8 +439,17 @@ function validateUiGates(type, def, workSlot) {
   if ((caps.studentMirror === 'files') !== filesChannel) {
     fail(type, '"capabilities.studentMirror" is "files" exactly when "wire.sandboxChannel" is')
   }
-  if (caps.highlights && !['code', 'files'].includes(caps.studentMirror)) {
-    fail(type, '"capabilities.highlights" needs a "code" or "files" studentMirror')
+  // A 'view' mirror (turtle, arcade, electronics) can take highlights when it shows code: its
+  // TeacherLiveView passes the highlight props on to its code editor (StudentWorkspaceBody).
+  const codeView = caps.studentMirror === 'view' && def.meta.language != null
+  if (caps.highlights && !['code', 'files'].includes(caps.studentMirror) && !codeView) {
+    fail(
+      type,
+      '"capabilities.highlights" needs a "code" or "files" studentMirror, or a "view" one with a "meta.language"'
+    )
+  }
+  if (def.mirrorCode != null && typeof def.mirrorCode !== 'function') {
+    fail(type, '"mirrorCode" must be a function')
   }
   if (caps.fixedExplainer && (!caps.sideExplainer || caps.modulePanes)) {
     fail(type, '"capabilities.fixedExplainer" needs "sideExplainer" and no "modulePanes"')

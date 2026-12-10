@@ -437,4 +437,18 @@ export const s = {
     color: 'var(--colour-primary)',
     fontSize: 12,
   },
+  // Phones: the board or code above, the Output below at full width (as Python's 'below').
+  // The symbol keys take much of a phone's height, so neither part shrinks to a sliver: the
+  // stack scrolls instead, and input() focusing its box brings the Output into view.
+  belowStack: {
+    display: 'flex',
+    flexDirection: 'column',
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+  },
+  belowStackInner: { display: 'flex', flexDirection: 'column', gap: 8, flex: '1 0 auto' },
+  belowBoard: { display: 'flex', flexDirection: 'column', flex: '1 0 520px', minHeight: 0 },
+  belowOutput: { display: 'flex', flexDirection: 'column', flex: '0 0 240px', minHeight: 0 },
+  outputRailBelow: { writingMode: 'horizontal-tb', height: 'auto', minHeight: 44, borderRadius: 8 },
 }

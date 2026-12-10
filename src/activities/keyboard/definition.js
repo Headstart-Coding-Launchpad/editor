@@ -121,13 +121,21 @@ function keyboardHistoryResults(task, state) {
   })
 }
 
-// The teacher card line for a falling_words round.
-function summarizeFalling(result) {
+// The teacher card line for a falling_words round, and its missed words (most missed first, three
+// then "+N more"; sketch OK'd 3 Dec 2026).
+function summarizeFalling(task, result) {
   if (!result || result.cleared == null) return { text: 'falling: not started', tone: 'neutral' }
-  const counts = `${result.cleared} cleared · ${result.missed ?? 0} missed`
+  const counts = `${result.cleared} got · ${result.missed ?? 0} missed`
+  const missed = (task?.words ?? [])
+    .map((word, i) => [word, result.missedByWord?.[i] ?? 0])
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([word]) => word)
+  const more = missed.length > 3 ? ` +${missed.length - 3} more` : ''
+  const detail = missed.length ? `${missed.slice(0, 3).join(', ')}${more}` : undefined
   return result.done
-    ? { text: `falling: ${counts} · ${result.score ?? 0} pts`, tone: 'success' }
-    : { text: `falling: playing · ${counts}`, tone: 'neutral' }
+    ? { text: counts, tone: 'success', detail }
+    : { text: `playing · ${counts}`, tone: 'neutral', detail }
 }
 
 export default defineActivity({
@@ -375,8 +383,7 @@ export default defineActivity({
 
   // Keystrokes are continuous (synced only while the teacher watches); finishing an item is a
   // discrete change every teacher card should see, and so is each cleared or missed falling
-  // word: the card's "falling: playing · 3 cleared" line has to move while the game runs, not
-  // only when it ends (#242).
+  // word: the card's got and missed line has to move while the game runs (#242).
   classifyChange: (prev, next) => {
     const progress = (state) =>
       Object.values(state?.items ?? {}).reduce(
@@ -412,7 +419,8 @@ export default defineActivity({
   },
 
   summarize: (task, state) => {
-    if (task?.mode === 'falling_words') return summarizeFalling(state?.items?.[FALLING_ROUND_ID])
+    if (task?.mode === 'falling_words')
+      return summarizeFalling(task, state?.items?.[FALLING_ROUND_ID])
     const { total, correct, core, done } = gradeKeyboardTask(task, state)
     const doneText = roundSummaryText(correct, total, core)
     if (task?.mode === 'type_code') {

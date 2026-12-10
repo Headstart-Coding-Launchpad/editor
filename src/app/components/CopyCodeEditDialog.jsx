@@ -13,6 +13,7 @@ import { CodeEditor } from '../../shared/CodeEditor'
  * @param {string} props.initialText what this student sees now
  * @param {'python'|'html'} [props.language] the task's code language
  * @param {boolean} props.hasOwnOverride this student has a version of their own
+ * @param {boolean} [props.ideas] an idea-tabs task: blank text saves no override (null), so the tabs show
  * @param {(scope: 'student'|'class', text: string) => void} props.onSave
  * @param {() => void} props.onClearStudent
  * @param {() => void} props.onClose
@@ -23,11 +24,13 @@ export default function CopyCodeEditDialog({
   initialText,
   language = 'python',
   hasOwnOverride,
+  ideas = false,
   onSave,
   onClearStudent,
   onClose,
 }) {
   const [text, setText] = useState(initialText ?? '')
+  const saved = ideas && !text.trim() ? null : text
   const editorRef = useRef(null)
   // Keyboard users land in the editor (the old textarea had autoFocus).
   useEffect(() => {
@@ -53,8 +56,9 @@ export default function CopyCodeEditDialog({
           ⌨️ Type this out · {taskTitle}
         </h2>
         <p style={s.note}>
-          What the Type this out box shows. Clear the text to hide the box. The lesson itself is not
-          changed.
+          What the Type this out box shows.{' '}
+          {ideas ? 'Leave it empty to show the idea tabs.' : 'Clear the text to hide the box.'} The
+          lesson itself is not changed.
         </p>
         <div
           style={s.editor}
@@ -74,7 +78,7 @@ export default function CopyCodeEditDialog({
           <button
             type="button"
             className="btn-primary"
-            onClick={() => onSave('student', text)}
+            onClick={() => onSave('student', saved)}
             data-testid="copy-code-save-student"
           >
             Save for {studentName}
@@ -82,7 +86,7 @@ export default function CopyCodeEditDialog({
           <button
             type="button"
             className="btn-secondary"
-            onClick={() => onSave('class', text)}
+            onClick={() => onSave('class', saved)}
             data-testid="copy-code-save-class"
           >
             Save for whole class

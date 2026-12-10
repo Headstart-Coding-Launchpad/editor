@@ -55,6 +55,8 @@ import realSpotter from './definitions/real_spotter.js'
 import aiFooler from './definitions/ai_fooler.js'
 import keyboardAce from './definitions/keyboard_ace.js'
 import storyteller from './definitions/storyteller.js'
+import recapHero from './definitions/recap_hero.js'
+import understandingTheExplainer from './definitions/understanding_the_explainer.js'
 
 const BADGES = [
   bugHunter,
@@ -107,6 +109,8 @@ const BADGES = [
   edgeExplorer,
   finisher,
   carefulChecker,
+  recapHero,
+  understandingTheExplainer,
 ]
 
 const BY_ID = new Map()

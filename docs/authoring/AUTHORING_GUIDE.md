@@ -123,7 +123,7 @@ tasks:
 
 **Highlighting a control.** `highlight` points a student at one control on their screen when the task opens (once per task): a ring pulses around it until they use it, or for 20 seconds. Use it when younger students keep missing a control they need. Targets: `run` and `stop` (Python, Turtle, Arcade, Electronics; HTML has `run` only), on Python `key:<symbol>` for one key on the touch key row, always in quotes (e.g. `highlight: "key:("` when a new symbol comes in; the row needs a tablet or a first touch), and on Scratch `green_flag`, `stop`, `costumes_tab`, `sounds_tab` and `category:<name>` (e.g. `category:Motion`, `category:My Blocks`). `highlight: { target: green_flag }` works too. If the control is on a hidden tab (a narrow screen's Stage tab, a collapsed stage), that tab or rail pulses instead. Tutors can pulse the same controls live from "Highlight Class" or a student's Tools menu. See [lesson-schema.md](lesson-schema.md) for the rules.
 
-**Line hints in starter code.** Instead of instructions in code comments, Python, Turtle and HTML starter code (and code stages) can carry marker lines that are shown beside the next line and never become part of the student's code: `#> Change the colour here` (Python, Turtle) or `<!--> Add a heading here -->` (HTML). See [python.md](python.md#line-hints) and [html.md](html.md#line-hints).
+**Line hints in starter code.** Instead of instructions in code comments, Python, Turtle, HTML and Electronics (MicroPython) starter code (and code stages) can carry marker lines that are shown beside the next line and never become part of the student's code: `#> Change the colour here` (Python, Turtle, Electronics) or `<!--> Add a heading here -->` (HTML). See [python.md](python.md#line-hints), [html.md](html.md#line-hints) and [electronics.md](electronics.md#line-hints).
 
 ---
 
@@ -383,7 +383,8 @@ do meanwhile: up to three optional, **unchecked** mini tasks on that code task.
   stripped from the code, shown the same way (hint rows under their line, locked or values-only lines, slots), and never
   run or saved.
 - **Unlock:** only after the task's own completion check passes (so the task needs a `check`).
-  Live: only while the class is still on that task; solo: after a pass. A bar above the workspace
+  Live: only while the class is still on that task, and not when only one student has joined the
+  class (they appear when a second joins; one already open stays open); solo: after a pass. A bar above the workspace
   says "🎉 You've finished! Try a side-quest" with a button per side-quest. The first time a
   student passes the task, a calm card also slides in under the workspace once the pass banner has
   gone (or 10 seconds after the pass, when the banner closes for it): "Nice! You finished. Want a bonus quest?" with **Try it: <title>** per
@@ -617,6 +618,15 @@ Do not use lesson stages, `taskType: draft` or `type: draft`, intended-type fiel
 | `lessons get <id> --format yaml` | Returns the current authoritative Draft YAML. | Returns the current authoritative final YAML. |
 
 `version`, `intentLastChangedAt`, and `taskLastChangedAt` are LaunchPad-managed. Callers must not set them. The CLI and Builder use last-writer-wins writes: the latest accepted save replaces the previous lesson state. A material save increments `version`; a no-op save leaves `version` and all timestamps unchanged. `intentLastChangedAt` changes only when `intent` changes, while `taskLastChangedAt` changes only when learner-facing task content or configuration changes.
+
+### What changed since last time (`lessons changes`)
+
+```bash
+node cli/cli.mjs lessons changes --since 2026-11-30          # entries dated after that day
+node cli/cli.mjs lessons changes --since cefd3032 --json     # added or edited since that commit
+```
+
+Reads [CHANGELOG.md](CHANGELOG.md) beside the CLI; offline, no sign-in, writes nothing. Run it before authoring, passing the commit you last read (`git rev-parse HEAD` in the platform folder): a date skips entries added later that same day. `--json` is an array, newest first, of `date`, `title`, `body`, `affects`, `existingLessons`, `resolves` (the tag fields are `null` on untagged old entries).
 
 ### Topic planning
 

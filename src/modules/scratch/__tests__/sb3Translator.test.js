@@ -144,6 +144,20 @@ describe('sb3 translator: menus become shadow blocks', () => {
     })
   })
 
+  it('gives point towards its Scratch menu, with the sprite name or mouse pointer', () => {
+    const ctx = createSb3Context({ spriteNames: { sprite2: 'Dog' } })
+    const blocks = translateWorkspaceBlocks(
+      ws(
+        { type: 'motion_pointtowards', fields: { TOWARDS: 'sprite2' } },
+        { type: 'motion_pointtowards', fields: { TOWARDS: '_mouse_' } }
+      ),
+      ctx
+    )
+    const menus = Object.values(blocks).filter((b) => b.opcode === 'motion_pointtowards_menu')
+    expect(menus.map((m) => m.fields.TOWARDS[0])).toEqual(['Dog', '_mouse_'])
+    expect(menus.every((m) => m.shadow)).toBe(true)
+  })
+
   it('renames the blocks Scratch 3 spells differently', () => {
     const blocks = translateWorkspaceBlocks(
       ws(

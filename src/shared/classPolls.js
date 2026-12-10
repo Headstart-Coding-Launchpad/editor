@@ -231,3 +231,13 @@ export function buildPollsReport(session, labelFor) {
     })
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))
 }
+
+// The poll on screen, short: "3/10" answered while open, "closed" once closed, else null. Shown on
+// the tutor's Class tools button and its Poll row (ClassToolsMenu).
+export function pollProgress(session) {
+  const poll = getActivePoll(session)
+  if (!poll) return null
+  if (poll.status !== 'open') return 'closed'
+  const tally = tallyPoll(session, poll.pollId)
+  return `${tally.respondedCount}/${tally.total}`
+}

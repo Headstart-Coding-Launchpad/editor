@@ -78,8 +78,9 @@ describe('picture answer options (Fun moment)', () => {
     )
     const chosen = screen.getByRole('radio', { name: 'Red circle above a blue background' })
     expect(chosen).toHaveAttribute('aria-checked', 'true')
-    // Selected = a tick badge plus a thick outline, never colour alone.
-    expect(within(chosen).getByTestId('quiz-picture-tick')).toHaveTextContent('✓')
+    // Selected = a dot badge plus a thick outline, never colour alone. Never a ✓: a child
+    // read the "chosen" tick on a wrong answer as "correct" (Ryan, 8 Dec).
+    expect(within(chosen).getByTestId('quiz-picture-tick')).toHaveTextContent('●')
     expect(chosen.style.boxShadow).toContain('inset 0 0 0 4px')
     for (const other of screen.getAllByRole('radio').filter((radio) => radio !== chosen)) {
       expect(other).toHaveAttribute('aria-checked', 'false')

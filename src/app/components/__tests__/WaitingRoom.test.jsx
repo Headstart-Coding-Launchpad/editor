@@ -41,9 +41,9 @@ describe('WaitingRoom', () => {
     expect(screen.getByText(/Sit tight/)).toBeInTheDocument()
   })
 
-  it('shows the Head Start Coding branding', () => {
+  it('shows the Head Start Coding logo', () => {
     render(<WaitingRoom lessonTitle="Lesson" />)
-    expect(screen.getByText('Head Start Coding - LaunchPad')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Head Start Coding - LaunchPad' })).toBeInTheDocument()
   })
 
   describe('video call link', () => {

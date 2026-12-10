@@ -59,7 +59,7 @@ export default defineModule({
     teacherLiveReference: true, // the teacher's live work can be a student's stage reference
     unifiedStages: false, // Starter/Complete live in codeStages roles (the unified selector)
     teacherStageReveal: false, // StudentModal's Reveal menu offers the task's stages
-    highlights: false, // teacher code highlights (needs a 'code' / 'files' studentMirror)
+    highlights: false, // teacher code highlights ('code' / 'files' mirror, or a code 'view')
     downloadCode: false, // students can download the code as a .launchpad file (python only)
     fixedExplainer: false, // Scratch: explainer card in its own column, workspace panes reported separately
     topicLibrary: true, // the explainer offers the topic library

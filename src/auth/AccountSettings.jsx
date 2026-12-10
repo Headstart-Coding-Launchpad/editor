@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { updatePassword } from 'firebase/auth'
 import { useAuth } from './useAuth'
+import { LogoWithArea } from '../shared/brand/Logo'
 import { useExtraClassToolsOn } from '../shared/extraClassToolsSetting'
 
 export default function AccountSettings() {
@@ -46,7 +47,7 @@ export default function AccountSettings() {
     <div style={s.page}>
       <main style={s.card}>
         <div style={s.header}>
-          <span style={s.brand}>Head Start Coding - Account</span>
+          <LogoWithArea area="Account" height={26} />
           <Link style={s.backLink} to={role === 'admin' ? '/admin/accounts' : '/login'}>
             Back
           </Link>
@@ -131,12 +132,6 @@ const s = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  brand: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    color: '#fff',
-    fontSize: '0.98rem',
   },
   backLink: {
     color: '#fff',

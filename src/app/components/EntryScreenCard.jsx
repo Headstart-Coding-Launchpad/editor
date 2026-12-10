@@ -1,4 +1,6 @@
-// The purple card every entry screen shares (Head Start header, wordmark, title, optional
+import Logo from '../../shared/brand/Logo'
+
+// The purple card every entry screen shares (Head Start header, F logo, title, optional
 // description, white body): LandingPage (join), LoginPage, ChoiceScreen, NameEntry,
 // WaitingRoom, JoinSessionPrompt and LessonNotFound. Per-screen variation is props:
 //   overlay    — over the lesson rather than a full page (JoinSessionPrompt)
@@ -22,7 +24,7 @@ export default function EntryScreenCard({
     <div style={overlay ? s.overlay : { ...s.page, ...pageStyle }}>
       <div style={{ ...s.card, ...cardStyle }} className={cardClassName}>
         <div style={s.header}>
-          <span style={s.logo}>Head Start Coding - LaunchPad</span>
+          <Logo height={34} />
           <h1 style={{ ...s.title, ...titleStyle }}>{title}</h1>
           {description && <p style={s.description}>{description}</p>}
         </div>
@@ -61,14 +63,7 @@ const s = {
     padding: '24px 28px 20px',
     display: 'flex',
     flexDirection: 'column',
-    gap: 8,
-  },
-  logo: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    fontSize: '0.9rem',
-    // A lighter amber than the brand's #fba504, which is too faint on the purple header.
-    color: '#ffd166',
+    gap: 12,
   },
   title: {
     fontFamily: 'var(--font-title)',

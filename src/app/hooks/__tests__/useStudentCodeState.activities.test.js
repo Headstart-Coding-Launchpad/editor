@@ -477,6 +477,16 @@ describe('teacherAnswerEdit (StudentModal "Edit answers") on the student side', 
     expect(writers.writeStudentRun).not.toHaveBeenCalled()
     expect(writers.writeStudentCodeArrangeSlots).not.toHaveBeenCalled()
   })
+
+  it('applies a tutor edit that empties the board (Firebase drops the empty slot map)', () => {
+    const { result } = renderCodeState({
+      currentTaskId: 8,
+      session: makeSession({
+        me: { teacherAnswerEdit: { answer: null, codeArrangeSlots: null, taskId: 8, at: 778 } },
+      }),
+    })
+    expect(result.current.teacherCodeArrangeEdit).toEqual({ slots: {}, taskId: 8, at: 778 })
+  })
 })
 
 describe('code_arrange slot mirror (handleCodeArrangeSlotsChange)', () => {
