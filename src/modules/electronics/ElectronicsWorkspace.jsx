@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SplitPane from '../../shared/SplitPane'
 import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
 import { useKeyboardInset } from '../../shared/resultPane/useKeyboardInset.js'
@@ -119,6 +119,12 @@ export default function ElectronicsWorkspace({
   showOutput = true,
   // A phone (useIsMobile): the Output goes under the board instead of beside it.
   isMobile = false,
+  // The task's 💡 line hints for the MicroPython tab (getTaskLineHintSets), or null.
+  lineHints = null,
+  // Tutor code highlights on the MicroPython tab (PythonEditor props: teacherHighlights etc.).
+  editorHighlights = null,
+  // onCodeShownChange(shown): the MicroPython tab is on screen (the tutor's highlight bar shows).
+  onCodeShownChange,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -249,6 +255,12 @@ export default function ElectronicsWorkspace({
   useEffect(() => {
     onTabChange?.(selectedTab)
   }, [selectedTab, onTabChange])
+  // Before paint (no bar flash on the Breadboard tab); null on unmount (e.g. a Turtle task next).
+  const codeShown = selectedTab === 'code' && hasCodeTab
+  useLayoutEffect(() => {
+    onCodeShownChange?.(codeShown)
+    return () => onCodeShownChange?.(null)
+  }, [codeShown, onCodeShownChange])
 
   // Fit the board to the pane on load, and keep it fitted as the pane resizes - the
   // explainer opening and closing changes the available width substantially. Stops as
@@ -975,8 +987,10 @@ export default function ElectronicsWorkspace({
                   ? onStopMicroPython
                   : onRunMicroPython
             }
-            editorStyle={s.codeEditor}
             showBlocks={showBlocks}
+            lineHints={lineHints}
+            {...editorHighlights}
+            editorStyle={{ ...s.codeEditor, ...editorHighlights?.editorStyle }}
           />
         </div>
       ) : (

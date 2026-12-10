@@ -47,6 +47,16 @@ Entries written before 2026-09-29 are not tagged.
   See [electronics.md](electronics.md#micropython).
 - Affects: electronics · Existing lessons: no changes needed (Electronics tasks can now use
   `input()`) · Resolves: none (Ryan, 10 Dec)
+- **Line hints in Electronics MicroPython.** The Micro Controller's code now takes `#> …` line
+  hints, as Python does: write them in `props.code` on the starter, stage or complete board, and
+  the MicroPython tab shows each as a 💡 row under the next line. The classroom strips them from
+  every board, so they are never part of the student's code (not saved, run, checked or carried).
+  Before this, a `#>` line showed to students as a plain comment. `#@lock`, `#@peek` and `#@count`
+  lines are stripped too but do nothing yet in Electronics. Tutors can also highlight lines of
+  the MicroPython code from the student window. See [electronics.md](electronics.md#line-hints).
+- Affects: electronics · Existing lessons: no changes needed (a `#>` comment already in a board's
+  code now shows as a hint instead of a comment) · Resolves: none (Ryan, Electronics parity
+  sketch, 10 Dec)
 
 ## 2026-12-09
 

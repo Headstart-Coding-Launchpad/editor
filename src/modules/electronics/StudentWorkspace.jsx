@@ -4,6 +4,7 @@ import { taskShowsBlocks } from '../../shared/blockGuides'
 import { DEFAULT_CIRCUIT, parseCircuit, serializeCircuit } from './circuit'
 import { resolveSavedCarrySource } from '../../app/studentTaskContent'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
+import { getTaskLineHintSets } from '../../shared/lineHints'
 
 export default function StudentWorkspace({
   lesson,
@@ -99,6 +100,13 @@ export default function StudentWorkspace({
       showBlocks={taskShowsBlocks(task)}
       code={task?.microcontroller?.starterCode ?? ''}
       onCodeChange={handleLegacyCodeChange}
+      // The MicroPython tab's 💡 line hints and the tutor's code highlights, as on Python (none
+      // while viewing an earlier task, watching a broadcast or being edited; no hints once passed).
+      lineHints={readOnly || cs.checkPassed ? null : getTaskLineHintSets(task)}
+      editorHighlights={{
+        teacherHighlights: readOnly ? [] : cs.teacherHighlights,
+        onHighlightDismiss: readOnly ? undefined : cs.dismissHighlight,
+      }}
       onRunMicroPython={!readOnly ? cs.handleRun : undefined}
       onStopMicroPython={!readOnly ? cs.handleStop : undefined}
       onCheck={!readOnly ? cs.handleSubmit : undefined}

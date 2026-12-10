@@ -123,6 +123,25 @@ Only `closed === true` and `pressed === true` join a switch's or button's pins, 
 
 Add a `microcontroller` component to the starter board to enable the MicroPython tab. The tab uses the same Python code editor as Python lessons, including syntax highlighting and editor behavior. Student code is saved inside the serialized circuit as `props.code` on the Micro Controller component, so reset, carry-through, stages, teacher live view, and local saving continue to work through the normal electronics circuit state. The editor shows block brackets like the Python editor; set `showBlocks: false` on the task to hide them (see [python.md](python.md)).
 
+### Line hints
+
+The Micro Controller's code takes the same `#> …` line hints as Python (see [python.md](python.md#line-hints)): a marker line gives its text to the next line, shown as an amber 💡 row under that line on the MicroPython tab, and is never part of the student's code (not saved, run, checked, carried or mirrored). Write them in `props.code` on the starter board, a stage's board or the complete board (and in the legacy `microcontroller.starterCode` / `microcontroller.code`); the classroom strips them from every board. `#@lock`, `#@peek` and `#@count` marker lines are stripped too, but Electronics does not act on them yet (no locked lines, name-tag panel or run counts).
+
+```yaml
+starterCircuit:
+  components:
+    - id: microcontroller1
+      type: microcontroller
+      props:
+        code: |
+          from machine import Pin
+          import time
+          #> Pin 15 is where the LED wire goes
+          led = Pin(15, Pin.OUT)
+```
+
+Tutors watching a student can also highlight or pin a line of the MicroPython code, as on Python: the highlight bar shows in the student window while its MicroPython tab is open, and the child sees the note on that line of their own MicroPython tab.
+
 The runner executes MicroPython-style code through the existing Python runtime with a small `machine.Pin` and `utime.sleep_ms` shim. This supports common introductory snippets such as:
 
 ```python

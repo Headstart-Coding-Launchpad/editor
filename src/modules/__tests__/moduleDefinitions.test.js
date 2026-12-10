@@ -247,7 +247,7 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
   })
 
   it.each([
-    ['highlights', ['python', 'arcade', 'turtle', 'html']],
+    ['highlights', ['python', 'arcade', 'turtle', 'html', 'electronics']],
     ['downloadCode', ['python']],
     ['fixedExplainer', ['scratch']],
     [
@@ -418,6 +418,15 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
       for (const type of MODULE_TYPES) {
         expect(() => redefine({}, getModuleDefinition(type))).not.toThrow()
       }
+    })
+
+    it('takes a "view" mirror with a language for highlights, and checks mirrorCode', () => {
+      expect(() =>
+        redefine({ capabilities: { studentMirror: 'view', highlights: true } })
+      ).not.toThrow()
+      expect(() =>
+        defineModule({ ...pythonDefinition, getSandboxState: undefined, mirrorCode: 'code' })
+      ).toThrow(/mirrorCode/)
     })
 
     it.each([

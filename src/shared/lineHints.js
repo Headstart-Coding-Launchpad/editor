@@ -4,7 +4,8 @@
 // ./taskStages.js, are pure too).
 //
 // Authoring syntax — a marker line gives its text to the next non-marker line:
-//   'python' syntax (Python, Turtle)  a line whose trimmed text starts with `#>`
+//   'python' syntax (Python, Turtle,  a line whose trimmed text starts with `#>`
+//    Electronics' MicroPython)
 //                                     e.g. `#> Change the colour here`
 //   'html' syntax (HTML)              a line whose trimmed text is `<!--> … -->`
 //                                     e.g. `<!--> Add a heading -->`
@@ -16,6 +17,11 @@
 // mirrors it (stripLessonLineHints, applied where the classroom loads its lesson —
 // prepareClassroomLesson in src/app/studentTaskContent.js); the editor shows each hint as a row
 // under its line (lineHintsExtension in ./codemirror.js).
+//
+// An Electronics board (a `circuit` object: a task's starterCircuit / completeCircuit, a stage's
+// `circuit`, a lesson's sandboxStarterCircuit) holds its MicroPython in its Micro Controller
+// part's `props.code`, and on older boards in `microcontroller.code` / `.starterCode`; those are
+// stripped as code is (stripCircuitCode), and so is a task's `microcontroller.starterCode`.
 //
 // A hint is `{ line, text, target }`: `line` is 1-based in the stripped code, `target` is the
 // trimmed text of that line, used to re-anchor the hint when the student's saved code (which
@@ -369,6 +375,43 @@ function stripFiles(files, syntax, onHints) {
   return changed ? next : files
 }
 
+// An Electronics board with the markers stripped from its MicroPython (see the header): the Micro
+// Controller part's `props.code`, then the board's `microcontroller.code` / `.starterCode`.
+// `stripCode(code, record)` strips one string; `record` is false for a string the board has
+// already given (the same program kept in two places), so its hints are listed once. The same
+// board comes back when nothing changed.
+function stripCircuitCode(circuit, stripCode) {
+  if (!circuit || typeof circuit !== 'object') return circuit
+  const seen = new Set()
+  let changed = false
+  const strip = (code) => {
+    if (typeof code !== 'string') return code
+    const result = stripCode(code, !seen.has(code))
+    seen.add(code)
+    if (result !== code) changed = true
+    return result
+  }
+  const stripPart = (part) => {
+    if (part?.type !== 'microcontroller') return part
+    const code = strip(part.props?.code)
+    return code === part.props?.code ? part : { ...part, props: { ...part.props, code } }
+  }
+  const components = Array.isArray(circuit.components) && circuit.components.map(stripPart)
+  let microcontroller = circuit.microcontroller
+  if (microcontroller && typeof microcontroller === 'object') {
+    for (const key of ['code', 'starterCode']) {
+      const code = strip(microcontroller[key])
+      if (code !== microcontroller[key]) microcontroller = { ...microcontroller, [key]: code }
+    }
+  }
+  if (!changed) return circuit
+  // Only the keys the board has: a board without `components` / `microcontroller` gets none.
+  const next = { ...circuit }
+  if (components) next.components = components
+  if (microcontroller !== circuit.microcontroller) next.microcontroller = microcontroller
+  return next
+}
+
 // Where a task's code can hold markers, in the order its hint sets are listed: the starter
 // stage(s) and legacy starter fields first, then the other stages, then the legacy complete
 // fields. Each is `{ field }` (a legacy field pair) or `{ stageIndex, source }`.
@@ -407,10 +450,12 @@ export function stripTaskLineHints(task, syntax) {
     if (hints.length > 0) sets.push({ source, stageIndex, file, hints })
   }
 
-  const stripCode = (value, source, stageIndex) => {
+  // `record` false: strip only (the same code was already listed, see stripCircuitCode).
+  const stripCode = (value, source, stageIndex, record = true) => {
     const parsed = parseLineHints(value, syntax)
     if (parsed.code === value) return value
     changed = true
+    if (!record) return parsed.code
     add(source, stageIndex, null, parsed.hints)
     if (parsed.peek) peekSets.push({ source, stageIndex, file: null, peek: parsed.peek })
     if (parsed.counts.length > 0) {
@@ -426,24 +471,36 @@ export function stripTaskLineHints(task, syntax) {
     if (result !== files) changed = true
     return result
   }
+  // An Electronics board's MicroPython (stripCircuitCode).
+  const stripCircuit = (circuit, source, stageIndex) =>
+    stripCircuitCode(circuit, (code, record) => stripCode(code, source, stageIndex, record))
 
   const stages = Array.isArray(task.codeStages) ? [...task.codeStages] : null
   for (const { field, stageIndex, source } of taskHintSources(task)) {
     if (field === 'starter') {
       next.starterCode = stripCode(task.starterCode, 'starter', null)
       next.starterFiles = stripFileList(task.starterFiles, 'starter', null)
+      next.starterCircuit = stripCircuit(task.starterCircuit, 'starter', null)
+      const starterCode = task.microcontroller?.starterCode
+      const microcontrollerCode = stripCode(starterCode, 'starter', null)
+      if (microcontrollerCode !== starterCode) {
+        next.microcontroller = { ...task.microcontroller, starterCode: microcontrollerCode }
+      }
     } else if (field === 'complete') {
       next.completeCode = stripCode(task.completeCode, 'complete', null)
       next.completeFiles = stripFileList(task.completeFiles, 'complete', null)
+      next.completeCircuit = stripCircuit(task.completeCircuit, 'complete', null)
     } else if (stages?.[stageIndex] && typeof stages[stageIndex] === 'object') {
       const stage = stages[stageIndex]
       const code = stripCode(stage.code, source, stageIndex)
       const files = stripFileList(stage.files, source, stageIndex)
-      if (code !== stage.code || files !== stage.files) {
+      const circuit = stripCircuit(stage.circuit, source, stageIndex)
+      if (code !== stage.code || files !== stage.files || circuit !== stage.circuit) {
         stages[stageIndex] = {
           ...stage,
           ...(stage.code !== undefined ? { code } : {}),
           ...(stage.files !== undefined ? { files } : {}),
+          ...(stage.circuit !== undefined ? { circuit } : {}),
         }
       }
     }
@@ -452,7 +509,14 @@ export function stripTaskLineHints(task, syntax) {
   const puzzleLocks = onlyEditStarterLocks(task, next, syntax)
   const noNewLines = noNewLinesRuleNeeded(task, syntax)
   if (!changed && !puzzleLocks && !noNewLines) return task
-  for (const field of ['starterCode', 'starterFiles', 'completeCode', 'completeFiles']) {
+  for (const field of [
+    'starterCode',
+    'starterFiles',
+    'completeCode',
+    'completeFiles',
+    'starterCircuit',
+    'completeCircuit',
+  ]) {
     if (task[field] === undefined) delete next[field]
   }
   if (changed) next.lineHintSets = [...(task.lineHintSets ?? []), ...sets]
@@ -542,7 +606,8 @@ function stripTaskList(tasks, getTaskSyntax) {
 /**
  * The classroom copy of a lesson: each task's markers stripped (stripTaskLineHints) with the
  * syntax `getTaskSyntax(task)` gives (null for a task that is not student code, or whose module
- * has no line hints), and the lesson's sandbox starter stripped with `sandboxSyntax`. Returns
+ * has no line hints), and the lesson's sandbox starter (code, files or Electronics board)
+ * stripped with `sandboxSyntax`. Returns
  * the same lesson when nothing changed. Never save the result — it is what students see, not
  * what authors wrote.
  */
@@ -553,16 +618,24 @@ export function stripLessonLineHints(lesson, getTaskSyntax, sandboxSyntax = null
   const sandboxStarterFiles = isLineHintSyntax(sandboxSyntax)
     ? stripFiles(lesson.sandboxStarterFiles, sandboxSyntax, () => {})
     : lesson.sandboxStarterFiles
+  const sandboxStarterCircuit = stripCircuitCode(
+    lesson.sandboxStarterCircuit,
+    (code) => parseLineHints(code, sandboxSyntax).code
+  )
   if (
     tasks === lesson.tasks &&
     sandboxStarter === lesson.sandboxStarter &&
-    sandboxStarterFiles === lesson.sandboxStarterFiles
+    sandboxStarterFiles === lesson.sandboxStarterFiles &&
+    sandboxStarterCircuit === lesson.sandboxStarterCircuit
   ) {
     return lesson
   }
   const next = { ...lesson, tasks }
   if (lesson.sandboxStarter !== undefined) next.sandboxStarter = sandboxStarter
   if (lesson.sandboxStarterFiles !== undefined) next.sandboxStarterFiles = sandboxStarterFiles
+  if (lesson.sandboxStarterCircuit !== undefined) {
+    next.sandboxStarterCircuit = sandboxStarterCircuit
+  }
   return next
 }
 

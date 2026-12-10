@@ -14,6 +14,11 @@ export default function ElectronicsTeacherLiveView({
   onTabChange,
   onActivity,
   isInSandbox,
+  // StudentModal: the task's 💡 line hints on the MicroPython tab, the tutor's code highlight
+  // props for its editor (PythonEditor props, or null) and whether that tab is on screen.
+  lineHints = null,
+  editorHighlights = null,
+  onCodeShownChange,
 }) {
   const watched = showOutput ? student : null
   const circuit = useMemo(() => parseCircuit(displayState, DEFAULT_CIRCUIT), [displayState])
@@ -38,6 +43,9 @@ export default function ElectronicsTeacherLiveView({
       onTabChange={onTabChange}
       onActivity={onActivity}
       isInSandbox={isInSandbox}
+      lineHints={lineHints}
+      editorHighlights={editorHighlights}
+      onCodeShownChange={onCodeShownChange}
       title="Electronics"
       showOutput={showOutput}
       // The watched student's output and input() question, read only, as for Python.

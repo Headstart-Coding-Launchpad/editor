@@ -54,7 +54,7 @@ import StudentSideQuestView, { SideQuestViewToggle } from './student-modal/Stude
 import { studentOpenSideQuest } from '../../shared/sideQuests'
 import TileHighlightBar from './student-modal/TileHighlightBar'
 import { HIGHLIGHT_EMOJI_OPTIONS } from './student-modal/constants'
-import { countShownLineHints, getMirrorLineHintSets } from './student-modal/mirrorLineHints'
+import { countMirrorLineHints, getMirroredCode } from './student-modal/mirrorLineHints'
 import { formatTaskItemProgress, getTaskItemProgress } from '../taskItemProgress'
 import {
   allowsStudentBroadcast,
@@ -518,10 +518,8 @@ export default function StudentModal({
   }
 
   function sendHighlight(entry) {
-    // Only a files mirror has file tabs; any other code is one file, stored as '' (the child
-    // reads it as that), even if activeFile still names an earlier HTML task's file.
-    const file = mirror === 'files' ? activeFile : ''
-    onAddHighlight?.(student.anonymousId, { file, ...entry })
+    // Only a files mirror has file tabs; other code is one file, '' (activeFile may be stale).
+    onAddHighlight?.(student.anonymousId, { file: mirror === 'files' ? activeFile : '', ...entry })
     setPendingHighlight(null)
     setHighlightNote('')
   }
@@ -690,16 +688,15 @@ export default function StudentModal({
 
   const [activeFile, setActiveFile] = useState(task?.entryFile ?? files[0]?.name ?? '')
   const activeFileObj = files.find((f) => f.name === activeFile) ?? files[0]
-  // The code the tutor highlights on: the code mirror's, a file's, or a code view's (Turtle,
-  // Arcade: their display state is the code string).
-  const mirroredText =
-    (mirror === 'code'
-      ? student.currentCode
-      : mirror === 'view'
-        ? typeof moduleDisplayState === 'string'
-          ? moduleDisplayState
-          : null
-        : activeFileObj?.content) ?? ''
+  // The code the tutor highlights on and counts 💡 hints in (mirrorLineHints getMirroredCode).
+  const mirroredCode = getMirroredCode(mirror, {
+    code: student.currentCode,
+    fileContent: activeFileObj?.content,
+    displayState: moduleDisplayState,
+    definition: moduleDefinition,
+    task,
+  })
+  const mirroredText = mirroredCode ?? ''
   const livePending =
     pendingHighlight?.at === pendingAt() ? mapThroughText(pendingHighlight, mirroredText) : null
   if (livePending && livePending !== pendingHighlight) setPendingHighlight(livePending)
@@ -714,26 +711,15 @@ export default function StudentModal({
   const sideQuestInfo = studentOpenSideQuest({ student, moduleType: taskLesson?.type, task })
   const showSideQuestView = bodyView === 'sideQuest' && !!sideQuestInfo
 
-  // The task's 💡 line hints still on the watched student's code (the count the mirrored editor
-  // shows in StudentWorkspaceBody); null when the task has none or the body shows no code.
-  const mirrorLineHintSets =
+  // How many 💡 line hints the mirrored editor still shows; null when none or no code shows.
+  const shownLineHintCount =
     isInformation || isQuizLike || isCodeArrangeTask || showShareRequest
       ? null
-      : getMirrorLineHintSets(task, {
+      : countMirrorLineHints(task, mirroredCode, {
           mirror,
           file: activeFileObj?.name ?? null,
           isSessionSandbox,
         })
-  const mirroredHintCode =
-    mirror === 'files'
-      ? activeFileObj?.content
-      : mirror === 'view'
-        ? moduleDisplayState
-        : student.currentCode
-  const shownLineHintCount =
-    mirrorLineHintSets && typeof mirroredHintCode === 'string'
-      ? countShownLineHints(mirroredHintCode, mirrorLineHintSets)
-      : null
 
   const hasOverride = !!student.checkOverridePushedAt
   const remoteSelection =
@@ -2045,6 +2031,7 @@ export default function StudentModal({
                       isCodeArrangeTask={isCodeArrangeTask}
                       ModuleTeacherLiveView={ModuleTeacherLiveView}
                       moduleDisplayState={moduleDisplayState}
+                      mirroredCode={mirroredCode}
                       files={files}
                       activeFile={activeFile}
                       setActiveFile={setActiveFile}
