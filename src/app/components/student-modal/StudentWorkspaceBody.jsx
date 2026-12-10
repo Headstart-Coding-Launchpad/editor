@@ -528,8 +528,20 @@ export default function StudentWorkspaceBody({
   }
 
   if (mirror === 'view' && ModuleTeacherLiveView) {
+    // Tutor code highlights on a view that shows code (Turtle, Arcade: capabilities.highlights),
+    // as on the code mirror above (no live cursor: these children do not sync a selection);
+    // views without a code editor ignore them.
+    const editorHighlights = {
+      teacherHighlights: highlights ?? [],
+      mirror: true,
+      onSelectionChange: canHighlight ? onMirrorSelectionChange : undefined,
+      onPick: canHighlight ? onMirrorPick : undefined,
+      onHighlightDismiss: onDismissHighlight,
+      editorStyle: canHighlight ? s.editorHighlightMode : undefined,
+    }
     return (
       <>
+        {highlightComposer}
         <ModuleTeacherLiveView
           task={task}
           lesson={lesson}
@@ -547,6 +559,7 @@ export default function StudentWorkspaceBody({
           activeStage={null}
           resultOnly={resultOnly}
           showMarks={showMarks}
+          editorHighlights={editorHighlights}
         />
         {/* Turtle's name-tag panel (showVariables); nothing for tasks without one. */}
         <TaskVariablesPanel

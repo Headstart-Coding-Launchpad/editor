@@ -21,7 +21,7 @@
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2573,
+      "lines": 2585,
       "suppressions": 3,
       "inlineStyles": 4
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 218126,
+    "lines": 218185,
     "suppressions": 163,
     "inlineStyles": 1030
   }

@@ -32,6 +32,9 @@ export default function TeacherLiveView({
   resultOnly = false, // Show it, result first: just the drawing, no code
   showMarks = true, // false (Show it): no "Ran OK" / "Error" on the build
   showOutput = true, // false: the caller shows the output itself, or not at all
+  // StudentModal's tutor code highlights: PythonEditor props (teacherHighlights,
+  // onSelectionChange, onPick, onHighlightDismiss, mirror, editorStyle), or null.
+  editorHighlights = null,
 }) {
   const canvasRef = useRef(null)
   const turtleResult = student?.currentTurtleResult ?? null
@@ -82,6 +85,7 @@ export default function TeacherLiveView({
         }
         runCounts={isInSandbox ? null : runCounts}
         pyodideStatus="ready"
+        {...editorHighlights}
       />
     </div>
   )

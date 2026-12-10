@@ -372,6 +372,9 @@ export default function StudentWorkspace({
         }
         // A finished scrub: counted for the report, and checked once as a Run (checkOnRelease).
         onScrubCommit={cs.handleScrubCommit}
+        // The tutor's code highlights, as on Python (hidden while viewing, broadcast or edited).
+        teacherHighlights={readOnly ? [] : cs.teacherHighlights}
+        onHighlightDismiss={readOnly ? undefined : cs.dismissHighlight}
         pyodideStatus={cs.pyodideStatus}
         onPythonReload={cs.reloadAfterPythonStuck}
         pythonCodeSafe={cs.pythonReloadRestoresCode}

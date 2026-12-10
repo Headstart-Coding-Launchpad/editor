@@ -247,7 +247,7 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
   })
 
   it.each([
-    ['highlights', ['python', 'html']],
+    ['highlights', ['python', 'arcade', 'turtle', 'html']],
     ['downloadCode', ['python']],
     ['fixedExplainer', ['scratch']],
     [
@@ -424,7 +424,10 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
       [{ capabilities: { stageReveal: 'always' } }, /capabilities\.stageReveal/],
       [{ capabilities: { studentMirror: 'canvas' } }, /capabilities\.studentMirror/],
       [{ capabilities: { studentMirror: 'files' } }, /studentMirror.*wire\.sandboxChannel/],
-      [{ capabilities: { studentMirror: 'view' } }, /highlights.*"code" or "files"/],
+      [
+        { meta: { language: null }, capabilities: { studentMirror: 'view' } },
+        /highlights.*"code" or "files"/,
+      ],
       [{ capabilities: { highlights: undefined } }, /capabilities\.highlights/],
       [{ capabilities: { fixedExplainer: true } }, /fixedExplainer/],
       [{ capabilities: { cardSummary: 'console' } }, /capabilities\.cardSummary/],
