@@ -866,9 +866,7 @@ export default function StudentModal({
     teacherEditState === 'idle' &&
     onRequestTeacherEdit &&
     supportsTeacherEdit &&
-    !isCodeArrangeTask && // an arrange board is edited with its tiles ("Edit answers"), not as text
-    !isInformation &&
-    !isQuiz
+    !(isCodeArrangeTask || isInformation || isQuiz) // arrange boards are edited as tiles, not text
   )
   const hasTopic = !!(onSendToTopic && topics?.length > 0)
   const hasCopyCodeEdit = !!(onSetCopyCodeOverride && task && copyEditable)

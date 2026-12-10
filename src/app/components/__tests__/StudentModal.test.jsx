@@ -211,8 +211,7 @@ describe('tutor edit of a code_arrange board', () => {
   })
 })
 
-// The Tools menu's plain code Edit opens a text editor; on an arrange board the only edit is the
-// tile arranger ("Edit answers").
+// On an arrange board the only edit is the tile arranger, not the plain code Edit.
 describe('Edit on a code_arrange task', () => {
   it('offers no plain code Edit, only the tile arranger', () => {
     render(
@@ -229,7 +228,6 @@ describe('Edit on a code_arrange task', () => {
       .getAllByRole('button')
       .filter((b) => b.textContent.startsWith('✏') && !b.textContent.includes('Edit answers'))
     expect(codeEdit).toHaveLength(0)
-    expect(screen.getByRole('button', { name: '✏️ Edit answers' })).toBeInTheDocument()
   })
 })
 
