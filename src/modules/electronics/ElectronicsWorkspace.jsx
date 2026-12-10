@@ -116,12 +116,10 @@ export default function ElectronicsWorkspace({
   showBlocks = true,
   // The task's 💡 line hints for the MicroPython tab (getTaskLineHintSets), or null.
   lineHints = null,
-  // Tutor code highlights on the MicroPython tab, as on Python: PythonEditor props
-  // (teacherHighlights, onHighlightDismiss; in the tutor's mirror also onSelectionChange, onPick,
-  // mirror, editorStyle), or null.
+  // Tutor code highlights on the MicroPython tab: PythonEditor props (teacherHighlights,
+  // onHighlightDismiss; the tutor's mirror adds onSelectionChange, onPick, mirror, editorStyle).
   editorHighlights = null,
-  // onCodeShownChange(shown): whether the MicroPython tab is the one on screen (the tutor's
-  // highlight bar shows only then).
+  // onCodeShownChange(shown): the MicroPython tab is on screen (the tutor's highlight bar shows).
   onCodeShownChange,
 }) {
   const boardRef = useRef(null)

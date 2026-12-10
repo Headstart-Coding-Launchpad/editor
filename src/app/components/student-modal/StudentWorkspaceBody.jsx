@@ -137,9 +137,8 @@ export default function StudentWorkspaceBody({
     student.currentCodeArrangeSlots ?? null,
     answerEditing
   )
-  // Whether a 'view' mirror's code editor is on screen (Electronics: the MicroPython tab), as its
-  // TeacherLiveView reports it (onCodeShownChange); null until it does. The tutor's highlight bar
-  // shows only while the code does.
+  // A 'view' mirror's code editor is on screen (Electronics' MicroPython tab: onCodeShownChange;
+  // null until reported); the tutor's highlight bar shows only then.
   const [viewCodeShown, setViewCodeShown] = useState(null)
   // Teacher edits of an activity chain on the latest edited state, not the last render's, so
   // an activity UI that updates several times in one event never loses a step.
@@ -532,9 +531,8 @@ export default function StudentWorkspaceBody({
   }
 
   if (mirror === 'view' && ModuleTeacherLiveView) {
-    // Tutor code highlights on a view that shows code (Electronics: capabilities.highlights), as
-    // on the code mirror above (no live cursor: these children do not sync a selection); views
-    // without a code editor ignore them.
+    // Tutor code highlights on a view's code editor (Electronics), as on the code mirror above
+    // (no live cursor: these children sync no selection); views without code ignore them.
     const editorHighlights = {
       teacherHighlights: highlights ?? [],
       mirror: true,

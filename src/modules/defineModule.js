@@ -110,10 +110,9 @@ export const STAGE_REVEAL_KINDS = Object.freeze(['progressive', 'offer'])
 // - 'view'  the module's TeacherLiveView fed its display state (arcade, turtle, filesystem,
 //           desktop, electronics)
 export const STUDENT_MIRROR_KINDS = Object.freeze(['code', 'files', 'blocks', 'view'])
-// `mirrorCode(displayState, task)` (optional function): the code a 'view' mirror's code editor shows,
-// when the display state is not that code itself (electronics: the board's MicroPython). The
-// tutor's code highlights and the hint count use it; without it a string display state is the
-// code (turtle, arcade).
+// `mirrorCode(displayState, task)` (optional): the code a 'view' mirror's editor shows when the
+// display state is not that code (electronics: the board's MicroPython), for tutor highlights and
+// the hint count; without it a string display state is the code (turtle, arcade).
 // What a StudentCard shows under the name for a code task (optional; null = the generic
 // "HTML project" / "No run yet" line): the first lines of console output ('output'), whether
 // blocks were edited ('blocks'), whether the file tree changed ('fs'), the last run's turtle
@@ -440,8 +439,7 @@ function validateUiGates(type, def, workSlot) {
   if ((caps.studentMirror === 'files') !== filesChannel) {
     fail(type, '"capabilities.studentMirror" is "files" exactly when "wire.sandboxChannel" is')
   }
-  // A 'view' mirror (electronics) can take highlights when it shows code: its TeacherLiveView
-  // passes the highlight props on to its code editor (StudentWorkspaceBody).
+  // A 'view' mirror with a language (electronics) passes highlights on to its code editor.
   const codeView = caps.studentMirror === 'view' && def.meta.language != null
   if (caps.highlights && !['code', 'files'].includes(caps.studentMirror) && !codeView) {
     fail(
