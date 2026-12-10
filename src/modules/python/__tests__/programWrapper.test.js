@@ -309,6 +309,8 @@ const JOBS = {
     ),
     capture: { countLines: [1, 2, 4, 5] },
   },
+  // A Turtle run's variables (variable_* checks): the shim's imports are not the student's.
+  turtleNothingMade: { code: buildTurtleProgram(lines('from turtle import *', 'forward(10)')) },
   // A student's names never reach into the shims, which use math and json themselves.
   shimNames: {
     code: buildTurtleProgram(
@@ -755,6 +757,13 @@ describe.skipIf(!PYTHON)('review faults of 28 Nov', () => {
     const own = ['color', 'speed', 'width', 'heading', 'position']
     expect(panel.end.vars.map((v) => v.n).sort()).toEqual([...own].sort())
     expect(Object.keys(Object.assign({}, ...steps.map((s) => s.s))).sort()).toEqual(own.sort())
+  })
+
+  it('Turtle: variable checks never see names the student did not make', () => {
+    clean('turtleNothingMade')
+    expect(Object.keys(result('turtleNothingMade').variables)).toEqual([])
+    // The shim's names given the student's own values are theirs.
+    expect(Object.keys(result('shimNames').variables).sort()).toEqual(['json', 'math'])
   })
 
   it('slow-mo copes with the child’s own await, and totals loops that cannot wait', () => {
