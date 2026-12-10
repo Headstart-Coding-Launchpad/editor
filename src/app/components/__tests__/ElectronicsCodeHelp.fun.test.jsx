@@ -144,9 +144,11 @@ describe('Electronics MicroPython: line hints and tutor highlights, as on Python
     fireEvent.click(screen.getByRole('button', { name: 'MicroPython' }))
     expect(editors.last.value).toBe(SHOWN)
     expect(editors.last.value).not.toContain('#>')
-    expect(editors.last.lineHints).toEqual([
-      [{ line: SHOWN.split('\n').indexOf(LED_LINE) + 1, text: HINT, target: LED_LINE }],
-    ])
+    // One set per place the starter board is kept (its starter stage, starterCircuit); the
+    // editor shows the one that fits.
+    const hint = { line: SHOWN.split('\n').indexOf(LED_LINE) + 1, text: HINT, target: LED_LINE }
+    expect(editors.last.lineHints.length).toBeGreaterThan(0)
+    for (const set of editors.last.lineHints) expect(set).toEqual([hint])
   })
 
   it('lets the tutor highlight a line on the MicroPython tab, and Sam sees it there', () => {
@@ -160,7 +162,7 @@ describe('Electronics MicroPython: line hints and tutor highlights, as on Python
     expect(screen.getByTestId('highlight-composer')).toBeInTheDocument()
     // The tutor's mirror shows Sam's MicroPython with the same 💡 hint.
     expect(editors.last.value).toBe(SHOWN)
-    expect(editors.last.lineHints).toEqual([[expect.objectContaining({ text: HINT })]])
+    expect(editors.last.lineHints).toContainEqual([expect.objectContaining({ text: HINT })])
 
     // The tutor drags across the LED line and sends a 💡.
     const from = SHOWN.indexOf(LED_LINE)

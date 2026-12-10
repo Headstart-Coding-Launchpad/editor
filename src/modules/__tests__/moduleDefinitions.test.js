@@ -247,7 +247,7 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
   })
 
   it.each([
-    ['highlights', ['python', 'html']],
+    ['highlights', ['python', 'html', 'electronics']],
     ['downloadCode', ['python']],
     ['fixedExplainer', ['scratch']],
     [
@@ -420,11 +420,23 @@ describe('student / teacher-monitoring UI capabilities (plan step 4.7)', () => {
       }
     })
 
+    it('takes a "view" mirror with a language for highlights, and checks mirrorCode', () => {
+      expect(() =>
+        redefine({ capabilities: { studentMirror: 'view', highlights: true } })
+      ).not.toThrow()
+      expect(() =>
+        defineModule({ ...pythonDefinition, getSandboxState: undefined, mirrorCode: 'code' })
+      ).toThrow(/mirrorCode/)
+    })
+
     it.each([
       [{ capabilities: { stageReveal: 'always' } }, /capabilities\.stageReveal/],
       [{ capabilities: { studentMirror: 'canvas' } }, /capabilities\.studentMirror/],
       [{ capabilities: { studentMirror: 'files' } }, /studentMirror.*wire\.sandboxChannel/],
-      [{ capabilities: { studentMirror: 'view' } }, /highlights.*"code" or "files"/],
+      [
+        { meta: { language: null }, capabilities: { studentMirror: 'view' } },
+        /highlights.*"code" or "files"/,
+      ],
       [{ capabilities: { highlights: undefined } }, /capabilities\.highlights/],
       [{ capabilities: { fixedExplainer: true } }, /fixedExplainer/],
       [{ capabilities: { cardSummary: 'console' } }, /capabilities\.cardSummary/],

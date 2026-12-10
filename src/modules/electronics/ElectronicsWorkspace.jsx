@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import SplitPane from '../../shared/SplitPane'
 import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
 import OutputPanel from '../../app/components/OutputPanel'
@@ -114,6 +114,15 @@ export default function ElectronicsWorkspace({
   onOutputCollapsedChange,
   // The task allows Python block brackets in the code tab (see PythonEditor.jsx).
   showBlocks = true,
+  // The task's 💡 line hints for the MicroPython tab (getTaskLineHintSets), or null.
+  lineHints = null,
+  // Tutor code highlights on the MicroPython tab, as on Python: PythonEditor props
+  // (teacherHighlights, onHighlightDismiss; in the tutor's mirror also onSelectionChange, onPick,
+  // mirror, editorStyle), or null.
+  editorHighlights = null,
+  // onCodeShownChange(shown): whether the MicroPython tab is the one on screen (the tutor's
+  // highlight bar shows only then).
+  onCodeShownChange,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -230,6 +239,11 @@ export default function ElectronicsWorkspace({
   useEffect(() => {
     onTabChange?.(selectedTab)
   }, [selectedTab, onTabChange])
+  // Before paint, so the tutor's highlight bar never flashes on the Breadboard tab.
+  const codeShown = selectedTab === 'code' && hasCodeTab
+  useLayoutEffect(() => {
+    onCodeShownChange?.(codeShown)
+  }, [codeShown, onCodeShownChange])
 
   // Fit the board to the pane on load, and keep it fitted as the pane resizes - the
   // explainer opening and closing changes the available width substantially. Stops as
@@ -956,8 +970,10 @@ export default function ElectronicsWorkspace({
                   ? onStopMicroPython
                   : onRunMicroPython
             }
-            editorStyle={s.codeEditor}
             showBlocks={showBlocks}
+            lineHints={lineHints}
+            {...editorHighlights}
+            editorStyle={{ ...s.codeEditor, ...editorHighlights?.editorStyle }}
           />
         </div>
       ) : (
