@@ -912,6 +912,7 @@ export default function LessonTaskContent({
   ) : null
 
   const hintTone = failSettled ? 'nudge' : hintToneNow
+  const quizStrip = isQuizTask && !isSandbox
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
@@ -1223,6 +1224,9 @@ export default function LessonTaskContent({
       onCut={isLiveCopyBlocked ? undefined : handleOwnCopy}
       onPaste={isLiveCopyBlocked ? undefined : handleWorkspacePaste}
     >
+      {/* A quiz's feedback sits above the answers: a strip in the page on a phone, never over a
+          card; on a wider screen the same corner popup as before (index.css). */}
+      {quizStrip && feedbackBanner && <div className="quiz-feedback-slot">{feedbackBanner}</div>}
       {/* One render error replaces only this pane (R2); the task card beside it stays. */}
       <RenderErrorBoundary
         label="The code pane"
@@ -1289,7 +1293,7 @@ export default function LessonTaskContent({
         </Banner>
       )}
 
-      {!calmHintDocked && feedbackBanner}
+      {!calmHintDocked && !quizStrip && feedbackBanner}
 
       {calmScratch && showCodePane ? (
         // The calm Scratch screen. The code pane stays the second child in both layouts, so the
