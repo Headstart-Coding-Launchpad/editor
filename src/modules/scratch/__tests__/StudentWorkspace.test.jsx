@@ -323,3 +323,21 @@ describe('Scratch personal sandbox starter (audit #28)', () => {
     expect(lastProps().unrestricted).toBe(true)
   })
 })
+
+describe('Scratch on a phone held upright (sketch 3)', () => {
+  const lastProps = () => workspacePropsSpy.mock.calls.at(-1)[0]
+
+  it('gives the workspace the phone layout on a phone-width screen', () => {
+    workspacePropsSpy.mockClear()
+    renderWorkspace({ isMobile: true }).unmount()
+    expect(lastProps().phoneLayout).toBe(true)
+  })
+
+  it('never on a wider screen, nor alongside the calm screen', () => {
+    workspacePropsSpy.mockClear()
+    renderWorkspace({}).unmount()
+    expect(lastProps().phoneLayout).toBe(false)
+    renderWorkspace({ isMobile: true, calm: { stacked: false } }).unmount()
+    expect(lastProps().phoneLayout).toBe(false)
+  })
+})

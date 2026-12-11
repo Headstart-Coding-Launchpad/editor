@@ -282,3 +282,15 @@ describe('the line under the stage (calm screen)', () => {
     expect(scratchCheckPrompt({ ...base, calm: false, afterRun: true, running: true })).toBeNull()
   })
 })
+
+describe('CalmEnlargeButton quiet (the phone row under the stage)', () => {
+  it('is a text button with no outline, and still enlarges', async () => {
+    const onEnlarge = vi.fn()
+    render(<CalmEnlargeButton onEnlarge={onEnlarge} quiet />)
+    const button = screen.getByTestId('scratch-enlarge')
+    expect(button.style.borderStyle === 'none' || button.style.border === 'none').toBe(true)
+    expect(button.style.background).toBe('transparent')
+    await userEvent.click(button)
+    expect(onEnlarge).toHaveBeenCalledTimes(1)
+  })
+})

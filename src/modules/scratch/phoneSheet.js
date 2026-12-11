@@ -73,7 +73,9 @@ export function phoneSheetPlugins(Blockly, { isSheet }) {
       this.positionAt_(w, height, 0, Math.max(0, area.height - height))
     }
     isDragTowardWorkspace(delta) {
-      return this.sheetOn() ? sheetDragPullsBlock(delta.x, delta.y) : super.isDragTowardWorkspace(delta)
+      return this.sheetOn()
+        ? sheetDragPullsBlock(delta.x, delta.y)
+        : super.isDragTowardWorkspace(delta)
     }
     // A block let go over the sheet is thrown away, as over the left palette.
     getClientRect() {

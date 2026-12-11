@@ -1114,7 +1114,9 @@ export default function ScratchWorkspace({
   // Sprite settings starts open when a check reads sprite properties (worked out once per task).
   const calmSettingsStartOpen = useMemo(() => calmOpensSpriteSettings(task), [task])
   const showFullscreen = stageFullscreen && !hideStage
-  const enlargeAvailable = calmOn || forceCompact
+  const enlargeAvailable = calmOn || forceCompact || phoneOn
+  // The phone's own Run bar and quiet stage row (a read-only mirror keeps the stage toolbar).
+  const phoneControls = phoneOn && !readOnly
   const [viewport, setViewport] = useState(() => ({
     width: typeof window === 'undefined' ? 0 : window.innerWidth,
     height: typeof window === 'undefined' ? 0 : window.innerHeight,
@@ -1159,7 +1161,8 @@ export default function ScratchWorkspace({
   // student clicks to reclaim editor space; nothing auto-toggles it. See `compact` below
   // for the separate, measurement-driven Blocks/Stage tab switcher used at narrow sizes.
   const [stagePanelCollapsed, setStagePanelCollapsed] = useState(false)
-  const [compact, setCompact] = useState(forceCompact)
+  // A phone is always on the Blocks/Stage tabs.
+  const [compact, setCompact] = useState(forceCompact || phoneOn)
   const [activePane, setActivePane] = useState(() => loadLayoutTab(activePaneSurface) || 'blocks')
   const [backdropName, setBackdropName] = useState(() => getStartingBackdropName(backdrops))
   const [imageVersion, setImageVersion] = useState(0)
@@ -1212,7 +1215,7 @@ export default function ScratchWorkspace({
   )
   const rootResizeFrameRef = useRef(0)
   const flyoutCollapsedRef = useRef(flyoutCollapsed)
-  const compactRef = useRef(forceCompact)
+  const compactRef = useRef(forceCompact || phoneOn)
   const blockScaleRef = useRef(blockScaleRange(calmOn).max)
   const blockDragActiveRef = useRef(false)
   const pendingScaleRecalcRef = useRef(false)
@@ -1613,9 +1616,10 @@ export default function ScratchWorkspace({
         // measures zero and is left alone.
         // The calm screen instead places the script once the layout settles (arrival, palette
         // closed) and reveals on every palette open (flyout effect).
+        // A phone's sheet lies under the script, so its script is placed at the left as well.
         if (!workspaceTouchedRef.current.has(spriteId)) {
-          if (!calmRef.current) revealBlocksBesideFlyout(ws, blocksDivRefs.current[spriteId])
-          else scheduleArrivalPlacementRef.current?.()
+          if (calmRef.current || phoneRef.current) scheduleArrivalPlacementRef.current?.()
+          else revealBlocksBesideFlyout(ws, blocksDivRefs.current[spriteId])
         }
       } catch {}
     }
@@ -1877,6 +1881,8 @@ export default function ScratchWorkspace({
         } else if (draggingBlockRef.current?.blockId === event.blockId) {
           draggingBlockRef.current = null
           onBlockDragMoveRef.current?.(null)
+          // Phone: the sheet steps aside once a block is let go in the script (not thrown away).
+          if (phoneRef.current && ws.getBlockById(event.blockId)) setFlyoutCollapsed(true)
         }
       }
       // UI-only events (viewport, selection, toolbox) don't change the blocks —
@@ -2287,7 +2293,7 @@ export default function ScratchWorkspace({
     arrivalTimerRef.current = setTimeout(() => {
       const id = selectedSpriteId
       const ws = workspaceRefs.current[id]
-      if (!ws || !calmRef.current || !flyoutCollapsedRef.current) return
+      if (!ws || !(phoneRef.current || (calmRef.current && flyoutCollapsedRef.current))) return
       if (!calmArrival.wanted(id) || workspaceTouchedRef.current.has(id)) return
       // Mid-drag: tried again when the drag ends (the drag tracker's onEnd).
       if (blockDragActiveRef.current) return
@@ -2557,6 +2563,7 @@ export default function ScratchWorkspace({
     // The calm screen never puts the stage behind a Blocks/Stage tab.
     const isCompact =
       forceCompact ||
+      phoneOn ||
       (!calmOn &&
         (wasCompact
           ? w < SCRATCH_COMPACT_BREAKPOINT + COMPACT_EXIT_HYSTERESIS
@@ -2576,6 +2583,7 @@ export default function ScratchWorkspace({
     rootSize.height,
     hideStage,
     forceCompact,
+    phoneOn,
     calmOn,
     calmStacked,
     calmBigStage,
@@ -3895,6 +3903,13 @@ export default function ScratchWorkspace({
           regardless of which tab is active (hidden via `display:none`, not unmounted): the
           Blocks pane holds live Blockly-injected DOM the workspaces are bound to, and the
           Stage pane must keep mirroring live sprite/backdrop state for teacher live-view. */}
+      {/* Phone: one big Run and Stop above the tabs, so Run is there on the Blocks tab too. */}
+      {phoneControls && !hideStage && (
+        <div style={s.phoneRunBar}>
+          <CalmRunButton onRun={handleRun} big />
+          <CalmStopButton onStop={handleStop} big />
+        </div>
+      )}
       {!hideStage && compact && (
         <PanelTabs
           label="Scratch panel"
@@ -3923,7 +3938,7 @@ export default function ScratchWorkspace({
         }}
       >
         <div style={calmOn && !readOnly ? s.calmEditorHeader : s.editorPaneHeader}>
-          {calmOn && !readOnly && assetTab === 'code' && (
+          {(calmOn || phoneOn) && !readOnly && assetTab === 'code' && (
             <CalmPaletteToggle open={!flyoutCollapsed} onToggle={toggleCalmPalette} />
           )}
           {calmOn && calm.onResetBlocks && (
@@ -3962,7 +3977,7 @@ export default function ScratchWorkspace({
               ))}
             </div>
           )}
-          {!calmOn && assetTab === 'code' && (
+          {!calmOn && !phoneOn && assetTab === 'code' && (
             <button
               type="button"
               onClick={() => setFlyoutCollapsed((c) => !c)}
@@ -4107,7 +4122,7 @@ export default function ScratchWorkspace({
         >
           {/* Not drawn under the full-screen stage: its bar has its own Run, Stop and Reset, and a
               highlight must find those, not these hidden ones. */}
-          {!showFullscreen && (
+          {!showFullscreen && !phoneControls && (
             <div
               ref={stageToolbarRef}
               style={calmOn ? s.calmStageToolbar : s.stageToolbar}
@@ -4305,6 +4320,20 @@ export default function ScratchWorkspace({
               )}
             </div>
           </CalmStageShell>
+          {phoneControls && !showFullscreen && (
+            <div style={s.phoneStageRow}>
+              <button
+                type="button"
+                style={s.phoneQuietBtn}
+                onClick={handleResetStage}
+                title="Reset the stage: put sprites back where they started"
+              >
+                <span aria-hidden="true">↺</span> Reset Stage
+              </button>
+              <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} quiet />
+              {backdropAddControl}
+            </div>
+          )}
 
           {slowMoConfig && !readOnly && (
             <>
@@ -4398,6 +4427,33 @@ const s = {
     gap: 8,
   },
   calmRunRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
+  // Phone (upright): the Run bar above the Blocks/Stage tabs, kept in view, and the quiet row
+  // under the stage.
+  phoneRunBar: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 2,
+    display: 'flex',
+    gap: 8,
+    alignItems: 'stretch',
+    flexShrink: 0,
+    paddingBottom: 6,
+  },
+  phoneStageRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  phoneQuietBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    padding: '6px 10px',
+    border: 'none',
+    background: 'transparent',
+    color: '#5b21b6',
+    fontFamily: 'var(--font-body)',
+    fontWeight: 700,
+    fontSize: 15,
+    cursor: 'pointer',
+  },
   calmStageRow: {
     display: 'flex',
     gap: 8,

@@ -71,14 +71,15 @@ function EnlargeIcon() {
   )
 }
 
-export function CalmEnlargeButton({ onEnlarge }) {
+// `quiet`: a text button with no outline (the phone's row under the stage).
+export function CalmEnlargeButton({ onEnlarge, quiet = false }) {
   return (
     <button
       type="button"
       data-testid="scratch-enlarge"
       title="Show the stage full screen"
       onClick={onEnlarge}
-      style={s.enlarge}
+      style={quiet ? s.enlargeQuiet : s.enlarge}
     >
       <EnlargeIcon />
       Enlarge
@@ -246,6 +247,15 @@ const s = {
     borderRadius: 2,
   },
   enlarge: { ...OUTLINE_BUTTON, display: 'inline-flex', gap: 8, whiteSpace: 'nowrap' },
+  enlargeQuiet: {
+    ...OUTLINE_BUTTON,
+    display: 'inline-flex',
+    gap: 8,
+    whiteSpace: 'nowrap',
+    padding: '6px 10px',
+    border: 'none',
+    background: 'transparent',
+  },
   settingsWrap: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
   settings: {
     ...OUTLINE_BUTTON,
