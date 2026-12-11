@@ -110,8 +110,7 @@ describe('switch costume dropdown', () => {
   })
 })
 
-// Two Scratch editors can be mounted at once (the leaving panel of a task slide transition
-// alongside the new task). Each workspace's menus must list its own costumes and sprites,
+// More than one Scratch workspace can exist at once. Each workspace's menus must list its own costumes and sprites,
 // whichever editor last wrote the shared fallback context.
 describe('per-workspace dropdown context', () => {
   let Blockly

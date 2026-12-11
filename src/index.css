@@ -2243,6 +2243,8 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   width: 100%;
   animation: taskSlideOut var(--motion-slow) var(--motion-ease-glide) forwards;
   pointer-events: none;
+  /* As the entering panel had, so the copy's animations resume where they were. */
+  --motion-entrance-delay: var(--motion-slow);
 }
 
 /* Teacher end-session confirmation modal */
@@ -2945,9 +2947,6 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
     animation: none;
     opacity: 1;
     transform: none;
-  }
-
-  .task-slide-panel--entering {
     --motion-entrance-delay: 0ms;
   }
 
@@ -9327,6 +9326,91 @@ label.te-backdrop-tag,
     width: min(calc(100vw - 32px), 290px);
     max-height: 40vh;
     font-size: 0.84rem;
+  }
+}
+
+/* Wider than a phone the wrapper takes no space: the popup is fixed, as it always was. */
+.quiz-feedback-slot {
+  display: contents;
+}
+
+/* Phone fixes (sketch 6, Ryan OK 11 Dec 2026). A quiz's feedback on a phone is a strip in the
+   page above the answers (LessonTaskContent's .quiz-feedback-slot), never over a card. */
+@media (max-width: 600px), (max-height: 500px) {
+  /* Stays in view while the answers scroll (the corner popup always was). */
+  .quiz-feedback-slot {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+
+  .quiz-feedback-slot > .check-feedback-popup {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    max-height: none;
+    box-shadow: none !important;
+  }
+}
+
+/* On a touch screen: entry-screen buttons, the lesson code box and Give me a clue are 44px tall
+   (touch-44); small controls keep their look but get a 44px tap area, an invisible box round them
+   (tap-44: task dots, the compact Previous / Next, the Topic library chip). */
+@media (pointer: coarse) {
+  .touch-44 {
+    min-height: 44px !important;
+  }
+
+  /* Above a plain neighbour (the "2/18" count) so the whole 44px box takes the tap. */
+  .tap-44 {
+    position: relative;
+    z-index: 1;
+  }
+
+  .tap-44::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Entry screens (EntryScreenCard) on a landscape phone: two columns, the title on the left and
+   the choices on the right, so the whole card fits and the title is never cut off. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .entry-page {
+    padding: 12px 16px !important;
+  }
+
+  .entry-card {
+    display: flex;
+    width: min(780px, 100%) !important;
+    max-height: 100%;
+  }
+
+  .entry-card__header {
+    flex: 0 0 38%;
+    min-width: 0;
+    overflow-y: auto;
+  }
+
+  .entry-card__body {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 16px 20px !important;
+    gap: 10px !important;
+    overflow-y: auto;
+  }
+
+  .entry-card__extra {
+    display: none;
   }
 }
 

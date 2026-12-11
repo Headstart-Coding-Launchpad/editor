@@ -9,11 +9,15 @@ export default function VideoCallPrompt({ videoCallLink, onDismiss }) {
           <span style={s.title}>Your teacher wants you on the video call</span>
         </div>
         <div style={s.footer}>
-          <button className="btn-ghost-outline" style={{ fontSize: 13 }} onClick={onDismiss}>
+          <button
+            className="btn-ghost-outline touch-44"
+            style={{ fontSize: 13 }}
+            onClick={onDismiss}
+          >
             Not now
           </button>
           <a
-            className="btn-primary"
+            className="btn-primary touch-44"
             style={s.joinBtn}
             href={videoCallLink}
             target="_blank"

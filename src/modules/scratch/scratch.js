@@ -61,10 +61,9 @@ export function setSoundContext(sounds) {
 }
 
 // Per-workspace dropdown context. The globals above are last-writer-wins, so when two
-// Scratch editors are mounted at once (e.g. the leaving task panel during a task slide
-// transition) one editor's menus would list the other's costumes and sprites. Each
-// injected workspace registers a getter here, and the dropdown generators resolve it
-// from the field's own block — flyout blocks via the flyout's target workspace —
+// Scratch editors are mounted at once one editor's menus would list the other's costumes
+// and sprites. Each injected workspace registers a getter here, and the dropdown generators
+// resolve it from the field's own block (flyout blocks via the flyout's target workspace),
 // falling back to the globals for fields not (yet) on a registered workspace.
 const _workspaceContexts = new WeakMap()
 

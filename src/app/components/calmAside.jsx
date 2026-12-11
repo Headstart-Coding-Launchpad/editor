@@ -1,6 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useIsLeavingTaskSlide } from './TaskSlideTransition'
 
 // The calm Scratch explainer column (task card + docked hint) renders into ONE DOM node, the
 // host, that moves between slots: the side column, or beside the pinned stage when the panel is
@@ -10,7 +9,7 @@ import { useIsLeavingTaskSlide } from './TaskSlideTransition'
 // under React's feet). With no slot on screen the host is orphaned, and the caller renders the
 // card inline and the hint as the popup, so nothing is ever drawn into a detached node.
 
-function createHost() {
+function createHost(style) {
   if (typeof document === 'undefined') return null
   const el = document.createElement('div')
   Object.assign(el.style, {
@@ -21,6 +20,7 @@ function createHost() {
     flexDirection: 'column',
     gap: '10px',
     overflow: 'hidden',
+    ...style,
   })
   return el
 }
@@ -96,10 +96,12 @@ const hasMedia = (host) => !!host.querySelector('iframe, video')
  * inline and keep the hint as the popup) and `portal(children)` (the column's content, rendered
  * into the host; null while orphaned).
  */
+// `hostStyle` overrides the host's column style; `startOrphaned` renders inline until a slot
+// takes the host (a layout that seldom has a slot then never mounts its content twice).
 // eslint-disable-next-line react-refresh/only-export-components -- a hook paired with its slot
-export function useCalmAside(wanted) {
-  const [host] = useState(createHost)
-  const [orphaned, setOrphaned] = useState(false)
+export function useCalmAside(wanted, { hostStyle, startOrphaned = false } = {}) {
+  const [host] = useState(() => createHost(hostStyle))
+  const [orphaned, setOrphaned] = useState(startOrphaned)
   // Bumped to re-render the content in place (a moved card with an iframe or video).
   const [generation, setGeneration] = useState(0)
   const wantedRef = useRef(wanted)
@@ -131,12 +133,9 @@ export function useCalmAside(wanted) {
 export function CalmAsideSlot({ aside, style, testId }) {
   const ref = useRef(null)
   const { host, onMove, onRemount } = aside ?? {}
-  // The leaving task's snapshot (TaskSlideTransition) holds a stale copy of this slot: it must not
-  // take the host from the entering one, or the card goes with it when the slide ends.
-  const leaving = useIsLeavingTaskSlide()
   useLayoutEffect(() => {
     const slot = ref.current
-    if (leaving || !slot || !host) return undefined
+    if (!slot || !host) return undefined
     const moved = savedStates.has(host)
     slot.appendChild(host)
     if (moved && hasMedia(host)) {
@@ -152,6 +151,6 @@ export function CalmAsideSlot({ aside, style, testId }) {
       slot.removeChild(host)
       onMove?.()
     }
-  }, [leaving, host, onMove, onRemount])
+  }, [host, onMove, onRemount])
   return <div ref={ref} data-testid={testId} style={style} />
 }

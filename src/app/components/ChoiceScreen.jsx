@@ -16,7 +16,9 @@ export default function ChoiceScreen({ lessonTitle, lessonDescription, onJoinLiv
           quieter second option. */}
       <div style={s.liveCard} className="card">
         <span style={s.liveBadge}>🔴 Join a Live Lesson</span>
-        <p style={s.liveText}>Join your live lesson with your tutor.</p>
+        <p style={s.liveText} className="entry-card__extra">
+          Join your live lesson with your tutor.
+        </p>
         <button className="btn-primary" style={s.liveBtn} onClick={onJoinLive}>
           Join Live Lesson
         </button>
@@ -24,8 +26,10 @@ export default function ChoiceScreen({ lessonTitle, lessonDescription, onJoinLiv
 
       <div style={s.soloCard} className="card">
         <span style={s.soloBadge}>💻 Go Solo</span>
-        <p style={s.soloText}>Practise on your own, or follow along with a recorded lesson.</p>
-        <button className="btn-ghost-outline" style={s.soloBtn} onClick={onGoSolo}>
+        <p style={s.soloText} className="entry-card__extra">
+          Practise on your own, or follow along with a recorded lesson.
+        </p>
+        <button className="btn-ghost-outline touch-44" style={s.soloBtn} onClick={onGoSolo}>
           Start Solo
         </button>
       </div>

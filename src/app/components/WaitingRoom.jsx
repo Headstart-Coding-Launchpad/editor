@@ -25,7 +25,7 @@ export default function WaitingRoom({ lessonTitle, lessonDescription, videoCallL
           <p style={s.videoTitle}>📹 Video Call</p>
           <p style={s.videoText}>Have you joined the video call yet? If not, join here:</p>
           <a
-            className="btn-primary"
+            className="btn-primary touch-44"
             style={s.videoBtn}
             href={videoCallLink}
             target="_blank"

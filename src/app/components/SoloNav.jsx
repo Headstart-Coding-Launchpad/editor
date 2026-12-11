@@ -48,7 +48,7 @@ export default function SoloNav({
     <div style={navStyle}>
       {!cs.inPersonalSandbox && (
         <button
-          className="btn-secondary"
+          className={compact ? 'btn-secondary tap-44' : 'btn-secondary'}
           style={btnStyle}
           disabled={currentIndex <= 0}
           onClick={() => onNavigate(flatTasks[currentIndex - 1]?.id)}
@@ -79,7 +79,7 @@ export default function SoloNav({
       {!cs.inPersonalSandbox && (
         <button
           ref={nextRef}
-          className={`btn-secondary${nextSuccess ? ' btn-next-success' : ''}`}
+          className={`btn-secondary${nextSuccess ? ' btn-next-success' : ''}${compact ? ' tap-44' : ''}`}
           style={{
             ...btnStyle,
             ...(!compact && canNavigateNextSolo && hasNextTask
