@@ -1524,6 +1524,13 @@ export default function StudentView({
 
   // A playground is one open coding space, not a lesson: no task dots and no "Task 1 of 1" nav.
   const isPlayground = !!(lessonProp?.isPlayground || lesson?.isPlayground)
+  // The header's Next as a callback (the same step SoloNav's Next takes), where it is enabled:
+  // the calm Scratch pass strip on a landscape phone repeats it beside Correct!.
+  const nextNavTaskId = flatTasksForNav[currentIndexForNav + 1]?.id
+  const handleNextTask =
+    isSolo && !isPlayground && canNavigateNextSolo && !cs.inPersonalSandbox && nextNavTaskId != null
+      ? () => handleSoloNavigate(nextNavTaskId)
+      : undefined
   const taskProgressControl =
     !isSandbox && !isPlayground ? (
       <TaskProgressDots
@@ -2287,6 +2294,7 @@ export default function StudentView({
                   forcedPaneCommand={forcedPaneCommand}
                   closePassBanner={sideQuestOfferUp}
                   onPassBannerChange={setPassBannerUp}
+                  onNextTask={handleNextTask}
                 />
               </RenderErrorBoundary>
             </HelpRequestProvider>

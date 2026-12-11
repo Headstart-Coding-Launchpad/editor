@@ -43,7 +43,9 @@ import { resolveAssetsPath } from '../../shared/assetPaths'
 import {
   SCRATCH_CALM_STACK_BREAKPOINT,
   calmExplainerWidth,
+  calmShortLayout,
   calmStackedLayout,
+  isCalmShortPanel,
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
@@ -223,6 +225,9 @@ export default function LessonTaskContent({
   closePassBanner = false,
   // Told whether a pass banner is on screen, so the bonus quest card waits for it to go.
   onPassBannerChange,
+  // The header's Next, where the child may move on (StudentView, solo): on a landscape phone the
+  // calm Scratch pass strip under the stage repeats it beside Correct!.
+  onNextTask,
 }) {
   const badgeSignals = useBadgeSignals()
   // Cross-lesson carry (src/shared/roster/crossLessonCarry.js): the student's own task is held
@@ -331,9 +336,13 @@ export default function LessonTaskContent({
   }
   // The stacked rows, worked out once from the task panel's size: the workspace caps the card's
   // column with the same number the card folds against (`calm.layout`).
-  const calmStackedRows = calmStacked
-    ? calmStackedLayout(taskPanelSize.height, { width: taskPanelSize.width })
-    : null
+  // A landscape phone (sketch 2): the stage takes a full-height column of its own instead.
+  const calmShort = calmStacked && isCalmShortPanel(taskPanelSize.width, taskPanelSize.height)
+  const calmStackedRows = calmShort
+    ? calmShortLayout(taskPanelSize.height)
+    : calmStacked
+      ? calmStackedLayout(taskPanelSize.height, { width: taskPanelSize.width })
+      : null
   const calmFoldIfTallerThan =
     calmStacked && calmFoldBase.task === task?.id && calmFoldBase.openings === calmExplainerOpenings
       ? calmStackedRows.asideMaxHeight
@@ -837,6 +846,11 @@ export default function LessonTaskContent({
   const failSettled =
     calmFailKey != null &&
     (calmRunning || (failSeen?.key === calmFailKey && failSeen.code !== codeFingerprint(cs.code)))
+  // Landscape phone (sketch 2): a pass leaves the card for the strip under the stage, beside Next,
+  // so it never sits on the task text. It clears on the next Run as it did in the card. A failed
+  // check's hint stays in the card, where its actions have room.
+  const passInStrip =
+    calmShort && calmHintSlot === 'aside' && shouldShowFeedbackBanner && bannerPassed
   const feedbackBanner = shouldShowFeedbackBanner ? (
     <CheckFeedbackBanner
       // Remounts (resetting the popup's own auto-dismiss timer and any manual dismissal)
@@ -905,7 +919,9 @@ export default function LessonTaskContent({
           ? 'Replace my code with this'
           : undefined
       }
-      onGoPersonalSandbox={canOfferPersonalSandbox ? cs.handleEnterPersonalSandbox : undefined}
+      onGoPersonalSandbox={
+        canOfferPersonalSandbox && !passInStrip ? cs.handleEnterPersonalSandbox : undefined
+      }
       closeIfPassed={closePassBanner}
       onPassShownChange={onPassBannerChange}
     />
@@ -953,8 +969,30 @@ export default function LessonTaskContent({
       hintNudge
   // The hint sits inside the card, straight under the steps (and stays when the card folds).
   const calmAside = calmAsideWanted
-    ? renderTaskExplainer(calmHintSlot === 'aside' ? hintBox : null)
+    ? renderTaskExplainer(calmHintSlot === 'aside' && !passInStrip ? hintBox : null)
     : null
+  const calmResultStrip = passInStrip ? (
+    <div data-testid="scratch-calm-result" style={s.calmResultStrip}>
+      <div style={s.calmResultBanner}>{feedbackBanner}</div>
+      {onNextTask && (
+        <button type="button" className="btn-primary" style={s.calmResultNext} onClick={onNextTask}>
+          Next ›
+        </button>
+      )}
+    </div>
+  ) : null
+  // Personal Sandbox's link would make the strip two lines: it waits behind the stage's More.
+  const calmMoreItems =
+    passInStrip && canOfferPersonalSandbox ? (
+      <button
+        type="button"
+        className="btn-ghost-outline"
+        style={s.calmMoreItem}
+        onClick={cs.handleEnterPersonalSandbox}
+      >
+        Test further in Personal Sandbox
+      </button>
+    ) : null
 
   const workspaceContent = (
     <>
@@ -1150,6 +1188,8 @@ export default function LessonTaskContent({
                   bigStage: !!(isForcedTeacherLive || teacherPresentation),
                   onFullscreenChange: setCalmStageFullscreen,
                   fullscreenHint: calmFullscreenHint,
+                  result: calmResultStrip,
+                  moreItems: calmMoreItems,
                 }
               : undefined
           }
@@ -1461,6 +1501,17 @@ const s = {
     overflow: 'hidden',
   },
   calmHint: { maxHeight: '100%' },
+  // Landscape phone: Correct! and Next in one strip under the stage (ScratchWorkspace calm.result).
+  calmResultStrip: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
+  calmResultBanner: { flex: 1, minWidth: 0 },
+  calmResultNext: {
+    flexShrink: 0,
+    minHeight: 44,
+    padding: '6px 14px',
+    fontSize: 16,
+    whiteSpace: 'nowrap',
+  },
+  calmMoreItem: { minHeight: 44, padding: '6px 12px', fontSize: 14, whiteSpace: 'nowrap' },
   // The stacked layout's slot beside the pinned stage (ScratchWorkspace's aside cell).
   calmStackedSlot: {
     flex: 1,

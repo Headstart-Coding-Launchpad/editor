@@ -31,6 +31,7 @@ function ScratchWorkspaceStub(props) {
     <div data-testid="workspace-stub">
       Workspace
       {props.calm?.stacked && <div data-testid="stacked-aside">{props.calm.aside}</div>}
+      {props.calm?.result && <div data-testid="under-stage">{props.calm.result}</div>}
     </div>
   )
 }
@@ -562,6 +563,102 @@ describe('calm Scratch: review fixes', () => {
       />
     )
     expect(workspaceProps.calm.categoryMemory).toBe(memory)
+  })
+})
+
+// Sketch 2 (Scratch landscape, Ryan OK 11 Dec): an 844x390 phone turned sideways. The task panel
+// is about 812x322: the stage gets a column of its own, and the pass goes under it with Next.
+describe('calm Scratch on a landscape phone', () => {
+  const moveCheck = { type: 'sprite_property', property: 'x', operator: '>', value: 50 }
+  const passed = {
+    task: { ...baseProps.task, check: moveCheck },
+    displayCheckAttempted: true,
+    displayCheckPassed: true,
+  }
+
+  it('Fun moment: after Run, Correct! shows under the stage beside Next, never over the task', async () => {
+    const user = userEvent.setup()
+    const onNextTask = vi.fn()
+    panelWidth(812, 322)
+    const { rerender } = render(
+      <LessonTaskContent {...baseProps} task={passed.task} onNextTask={onNextTask} />
+    )
+    expect(workspaceProps.calm.layout).toMatchObject({ short: true })
+    // Before the Run: the card and its nudge; nothing under the stage.
+    expect(screen.queryByTestId('under-stage')).not.toBeInTheDocument()
+    expect(screen.getByTestId('task-hint')).toHaveAttribute('data-tone', 'nudge')
+
+    rerender(<LessonTaskContent {...baseProps} {...passed} onNextTask={onNextTask} />)
+    const strip = screen.getByTestId('under-stage')
+    expect(within(strip).getByText('Correct!')).toBeInTheDocument()
+    expect(within(screen.getByTestId('stacked-aside')).queryByText('Correct!')).toBeNull()
+    expect(screen.getAllByText('Correct!')).toHaveLength(1)
+    // The task text is still all there, with nothing laid over it.
+    expect(within(screen.getByTestId('stacked-aside')).getByText(/Make the cat say/)).toBeVisible()
+    await user.click(within(strip).getByRole('button', { name: /Next/ }))
+    expect(onNextTask).toHaveBeenCalledTimes(1)
+
+    // A new Run clears it, as before.
+    rerender(
+      <LessonTaskContent
+        {...baseProps}
+        {...passed}
+        displayCheckAttempted={false}
+        onNextTask={onNextTask}
+      />
+    )
+    expect(screen.queryByText('Correct!')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('under-stage')).not.toBeInTheDocument()
+  })
+
+  it('shows Correct! without a Next where the child cannot move on (a live class)', () => {
+    panelWidth(812, 322)
+    render(<LessonTaskContent {...baseProps} {...passed} />)
+    const strip = screen.getByTestId('under-stage')
+    expect(within(strip).getByText('Correct!')).toBeInTheDocument()
+    expect(within(strip).queryByRole('button', { name: /Next/ })).toBeNull()
+  })
+
+  it('moves Test further in Personal Sandbox to the stage More menu, keeping the strip one line', () => {
+    panelWidth(812, 322)
+    const handleEnterPersonalSandbox = vi.fn()
+    render(
+      <LessonTaskContent
+        {...baseProps}
+        {...passed}
+        cs={{ ...baseProps.cs, handleEnterPersonalSandbox }}
+        canOfferPersonalSandbox
+      />
+    )
+    expect(within(screen.getByTestId('under-stage')).queryByText(/Personal Sandbox/)).toBeNull()
+    render(<>{workspaceProps.calm.moreItems}</>)
+    screen.getByRole('button', { name: /Personal Sandbox/ }).click()
+    expect(handleEnterPersonalSandbox).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a failed check’s hint in the card (its actions need the room)', () => {
+    panelWidth(812, 322)
+    render(
+      <LessonTaskContent
+        {...baseProps}
+        {...passed}
+        displayCheckPassed={false}
+        displayCheckSuggestion="Add a move block."
+      />
+    )
+    expect(screen.queryByTestId('under-stage')).not.toBeInTheDocument()
+    expect(screen.getByTestId('task-hint')).toHaveAttribute('data-tone', 'fail')
+  })
+
+  it.each([
+    ['a portrait tablet', 736, 960],
+    ['a laptop', 1334, 700],
+  ])('leaves %s as it was: the pass stays in the card', (_, width, height) => {
+    panelWidth(width, height)
+    render(<LessonTaskContent {...baseProps} {...passed} onNextTask={() => {}} />)
+    expect(workspaceProps.calm.layout?.short).toBeFalsy()
+    expect(workspaceProps.calm.result).toBeFalsy()
+    expect(within(screen.getByTestId('task-hint')).getByText('Correct!')).toBeInTheDocument()
   })
 })
 
