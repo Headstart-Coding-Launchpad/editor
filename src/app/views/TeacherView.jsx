@@ -7,6 +7,7 @@ import { firestore } from '../../shared/firebase'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
 import { useSession } from '../hooks/useSession'
+import { sessionKeyOf } from '../../shared/sessionKey'
 import { restoreLiveView } from '../hooks/useLiveViewReconnect'
 import { defaultShowItView } from '../../shared/showIt'
 import {
@@ -198,11 +199,11 @@ function previewKeyOwnedElsewhere(event) {
 }
 
 export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
-  // The Realtime Database key of this tutor's live class (src/shared/sessionKey.js); the lesson
-  // id when the tutor has no handle. Lesson content, reports and feedback stay on `lessonId`.
+  // Live class key (src/shared/sessionKey.js; content and reports use lessonId); its tutor owns it.
   const sessionKey = sessionKeyProp ?? lessonId
   const navigate = useNavigate()
   const { user, role, handle } = useAuth()
+  const ownerUid = sessionKeyOf(lessonId, handle) === sessionKey ? (user?.uid ?? null) : null
   const {
     session,
     loading,
@@ -292,7 +293,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     decideBadge,
     revokeBadge,
     setBadgeSettings,
-  } = useSession(sessionKey, { ownerUid: user?.uid ?? null })
+  } = useSession(sessionKey, { ownerUid })
   // This tab is on the open session, so a tab that crashes leaves it marked stale, not open.
   useTeacherPresence(sessionKey, {
     open: !!session && session.state !== 'ended',
@@ -764,7 +765,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       topics,
       catalogueBadges,
       appVersion: APP_VERSION,
-      ownerUid: reportOwnerUid({ role, uid: user?.uid, sessionOwnerUid: session?.ownerUid }),
+      ownerUid: reportOwnerUid({ role, uid: ownerUid, sessionOwnerUid: session?.ownerUid }),
     }
   }
 

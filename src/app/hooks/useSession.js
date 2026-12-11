@@ -149,8 +149,8 @@ function armEndedCleanup(key) {
  */
 // `lessonId` is the Realtime Database key of the live class (src/shared/sessionKey.js): the lesson id
 // for a link with no tutor on it, `lessonId~handle` for a tutor's own. Every path below is built
-// from it; the session body keeps the real lesson id. `ownerUid` (the tutor's window only) is the
-// signed-in tutor, recorded on a new session so its reports stay theirs (tutor privacy).
+// from it; the session body keeps the real lesson id. `ownerUid` (tutor windows; null for an admin
+// on another tutor's key) goes on a new session, or claims one with none, so reports stay theirs.
 export function useSession(
   lessonId,
   { enabled = true, keepPresenter = false, ownerUid = null } = {}
@@ -221,6 +221,12 @@ export function useSession(
     return () => unsub()
   }, [enabled, lessonId, keepPresenter])
 
+  const unowned = ownerUid && session?.state && session.state !== 'ended' && !session.ownerUid
+  useEffect(() => {
+    const claim = (cur) => (cur ? undefined : ownerUid) // never replaces an owner
+    if (unowned) runTransaction(ref(db, `sessions/${lessonId}/ownerUid`), claim).catch(() => {})
+  }, [unowned, lessonId, ownerUid])
+
   // A new session (createSession clears studentSignals) starts this tab's guards afresh.
   useEffect(() => {
     signalSeenRef.current = new Set()
@@ -229,8 +235,7 @@ export function useSession(
 
   // ─── Teacher helpers ──────────────────────────────────────────────────────
 
-  // A fresh session's fields: Restart always writes them, createSessionIfAbsent only if absent.
-  // The owner carries over a Restart, so a class an admin restarts stays the tutor's.
+  // A fresh session's fields (Restart keeps the owner; createSessionIfAbsent writes only if absent).
   function initialSessionData(owner = ownerUid) {
     return {
       lessonId: lessonIdOfKey(lessonId),
@@ -298,17 +303,12 @@ export function useSession(
   async function createSession() {
     cancelEndedCleanup(lessonId)
     await set(ref(db, `sessions/${lessonId}`), initialSessionData(session?.ownerUid ?? ownerUid))
-    // The payload node lives outside the session, so resetting the session
-    // does not clear it on its own.
+    // Nodes outside the session that a reset must clear too: share payloads, the carry inbox, the
+    // sandbox archive, Presentation ink, and peer help (students' work and names, on purpose).
     await removeSharePayloadsQuietly(`sharedWorkspacePayloads/${lessonId}`)
-    // Nor the cross-lesson carry inbox.
     await clearCarryInbox(lessonId)
-    // Neither does the teacher-sandbox archive.
     await archiveQuietly(remove(ref(db, sessionArchivePath())))
-    // Nor the Presentation annotations.
     await clearLiveInkQuietly()
-    // Nor peer help (src/shared/peerHelp.js), which keeps students' work and identities
-    // outside the session on purpose.
     await clearPeerHelpData(lessonId)
   }
 

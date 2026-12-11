@@ -143,8 +143,7 @@ function encodeSubmissionForFirestore(submission) {
   return submission
 }
 
-// Who a saved report belongs to (tutor privacy, `ownerUid`): the tutor who ends the class, or,
-// when an admin ends it, the session's owner, so a tutor's class report stays theirs.
+// A saved report's `ownerUid` (privacy): the session owner's when an admin ends it, else `uid`'s.
 export function reportOwnerUid({ role, uid, sessionOwnerUid }) {
   return role === 'admin' ? (sessionOwnerUid ?? uid) : uid
 }
