@@ -178,7 +178,11 @@ describe('lessons ready: the Fun moment (a lesson that would break in class is n
   })
 
   it('fails a Submit task whose starter already passes', () => {
-    const submit = { ...printTask, interactionMode: 'submit' }
+    const submit = {
+      ...printTask,
+      interactionMode: 'submit',
+      check: { type: 'code', operator: 'contains', value: 'print' },
+    }
     const lesson = pythonLesson([submit])
     const task = judgeTask(planTask(lesson, submit), {
       starter: done('passed'),
@@ -707,7 +711,14 @@ describe('planTask', () => {
   })
 
   it('presses Submit on a Python submit task, which runs nothing (no setup to judge)', () => {
-    const submit = { ...printTask, id: 6, interactionMode: 'submit', setupCode: 'x = 1\n' }
+    const codeCheck = { type: 'code', operator: 'contains', value: 'print' }
+    const submit = {
+      ...printTask,
+      id: 6,
+      interactionMode: 'submit',
+      setupCode: 'x = 1\n',
+      check: codeCheck,
+    }
     const plan = planTask(pythonLesson([submit]), submit)
     expect(plan.runs.map((r) => [r.role, r.expect, r.press])).toEqual([
       ['starter', 'not_pass', 'submit'],
@@ -718,6 +729,11 @@ describe('planTask', () => {
     const attempted = { ...submit, check: { type: 'run_attempted' } }
     const runs = planTask(pythonLesson([attempted]), attempted).runs
     expect(runs.find((r) => r.expect === 'runs_clean').skip).toMatch(/Submit runs nothing/)
+    // An output check never passes on Submit (no run), so it must not report a false FAIL.
+    const reads = { ...submit, check: printTask.check }
+    expect(
+      planTask(pythonLesson([reads]), reads).runs.every((r) => /never makes/.test(r.skip))
+    ).toBe(true)
     const unchecked = { ...submit, check: undefined }
     expect(planTask(pythonLesson([unchecked]), unchecked)).toMatchObject({
       status: 'nothing_to_run',

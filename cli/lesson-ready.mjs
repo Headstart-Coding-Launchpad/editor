@@ -21,6 +21,7 @@ import { formatStageLabel, getStageRole } from '../src/shared/taskStages.js'
 import {
   FEEDBACK_TIMING,
   completionToleratesRunError,
+  checkAllowedForSubmit,
   isRunAttemptedCheck,
   normalizeChecks,
   normalizeFeedbackChecks,
@@ -297,6 +298,8 @@ function openPredictLock(task, run) {
   return { unlockPredict: true, note: [run.note, UNLOCK_NOTE].filter(Boolean).join('; ') }
 }
 
+const SUBMIT_CHECK_NEEDS_RUN =
+  'a check reads the run output, which Submit never makes: not judged here'
 const SUBMIT_RUNS_NOTHING = 'Submit runs nothing, so whether the code runs clean is not judged'
 
 // The button a task's runs press: Submit on a submit-mode task, Run Tests on a task with tests,
@@ -323,6 +326,10 @@ function codeRun(task, role, code, expect, extra = {}, { inputs: taskInputs, pre
   if (run.skip != null || code == null) return run
   // Run Tests answers input() from each test and has no predict lock; Submit runs nothing.
   if (press === 'submit' && expect === 'runs_clean') run.skip = SUBMIT_RUNS_NOTHING
+  // Submit judges with no output and no run, so a check that reads either cannot pass on it.
+  else if (press === 'submit' && !normalizeChecks(task.check).every(checkAllowedForSubmit)) {
+    run.skip = SUBMIT_CHECK_NEEDS_RUN
+  }
   if (press) return run
   const answers = answersFor(taskInputs, role)
   if (answers) run.inputs = answers
