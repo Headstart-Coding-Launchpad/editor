@@ -93,7 +93,11 @@ const LESSON_STOPPED_RUN = /did not finish within|still drawing|asked input\(\) 
 
 function plainReason(reason, numberOf) {
   const r = String(reason ?? '').replace(/^the run could not be made: /, '')
-  if (/did not finish within/.test(r)) return 'the code was still running after a minute'
+  const limit = r.match(/did not finish within (\d+) seconds/)
+  if (limit) {
+    const minutes = Number(limit[1]) / 60
+    return `the code was still running after ${minutes > 1 ? `${minutes} minutes` : 'a minute'}`
+  }
   if (/still drawing/.test(r)) return 'the turtle was still drawing after 2 minutes'
   if (/asked input\(\) question/.test(r)) {
     return 'the code asks the child to type something, which the checker cannot guess'
@@ -108,9 +112,15 @@ function plainReason(reason, numberOf) {
   }
   if (/Python tests/.test(r)) return 'the checker cannot press Run Tests yet'
   if (/submit-mode/.test(r)) return 'the checker cannot press Submit yet'
+  if (/Submit runs nothing/.test(r)) {
+    return 'Submit does not run the code, so the checker cannot tell whether it runs without an error'
+  }
   if (/no model answer/.test(r)) return 'the checker cannot guess a typed answer'
   if (/calls input\(\)/.test(r)) {
     return 'the code asks the child to type something, which the checker cannot guess'
+  }
+  if (/child's predictions/.test(r)) {
+    return "the checks mark the child's predictions, which the checker cannot make"
   }
   if (/predict mode/.test(r)) return 'Run stays locked until the child fills in their predictions'
   if (/earlier lesson/.test(r)) {
