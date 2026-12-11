@@ -37,6 +37,7 @@
 // Ryan OK 9 Dec 2026: 'Yes merge playground carry' (lesson end opens the playground with the child's final code: 217907 -> 218126, +219).
 // Ryan OK 4 Dec 2026 10:02 ('Yes build check ro w', about +150) and 10 Dec 2026 ('Yes all'/'start them all', merge check row): Turtle run checks and the Builder check row, +143 on main's 218398 -> 218541, useStudentCodeState.js 4041 -> 4044.
 // Ryan OK 11 Dec 2026 (handoff 473, 'raise the size baseline by 20'): inert leaving slide and picture copy, 218541 -> 218566 (+25).
+// Ryan OK 11 Dec 2026 (handoff 491, phone fixes, at most +476 in all): fix/phone-python-hint, 218566 -> 218590 (+24).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
