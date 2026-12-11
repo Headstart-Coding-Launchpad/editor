@@ -115,6 +115,7 @@ import {
   withClosedPaletteScrollArea,
 } from './calm/calmPalette.js'
 import { CalmPaletteToggle } from './calm/CalmControls.jsx'
+import { phoneSheetPlugins } from './phoneSheet.js'
 import {
   CalmEnlargeButton,
   CalmRunButton,
@@ -863,6 +864,10 @@ export default function ScratchWorkspace({
   // student's own state. The sprite property row and + Backdrop fold behind Sprite settings.
   // Blockly's own layout and drag-and-drop are untouched.
   calm = null,
+  // A phone held upright (StudentWorkspace, isMobile; never with `calm`): a full-width Run bar
+  // above the Blocks/Stage tabs, the palette as a bottom sheet under the script (phoneSheet.js)
+  // that closes when a block is dropped, and a quiet Reset Stage and Enlarge under the stage.
+  phoneLayout = false,
   runtimeKey = null,
   runtimeAwayRef = null,
   onExternalStateApplied = null, // pushed blocks are in the workspace: use them once
@@ -886,6 +891,10 @@ export default function ScratchWorkspace({
   const calmBigStage = !!calm?.bigStage
   const calmRef = useRef(calm)
   calmRef.current = calm
+  const phoneOn = phoneLayout && !calmOn
+  const phoneRef = useRef(phoneOn)
+  phoneRef.current = phoneOn
+  const phonePluginsRef = useRef(null)
   // Sprites/backdrops start from the task's authored lists but become mutable local state so
   // an author-gated student "Add sprite"/"Add backdrop" picker (see below) can grow them during
   // a session without disturbing already-injected Blockly workspaces. ScratchWorkspace remounts
@@ -1995,6 +2004,13 @@ export default function ScratchWorkspace({
       ...(calmRef.current && {
         plugins: { metricsManager: withClosedPaletteScrollArea(Blockly.MetricsManager) },
       }),
+      // Phone (upright): the palette is a bottom sheet (phoneSheet.js).
+      ...(!calmRef.current &&
+        phoneRef.current && {
+          plugins: (phonePluginsRef.current ??= phoneSheetPlugins(Blockly, {
+            isSheet: () => phoneRef.current,
+          })),
+        }),
       grid: { spacing: 24, length: 2, colour: '#eee', snap: true },
       // Zoom is fully automatic (see computeBlockScale/blockScaleRef) — no manual wheel-zoom
       // or on-canvas zoom controls, since a student fighting an auto-zoom that keeps

@@ -38,6 +38,9 @@ export default function StudentWorkspace({
   onVisiblePanesChange,
   highlightedPanes,
   forcedPaneCommand,
+  // A phone-width screen (LessonTaskContent's isMobile, under 640px: a phone held upright): the
+  // phone Scratch layout (ScratchWorkspace phoneLayout). Never with `calm`.
+  isMobile = false,
   // The calm screen (capabilities.calmScratch; LessonTaskContent): { stacked, aside,
   // paletteStartsOpen }, or null. Reset Blocks moves into the workspace's Blocks row.
   calm = null,
@@ -176,6 +179,7 @@ export default function StudentWorkspace({
         onRunTokenHandled={detached ? undefined : cs.acknowledgeRemoteRun}
         onSlowMoUse={detached ? undefined : cs.recordSlowMoUse}
         calm={calmConfig}
+        phoneLayout={!!isMobile && !calm}
         // No cs.runtimeAwayRef: a preview or a throwaway copy, which remembers nothing.
         runtimeKey={
           detached || !cs.runtimeAwayRef
