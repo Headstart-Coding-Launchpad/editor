@@ -132,6 +132,8 @@ const MODULE_PANES_TYPES = getModuleTypesWithCapability('modulePanes')
 // The side explainer's collapse arrow (s.sideExplainerCollapse: 28px wide, 4px from the right)
 // plus a gap, kept clear at the end of the title bar so the title never runs into it.
 const SIDE_COLLAPSE_INSET = 4 + 28 + 6
+// The phone hint's host in the workspace (the hint box sets its own height).
+const HINT_HOST = { hostStyle: { flex: '0 0 auto', gap: '0' }, startOrphaned: true }
 
 export default function LessonTaskContent({
   lesson,
@@ -791,6 +793,10 @@ export default function LessonTaskContent({
             ? 'left'
             : null
   const calmHintDocked = calmHintSlot != null
+  // Under the editor on a phone in portrait, the hint goes between the code and the Output, in
+  // the workspace's own slot (Python's `hintSlot`); with no slot, under the editor area.
+  const hintHost = useCalmAside(calmHintSlot === 'editor', HINT_HOST)
+  const hintInWorkspace = calmHintSlot === 'editor' && !hintHost.orphaned
   // A tutor's hint put away with "Got it" stays away only on the task it was put away on, and only
   // in the dock: where the layout has no dock, the popup still shows it.
   const tutorHintPutAway =
@@ -837,6 +843,13 @@ export default function LessonTaskContent({
   const failSettled =
     calmFailKey != null &&
     (calmRunning || (failSeen?.key === calmFailKey && failSeen.code !== codeFingerprint(cs.code)))
+  // A new failed check with the hint under the code: scroll it into view (the page scrolls there).
+  const hintHostNode = hintHost.aside.host
+  useEffect(() => {
+    if (calmFailKey != null && hintInWorkspace) {
+      hintHostNode?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [calmFailKey, hintInWorkspace, hintHostNode])
   const feedbackBanner = shouldShowFeedbackBanner ? (
     <CheckFeedbackBanner
       // Remounts (resetting the popup's own auto-dismiss timer and any manual dismissal)
@@ -1163,6 +1176,9 @@ export default function LessonTaskContent({
               : undefined
           }
           onOpenTopicLibrary={libraryInCodeRow ? openTopicLibrary : undefined}
+          hintSlot={
+            calmHintSlot === 'editor' ? <CalmAsideSlot aside={hintHost.aside} /> : undefined
+          }
         />
       ) : (
         <Banner accent="#dc2626" color="#991b1b" style={{ borderRadius: 8 }}>
@@ -1252,7 +1268,7 @@ export default function LessonTaskContent({
   const editorPane = calmScreen ? (
     <div style={s.calmColumn}>
       {editorArea}
-      {calmHintSlot === 'editor' && hintBox}
+      {calmHintSlot === 'editor' && !hintInWorkspace && hintBox}
     </div>
   ) : (
     editorArea
@@ -1350,6 +1366,7 @@ export default function LessonTaskContent({
 
       {/* After the layout, so the slot has taken the host before the card's own effects run. */}
       {calmAsideHost.portal(calmAside)}
+      {calmHintSlot === 'editor' && hintHost.portal(hintBox)}
     </TaskSlideTransition>
   )
 }

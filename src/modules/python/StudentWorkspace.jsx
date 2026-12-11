@@ -103,6 +103,9 @@ export default function StudentWorkspace({
   // workspace keeps the editor's own toolbar and the Type this out panel.
   whatToChange = null,
   onOpenTopicLibrary,
+  // The calm host's docked hint slot: on a phone in portrait it goes between the code and the
+  // Output, so a failed Run's hint is on screen (LessonTaskContent places it elsewhere).
+  hintSlot = null,
 }) {
   // A task with a name-tag panel (showVariables) opens with the output side showing, so the
   // student can predict before the first Run; so does one with a Stage target to draw over, and
@@ -798,6 +801,7 @@ export default function StudentWorkspace({
     body = (
       <div style={s.belowStack}>
         <div style={s.belowEditor}>{editor}</div>
+        {hintSlot}
         {outputCollapsed ? (
           collapsedRail('horizontal')
         ) : (
