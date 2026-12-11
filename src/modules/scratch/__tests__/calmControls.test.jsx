@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { CalmPaletteToggle } from '../calm/CalmControls.jsx'
+import { describe, expect, it, vi } from 'vitest'
+import { CalmPaletteToggle, PhoneRunBar, PhoneStageRow } from '../calm/CalmControls.jsx'
 
 // The calm screen's palette state lives in ScratchWorkspace (flyoutCollapsed); this harness
 // gives it the same shape: only the Blocks button changes it, so a tap anywhere else (the stage,
@@ -63,5 +63,31 @@ describe('the Blocks button (calm Scratch palette)', () => {
     expect(screen.getByTestId('scratch-palette-toggle')).not.toHaveAttribute(
       'data-highlight-reveal'
     )
+  })
+})
+
+describe('the phone layout controls', () => {
+  it('PhoneRunBar: one big Run (the green flag target) and a Stop', async () => {
+    const onRun = vi.fn()
+    const onStop = vi.fn()
+    render(<PhoneRunBar onRun={onRun} onStop={onStop} />)
+    const run = screen.getByRole('button', { name: 'Run' })
+    expect(run).toHaveAttribute('data-highlight-target', 'green_flag')
+    await userEvent.click(run)
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(onRun).toHaveBeenCalledTimes(1)
+    expect(onStop).toHaveBeenCalledTimes(1)
+  })
+
+  it('PhoneStageRow: Reset Stage and Enlarge are quiet text buttons that still work', async () => {
+    const onResetStage = vi.fn()
+    const onEnlarge = vi.fn()
+    render(<PhoneStageRow onResetStage={onResetStage} onEnlarge={onEnlarge} />)
+    const reset = screen.getByRole('button', { name: /Reset Stage/ })
+    expect(reset.style.background).toBe('transparent')
+    await userEvent.click(reset)
+    await userEvent.click(screen.getByTestId('scratch-enlarge'))
+    expect(onResetStage).toHaveBeenCalledTimes(1)
+    expect(onEnlarge).toHaveBeenCalledTimes(1)
   })
 })

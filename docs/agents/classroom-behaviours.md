@@ -104,6 +104,19 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   into the Blocks row (`calm.onResetBlocks`).
 - `ScratchWorkspace` never goes `compact` on the calm screen and has no stage collapse, so
   `visiblePanes` is always `instructions` (card open) + `blocks` + `stage`.
+- **A phone held upright** (under 640px, where LessonTaskContent leaves the calm screen off;
+  sketch 3, Ryan OK 11 Dec 2026): `StudentWorkspace` passes `phoneLayout`. The Blocks/Stage tabs
+  stay, with a full-width Run and Stop (`CalmRunButton`, `CalmStopButton`) above them on both
+  tabs. The Blocks button (`CalmPaletteToggle`) opens the palette as a bottom sheet across the
+  blocks area (`phoneSheet.js`: Blockly's own flyout through a flyout and a metrics plugin, about
+  45% of the screen cut to keep about 200px of script visible above it); a drag on a block pulls
+  it out (Blockly's own drag), a drag on the sheet's background scrolls it, a block let go over
+  the sheet is thrown away, and the sheet closes once a block is dropped in the script. The
+  script is placed at the left on arrival. Reset Stage and Enlarge are quiet text buttons under the
+  stage. Only a workspace made on a phone gets the sheet; turned on its side it is Blockly's left
+  palette again. **Tutor visibility:** unchanged: the same blocks, sprite state, cursor (palette
+  cursor in palette coordinates) and checks reach the tutor, and highlights find the Run bar and
+  the Blocks button.
 
 The tutor's views:
 

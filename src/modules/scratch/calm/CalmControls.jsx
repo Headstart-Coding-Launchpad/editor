@@ -1,4 +1,5 @@
 import React from 'react'
+import { CalmEnlargeButton, CalmRunButton, CalmStopButton } from './CalmStage.jsx'
 
 /**
  * The calm Scratch screen's Blocks button (ScratchWorkspace): the only control that opens or
@@ -26,7 +27,64 @@ export function CalmPaletteToggle({ open, onToggle, highlighted = false }) {
   )
 }
 
+/**
+ * The phone layout (ScratchWorkspace `phoneLayout`, an upright phone): one big Run and Stop above
+ * the Blocks/Stage tabs, so Run is in view on the Blocks tab too. Sticky at the top of the
+ * workspace.
+ */
+export function PhoneRunBar({ onRun, onStop }) {
+  return (
+    <div style={s.runBar}>
+      <CalmRunButton onRun={onRun} big />
+      <CalmStopButton onStop={onStop} big />
+    </div>
+  )
+}
+
+/** The phone layout's row under the stage: Reset Stage and Enlarge as quiet text buttons. */
+export function PhoneStageRow({ onResetStage, onEnlarge, children = null }) {
+  return (
+    <div style={s.stageRow}>
+      <button
+        type="button"
+        style={s.quiet}
+        onClick={onResetStage}
+        title="Reset the stage: put sprites back where they started"
+      >
+        <span aria-hidden="true">↺</span> Reset Stage
+      </button>
+      <CalmEnlargeButton onEnlarge={onEnlarge} quiet />
+      {children}
+    </div>
+  )
+}
+
 const s = {
+  runBar: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 2,
+    display: 'flex',
+    gap: 8,
+    alignItems: 'stretch',
+    flexShrink: 0,
+    paddingBottom: 6,
+  },
+  stageRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  quiet: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    padding: '6px 10px',
+    border: 'none',
+    background: 'transparent',
+    color: '#5b21b6',
+    fontFamily: 'var(--font-body)',
+    fontWeight: 700,
+    fontSize: 15,
+    cursor: 'pointer',
+  },
   toggle: {
     display: 'inline-flex',
     alignItems: 'center',
