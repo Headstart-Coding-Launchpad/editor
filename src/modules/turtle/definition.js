@@ -24,7 +24,7 @@ import { LAYOUT_TASK_FIELD, validateTaskLayout } from '../../shared/resultPane/r
 import { validateShowVariables } from '../../shared/variablesPanel/validation.js'
 import { RUN_COUNTS_TASK_FIELD } from '../../shared/runCounts.js'
 import { validateRunCounts } from '../../shared/runCountsValidation.js'
-import { SCRUB_TASK_FIELD, validateScrub } from '../../shared/scrub/scrubConfig.js'
+import { playgroundScrub, SCRUB_TASK_FIELD, validateScrub } from '../../shared/scrub/scrubConfig.js'
 import { RUN_ON_OPEN_TASK_FIELD, validateRunOnOpen } from '../../shared/scrub/runOnOpen.js'
 import { getStarterStage } from '../../shared/taskStages.js'
 import { PYTHON_SLOW_MO_TASK_FIELD, validatePythonSlowMo } from '../python/slowMo/config.js'
@@ -262,6 +262,8 @@ const definition = defineModule({
       id: 1,
       title: 'Turtle playground',
       starterCode: PLAYGROUND_STARTER_CODE,
+      // Drag a number or pick a colour and the drawing redraws live (playgroundScrub).
+      ...playgroundScrub(),
     }),
     hasPersonalSandbox: alwaysPersonalSandbox,
     resetTarget: codeResetTarget,

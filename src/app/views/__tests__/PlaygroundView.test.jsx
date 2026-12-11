@@ -2,6 +2,8 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PlaygroundView from '../PlaygroundView'
+import { getTaskScrub } from '../../../shared/scrub/scrubConfig.js'
+import { getTaskRunOnOpen } from '../../../shared/scrub/runOnOpen.js'
 
 let playgroundType = 'python'
 let playgroundSearch = ''
@@ -84,6 +86,26 @@ describe('PlaygroundView', () => {
 
     expect(lesson.id).toBe('__playground__python')
     expect(lesson.tasks[0].starterCode).toBe('')
+  })
+
+  // Scrub in the playground (Ryan OK 11 Dec 2026): drag a number, pick a colour or flip a
+  // True / False; the drawing redraws live (Python: a Stage program). No checks on release, no
+  // run on open.
+  it.each([
+    ['python', 'kit=blank'],
+    ['python', 'kit=stage'],
+    ['python', 'kit=beats'],
+    ['turtle', ''],
+  ])('turns scrub on in the %s playground (%s)', (type, search) => {
+    const task = renderPlayground(type, search).tasks[0]
+
+    expect(getTaskScrub(task)).toMatchObject({ numbers: true, colours: true, booleans: true })
+    expect(getTaskScrub(task).checkOnRelease).toBe(false)
+    expect(getTaskRunOnOpen(task)).toBe(false)
+  })
+
+  it.each(['arcade', 'electronics', 'scratch'])('leaves scrub off in the %s playground', (type) => {
+    expect(getTaskScrub(renderPlayground(type).tasks[0])).toBeNull()
   })
 
   it('enables sprite and tilemap editing in the Arcade playground', () => {

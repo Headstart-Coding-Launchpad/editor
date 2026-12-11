@@ -27,6 +27,13 @@ export const SCRUB_TASK_FIELD = Object.freeze({
     'Live scrubbing in the code editor (off unless set): { enabled: true, numbers: true (drag or tap a number for a slider), colours: true (click a colour for a picker), booleans: true (click a Python True or False to flip it), ranges: [{ line, min, max }] (per-line slider ranges; otherwise a range around the value), checkOnRelease: true (when a drag ends, the checks run once as a Run would), afterPass: false (true: the scrub boxes and #@lock-values values stay shut until the task is first passed, then open with a "Now make it yours" cue) }. Drawing programs re-run live while a value changes; programs with input() replay the answers from the last Run.',
 })
 
+// The Python and Turtle playgrounds' scrub (lifecycle.playgroundTask; Ryan OK 11 Dec 2026): no
+// checks to run on release (a release Run would replay the drawing), and no run on open.
+export const playgroundScrub = () => ({
+  scrub: { enabled: true, checkOnRelease: false },
+  runOnOpen: false,
+})
+
 export const SCRUB_LIVE_RERUN_KINDS = Object.freeze(['preview', 'none'])
 
 const SCRUB_KEYS = [
