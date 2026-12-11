@@ -721,3 +721,42 @@ describe('Python StudentWorkspace colour tap', () => {
     expect(tapOn({ arrangeBoard: () => <div>board</div> })).toBe(false)
   })
 })
+
+describe('Python StudentWorkspace: the calm hint slot (phone portrait, sketch 4)', () => {
+  const renderWith = (layout) => {
+    layoutState.layout = layout
+    return render(
+      <StudentWorkspace
+        task={{ id: 't1' }}
+        cs={{ ...cs, runStatus: 'success', output: 'Bye' }}
+        lessonId="lesson-1"
+        identityId="student-1"
+        viewingTaskId={null}
+        isSandbox={false}
+        isViewingPrev={false}
+        isForcedTeacherLive={false}
+        isMobile
+        isTeacherEditing={false}
+        teacherLiveCode=""
+        hintSlot={<div data-testid="hint-slot" />}
+      />
+    )
+  }
+  afterEach(() => {
+    layoutState.layout = null
+  })
+
+  it('stacked: the slot sits between the code and the Output', () => {
+    renderWith('below')
+    fireEvent.click(screen.getByText('Run'))
+    const slot = screen.getByTestId('hint-slot')
+    const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(after(screen.getByText('python-editor'), slot)).toBe(true)
+    expect(after(slot, screen.getByText('output-panel'))).toBe(true)
+  })
+
+  it('side by side: no slot (the hint stays under the editor area)', () => {
+    renderWith('side')
+    expect(screen.queryByTestId('hint-slot')).not.toBeInTheDocument()
+  })
+})

@@ -9329,11 +9329,17 @@ label.te-backdrop-tag,
   }
 }
 
+/* Wider than a phone the wrapper takes no space: the popup is fixed, as it always was. */
+.quiz-feedback-slot {
+  display: contents;
+}
+
 /* Phone fixes (sketch 6, Ryan OK 11 Dec 2026). A quiz's feedback on a phone is a strip in the
    page above the answers (LessonTaskContent's .quiz-feedback-slot), never over a card. */
 @media (max-width: 600px), (max-height: 500px) {
   /* Stays in view while the answers scroll (the corner popup always was). */
   .quiz-feedback-slot {
+    display: block;
     position: sticky;
     top: 0;
     z-index: 2;
@@ -9390,6 +9396,8 @@ label.te-backdrop-tag,
 
   .entry-card__header {
     flex: 0 0 38%;
+    min-width: 0;
+    overflow-y: auto;
   }
 
   .entry-card__body {
