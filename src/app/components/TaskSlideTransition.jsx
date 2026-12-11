@@ -91,7 +91,13 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
     >
       <BeforeSwap
         swapKey={transitionKey}
-        onBeforeSwap={() => (previousRenderRef.current.show = takePicture(panelRef.current))}
+        onBeforeSwap={() => {
+          try {
+            previousRenderRef.current.show = takePicture(panelRef.current)
+          } catch {
+            previousRenderRef.current.show = undefined // no picture: never block the task change
+          }
+        }}
       />
       {leavingRender && (
         <div

@@ -365,3 +365,25 @@ describe('TaskSlideTransition', () => {
     expect(getTaskSlideDirection(3, null)).toBe('forward')
   })
 })
+
+describe('takePicture copies', () => {
+  it('renames ids and their references, and drops autoplay, so the copy never clashes', async () => {
+    const { takePicture } = await import('../panelPicture')
+    const panel = document.createElement('div')
+    panel.innerHTML =
+      '<svg><defs><pattern id="p"></pattern></defs><rect fill="url(#p)"/></svg>' +
+      '<label for="a">x</label><input id="a"><audio autoplay></audio>'
+    const node = document.createElement('div')
+    takePicture(panel)(node)
+    expect(node.querySelector('#p, #a')).toBeNull()
+    expect(node.querySelector('rect').getAttribute('fill')).toBe('url(#p~was)')
+    expect(node.querySelector('label').getAttribute('for')).toBe('a~was')
+    expect(node.querySelector('input').id).toBe('a~was')
+    expect(node.querySelector('audio').hasAttribute('autoplay')).toBe(false)
+  })
+
+  it('returns nothing for a missing panel instead of throwing', async () => {
+    const { takePicture } = await import('../panelPicture')
+    expect(takePicture(null)).toBeUndefined()
+  })
+})
