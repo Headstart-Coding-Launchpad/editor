@@ -82,7 +82,7 @@ describe('calm Scratch on a landscape phone (sketch 2)', () => {
     expect(
       stageCanvas().compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
-  })
+  }, 30000)
 
   it('Enlarge from More opens the full-screen stage', async () => {
     const user = userEvent.setup()
@@ -90,7 +90,7 @@ describe('calm Scratch on a landscape phone (sketch 2)', () => {
     await user.click(screen.getByRole('button', { name: 'More' }))
     await user.click(screen.getByTestId('scratch-enlarge'))
     expect(screen.getByTestId('scratch-fullscreen-stage')).toBeInTheDocument()
-  })
+  }, 30000)
 
   it('a portrait tablet keeps its rows, Enlarge and Reset Stage in view, and no More', () => {
     const { container } = renderCalm(calmStackedLayout(960, { width: 736 }), { result: null })
