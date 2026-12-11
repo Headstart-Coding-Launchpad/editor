@@ -8,7 +8,6 @@ import {
 } from '../../app/studentTaskContent'
 import { parseScratchState } from '../../shared/workspaceData'
 import { parseScratchSandboxStarter, scratchSandboxTask } from './sandboxStarter.js'
-import { useIsLeavingTaskSlide } from '../../app/components/TaskSlideTransition'
 
 // The personal sandbox's blocks, read where they are saved: under the module's key in a composed
 // lesson, else (an older save, left where it is) under the lesson's.
@@ -42,10 +41,7 @@ export default function StudentWorkspace({
   // paletteStartsOpen }, or null. Reset Blocks moves into the workspace's Blocks row.
   calm = null,
 }) {
-  // Outgoing slide of a task transition: render as a detached snapshot so the remounted
-  // previous-task workspace can't save, broadcast, or report check results onto the new task.
-  const isLeavingSlide = useIsLeavingTaskSlide()
-  const detached = isViewingPrev || isForcedTeacherLive || isTeacherEditing || isLeavingSlide
+  const detached = isViewingPrev || isForcedTeacherLive || isTeacherEditing
   const forcedPane = forcedPaneCommand?.panes?.find((p) => p === 'blocks' || p === 'stage') ?? null
   // The lesson's sandbox sprites, toolbox and backdrops (null: default sprite, full toolbox).
   const personalSandboxTask = useMemo(

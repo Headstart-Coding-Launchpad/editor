@@ -130,6 +130,26 @@ describe('plain tutor words for every failure the checker emits', () => {
     expect(plainUnchecked({ reason: 'Python tests (Run Tests) are not run yet' }).reason).toBe(
       'the checker cannot press Run Tests yet'
     )
+    const marked = {
+      ...printTask(1),
+      showVariables: { mode: 'predict', predict: ['x'] },
+      check: [{ type: 'variables_predicted' }],
+    }
+    expect(plainUnchecked(judged(lesson, marked, {})).reason).toBe(
+      "the checks mark the child's predictions, which the checker cannot make"
+    )
+    const submitted = {
+      ...printTask(1),
+      interactionMode: 'submit',
+      check: { type: 'run_attempted' },
+    }
+    expect(plainUnchecked(judged(lesson, submitted, {})).reason).toContain(
+      'Submit does not run the code, so the checker cannot tell whether it runs without an error'
+    )
+    const slow = 'the run could not be made: the run did not finish within 180 seconds'
+    expect(plainUnchecked({ reason: slow }).reason).toBe(
+      'the code was still running after 3 minutes'
+    )
     const nudge = {
       ...printTask(1),
       feedbackChecks: [{ type: 'code', operator: 'contains', value: 'while', hint: 'No loop.' }],

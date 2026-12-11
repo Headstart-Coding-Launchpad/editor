@@ -11,7 +11,6 @@ import {
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import definition, { usesHostWorkspace } from './definition.js'
 import { getLessonModule } from '../../modules/registry'
-import { useIsLeavingTaskSlide } from '../../app/components/TaskSlideTransition'
 import { useBoardTileHighlights } from '../../app/hooks/useBoardTileHighlights.js'
 import { supportsTileHighlights } from '../../shared/tutorTileHighlights.js'
 
@@ -104,16 +103,8 @@ export default function CodeArrangeTaskContainer({
   const entryFile = getCodeArrangeEntryFile(task)
   const isLiveMirror = isForcedTeacherLive || isTeacherEditing
   const taskId = isViewingPrev ? viewingTaskId : currentTaskId
-  // Outgoing slide of a task transition (TaskSlideTransition remounts the previous task's tree
-  // with its stale props and callbacks, after the next task has loaded): a purely visual
-  // snapshot. Otherwise the remounted board reloads its saved arrangement and pushes the
-  // assembled program through cs.handleCodeChange / handleFileChange into the shared code slot,
-  // i.e. into the NEXT task's editor, and re-publishes its slots onto that task.
-  const isLeavingSlide = useIsLeavingTaskSlide()
   const readOnly = isViewingPrev || isLiveMirror
-  // No saves, live mirroring, assembled-code pushes or remote Runs (readOnly also changes
-  // what is displayed; the leaving snapshot keeps the student's own display).
-  const detached = readOnly || isLeavingSlide
+  const detached = readOnly
   const [slotState, setSlotState] = useState({})
   // The latest arrangement, ahead of the re-render: a reset or teacher edit applied earlier in
   // the same commit must not have the re-sync effect below push the board it just replaced.
@@ -135,7 +126,7 @@ export default function CodeArrangeTaskContainer({
     const saved = definition.deserialize(raw, task)
     slotStateRef.current = saved
     setSlotState(saved)
-    if (!isLeavingSlide) cs.handleCodeArrangeSlotsChange?.(saved)
+    cs.handleCodeArrangeSlotsChange?.(saved)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, isLiveMirror])
 

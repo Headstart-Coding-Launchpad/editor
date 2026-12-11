@@ -2243,6 +2243,8 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   width: 100%;
   animation: taskSlideOut var(--motion-slow) var(--motion-ease-glide) forwards;
   pointer-events: none;
+  /* As the entering panel had, so the copy's animations resume where they were. */
+  --motion-entrance-delay: var(--motion-slow);
 }
 
 /* Teacher end-session confirmation modal */
@@ -2945,9 +2947,6 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
     animation: none;
     opacity: 1;
     transform: none;
-  }
-
-  .task-slide-panel--entering {
     --motion-entrance-delay: 0ms;
   }
 

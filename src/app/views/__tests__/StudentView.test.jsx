@@ -130,7 +130,6 @@ vi.mock('../../components/ExplainerPanel', async () => {
 
 vi.mock('../../components/TaskSlideTransition', () => ({
   default: ({ children }) => <>{children}</>,
-  useIsLeavingTaskSlide: () => false,
 }))
 
 vi.mock('../../components/LoadingScreen', () => ({

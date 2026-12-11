@@ -1,12 +1,19 @@
 import { createElement as h } from 'react'
 import { render, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
-import { RUN_ERROR, guardDecision, readShotVerdict, runTaskCopy } from './lesson-ready-run.mjs'
+import {
+  RUN_ERROR,
+  guardDecision,
+  readShotVerdict,
+  runAnswering,
+  runTaskCopy,
+} from './lesson-ready-run.mjs'
 import { getTaskFormat } from '../src/activities/registry.pure.js'
 import CheckFeedbackBanner from '../src/app/components/CheckFeedbackBanner.jsx'
 import OutputPanel from '../src/app/components/OutputPanel.jsx'
 import { SETUP_ERROR_TEXT } from '../src/shared/puzzle/setupCode.js'
+import { getPredictRunLock } from '../src/shared/variablesPanel/variablesPanel.js'
 
 const read = () => readShotVerdict([SETUP_ERROR_TEXT, RUN_ERROR.source])
 
@@ -37,6 +44,16 @@ describe('readShotVerdict reads the real check banner and output panel', () => {
       })
     )
     expect(read()).toMatchObject({ verdict: 'failed', hintShown: 'Try a loop.' })
+  })
+
+  it('reads Run Tests badges when no banner shows (a tests task with no check)', () => {
+    const badges = (...words) =>
+      h('div', { 'data-testid': 'test-results' }, ...words.map((w) => h('span', { key: w }, w)))
+    render(badges('Pass Ava', 'Check Ben'))
+    expect(read()).toMatchObject({ verdict: 'failed', hintShown: null })
+    cleanup()
+    render(badges('Pass Ava', 'Pass Ben'))
+    expect(read().verdict).toBe('passed')
   })
 
   it('has no verdict without a banner', () => {
@@ -105,6 +122,57 @@ describe('runTaskCopy', () => {
     expect(task.codeStages).toEqual([
       expect.objectContaining({ role: 'starter', code: 'print("hi")' }),
     ])
+  })
+
+  it('opens predict mode’s Run lock only when the run asks for it', () => {
+    const predict = {
+      id: 8,
+      title: 'Predict',
+      starterCode: 'x = 3\n',
+      showVariables: { mode: 'predict', predict: ['x'] },
+      check: { type: 'run_attempted' },
+    }
+    const lesson = { id: 'l', type: 'python', title: 'L', tasks: [predict] }
+    expect(getPredictRunLock(runTaskCopy(lesson, 8, 'x = 3\n'), null)).not.toBeNull()
+    const open = runTaskCopy(lesson, 8, 'x = 3\n', { unlockPredict: true })
+    expect(getPredictRunLock(open, null)).toBeNull()
+    expect(open.showVariables).toMatchObject({ mode: 'predict', predict: ['x'], lockRun: false })
+  })
+})
+
+describe('runAnswering: how long a run is waited for', () => {
+  // A page whose run lasts `ms` on a fake clock: the Run button says Stop until then.
+  function pageRunningFor(ms) {
+    vi.useFakeTimers()
+    const end = Date.now() + ms
+    const one = {
+      waitFor: async () => {},
+      click: async () => {},
+      isVisible: async () => false,
+      evaluate: async () => '',
+      textContent: async () => (Date.now() < end ? 'Stop' : 'Run'),
+    }
+    const locator = () => ({ first: () => one })
+    return {
+      locator,
+      getByRole: locator,
+      getByPlaceholder: locator,
+      waitForTimeout: async (n) => void vi.advanceTimersByTime(n),
+    }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('allows 60 seconds for each test one Run Tests press runs', async () => {
+    await expect(runAnswering(pageRunningFor(150_000), [], 'tests', 3)).resolves.toBeUndefined()
+    await expect(runAnswering(pageRunningFor(150_000), [], 'tests', 2)).rejects.toThrow(
+      'did not finish within 120 seconds'
+    )
+  })
+
+  it('allows 60 seconds for one Run', async () => {
+    await expect(runAnswering(pageRunningFor(70_000), [])).rejects.toThrow(
+      'did not finish within 60 seconds'
+    )
   })
 })
 

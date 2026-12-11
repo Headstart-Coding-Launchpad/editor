@@ -60,6 +60,11 @@ export function readShotVerdict([setupErrorText, runErrorSource] = []) {
     banner = { passed: icon.textContent.trim() === '✓', text: text.replace(/^[✓!💡]\s*/u, '') }
     break
   }
+  // A tests task with no check shows no banner: Run Tests' badges ("Pass Ava", "Check Ben") are
+  // its verdict, as the classroom passes it when every test passes.
+  const tests = [...document.querySelectorAll('[data-testid="test-results"] > span')]
+  const testsPassed = tests.length ? tests.every((el) => /^Pass\b/.test(el.textContent)) : null
+  const passed = banner ? banner.passed : testsPassed
   const panels = [...document.querySelectorAll('[data-testid="output-panel"]')]
   // The panel's header holds its title and status word ("Ran OK" / "Error"); the rest is the
   // output. A crash's traceback may be folded away under "What Python said", so the status
@@ -67,7 +72,7 @@ export function readShotVerdict([setupErrorText, runErrorSource] = []) {
   const headers = panels.map((el) => el.firstElementChild?.textContent ?? '')
   const output = panels.map((el, i) => (el.textContent ?? '').slice(headers[i].length)).join('\n')
   return {
-    verdict: banner ? (banner.passed ? 'passed' : 'failed') : null,
+    verdict: passed == null ? null : passed ? 'passed' : 'failed',
     hintShown: banner && !banner.passed ? banner.text : null,
     output,
     setupError: output.includes(setupErrorText),
@@ -84,9 +89,10 @@ const ARRANGE_FIELDS = ['taskType', 'lines', 'distractors', 'arrangeMode', 'show
 /**
  * The task as a run shows it: the run's code as its starter, shown in solo whatever its taskMode.
  * A code_arrange task becomes its host module's code task holding the assembled program: the
- * classroom runs an arrangement through that module's own Run and checks.
+ * classroom runs an arrangement through that module's own Run and checks. `unlockPredict`: predict
+ * mode's Run lock open, as once the child's predictions are in (lesson-ready.mjs openPredictLock).
  */
-export function runTaskCopy(lesson, taskId, code) {
+export function runTaskCopy(lesson, taskId, code, { unlockPredict = false } = {}) {
   const prepared = prepareShotLesson(lesson, {
     task: String(taskId),
     openTask: null,
@@ -96,6 +102,7 @@ export function runTaskCopy(lesson, taskId, code) {
   const task = { ...findShotTask(prepared, taskId) }
   delete task.taskMode
   if (isModuleHostedActivityTask(task)) for (const field of ARRANGE_FIELDS) delete task[field]
+  if (unlockPredict) task.showVariables = { ...task.showVariables, lockRun: false }
   return task
 }
 
@@ -160,15 +167,28 @@ async function waitForVerdict(page, timeoutMs) {
   return seen
 }
 
-// Presses Run and answers each input() question from `answers`, in order, until the run ends.
-// A question past the answers given stops the run as not checked: nothing is made up.
-async function runAnswering(page, answers) {
+// The Python code row's own buttons (src/modules/python/StudentWorkspace.jsx), by their words.
+const PRESS_LABEL = { tests: 'Run Tests', submit: 'Submit' }
+
+async function findButton(page, label) {
+  const button = page.getByRole('button', { name: label, exact: true }).first()
+  await button.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {
+    throw new Error(`could not find the ${label} button`)
+  })
+  return button
+}
+
+// Presses Run (or `press`: Run Tests) and answers each input() question from `answers`, in
+// order, until the run ends (60 seconds, or that for each of Run Tests' `tests`). A question past the answers given stops the run as not checked:
+// nothing is made up. Run Tests answers from each test itself; Run shows Stop while it runs.
+export async function runAnswering(page, answers, press = null, tests = 1) {
   const run = page
     .locator('[data-highlight-target~="run"], [data-highlight-target~="green_flag"]')
     .first()
   await run.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {
     throw new Error('could not find the Run button')
   })
+  const button = press ? await findButton(page, PRESS_LABEL[press]) : run
   const status = async () =>
     page
       .locator('[data-testid="output-panel"]')
@@ -176,7 +196,7 @@ async function runAnswering(page, answers) {
       .evaluate((el) => el.firstElementChild?.textContent ?? '')
       .catch(() => '')
   const before = await status()
-  await run.click({ timeout: 6000 })
+  await button.click({ timeout: 6000 })
   const field = page.getByPlaceholder('Type your input…').first()
   const running = async () => /^(Stop|Running…)$/.test(((await run.textContent()) ?? '').trim())
   // Wait for the run to start (the button says Stop, or the output's status word changes), so a
@@ -187,9 +207,10 @@ async function runAnswering(page, answers) {
     await page.waitForTimeout(100)
   }
   let next = 0
-  const deadline = Date.now() + 60_000
+  const seconds = 60 * (press === 'tests' ? Math.max(1, tests) : 1)
+  const deadline = Date.now() + seconds * 1000
   while (await running()) {
-    if (Date.now() > deadline) throw new Error('the run did not finish within 60 seconds')
+    if (Date.now() > deadline) throw new Error(`the run did not finish within ${seconds} seconds`)
     if (await field.isVisible().catch(() => false)) {
       if (next >= answers.length) {
         throw new Error(
@@ -213,7 +234,7 @@ async function runAnswering(page, answers) {
     })
 }
 
-async function runOne(page, base, key, { expectVerdict, inputs = [] }) {
+async function runOne(page, base, key, { expectVerdict, inputs = [], press = null, tests }) {
   const errors = []
   const onError = (e) => errors.push(e.message.split('\n')[0])
   page.on('pageerror', onError)
@@ -233,7 +254,9 @@ async function runOne(page, base, key, { expectVerdict, inputs = [] }) {
       .catch(() => {
         throw new Error('Python did not finish loading within 90 seconds')
       })
-    await runAnswering(page, inputs)
+    // Submit runs nothing: its checks read the code and show the banner at once.
+    if (press === 'submit') await (await findButton(page, 'Submit')).click({ timeout: 6000 })
+    else await runAnswering(page, inputs, press, tests)
     // The check banner follows the end of the run.
     const seen = await waitForVerdict(page, expectVerdict ? 5000 : 800)
     return { status: 'done', ...seen, ...(errors.length ? { pageErrors: errors.slice(0, 5) } : {}) }
@@ -258,7 +281,10 @@ export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
     for (const run of plan.runs) {
       if (run.skip) continue
       const key = `${plan.id}:${runKey(run)}`
-      variants[key] = { taskId: plan.id, task: runTaskCopy(lesson, plan.id, run.code ?? '') }
+      variants[key] = {
+        taskId: plan.id,
+        task: runTaskCopy(lesson, plan.id, run.code ?? '', { unlockPredict: !!run.unlockPredict }),
+      }
       jobs.push({ plan, run, key })
     }
   }
@@ -275,6 +301,8 @@ export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
       const result = await runOne(page, base, key, {
         expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
         inputs: run.inputs ?? [],
+        press: run.press ?? null,
+        tests: variants[key].task.tests?.length,
       })
       ;(results[plan.id] ??= {})[runKey(run)] = result
       const said =

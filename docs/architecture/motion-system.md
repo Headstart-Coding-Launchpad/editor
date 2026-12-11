@@ -81,7 +81,7 @@ CSS animation.
   any later mount. Build keys with `firstViewKey('explainer', lessonId, taskId)` and namespace them
   per component. Memory only: a reload shows entrances again, and each window (presentation,
   Builder preview) has its own memory. Keying by task id means a Builder edit doesn't replay it,
-  and the task slide's leaving panel (a remount) never replays it.
+  and the task slide's leaving panel (a DOM copy) never replays it.
 - `staggerStyle(i)` — the inline `--motion-i` for the `i`th staggered item.
 - `usePassMoment(passed, taskKey)` — counts the times `passed` went false → true while the
   student watched this task. Arriving on an already-passed task, or a reload that restores a pass,
