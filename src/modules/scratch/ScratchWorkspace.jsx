@@ -66,6 +66,7 @@ import {
 } from './checkDispatch.js'
 import { useTypeAssets } from '../../shared/useTypeAssets'
 import PanelTabs from '../../app/components/PanelTabs'
+import DropdownMenu from '../../app/components/student-modal/DropdownMenu'
 import { loadLayoutTab, saveLayoutTab } from '../../app/studentStorage'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import {
@@ -100,6 +101,8 @@ import {
   createCalmDragEndStep,
   calmStackedStageScale,
   calmStackedStageMaxHeight,
+  calmShortStageScale,
+  CALM_SHORT_GAP,
   calmStageScale,
   calmFullscreenStageScale,
   calmStageResolution,
@@ -1194,6 +1197,10 @@ export default function ScratchWorkspace({
   // a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
+  // A landscape phone (calm.layout.short, sketch 2): the stage is a full-height column at the left
+  // with one Run row (Enlarge and Reset Stage behind More) and the result strip (`calm.result`,
+  // Correct! and Next) under it.
+  const calmShort = calmStacked && !!calmStackedLayoutNow?.short
   const setRootNode = useCallback(
     (node) => {
       rootRef.current = node
@@ -1615,6 +1622,15 @@ export default function ScratchWorkspace({
   useEffect(() => {
     requestAnimationFrame(resizeBlocklyWorkspaces)
   }, [stagePanelCollapsed, resizeBlocklyWorkspaces])
+
+  // Landscape phone: when Correct! moves from the card to the strip under the stage (and back on
+  // Run), the card's height changes and so does the Blocks pane beside it: Blockly follows.
+  const calmResultShown = calmShort && !!calm?.result
+  useEffect(() => {
+    if (!calmShort) return undefined
+    const frame = requestAnimationFrame(resizeBlocklyWorkspaces)
+    return () => cancelAnimationFrame(frame)
+  }, [calmShort, calmResultShown, resizeBlocklyWorkspaces])
 
   const buildSpriteWorkspaces = useCallback(() => {
     const result = sprites
@@ -2562,6 +2578,7 @@ export default function ScratchWorkspace({
     forceCompact,
     calmOn,
     calmStacked,
+    calmShort,
     calmBigStage,
     resizeBlocklyWorkspaces,
   ])
@@ -2570,7 +2587,9 @@ export default function ScratchWorkspace({
   // when the palette opens or closes (the palette overlays the script area), and in the stacked
   // (portrait) layout it is pinned at about 300px wide above the blocks.
   function stageScaleFor(w, h, isCompact) {
-    if (calmRef.current?.stacked) return calmStackedStageScale(w)
+    if (calmRef.current?.stacked) {
+      return calmRef.current.layout?.short ? calmShortStageScale(h, w) : calmStackedStageScale(w)
+    }
     if (calmRef.current && !calmRef.current.bigStage) {
       return calmStageScale(w, h, typeof window === 'undefined' ? Infinity : window.innerWidth)
     }
@@ -4079,10 +4098,10 @@ export default function ScratchWorkspace({
                           gridArea: 'stage',
                           overflowX: 'visible',
                           overflowY: 'auto',
-                          maxHeight: calmStackedStageMaxHeight(
-                            rootSize.height,
-                            calmStackedLayoutNow
-                          ),
+                          maxHeight: calmShort
+                            ? rootSize.height || undefined
+                            : calmStackedStageMaxHeight(rootSize.height, calmStackedLayoutNow),
+                          ...(calmShort ? { gap: CALM_SHORT_GAP } : null),
                         }
                       : null),
                   }
@@ -4127,11 +4146,35 @@ export default function ScratchWorkspace({
                   <div style={s.calmRunRow}>
                     <CalmRunButton onRun={handleRun} big />
                     <CalmStopButton onStop={handleStop} big />
+                    {calmShort && (
+                      <DropdownMenu
+                        label="⋯"
+                        caret={false}
+                        ariaLabel="More"
+                        title="More"
+                        buttonClassName="btn-ghost-outline"
+                        buttonStyle={s.calmMore}
+                        panelStyle={s.calmMorePanel}
+                      >
+                        {(close) => (
+                          <div
+                            style={s.calmMoreItems}
+                            onClick={(e) => e.target.closest('button') && close()}
+                          >
+                            <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
+                            {calmResetStage}
+                            {calm.moreItems}
+                          </div>
+                        )}
+                      </DropdownMenu>
+                    )}
                   </div>
-                  <div style={s.calmStageRow}>
-                    <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
-                    {calmResetStage}
-                  </div>
+                  {!calmShort && (
+                    <div style={s.calmStageRow}>
+                      <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
+                      {calmResetStage}
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -4290,6 +4333,9 @@ export default function ScratchWorkspace({
             </div>
           </CalmStageShell>
 
+          {/* Landscape phone: Correct! and Next straight under the stage (LessonTaskContent). */}
+          {calmShort && !showFullscreen && calm.result}
+
           {slowMoConfig && !readOnly && (
             <>
               <SlowMoControls
@@ -4382,6 +4428,19 @@ const s = {
     gap: 8,
   },
   calmRunRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
+  // Landscape phone: the Run row's More (Enlarge, Reset Stage), as tall as Stop, never as big as Run.
+  calmMore: {
+    width: 48,
+    height: '100%',
+    minHeight: 56,
+    padding: 0,
+    fontSize: 22,
+    lineHeight: 1,
+    color: '#5b21b6',
+    borderColor: '#c4b5fd',
+  },
+  calmMorePanel: { minWidth: 0, padding: 8 },
+  calmMoreItems: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 },
   calmStageRow: {
     display: 'flex',
     gap: 8,
