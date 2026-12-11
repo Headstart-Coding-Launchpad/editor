@@ -334,6 +334,19 @@ export function calmShortLayout(height) {
   }
 }
 
+// The stacked stage cell (ScratchWorkspace): scrolls inside its cap. On a landscape phone it is the
+// whole height (the stage column), with smaller gaps.
+export function calmStackedStageCell(height, layout) {
+  return {
+    gridArea: 'stage',
+    overflowX: 'visible',
+    overflowY: 'auto',
+    ...(layout?.short
+      ? { maxHeight: height || undefined, gap: CALM_SHORT_GAP }
+      : { maxHeight: calmStackedStageMaxHeight(height, layout) }),
+  }
+}
+
 export function calmStackedGridStyle(layout, { aside }) {
   const blocksMinHeight = layout?.blocksMinHeight ?? 0
   const short = !!layout?.short

@@ -16,7 +16,6 @@ import {
   filterTasksByMode,
   findTaskById,
   getRevealableStages,
-  makeCompletionPseudoTask,
   isCompletionPseudoTaskId,
   isSharingAllowed,
 } from '../../shared/taskUtils'
@@ -87,7 +86,7 @@ import {
   useStudentControlHighlight,
 } from '../hooks/useStudentControlHighlight'
 import { usePreloadNeighbourImages } from '../../shared/preloadImages'
-import SoloNav from '../components/SoloNav'
+import SoloNav, { soloNavTasks } from '../components/SoloNav'
 import SharedWorkspacePanel from '../components/SharedWorkspacePanel'
 import StudentBarControls from '../components/StudentBarControls'
 import { applySharedWorkspaceCopy, describeShareError } from '../sharedWorkspacePayload'
@@ -1390,18 +1389,13 @@ export default function StudentView({
   }
 
   const canNavigateNextSolo = allowUnrestrictedTaskNavigation || isSolo
-  // Solo mode only — a live/presentation session ends when the teacher ends it, not when
-  // the student runs out of tasks, so there's nothing to append there. Only present once
-  // the student has actually reached the last real task, so Next can step past it; SoloNav's
-  // displayTotal (below) keeps the "Task X of Y" label reading the real count until then.
-  const completionPseudoTask =
-    isSolo && (currentIndex === flatTasks.length - 1 || viewingCompletionScreen)
-      ? makeCompletionPseudoTask()
-      : null
-  const flatTasksForNav = [...flatTasks, ...(completionPseudoTask ? [completionPseudoTask] : [])]
-  // SoloNav's Previous/Next step relative to a single index, so while the completion screen is
-  // showing, that index must point at its pseudo entry (always last), not the real task's slot.
-  const currentIndexForNav = viewingCompletionScreen ? flatTasksForNav.length - 1 : currentIndex
+  // SoloNav's tasks, index and count (the completion pseudo-task in solo): soloNavTasks.
+  const soloNav = soloNavTasks({
+    flatTasks,
+    currentIndex,
+    isSolo,
+    onCompletionScreen: viewingCompletionScreen,
+  })
   // The playground is the last *code* task's module (composed lessons mix types; trailing
   // information/quiz tasks have none), not the lesson's `.type` or the current task's.
   const lastCodeTask = [...flatTasks].reverse().find(isCodeTask)
@@ -1524,12 +1518,10 @@ export default function StudentView({
 
   // A playground is one open coding space, not a lesson: no task dots and no "Task 1 of 1" nav.
   const isPlayground = !!(lessonProp?.isPlayground || lesson?.isPlayground)
-  // The header's Next as a callback (the same step SoloNav's Next takes), where it is enabled:
-  // the calm Scratch pass strip on a landscape phone repeats it beside Correct!.
-  const nextNavTaskId = flatTasksForNav[currentIndexForNav + 1]?.id
+  // The header Next's step, for the landscape-phone Scratch pass strip (solo, where Next works).
   const handleNextTask =
-    isSolo && !isPlayground && canNavigateNextSolo && !cs.inPersonalSandbox && nextNavTaskId != null
-      ? () => handleSoloNavigate(nextNavTaskId)
+    isSolo && !isPlayground && !cs.inPersonalSandbox && soloNav.nextId != null
+      ? () => handleSoloNavigate(soloNav.nextId)
       : undefined
   const taskProgressControl =
     !isSandbox && !isPlayground ? (
@@ -1734,11 +1726,9 @@ export default function StudentView({
         isSolo &&
         !isPlayground && (
           <SoloNav
-            flatTasks={flatTasksForNav}
-            currentIndex={currentIndexForNav}
-            displayTotal={
-              flatTasksForNav.length - (completionPseudoTask && !viewingCompletionScreen ? 1 : 0)
-            }
+            flatTasks={soloNav.tasks}
+            currentIndex={soloNav.index}
+            displayTotal={soloNav.displayTotal}
             cs={cs}
             canNavigateNextSolo={canNavigateNextSolo}
             onNavigate={handleSoloNavigate}

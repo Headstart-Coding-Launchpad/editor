@@ -20,6 +20,7 @@ import {
   calmStackedLayout,
   calmShortLayout,
   calmShortStageScale,
+  calmStackedStageCell,
   CALM_SHORT_STAGE_CHROME,
   isCalmShortPanel,
   blockScaleRange,
@@ -550,6 +551,12 @@ describe('calm Scratch layout rules', () => {
     )
     expect(calmStackedGridStyle(layout, { aside: false }).gridTemplateColumns).toBe(
       'auto minmax(0, 1fr)'
+    )
+    // The stage cell is the whole height there; stacked it keeps its cap over the blocks.
+    expect(calmStackedStageCell(322, layout)).toMatchObject({ maxHeight: 322, gap: 6 })
+    const stacked = calmStackedLayout(900, { width: 736 })
+    expect(calmStackedStageCell(900, stacked).maxHeight).toBe(
+      calmStackedStageMaxHeight(900, stacked)
     )
   })
 

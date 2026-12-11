@@ -66,7 +66,6 @@ import {
 } from './checkDispatch.js'
 import { useTypeAssets } from '../../shared/useTypeAssets'
 import PanelTabs from '../../app/components/PanelTabs'
-import DropdownMenu from '../../app/components/student-modal/DropdownMenu'
 import { loadLayoutTab, saveLayoutTab } from '../../app/studentStorage'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import {
@@ -100,9 +99,8 @@ import {
   createCalmArrival,
   createCalmDragEndStep,
   calmStackedStageScale,
-  calmStackedStageMaxHeight,
+  calmStackedStageCell,
   calmShortStageScale,
-  CALM_SHORT_GAP,
   calmStageScale,
   calmFullscreenStageScale,
   calmStageResolution,
@@ -122,6 +120,7 @@ import {
   CalmEnlargeButton,
   CalmRunButton,
   CalmSpriteSettings,
+  CalmStageControls,
   CalmStageShell,
   CalmStopButton,
 } from './calm/CalmStage.jsx'
@@ -1197,9 +1196,7 @@ export default function ScratchWorkspace({
   // a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
-  // A landscape phone (calm.layout.short, sketch 2): the stage is a full-height column at the left
-  // with one Run row (Enlarge and Reset Stage behind More) and the result strip (`calm.result`,
-  // Correct! and Next) under it.
+  // A landscape phone (sketch 2): the stage a full-height column, `calm.result` under it.
   const calmShort = calmStacked && !!calmStackedLayoutNow?.short
   const setRootNode = useCallback(
     (node) => {
@@ -1623,8 +1620,7 @@ export default function ScratchWorkspace({
     requestAnimationFrame(resizeBlocklyWorkspaces)
   }, [stagePanelCollapsed, resizeBlocklyWorkspaces])
 
-  // Landscape phone: when Correct! moves from the card to the strip under the stage (and back on
-  // Run), the card's height changes and so does the Blocks pane beside it: Blockly follows.
+  // Landscape phone: Correct! leaving the card (and back) resizes the Blocks pane; Blockly follows.
   const calmResultShown = calmShort && !!calm?.result
   useEffect(() => {
     if (!calmShort) return undefined
@@ -4094,15 +4090,7 @@ export default function ScratchWorkspace({
                     // than widening the pane and squeezing the blocks.
                     width: STAGE_W * stageScale + 4,
                     ...(calmStacked
-                      ? {
-                          gridArea: 'stage',
-                          overflowX: 'visible',
-                          overflowY: 'auto',
-                          maxHeight: calmShort
-                            ? rootSize.height || undefined
-                            : calmStackedStageMaxHeight(rootSize.height, calmStackedLayoutNow),
-                          ...(calmShort ? { gap: CALM_SHORT_GAP } : null),
-                        }
+                      ? calmStackedStageCell(rootSize.height, calmStackedLayoutNow)
                       : null),
                   }
                 : s.stagePane
@@ -4142,40 +4130,14 @@ export default function ScratchWorkspace({
                 />
               )}
               {calmOn ? (
-                <>
-                  <div style={s.calmRunRow}>
-                    <CalmRunButton onRun={handleRun} big />
-                    <CalmStopButton onStop={handleStop} big />
-                    {calmShort && (
-                      <DropdownMenu
-                        label="⋯"
-                        caret={false}
-                        ariaLabel="More"
-                        title="More"
-                        buttonClassName="btn-ghost-outline"
-                        buttonStyle={s.calmMore}
-                        panelStyle={s.calmMorePanel}
-                      >
-                        {(close) => (
-                          <div
-                            style={s.calmMoreItems}
-                            onClick={(e) => e.target.closest('button') && close()}
-                          >
-                            <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
-                            {calmResetStage}
-                            {calm.moreItems}
-                          </div>
-                        )}
-                      </DropdownMenu>
-                    )}
-                  </div>
-                  {!calmShort && (
-                    <div style={s.calmStageRow}>
-                      <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
-                      {calmResetStage}
-                    </div>
-                  )}
-                </>
+                <CalmStageControls
+                  short={calmShort}
+                  onRun={handleRun}
+                  onStop={handleStop}
+                  onEnlarge={() => setStageFullscreen(true)}
+                  resetStage={calmResetStage}
+                  moreItems={calm.moreItems}
+                />
               ) : (
                 <>
                   <button
@@ -4426,27 +4388,6 @@ const s = {
     display: 'flex',
     flexDirection: 'column',
     gap: 8,
-  },
-  calmRunRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
-  // Landscape phone: the Run row's More (Enlarge, Reset Stage), as tall as Stop, never as big as Run.
-  calmMore: {
-    width: 48,
-    height: '100%',
-    minHeight: 56,
-    padding: 0,
-    fontSize: 22,
-    lineHeight: 1,
-    color: '#5b21b6',
-    borderColor: '#c4b5fd',
-  },
-  calmMorePanel: { minWidth: 0, padding: 8 },
-  calmMoreItems: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 },
-  calmStageRow: {
-    display: 'flex',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
   },
   calmResetStage: {
     display: 'inline-flex',
