@@ -21,14 +21,23 @@ export default function EntryScreenCard({
   children,
 }) {
   return (
-    <div style={overlay ? s.overlay : { ...s.page, ...pageStyle }}>
-      <div style={{ ...s.card, ...cardStyle }} className={cardClassName}>
-        <div style={s.header}>
+    <div
+      style={overlay ? s.overlay : { ...s.page, ...pageStyle }}
+      className={overlay ? undefined : 'entry-page'}
+    >
+      {/* entry-*: two columns on a landscape phone (index.css), not over a lesson (overlay). */}
+      <div
+        style={{ ...s.card, ...cardStyle }}
+        className={[cardClassName, !overlay && 'entry-card'].filter(Boolean).join(' ') || undefined}
+      >
+        <div style={s.header} className="entry-card__header">
           <Logo height={34} />
           <h1 style={{ ...s.title, ...titleStyle }}>{title}</h1>
           {description && <p style={s.description}>{description}</p>}
         </div>
-        <div style={{ ...s.body, ...bodyStyle }}>{children}</div>
+        <div style={{ ...s.body, ...bodyStyle }} className="entry-card__body">
+          {children}
+        </div>
       </div>
     </div>
   )

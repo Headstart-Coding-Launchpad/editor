@@ -2,6 +2,13 @@ import React, { useRef, useState } from 'react'
 import { CodeEditor } from '../../shared/CodeEditor'
 import AssetBrowser from '../../shared/AssetBrowser'
 import EmojiPickerButton from '../../shared/EmojiPickerButton'
+import { useShowTouchKeys } from '../../shared/useShowTouchKeys'
+import { CalmKeyRow } from '../python/PythonEditor'
+
+// The HTML calm key row on a touch screen (Python's CalmKeyRow): < > / = " first, the rest behind
+// More keys, both rows in this order.
+const HTML_KEYS = ['<', '>', '/', '=', '"', "'", '!', '-', ':', ';', '{', '}', '#', '.', '(', ')']
+const HTML_KEY_LIST = { symbols: HTML_KEYS, common: HTML_KEYS.slice(0, 5), order: HTML_KEYS }
 
 export default function HtmlEditor({
   files = [],
@@ -32,6 +39,18 @@ export default function HtmlEditor({
   const editorRef = useRef(null)
   const current = files.find((f) => f.name === activeFile) ?? files[0]
   const hasAssets = !!(assetsPath && assets?.length) || storageAssets?.length > 0
+  const touchKeys = useShowTouchKeys() && !readOnly
+  const renderKey = (symbol) => (
+    <button
+      key={symbol}
+      type="button"
+      style={s.key}
+      aria-label={symbol}
+      onClick={() => editorRef.current?.insertAtCursor(symbol)}
+    >
+      {symbol}
+    </button>
+  )
 
   return (
     <div style={s.wrap} data-testid="editor-panel">
@@ -78,6 +97,9 @@ export default function HtmlEditor({
       )}
 
       {/* Editor */}
+      {current && touchKeys && (
+        <CalmKeyRow keyList={HTML_KEY_LIST} renderKey={renderKey} label="HTML keys" />
+      )}
       {current && !readOnly && (
         <div style={s.symbolBar} role="toolbar" aria-label="Insert emoji">
           <EmojiPickerButton onInsert={(emoji) => editorRef.current?.insertAtCursor(emoji)} />
@@ -175,5 +197,16 @@ const s = {
     gap: 6,
     flexShrink: 0,
     padding: '6px 0',
+  },
+  key: {
+    minWidth: 44,
+    height: 44,
+    padding: '0 8px',
+    fontFamily: "'JetBrains Mono', monospace",
+    fontSize: '0.9rem',
+    color: 'var(--colour-text)',
+    background: '#fff',
+    border: '1px solid #e5e7eb',
+    borderRadius: 6,
   },
 }

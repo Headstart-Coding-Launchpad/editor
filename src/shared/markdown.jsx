@@ -710,6 +710,7 @@ export function MarkdownRenderer({
                 {showLibrary && libraryButton && (
                   <button
                     type="button"
+                    className="tap-44"
                     onClick={handleLibraryButton}
                     style={{
                       float: 'right',

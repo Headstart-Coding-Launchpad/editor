@@ -35,7 +35,7 @@ export default function ErrorHelp({ output, code }) {
       {open < last && (
         <button
           type="button"
-          className="btn-ghost-outline"
+          className="btn-ghost-outline touch-44"
           style={s.more}
           onClick={() => setOpen((n) => Math.min(n + 1, last))}
         >

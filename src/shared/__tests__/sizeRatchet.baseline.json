@@ -1,7 +1,7 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 4964,
+      "lines": 4963,
       "suppressions": 7,
       "inlineStyles": 20
     },
@@ -16,17 +16,17 @@
       "inlineStyles": 0
     },
     "modules/scratch/scratch.js": {
-      "lines": 2695,
+      "lines": 2694,
       "suppressions": 0,
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2585,
+      "lines": 2571,
       "suppressions": 3,
       "inlineStyles": 4
     },
     "app/views/StudentView.jsx": {
-      "lines": 2513,
+      "lines": 2511,
       "suppressions": 5,
       "inlineStyles": 12
     },
@@ -36,7 +36,7 @@
       "inlineStyles": 15
     },
     "app/views/TeacherView.jsx": {
-      "lines": 1783,
+      "lines": 1782,
       "suppressions": 6,
       "inlineStyles": 4
     },
@@ -45,14 +45,14 @@
       "suppressions": 0,
       "inlineStyles": 0
     },
-    "activities/station/station.js": {
-      "lines": 1562,
-      "suppressions": 0,
-      "inlineStyles": 0
+    "app/components/LessonTaskContent.jsx": {
+      "lines": 1589,
+      "suppressions": 2,
+      "inlineStyles": 4
     }
   },
   "totals": {
-    "lines": 218541,
+    "lines": 218859,
     "suppressions": 163,
     "inlineStyles": 1030
   }

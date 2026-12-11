@@ -1,24 +1,20 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  useRef,
-} from 'react'
+import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { MOTION_MS } from '../../shared/motion'
+import { takePicture } from './panelPicture'
 
 // Matches the `--motion-slow` duration of the task-slide keyframes in index.css.
 export const TASK_TRANSITION_MS = MOTION_MS.slow
 
-// The leaving panel re-renders the previous task's element tree in a new position, so React
-// remounts it — with that task's stale props and callbacks. Stateful workspaces read this to
-// stay a purely visual snapshot (e.g. a Scratch workspace re-evaluating the previous task's
-// after_block_placed checks on mount would otherwise report "passed" onto the new task).
-const TaskSlideLeavingContext = createContext(false)
-
-export function useIsLeavingTaskSlide() {
-  return useContext(TaskSlideLeavingContext)
+// getSnapshotBeforeUpdate is React's one hook that runs while the old panel is still on screen.
+class BeforeSwap extends React.Component {
+  getSnapshotBeforeUpdate(previous) {
+    if (previous.swapKey !== this.props.swapKey) this.props.onBeforeSwap()
+    return null
+  }
+  componentDidUpdate() {} // React requires it beside getSnapshotBeforeUpdate
+  render() {
+    return null
+  }
 }
 
 function isOrder(value) {
@@ -37,12 +33,14 @@ export function getTaskSlideDirection(previousOrder, nextOrder) {
 }
 
 /**
- * Slides the new task in when `transitionKey` changes, with the previous task sliding out.
+ * Slides the new task in when `transitionKey` changes, with a picture of the previous task
+ * sliding out (panelPicture.js): its React tree is never mounted again, so it can't act.
  * `order` is the task's position in the lesson (its flat index): moving forward, the new task
  * enters from the right and the old one leaves to the left; moving back, the reverse.
  */
 export default function TaskSlideTransition({ transitionKey, order, children, style }) {
-  const previousRenderRef = useRef({ key: transitionKey, order, children })
+  const previousRenderRef = useRef({ key: transitionKey, order })
+  const panelRef = useRef(null)
   const [leavingRender, setLeavingRender] = useState(null)
   const [direction, setDirection] = useState('forward')
   // The entering panel travels in from off to one side, so the viewport clips while it's
@@ -69,7 +67,7 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
     setDirection(nextDirection)
     setLeavingRender({ ...previousRenderRef.current, direction: nextDirection })
     setSliding(true)
-    previousRenderRef.current = { key: transitionKey, order, children }
+    previousRenderRef.current = { key: transitionKey, order }
 
     const timeoutId = window.setTimeout(() => {
       setLeavingRender(null)
@@ -81,10 +79,8 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
   }, [transitionKey])
 
   useEffect(() => {
-    if (!leavingRender && previousRenderRef.current.key === transitionKey) {
-      previousRenderRef.current = { key: transitionKey, order, children }
-    }
-  }, [transitionKey, order, children, leavingRender])
+    if (previousRenderRef.current.key === transitionKey) previousRenderRef.current.order = order
+  }, [transitionKey, order])
 
   const clip = sliding || !!leavingRender || keyChanged
 
@@ -93,19 +89,27 @@ export default function TaskSlideTransition({ transitionKey, order, children, st
       className="task-slide-viewport"
       style={{ ...style, overflow: clip ? 'hidden' : style?.overflow }}
     >
+      <BeforeSwap
+        swapKey={transitionKey}
+        onBeforeSwap={() => {
+          try {
+            previousRenderRef.current.show = takePicture(panelRef.current)
+          } catch {
+            previousRenderRef.current.show = undefined // no picture: never block the task change
+          }
+        }}
+      />
       {leavingRender && (
         <div
           key={`leaving-${leavingRender.key}`}
+          ref={leavingRender.show}
           className={`task-slide-panel task-slide-panel--leaving task-slide-panel--${leavingRender.direction}`}
           aria-hidden="true"
-        >
-          <TaskSlideLeavingContext.Provider value={true}>
-            {leavingRender.children}
-          </TaskSlideLeavingContext.Provider>
-        </div>
+        />
       )}
       <div
         key={`entering-${transitionKey}`}
+        ref={panelRef}
         className={`task-slide-panel task-slide-panel--entering task-slide-panel--${activeDirection}`}
       >
         {children}

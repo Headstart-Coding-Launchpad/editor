@@ -178,6 +178,8 @@ export default function ElectronicsWorkspace({
     circuit.components.find((component) => component.type === 'microcontroller') ?? null
   const hasCodeTab = showCodeTab || Boolean(activeMicrocontroller)
   const microPythonCode = activeMicrocontroller ? getMicrocontrollerCode(circuit) : code
+  // The calm key row picks its main keys from the code the tab opened with (steady as they type).
+  const [keyCode] = useState(() => microPythonCode ?? '')
   const paletteTypes = useMemo(
     () => normalizeAvailableComponents(availableComponents),
     [availableComponents]
@@ -975,6 +977,8 @@ export default function ElectronicsWorkspace({
       {selectedTab === 'code' && hasCodeTab ? (
         <div style={s.codePane}>
           <PythonEditor
+            calmKeys
+            keyCode={keyCode}
             code={microPythonCode ?? DEFAULT_MICROPYTHON_CODE}
             onChange={updateMicrocontrollerCode}
             onActivity={onActivity}

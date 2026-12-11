@@ -195,7 +195,7 @@ export default function TaskProgressDots({
         return (
           <button
             key={item.id}
-            className="task-dot"
+            className="task-dot tap-44"
             style={{
               ...(compact ? compactDot(dotWidth, touch) : null),
               ...(mode === 'scroll' ? s.dotSnap : null),
