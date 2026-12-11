@@ -22,18 +22,9 @@ export function phoneSheetHeight(areaHeight, viewportHeight) {
   return Math.max(floor, Math.min(wanted, room))
 }
 
-/**
- * Whether a drag that starts on a block in the sheet pulls the block out (true) or scrolls the
- * sheet (false). The script is above the sheet, so up, sideways and anything between pull the
- * block out; only a mostly downward drag (within 30 degrees of straight down) scrolls back up the
- * list. A drag on the sheet's background always scrolls (Blockly's own rule).
- */
-const SCROLL_CONE_DEGREES = 30
-export function sheetDragPullsBlock(dx, dy) {
-  if (!dx && !dy) return false
-  const fromStraightDown = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI - 90)
-  return fromStraightDown > SCROLL_CONE_DEGREES
-}
+// A drag that starts on a block in the sheet always pulls the block out, in any direction, and a
+// drag on the sheet's background scrolls it: Blockly 12's own rule (it no longer asks the flyout
+// which way the drag went), the same as the left palette on a tablet or a PC.
 
 const BIG = 1e9
 const CORNER = 14
@@ -71,11 +62,6 @@ export function phoneSheetPlugins(Blockly, { isSheet }) {
           `a ${CORNER},${CORNER} 0 0 1 ${CORNER},${CORNER} v ${Math.max(0, height - CORNER)} h -${w} z`
       )
       this.positionAt_(w, height, 0, Math.max(0, area.height - height))
-    }
-    isDragTowardWorkspace(delta) {
-      return this.sheetOn()
-        ? sheetDragPullsBlock(delta.x, delta.y)
-        : super.isDragTowardWorkspace(delta)
     }
     // A block let go over the sheet is thrown away, as over the left palette.
     getClientRect() {

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  PHONE_SCRIPT_MIN_VISIBLE,
-  phoneSheetHeight,
-  phoneSheetPlugins,
-  sheetDragPullsBlock,
-} from '../phoneSheet.js'
+import { PHONE_SCRIPT_MIN_VISIBLE, phoneSheetHeight, phoneSheetPlugins } from '../phoneSheet.js'
 
 describe('phoneSheetHeight', () => {
   it('is about 45% of the screen when the blocks area has room for it and 200px of script', () => {
@@ -19,25 +14,6 @@ describe('phoneSheetHeight', () => {
   })
   it('is nothing before the area is measured', () => {
     expect(phoneSheetHeight(0, 844)).toBe(0)
-  })
-})
-
-describe('sheetDragPullsBlock', () => {
-  it('pulls the block out when dragged up, sideways or up and across', () => {
-    expect(sheetDragPullsBlock(0, -10)).toBe(true)
-    expect(sheetDragPullsBlock(10, 0)).toBe(true)
-    expect(sheetDragPullsBlock(-10, 0)).toBe(true)
-    expect(sheetDragPullsBlock(8, -8)).toBe(true)
-    // Down and well across still pulls.
-    expect(sheetDragPullsBlock(10, 8)).toBe(true)
-  })
-  it('scrolls the sheet when dragged (mostly) straight down', () => {
-    expect(sheetDragPullsBlock(0, 10)).toBe(false)
-    expect(sheetDragPullsBlock(3, 10)).toBe(false)
-    expect(sheetDragPullsBlock(-3, 10)).toBe(false)
-  })
-  it('does not pull on no movement', () => {
-    expect(sheetDragPullsBlock(0, 0)).toBe(false)
   })
 })
 
@@ -65,9 +41,6 @@ class FakeFlyout {
   }
   positionAt_(w, h, x, y) {
     this.at = { w, h, x, y }
-  }
-  isDragTowardWorkspace() {
-    return 'base-drag'
   }
   getClientRect() {
     return 'base-rect'
@@ -136,7 +109,6 @@ describe('phoneSheetPlugins', () => {
     expect(flyout.at).toBe('base')
     expect(flyout.getX()).toBe('base-x')
     expect(flyout.getY()).toBe('base-y')
-    expect(flyout.isDragTowardWorkspace({ x: 0, y: -10 })).toBe('base-drag')
     expect(flyout.getClientRect()).toBe('base-rect')
   })
 
