@@ -10,6 +10,7 @@ import ArcadePreview from './ArcadePreview'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import ArcadeDesignStudio from './ArcadeDesignStudio'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
+import { playgroundFileItems, usePlaygroundFile } from '../python/PlaygroundFileButtons'
 import { starterCodeOf } from '../moduleContract'
 import {
   allowsArcadeTool,
@@ -62,6 +63,9 @@ export default function StudentWorkspace({
   const [runCode, setRunCode] = useState('')
   const [running, setRunning] = useState(false)
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('code')
+  // The playground's Open file and Save file in More: the code as .py (the sprites stay as is).
+  const playgroundFile = usePlaygroundFile({ cs, task, running })
+  const fileItems = lesson?.isPlayground ? playgroundFileItems(playgroundFile, running) : []
   const { storageAssets: allStorageAssets } = useLessonStorageAssets(
     lesson?.isPlayground ? null : lessonId,
     lesson?.storageAssets ?? []
@@ -234,6 +238,7 @@ export default function StudentWorkspace({
               title={false}
               run={{ word: 'Play', stop: running, onClick: running ? stop : run }}
               more={[
+                ...fileItems,
                 { id: 'reset', icon: '↺', label: 'Reset code', onClick: handleResetCode },
                 onOpenTopicLibrary && {
                   id: 'topics',
@@ -333,6 +338,7 @@ export default function StudentWorkspace({
           />
         </div>
       )}
+      {lesson?.isPlayground && playgroundFile.element}
     </div>
   )
   const preview = (

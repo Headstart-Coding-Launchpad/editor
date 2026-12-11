@@ -10,6 +10,7 @@ import { CollapseTabButton } from '../../app/components/CollapsiblePanelControls
 import CalmCodeRow, { ConsoleStrip } from '../../shared/calmCode/CalmCodeRow.jsx'
 import { taskKeyCode } from '../python/keyRow.js'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
+import { playgroundFileItems, usePlaygroundFile } from '../python/PlaygroundFileButtons'
 import { starterCodeOf } from '../moduleContract'
 // A course task (task.course) shows its map and vehicle; any other task the plain picture.
 import TurtlePicture from './CoursePicture.jsx'
@@ -45,6 +46,7 @@ const TURTLE_SPLIT = 45
 
 export default function StudentWorkspace({
   task,
+  lesson,
   cs,
   isSandbox,
   isMobile,
@@ -225,6 +227,9 @@ export default function StudentWorkspace({
     !whatToChange?.hideCopyCode
   const editorApiRef = useRef(null)
   const keyCode = useMemo(() => taskKeyCode(task), [task])
+  // The playground's Open file and Save file, in More (a .py file, as the Python playground's).
+  const playgroundFile = usePlaygroundFile({ cs, task })
+  const fileItems = lesson?.isPlayground ? playgroundFileItems(playgroundFile, cs.running) : []
 
   // Predict mode's Run lock (cs.predictRunLock, showVariables.lockRun): Run, slow-mo and the
   // run shortcut wait for every prediction, until the first Run. Never on a read-only view.
@@ -304,6 +309,7 @@ export default function StudentWorkspace({
             describedBy: !cs.running && runLock ? PREDICT_RUN_LOCK_NOTE_ID : undefined,
           }}
           more={[
+            ...fileItems,
             {
               id: 'reset',
               icon: '↺',
@@ -523,6 +529,7 @@ export default function StudentWorkspace({
       <div style={inset ? { ...s.workspaceInner, paddingBottom: inset } : s.workspaceInner}>
         {body}
       </div>
+      {lesson?.isPlayground && playgroundFile.element}
       {mapEditorOpen && mapEditorAvailable && (
         <CourseMapEditor
           code={cs.code}
