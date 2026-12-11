@@ -850,7 +850,11 @@ export default function LessonTaskContent({
   // so it never sits on the task text. It clears on the next Run as it did in the card. A failed
   // check's hint stays in the card, where its actions have room.
   const passInStrip =
-    calmShort && calmHintSlot === 'aside' && shouldShowFeedbackBanner && bannerPassed
+    calmShort &&
+    !calmStageFullscreen &&
+    calmHintSlot === 'aside' &&
+    shouldShowFeedbackBanner &&
+    bannerPassed
   const feedbackBanner = shouldShowFeedbackBanner ? (
     <CheckFeedbackBanner
       // Remounts (resetting the popup's own auto-dismiss timer and any manual dismissal)
