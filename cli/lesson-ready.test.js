@@ -165,6 +165,32 @@ describe('lessons ready: the Fun moment (a lesson that would break in class is n
     expect(support).toMatchObject({ status: 'fail', name: 'Support: Nearly there does not pass' })
     expect(support.detail).toMatch(/hands the child the answer/)
   })
+
+  it('fails a Run Tests task whose model answer fails its tests', () => {
+    const tests = { ...printTask, tests: [{ id: 't1', inputs: [], check: printTask.check }] }
+    const lesson = pythonLesson([tests])
+    const task = judgeTask(planTask(lesson, tests), {
+      starter: done('failed'),
+      complete: done('failed'),
+    })
+    expect(task.status).toBe('fail')
+    expect(task.checks.find((c) => c.name === 'complete code passes').status).toBe('fail')
+  })
+
+  it('fails a Submit task whose starter already passes', () => {
+    const submit = {
+      ...printTask,
+      interactionMode: 'submit',
+      check: { type: 'code', operator: 'contains', value: 'print' },
+    }
+    const lesson = pythonLesson([submit])
+    const task = judgeTask(planTask(lesson, submit), {
+      starter: done('passed'),
+      complete: done('passed'),
+    })
+    expect(task.status).toBe('fail')
+    expect(task.checks.find((c) => c.name === 'starter does not pass').status).toBe('fail')
+  })
 })
 
 describe('quizzes: graded with the quiz’s own grader', () => {
@@ -529,19 +555,116 @@ describe('planTask', () => {
     expect(planTask(pythonLesson([runAttempted]), runAttempted).runs[0].expect).toBe('pass')
   })
 
-  it('does not run a task whose Run waits for predictions', () => {
-    const predict = {
-      ...printTask,
-      id: 8,
-      starterCode: 'x = 3\nprint(x)\n',
-      codeStages: [
-        { role: 'starter', label: 'Starter', code: 'x = 3\nprint(x)\n' },
-        { role: 'complete', label: 'Complete', code: 'x = 3\nprint(x)\n' },
-      ],
-      showVariables: { mode: 'predict', predict: ['x'] },
-    }
+  const predict = {
+    ...printTask,
+    id: 8,
+    starterCode: 'x = 3\nprint(x)\n',
+    codeStages: [
+      { role: 'starter', label: 'Starter', code: 'x = 3\nprint(x)\n' },
+      { role: 'complete', label: 'Complete', code: 'x = 3\nprint(x)\n' },
+    ],
+    showVariables: { mode: 'predict', predict: ['x'] },
+  }
+
+  it('runs a predict task with Run unlocked when no check marks the predictions', () => {
     const plan = planTask(pythonLesson([predict]), predict)
-    expect(plan.runs.every((r) => /predict/.test(r.skip))).toBe(true)
+    expect(plan.runs).toHaveLength(1)
+    expect(plan.runs[0]).toMatchObject({ role: 'starter', expect: 'pass', unlockPredict: true })
+    expect(plan.runs[0].skip).toBeUndefined()
+    expect(plan.runs[0].note).toMatch(/predictions/)
+    const task = judgeTask(plan, { starter: done('passed') })
+    expect(task.checks[0].note).toMatch(/predictions/)
+  })
+
+  it('leaves a predict task whose checks mark the predictions to be checked by hand', () => {
+    for (const type of ['variables_predicted', 'types_predicted']) {
+      const marked = { ...predict, check: [printTask.check, { type }] }
+      const plan = planTask(pythonLesson([marked]), marked)
+      expect(plan.runs.length).toBeGreaterThan(0)
+      expect(plan.runs.every((r) => /predictions/.test(r.skip) && !r.unlockPredict)).toBe(true)
+      expect(judgeTask(plan, {}).status).toBe('not_checked')
+    }
+  })
+
+  it('never runs a Run task whose checks mark the predictions, even with Run unlocked', () => {
+    for (const type of ['variables_predicted', 'types_predicted', 'runs_predicted']) {
+      const marked = {
+        ...predict,
+        showVariables: { ...predict.showVariables, lockRun: false },
+        check: [printTask.check, { type }],
+      }
+      const plan = planTask(pythonLesson([marked]), marked)
+      expect(plan.runs.length).toBeGreaterThan(0)
+      expect(plan.runs.every((r) => /child's predictions|mark the child/.test(r.skip))).toBe(true)
+      expect(judgeTask(plan, {}).status).toBe('not_checked')
+    }
+  })
+
+  // Neither Run Tests nor Run on a task with tests shows a task.check or after-run feedback hint
+  // (useStudentCodeState handleRunTests, runJudge.js hasTests).
+  it('notes, without blocking ready, hints a Run Tests task can never show', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      tests: [{ id: 't1', inputs: [], check: printTask.check }],
+      feedbackChecks: [
+        { type: 'code', operator: 'contains', value: 'while', hint: 'No loop needed.' },
+      ],
+    }
+    const lesson = pythonLesson([tests])
+    const task = judgeTask(planTask(lesson, tests), {
+      starter: done('failed'),
+      complete: done('passed'),
+    })
+    expect(task.status).toBe('pass')
+    expect(task.hints.map((h) => [h.source, h.status])).toEqual([
+      ['check[0]', 'never_shown'],
+      ['feedbackChecks[0]', 'never_shown'],
+    ])
+    expect(task.hints[0].reason).toMatch(/Run Tests/)
+    const report = buildReadyReport({
+      lesson,
+      validation: validateAsPublished(lesson),
+      assets: { status: 'pass', checked: 0, broken: [], notChecked: [] },
+      tasks: [task],
+    })
+    expect(report.result).toBe('ready')
+    expect(formatReadySummary(report).join(' | ')).toMatch(/Task 5 .*2 hint\(s\) no child will see/)
+  })
+
+  it('still looks for an on-idle hint on a Run Tests task (it shows while the child types)', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      tests: [{ id: 't1', inputs: [], check: printTask.check }],
+      feedbackChecks: [
+        { type: 'code', operator: 'contains', value: 'while', hint: 'No loop.', show: 'on_idle' },
+      ],
+    }
+    const task = judgeTask(planTask(pythonLesson([tests]), tests), {
+      starter: done('failed'),
+      complete: done('passed'),
+    })
+    expect(task.hints.find((h) => h.hint === 'No loop.').status).toBe('not_checked')
+    expect(task.status).toBe('not_checked')
+  })
+
+  it('leaves run-count predictions with no name-tag panel to be checked by hand', () => {
+    const counts = {
+      ...printTask,
+      id: 9,
+      runCounts: 'predict',
+      codeStages: [
+        { role: 'starter', label: 'Starter', code: 'for i in range(3):\n    #@count\n    x = i\n' },
+        {
+          role: 'complete',
+          label: 'Complete',
+          code: 'for i in range(3):\n    x = i\n    print("hello")\n',
+        },
+      ],
+    }
+    const plan = planTask(pythonLesson([counts]), counts)
+    expect(plan.runs.every((r) => /predict/.test(r.skip) && !r.unlockPredict)).toBe(true)
   })
 
   it('runs input() code with the answers given (--inputs), per task or per run', () => {
@@ -568,10 +691,60 @@ describe('planTask', () => {
     expect(perRun.runs[1].inputs).toEqual(['Ben'])
   })
 
-  it('reports Python tests and submit-mode tasks as not checked', () => {
+  it('presses Run Tests on a Python tests task; each test gives its own input() answers', () => {
+    const tests = {
+      ...printTask,
+      id: 5,
+      check: undefined,
+      codeStages: [
+        { role: 'starter', label: 'Starter', code: 'name = input()\n' },
+        { role: 'complete', label: 'Complete', code: 'name = input()\nprint("hello", name)\n' },
+      ],
+      tests: [{ id: 't1', inputs: [{ name: 'name', value: 'Ava' }], check: printTask.check }],
+    }
+    const plan = planTask(pythonLesson([tests]), tests)
+    expect(plan.status).toBeUndefined()
+    expect(plan.runs.map((r) => [r.role, r.expect, r.press, r.skip])).toEqual([
+      ['starter', 'not_pass', 'tests', undefined],
+      ['complete', 'pass', 'tests', undefined],
+    ])
+  })
+
+  it('presses Submit on a Python submit task, which runs nothing (no setup to judge)', () => {
+    const codeCheck = { type: 'code', operator: 'contains', value: 'print' }
+    const submit = {
+      ...printTask,
+      id: 6,
+      interactionMode: 'submit',
+      setupCode: 'x = 1\n',
+      check: codeCheck,
+    }
+    const plan = planTask(pythonLesson([submit]), submit)
+    expect(plan.runs.map((r) => [r.role, r.expect, r.press])).toEqual([
+      ['starter', 'not_pass', 'submit'],
+      ['complete', 'pass', 'submit'],
+    ])
+    expect(plan.setup).toBe(false)
+    // Submit runs nothing, so "runs without an error" is never claimed from it.
+    const attempted = { ...submit, check: { type: 'run_attempted' } }
+    const runs = planTask(pythonLesson([attempted]), attempted).runs
+    expect(runs.find((r) => r.expect === 'runs_clean').skip).toMatch(/Submit runs nothing/)
+    // An output check never passes on Submit (no run), so it must not report a false FAIL.
+    const reads = { ...submit, check: printTask.check }
+    expect(
+      planTask(pythonLesson([reads]), reads).runs.every((r) => /never makes/.test(r.skip))
+    ).toBe(true)
+    const unchecked = { ...submit, check: undefined }
+    expect(planTask(pythonLesson([unchecked]), unchecked)).toMatchObject({
+      status: 'nothing_to_run',
+      reason: expect.stringMatching(/tutor/),
+    })
+  })
+
+  it('still reports Turtle tests and submit tasks as not checked (no such buttons there)', () => {
     const tests = { ...printTask, id: 5, tests: [{ id: 't1', inputs: [], check: printTask.check }] }
     const submit = { ...printTask, id: 6, interactionMode: 'submit' }
-    const lesson = pythonLesson([tests, submit])
+    const lesson = { ...pythonLesson([tests, submit]), type: 'turtle' }
     expect(planTask(lesson, tests).status).toBe('not_checked')
     expect(planTask(lesson, submit).status).toBe('not_checked')
   })

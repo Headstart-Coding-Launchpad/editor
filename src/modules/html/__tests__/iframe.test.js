@@ -371,6 +371,23 @@ describe('waitForIframeText message source', () => {
     expect(await pending2).toBe('real')
     frame.remove()
   })
+
+  it('ignores a report from a copied frame in an inert picture of a leaving task', async () => {
+    buildIframeSrc([{ name: 'index.html', type: 'html', content: '<html><body>x</body></html>' }])
+    const picture = document.createElement('div')
+    picture.setAttribute('inert', '')
+    const frame = picture.appendChild(document.createElement('iframe'))
+    document.body.appendChild(picture)
+    const pending = waitForIframeText(50)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: '__hsc_text__', id: getLastLoadId(), text: 'copy' },
+        source: frame.contentWindow,
+      })
+    )
+    expect(await pending).toBe('')
+    picture.remove()
+  })
 })
 
 describe('sandboxed preview snapshot (R6: no same-origin access to the page)', () => {

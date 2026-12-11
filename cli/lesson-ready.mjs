@@ -8,6 +8,7 @@
 import { validateLessonForMcp } from './validate.mjs'
 import { flattenTasks } from '../src/shared/taskUtils.js'
 import { getTaskModuleType } from '../src/shared/composedLesson.js'
+import { getModuleDefinition } from '../src/modules/definitions.js'
 import {
   getTaskActivity,
   getTaskFormat,
@@ -18,7 +19,9 @@ import { assembleCodeArrangement, buildSolutionSlotState } from '../src/shared/c
 import { isIndentArrangeTask } from '../src/shared/codeArrangeIndent.js'
 import { formatStageLabel, getStageRole } from '../src/shared/taskStages.js'
 import {
+  FEEDBACK_TIMING,
   completionToleratesRunError,
+  checkAllowedForSubmit,
   isRunAttemptedCheck,
   normalizeChecks,
   normalizeFeedbackChecks,
@@ -252,7 +255,8 @@ function authoredHints(task) {
   })
   normalizeFeedbackChecks(task).forEach((c, i) => {
     if (typeof c.hint === 'string' && c.hint.trim()) {
-      hints.push({ source: `feedbackChecks[${i}]`, index: i, hint: c.hint })
+      const idle = c.show === FEEDBACK_TIMING.ON_IDLE
+      hints.push({ source: `feedbackChecks[${i}]`, index: i, hint: c.hint, idle })
     }
   })
   return hints
@@ -271,6 +275,42 @@ const INPUT_SKIP = "the code calls input(): answers can't be guessed (give them 
 
 const LOCK_SKIP = 'predict mode locks Run until the child fills in their predictions'
 
+// Check types that mark the child's own predictions (the name-tag panel's and the run-count
+// boxes'): a run with none made up says nothing about the task.
+const PREDICTION_CHECKS = new Set(['variables_predicted', 'types_predicted', 'runs_predicted'])
+const PREDICTIONS_SKIP =
+  "predict mode: the checks mark the child's predictions, which are not made up"
+const UNLOCK_NOTE = 'predict mode: Run opened as once the predictions are in (no check marks them)'
+
+// On a task with tests neither button shows these: Run Tests marks the tests alone
+// (useStudentCodeState handleRunTests) and Run judges nothing (runJudge.js hasTests). An on-idle
+// feedback hint is not one of them: it shows while the child types.
+const NEVER_SHOWN = 'never_shown'
+const TESTS_HIDE_HINT = 'a task with tests never shows this hint: not on Run Tests, not on Run'
+
+// Predict mode's lock only waits for every box to hold something (getPredictRunLock), so when no
+// completion check marks the predictions the run is made with it open: the copy's
+// showVariables.lockRun: false (lesson-ready-run.mjs runTaskCopy) opens both locks. A task with
+// no name-tag panel would gain one from that, so it stays to be checked by hand.
+function openPredictLock(task, run) {
+  const panel = task.showVariables
+  if (!panel || typeof panel !== 'object' || Array.isArray(panel)) return { skip: LOCK_SKIP }
+  return { unlockPredict: true, note: [run.note, UNLOCK_NOTE].filter(Boolean).join('; ') }
+}
+
+const SUBMIT_CHECK_NEEDS_RUN =
+  'a check reads the run output, which Submit never makes: not judged here'
+const SUBMIT_RUNS_NOTHING = 'Submit runs nothing, so whether the code runs clean is not judged'
+
+// The button a task's runs press: Submit on a submit-mode task, Run Tests on a task with tests,
+// else Run (null). A module has them when its definition has the task field (Python's code row,
+// src/modules/python/StudentWorkspace.jsx; Turtle has neither); null when it has not.
+function pressFor(module, task) {
+  const has = (name) => !!getModuleDefinition(module)?.taskFields?.some((f) => f.name === name)
+  if (task.interactionMode === 'submit') return has('interactionMode') ? 'submit' : null
+  return task.tests?.length > 0 && has('tests') ? 'tests' : null
+}
+
 // The --inputs answers for one run: a list for every run of the task, or { starter, complete }.
 function answersFor(taskInputs, role) {
   const list = Array.isArray(taskInputs) ? taskInputs : taskInputs?.[role]
@@ -280,15 +320,27 @@ function answersFor(taskInputs, role) {
 /** A run's own key in the results (`starter`, `complete`, `support:<n>`). */
 export const runKey = (run) => run.key ?? run.role
 
-function codeRun(task, role, code, expect, extra = {}, taskInputs = null) {
-  const run = { role, key: role, code, expect, ...extra }
+// `ctx`: { inputs (this task's --inputs answers), press (pressFor) }.
+function codeRun(task, role, code, expect, extra = {}, { inputs: taskInputs, press } = {}) {
+  const run = { role, key: role, code, expect, ...(press ? { press } : {}), ...extra }
   if (run.skip != null || code == null) return run
+  // Run Tests answers input() from each test and has no predict lock; Submit runs nothing.
+  if (press === 'submit' && expect === 'runs_clean') run.skip = SUBMIT_RUNS_NOTHING
+  // Submit judges with no output and no run, so a check that reads either cannot pass on it.
+  else if (press === 'submit' && !normalizeChecks(task.check).every(checkAllowedForSubmit)) {
+    run.skip = SUBMIT_CHECK_NEEDS_RUN
+  }
+  if (press) return run
   const answers = answersFor(taskInputs, role)
   if (answers) run.inputs = answers
-  if (!answers && (codeCallsInput(code) || codeCallsInput(getTaskSetupCode(task)))) {
+  // Locked or not, a Run with nothing predicted fails a check that marks the predictions.
+  if (normalizeChecks(task.check).some((c) => PREDICTION_CHECKS.has(c?.type))) {
+    run.skip = PREDICTIONS_SKIP
+  } else if (!answers && (codeCallsInput(code) || codeCallsInput(getTaskSetupCode(task)))) {
     run.skip = INPUT_SKIP
-  } else if (getPredictRunLock(task, null) || getRunCountLock(task, null, code))
-    run.skip = LOCK_SKIP
+  } else if (getPredictRunLock(task, null) || getRunCountLock(task, null, code)) {
+    Object.assign(run, openPredictLock(task, run))
+  }
   return run
 }
 
@@ -315,16 +367,26 @@ export function planTask(lesson, task, { inputs = null } = {}) {
   if (method === 'frozen') return stop(NOT_CHECKED, `${module} is a frozen module: not checked`)
   if (method === 'blocks' && !arrange) return planBlocksTask(task, base)
   if (method !== 'run') return stop(NOT_CHECKED, `${module} tasks are not run by lessons ready yet`)
-  if (task.tests?.length > 0) return stop(NOT_CHECKED, 'Python tests (Run Tests) are not run yet')
-  if (task.interactionMode === 'submit') {
+  const press = arrange ? null : pressFor(module, task)
+  if (task.tests?.length > 0 && !press) {
+    return stop(NOT_CHECKED, 'Python tests (Run Tests) are not run yet')
+  }
+  if (task.interactionMode === 'submit' && !press) {
     return stop(NOT_CHECKED, 'a submit-mode task (Submit is not pressed yet)')
   }
-  if (arrange) return planArrangeTask(task, base, inputs)
+  // Submit with no check marks nothing (the child sees "Code submitted"): the tutor marks it.
+  if (press === 'submit' && normalizeChecks(task.check).length === 0) {
+    return stop(NOTHING_TO_RUN, 'a submit task with no check: the tutor marks it')
+  }
+  if (arrange) return planArrangeTask(task, base, { inputs })
+  const ctx = { inputs, press }
+  // Run Tests judges the tests alone (useStudentCodeState handleRunTests), never task.check.
+  const tests = press === 'tests'
 
   const setupCode = getTaskSetupCode(task)
   const starter = starterFor(lesson, task)
   const complete = stage(task, 'complete')
-  const hasCheck = normalizeChecks(task.check).length > 0
+  const hasCheck = tests || normalizeChecks(task.check).length > 0
   const starterExtra = {
     ...(starter.skip ? { skip: starter.skip } : {}),
     ...(starter.note ? { note: starter.note } : {}),
@@ -336,7 +398,7 @@ export function planTask(lesson, task, { inputs = null } = {}) {
   const runAndRead =
     hasCheck &&
     ((complete != null && sameCode(stage(task, 'starter') ?? '', complete)) ||
-      normalizeChecks(task.check).every(isRunAttemptedCheck))
+      (!tests && normalizeChecks(task.check).every(isRunAttemptedCheck)))
   if (runAndRead) {
     runs.push(
       codeRun(
@@ -345,15 +407,15 @@ export function planTask(lesson, task, { inputs = null } = {}) {
         starter.code,
         'pass',
         { ...starterExtra, note: 'a run-and-read task: the starter is meant to pass' },
-        inputs
+        ctx
       )
     )
     // run_attempted passes any run, so different complete code is only checked for errors.
     if (complete != null && !sameCode(starter.code, complete)) {
-      runs.push(codeRun(task, 'complete', complete, 'runs_clean', {}, inputs))
+      runs.push(codeRun(task, 'complete', complete, 'runs_clean', {}, ctx))
     }
   } else if (hasCheck) {
-    runs.push(codeRun(task, 'starter', starter.code, 'not_pass', starterExtra, inputs))
+    runs.push(codeRun(task, 'starter', starter.code, 'not_pass', starterExtra, ctx))
     runs.push(
       complete == null
         ? {
@@ -362,25 +424,28 @@ export function planTask(lesson, task, { inputs = null } = {}) {
             expect: 'pass',
             skip: 'no complete code to prove the checks can pass',
           }
-        : codeRun(task, 'complete', complete, 'pass', {}, inputs)
+        : codeRun(task, 'complete', complete, 'pass', {}, ctx)
     )
   } else if (complete != null) {
-    runs.push(codeRun(task, 'complete', complete, 'runs_clean', {}, inputs))
+    runs.push(codeRun(task, 'complete', complete, 'runs_clean', {}, ctx))
   } else {
-    runs.push(codeRun(task, 'starter', starter.code, 'runs', starterExtra, inputs))
+    runs.push(codeRun(task, 'starter', starter.code, 'runs', starterExtra, ctx))
   }
-  if (hasCheck && !runAndRead) runs.push(...supportRuns(task, inputs))
-  const hints = authoredHints(task).map(({ index: _index, ...h }) => h)
-  return { ...base, setup: setupCode != null, runs, hints }
+  if (hasCheck && !runAndRead) runs.push(...supportRuns(task, ctx))
+  const hints = authoredHints(task).map(({ index: _index, idle, ...h }) =>
+    tests && !idle ? { ...h, neverShown: TESTS_HIDE_HINT } : h
+  )
+  // Submit runs nothing, so its setup never runs.
+  return { ...base, setup: setupCode != null && press !== 'submit', runs, hints }
 }
 
 // A Support stage is a hint a child (or tutor) can take over: it must not pass the checks.
-function supportRuns(task, inputs) {
+function supportRuns(task, ctx) {
   const stages = Array.isArray(task.codeStages) ? task.codeStages : []
   return stages.flatMap((s, i) =>
     getStageRole(s) !== 'support' || s?.code == null
       ? []
-      : [codeRun(task, 'support', String(s.code), 'not_pass', supportRunExtra(s, i), inputs)]
+      : [codeRun(task, 'support', String(s.code), 'not_pass', supportRunExtra(s, i), ctx)]
   )
 }
 
@@ -403,7 +468,7 @@ function supportRunExtra(stage, index) {
 // indent mode the lines' start depths are a runnable program too, which must not pass. A slot
 // board can't Run until every blank is filled, so it has no starter run. Support stages (the
 // classroom reveals them on an arrangement as on a code task) must not pass either.
-function planArrangeTask(task, base, inputs) {
+function planArrangeTask(task, base, ctx) {
   const hasCheck = normalizeChecks(task.check).length > 0
   // Run and read: every check passes on any run, so no arrangement can fail and the model
   // arrangement is only checked for errors (as on a code task).
@@ -423,7 +488,7 @@ function planArrangeTask(task, base, inputs) {
           failDetail:
             'every line already starts at a depth that passes: a child could finish without moving anything',
         },
-        inputs
+        ctx
       )
     )
   }
@@ -443,10 +508,10 @@ function planArrangeTask(task, base, inputs) {
           ...extra,
           skip: 'the model arrangement does not assemble',
         }
-      : codeRun(task, 'complete', model, expect, extra, inputs)
+      : codeRun(task, 'complete', model, expect, extra, ctx)
   )
-  if (hasCheck && !runAndRead) runs.push(...supportRuns(task, inputs))
-  const hints = authoredHints(task).map(({ index: _index, ...h }) => h)
+  if (hasCheck && !runAndRead) runs.push(...supportRuns(task, ctx))
+  const hints = authoredHints(task).map(({ index: _index, idle: _idle, ...h }) => h)
   return { ...base, setup: getTaskSetupCode(task) != null, runs, hints }
 }
 
@@ -591,7 +656,7 @@ function planBlocksTask(task, base) {
   }
   // A completion check's hint shows when a stage the child could be on fails it; a feedback
   // check's when it fires.
-  const hints = authoredHints(task).map(({ index, ...h }) => {
+  const hints = authoredHints(task).map(({ index, idle: _idle, ...h }) => {
     const shows = h.source.startsWith('check')
       ? (s) => s.kind !== 'complete' && s.completion?.checks[index]?.result === 'fail'
       : (s) => s.feedback?.[index]?.result === 'fires'
@@ -749,7 +814,9 @@ export function judgeTask(plan, results = {}) {
           : { name: 'setup runs clean', status: NOT_CHECKED, reason: 'no run finished' }
     )
   }
-  const hintReports = hints.map((h) => {
+  const hintReports = hints.map(({ neverShown, ...h }) => {
+    // Known from how the app works, so noted rather than left unchecked.
+    if (neverShown) return { ...h, status: NEVER_SHOWN, reason: neverShown }
     const seenIn = runs
       .filter((r) => !r.skip && hintSeen(results[runKey(r)]?.hintShown, h.hint))
       .map(runKey)
@@ -759,7 +826,7 @@ export function judgeTask(plan, results = {}) {
   })
   const status = rollUp([
     ...checks.map((c) => c.status),
-    ...hintReports.map((h) => (h.status === 'shown' ? PASS : NOT_CHECKED)),
+    ...hintReports.map((h) => (h.status === NOT_CHECKED ? NOT_CHECKED : PASS)),
   ])
   return { ...base, status, checks, hints: hintReports }
 }
@@ -836,6 +903,14 @@ export function formatReadySummary(report) {
   for (const t of report.tasks.filter((x) => x.status === FAIL)) {
     for (const c of t.checks.filter((x) => x.status === FAIL)) {
       lines.push(`  ${taskLabel(t)}: FAIL ${c.name}: ${c.detail}`)
+    }
+  }
+  for (const t of report.tasks) {
+    const hidden = t.hints.filter((h) => h.status === NEVER_SHOWN)
+    if (hidden.length) {
+      lines.push(
+        `  ${taskLabel(t)}: note, ${hidden.length} hint(s) no child will see: ${hidden[0].reason}`
+      )
     }
   }
   const notChecked = report.tasks.filter((x) => x.status === NOT_CHECKED)

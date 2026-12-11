@@ -10,7 +10,7 @@ const NONE = Object.freeze({})
  * - `state`: the board's `{ [targetId]: tileId }` map as the student sees it now.
  * - `taskId`: the board's task; a change of task never counts as the student moving a tile.
  * - `onDismiss(ids)`: removes highlights (cs.dismissTileHighlights).
- * - `enabled`: false for a read-only board (review, Go Live viewer, leaving slide) — it draws and
+ * - `enabled`: false for a read-only board (review, Go Live viewer) — it draws and
  *   dismisses nothing.
  *
  * Returns `{ [targetId]: { id, tileId, note } }` for the highlights still on their tile. When the

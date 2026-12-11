@@ -189,6 +189,18 @@ Entries written before 2026-09-29 are not tagged.
   with `completeBlocks` but no Complete stage in `codeStages` has nothing to reveal, so give it a
   Complete stage to use Reveal solution.
 - Affects: scratch · Existing lessons: a Scratch task that relied on `completeBlocks` alone needs a Complete stage with blocks to be revealable · Resolves: none
+- **`lessons ready` now checks Python Run Tests and Submit tasks, and most predict-mode tasks.**
+  A Python task with `tests` is run by pressing Run Tests, as the child does (each test answers
+  `input()` itself); its verdict is the check banner or, with no `check`, the test badges. A
+  Python submit-mode task is judged by pressing Submit; one with no check has nothing to judge
+  (the tutor marks it). A predict-mode task whose Run waits for predictions is run with the lock
+  open, as once the predictions are in, unless a completion check marks the predictions
+  (`variables_predicted`, `types_predicted`, `runs_predicted`): those stay not checked, locked
+  or not. Check hints and after-run feedback hints on a task with `tests` are noted as
+  `never_shown` (the app shows them on neither Run Tests nor Run). No new lesson fields. See [lessons-ready-cli.md](lessons-ready-cli.md).
+- Affects: cli, python, turtle · Existing lessons: no changes needed; a Run Tests or Submit task
+  whose starter already passes, or whose complete code fails, is now reported as a failure ·
+  Resolves: none (Deep Review C1, 10 Nov 2026)
 
 ## 2026-12-01
 

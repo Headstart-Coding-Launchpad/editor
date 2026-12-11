@@ -687,7 +687,7 @@ export default function StudentWorkspace({
     !isForcedTeacherLive &&
     !isTeacherEditing &&
     cs.testResults !== null && (
-      <div style={s.testResultsPanel}>
+      <div style={s.testResultsPanel} data-testid="test-results">
         {cs.testResults.map((r, i) => (
           <span
             key={r.id ?? i}
