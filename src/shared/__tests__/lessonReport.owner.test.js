@@ -20,6 +20,9 @@ describe('reportOwnerUid (tutor privacy)', () => {
     expect(reportOwnerUid({ role: 'admin', uid: 'ryan-uid', sessionOwnerUid: null })).toBe(
       'ryan-uid'
     )
+    // An admin ending a tutor's class no one has claimed (TeacherView passes no uid of their
+    // own on another tutor's key): the report is left ownerless (admin only), never the admin's.
+    expect(reportOwnerUid({ role: 'admin', uid: null, sessionOwnerUid: null })).toBeNull()
   })
 })
 

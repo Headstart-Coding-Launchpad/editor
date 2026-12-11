@@ -850,6 +850,42 @@ describe('useSession', () => {
       )
     })
 
+    // 1A: an admin opening a tutor's class passes no owner (TeacherView), so the session starts
+    // with a blank owner; the tutor whose key it is claims it when they open it.
+    it('leaves the owner blank when an admin creates a tutor’s session', async () => {
+      const { result } = renderHook(() => useSession('lesson-1~sam', { ownerUid: null }))
+      firebaseMocks.runTransaction.mockImplementation(async () => ({ committed: true }))
+      await act(async () => {
+        await result.current.createSessionIfAbsent()
+      })
+      expect(firebaseMocks.runTransaction.mock.calls[0][1](null).ownerUid).toBeNull()
+    })
+
+    it('lets the key’s tutor claim a blank owner, never replacing one', async () => {
+      firebaseMocks.runTransaction.mockImplementation(async () => ({ committed: true }))
+      renderHook(() => useSession('lesson-1~sam', { ownerUid: 'tutor-a' }))
+      fireSession({ state: 'waiting', ownerUid: null })
+      const claims = firebaseMocks.runTransaction.mock.calls.filter(
+        ([refObj]) => refObj.path === 'sessions/lesson-1~sam/ownerUid'
+      )
+      expect(claims).toHaveLength(1)
+      const claim = claims[0][1]
+      expect(claim(null)).toBe('tutor-a')
+      expect(claim('tutor-b')).toBeUndefined()
+    })
+
+    it.each([
+      ['an admin (no owner of their own)', null, { state: 'active', ownerUid: null }],
+      ['an owned session', 'tutor-a', { state: 'active', ownerUid: 'ryan-uid' }],
+      ['an ended session', 'tutor-a', { state: 'ended', ownerUid: null }],
+      ['a node with no state', 'tutor-a', { students: {} }],
+    ])('makes no claim for %s', (_name, ownerUid, data) => {
+      renderHook(() => useSession('lesson-1~sam', { ownerUid }))
+      fireSession(data)
+      const paths = firebaseMocks.runTransaction.mock.calls.map(([refObj]) => refObj.path)
+      expect(paths).not.toContain('sessions/lesson-1~sam/ownerUid')
+    })
+
     it('initialises lessonOverrideTasks to null', async () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       await act(async () => {

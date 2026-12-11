@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const captured = {}
+const authMock = vi.hoisted(() => ({ value: { user: { uid: 't1' }, role: 'teacher' } }))
 
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(() => ({})),
@@ -11,7 +12,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('../../../shared/firebase', () => ({ firestore: {} }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('../../../auth/useAuth', () => ({
-  useAuth: () => ({ user: { uid: 't1' }, role: 'teacher' }),
+  useAuth: () => authMock.value,
 }))
 vi.mock('../../../shared/topicLibrary', () => ({ useTopicLibrary: () => ({ topics: [] }) }))
 // Class roster (Firestore listeners and the tutor-side saver) is covered by its own tests.
@@ -35,8 +36,9 @@ vi.mock('../../hooks/usePeerHelp', async () => {
   return peerHelpModuleMock
 })
 vi.mock('../../hooks/useSession', () => ({
-  useSession: () =>
-    new Proxy(
+  useSession: (key, options) => {
+    captured.sessionOptions = { key, ...options }
+    return new Proxy(
       { session: mockSession, loading: false },
       {
         get(target, key) {
@@ -45,7 +47,8 @@ vi.mock('../../hooks/useSession', () => ({
           return sessionCommands[key]
         },
       }
-    ),
+    )
+  },
 }))
 
 function capture(name) {
@@ -110,13 +113,13 @@ function turtleLesson() {
   }
 }
 
-async function renderTeacherView(lesson) {
+async function renderTeacherView(lesson, sessionKey) {
   getDoc.mockResolvedValue({ exists: () => true, data: () => lesson })
-  const view = render(<TeacherView lessonId={lesson.id} />)
+  const view = render(<TeacherView lessonId={lesson.id} sessionKey={sessionKey} />)
   await waitFor(() => expect(captured.editor?.task).toBeTruthy())
   // The editor shows before the lesson-loaded effects (create the session, load the starter)
   // are sure to have run. A re-render in act runs them first, so no test races them.
-  await act(async () => view.rerender(<TeacherView lessonId={lesson.id} />))
+  await act(async () => view.rerender(<TeacherView lessonId={lesson.id} sessionKey={sessionKey} />))
   return view
 }
 
@@ -198,6 +201,25 @@ describe('TeacherView opening a session', () => {
     mockSession = session
     await renderTeacherView(turtleLesson())
     expect(sessionCommands.createSessionIfAbsent?.mock.calls.length ?? 0).toBe(calls)
+  })
+
+  // Tutor privacy: the session's owner is whose key it is. An admin opening a tutor's class
+  // (`lesson~sam`) leaves the owner blank, so the class and its report stay that tutor's when
+  // they open it (useSession claims a blank owner); an admin's own key is theirs.
+  it.each([
+    ['an admin on a tutor’s key', { role: 'admin', handle: 'ryan' }, 'turtle-lesson~sam', null],
+    ['an admin on their own key', { role: 'admin', handle: 'ryan' }, undefined, 'u1'],
+    ['an admin with no handle on a plain key', { role: 'admin' }, undefined, 'u1'],
+    ['a tutor on their own key', { role: 'teacher', handle: 'sam' }, 'turtle-lesson~sam', 'u1'],
+  ])('owns a new session only for its key’s tutor: %s', async (_name, auth, key, owner) => {
+    authMock.value = { user: { uid: 'u1' }, ...auth }
+    mockSession = null
+    try {
+      await renderTeacherView(turtleLesson(), key)
+    } finally {
+      authMock.value = { user: { uid: 't1' }, role: 'teacher' }
+    }
+    expect(captured.sessionOptions).toEqual({ key: key ?? 'turtle-lesson', ownerUid: owner })
   })
 
   // Repair happens when the dashboard loads only: a stray write after an Admin close must not
