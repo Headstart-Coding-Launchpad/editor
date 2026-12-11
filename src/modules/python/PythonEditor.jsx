@@ -72,6 +72,9 @@ export default function PythonEditor({
   // touch screens get one row of main keys, chosen from `keyCode` (the task's code,
   // taskKeyCode), with "More keys" opening the rest. Off, this editor keeps its own toolbar.
   calm = false,
+  // The calm key row without the rest of the calm screen (Electronics' MicroPython tab): this
+  // editor keeps its own Emoji and Blocks buttons.
+  calmKeys = calm,
   keyCode = '',
   // Filled with `{ insertAtCursor }` so the code row's Emoji button can type into this editor.
   editorApiRef = null,
@@ -126,37 +129,36 @@ export default function PythonEditor({
       {pyodideStatus === 'error' && (
         <PythonAsleepPrompt onReload={onPythonReload} codeSafe={pythonCodeSafe} />
       )}
-      {calm
-        ? showSymbolButtons && <CalmKeyRow keyCode={keyCode} renderKey={renderKey} />
-        : (showSymbolButtons || showEmojiButton || showBlocks) && (
-            <div style={s.symbolBar} role="toolbar" aria-label="Python editor tools">
-              {showEmojiButton && !touchKeys && (
-                <button
-                  type="button"
-                  style={{ ...s.blocksBtn, ...(keysOpen ? s.blocksBtnOn : null) }}
-                  aria-pressed={keysOpen}
-                  title="Show the emoji key"
-                  onClick={() => setKeysOpen((v) => !v)}
-                >
-                  Keys
-                </button>
-              )}
-              {showSymbolButtons && PYTHON_KEY_ROW.map(({ symbol }) => renderKey(symbol))}
-              {showEmojiButton && (touchKeys || keysOpen) && (
-                <EmojiButton
-                  size={touchKeys ? TOUCH_KEY : undefined}
-                  insert={(emoji) => editorRef.current?.insertAtCursor(emoji)}
-                />
-              )}
-              {showBlocks && (
-                <BlocksButton
-                  style={{ ...s.blocksBtn, ...(touchKeys ? s.touchKey : null) }}
-                  onStyle={s.blocksBtnOn}
-                  iconStyle={s.blocksIcon}
-                />
-              )}
-            </div>
+      {calmKeys && showSymbolButtons && <CalmKeyRow keyCode={keyCode} renderKey={renderKey} />}
+      {!calm && (showSymbolButtons || showEmojiButton || showBlocks) && (
+        <div style={s.symbolBar} role="toolbar" aria-label="Python editor tools">
+          {showEmojiButton && !touchKeys && (
+            <button
+              type="button"
+              style={{ ...s.blocksBtn, ...(keysOpen ? s.blocksBtnOn : null) }}
+              aria-pressed={keysOpen}
+              title="Show the emoji key"
+              onClick={() => setKeysOpen((v) => !v)}
+            >
+              Keys
+            </button>
           )}
+          {showSymbolButtons && !calmKeys && PYTHON_KEY_ROW.map(({ symbol }) => renderKey(symbol))}
+          {showEmojiButton && (touchKeys || keysOpen) && (
+            <EmojiButton
+              size={touchKeys ? TOUCH_KEY : undefined}
+              insert={(emoji) => editorRef.current?.insertAtCursor(emoji)}
+            />
+          )}
+          {showBlocks && (
+            <BlocksButton
+              style={{ ...s.blocksBtn, ...(touchKeys ? s.touchKey : null) }}
+              onStyle={s.blocksBtnOn}
+              iconStyle={s.blocksIcon}
+            />
+          )}
+        </div>
+      )}
       <CodeEditor
         ref={editorRef}
         value={code}
@@ -202,12 +204,15 @@ export default function PythonEditor({
  * over the code), that stays open until "Fewer keys". A tutor's highlight on a key in the strip
  * rings "More keys" (data-highlight-reveal) and opens the strip.
  */
-function CalmKeyRow({ keyCode, renderKey }) {
+export function CalmKeyRow({ keyCode, renderKey, keyList, label = 'Python keys' }) {
   const [rowRef, rowSize] = useElementSize()
   const [moreOpen, setMoreOpen] = useState(false)
   const capacity =
     rowSize.width > 0 ? Math.floor((rowSize.width - MORE_KEYS_ROOM) / KEY_STEP) : DEFAULT_MAIN_KEYS
-  const { main, more } = useMemo(() => pythonKeyRows(keyCode, capacity), [keyCode, capacity])
+  const { main, more } = useMemo(
+    () => pythonKeyRows(keyCode, capacity, keyList),
+    [keyCode, capacity, keyList]
+  )
   const moreKey = more.join(' ')
   useEffect(() => {
     function onReveal(event) {
@@ -221,7 +226,7 @@ function CalmKeyRow({ keyCode, renderKey }) {
   }, [moreKey])
   return (
     <div style={s.calmKeys}>
-      <div ref={rowRef} style={s.calmKeyRow} role="toolbar" aria-label="Python keys">
+      <div ref={rowRef} style={s.calmKeyRow} role="toolbar" aria-label={label}>
         {main.map(renderKey)}
         {more.length > 0 && (
           <button
