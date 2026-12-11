@@ -308,13 +308,46 @@ export function calmStackedStageMaxHeight(height, layout) {
   return Math.max(0, Math.round(height - layout.blocksMinHeight - STACKED_GAP))
 }
 
+// A landscape phone (844x390, sketch 2): a task panel this short and wider than tall would leave
+// the pinned stage a sliver over the blocks. There the stage takes a column of its own at the
+// left, the full height (the Run row, the stage, then the result strip: Correct! and Next), and
+// the card and the blocks share the right. Enlarge and Reset Stage go behind the Run row's More.
+const SHORT_PANEL_MAX_H = 440
+export function isCalmShortPanel(width, height) {
+  return height > 0 && height < SHORT_PANEL_MAX_H && width > height
+}
+// The stage column round the stage: the Run row (56px), two 6px gaps, the strip (48px) kept free
+// so the stage never shrinks when Correct! arrives, and the canvas border.
+export const CALM_SHORT_GAP = 6
+export const CALM_SHORT_STAGE_CHROME = 56 + 2 * CALM_SHORT_GAP + 48 + 2
+export function calmShortStageScale(height, width) {
+  const byHeight = ((height || 0) - CALM_SHORT_STAGE_CHROME) / STAGE_H
+  return Math.max(STACKED_STAGE_MIN, Math.min(calmStackedStageScale(width), byHeight))
+}
+// The short layout's rows (right-hand side only): the card capped as when stacked, the blocks the rest.
+export function calmShortLayout(height) {
+  const asideMaxHeight = Math.max(STACKED_ASIDE_MIN, Math.round(height * STACKED_ASIDE_SHARE))
+  return {
+    asideMaxHeight,
+    blocksMinHeight: Math.max(STACKED_BLOCKS_FLOOR, height - asideMaxHeight - STACKED_GAP),
+    short: true,
+  }
+}
+
 export function calmStackedGridStyle(layout, { aside }) {
   const blocksMinHeight = layout?.blocksMinHeight ?? 0
+  const short = !!layout?.short
   return {
     display: 'grid',
-    gridTemplateColumns: aside ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)',
+    gridTemplateColumns: aside || short ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)',
     gridTemplateRows: `auto minmax(${blocksMinHeight}px, 1fr)`,
-    gridTemplateAreas: aside ? '"stage aside" "blocks blocks"' : '"stage" "blocks"',
+    gridTemplateAreas: short
+      ? aside
+        ? '"stage aside" "stage blocks"'
+        : '"stage blocks" "stage blocks"'
+      : aside
+        ? '"stage aside" "blocks blocks"'
+        : '"stage" "blocks"',
     flex: '1 1 auto',
     minWidth: 0,
     minHeight: 0,

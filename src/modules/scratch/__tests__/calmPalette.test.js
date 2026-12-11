@@ -18,6 +18,10 @@ import {
   applyBlockScale,
   calmStackedGridStyle,
   calmStackedLayout,
+  calmShortLayout,
+  calmShortStageScale,
+  CALM_SHORT_STAGE_CHROME,
+  isCalmShortPanel,
   blockScaleRange,
   blocklyZoomOptions,
   createCalmArrival,
@@ -519,6 +523,34 @@ describe('calm Scratch layout rules', () => {
 
   it('keeps a 120px floor for the blocks when nothing fits', () => {
     expect(calmStackedLayout(300, { width: 736 }).blocksMinHeight).toBe(120)
+  })
+
+  it('a landscape phone (about 812x322) gets the stage column; a tablet either way round does not', () => {
+    expect(isCalmShortPanel(812, 322)).toBe(true)
+    expect(isCalmShortPanel(736, 960)).toBe(false) // portrait tablet
+    expect(isCalmShortPanel(736, 500)).toBe(false) // a short portrait workspace keeps its rows
+    expect(isCalmShortPanel(400, 430)).toBe(false) // taller than wide
+    expect(isCalmShortPanel(812, 0)).toBe(false) // not measured yet
+  })
+
+  it('on a landscape phone the stage fills its column: Run row, stage and the strip fit the height', () => {
+    const scale = calmShortStageScale(322, 812)
+    expect(scale * 360).toBeGreaterThanOrEqual(200)
+    expect(scale * 360 + CALM_SHORT_STAGE_CHROME).toBeLessThanOrEqual(322)
+    // Never past the stacked stage's cap (312x234), never under its floor.
+    expect(calmShortStageScale(900, 812)).toBeCloseTo(0.65)
+    expect(calmShortStageScale(100, 812)).toBeCloseTo(0.35)
+  })
+
+  it('on a landscape phone the stage spans both rows at the left; the card and blocks share the right', () => {
+    const layout = calmShortLayout(322)
+    expect(layout).toEqual({ asideMaxHeight: 140, blocksMinHeight: 172, short: true })
+    expect(calmStackedGridStyle(layout, { aside: true }).gridTemplateAreas).toBe(
+      '"stage aside" "stage blocks"'
+    )
+    expect(calmStackedGridStyle(layout, { aside: false }).gridTemplateColumns).toBe(
+      'auto minmax(0, 1fr)'
+    )
   })
 
   it('pins a stage about 300px wide in the stacked (portrait) layout', () => {
