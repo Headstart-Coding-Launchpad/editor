@@ -136,7 +136,7 @@ Both suites iterate the module registry (`getLessonModules()`), so registering a
 
 ### Layer 3 — E2E Tests (Playwright)
 
-**What exists today:** `e2e/` has four spec files and 12 cases, and CI runs all of them. Most drive
+**What exists today:** `e2e/` has five spec files and 30 cases, and CI runs all of them. Most drive
 what a child does on the no-session `#/shot` page (`src/app/views/ShotView.jsx`, the page `hsc
 lessons screenshot` uses): `e2e/fixtures/shot.js` (`openShot`) hands a made-up lesson from
 `e2e/fixtures/lessons.js` to the page before it loads, so Pyodide, CodeMirror, Blockly, the task
@@ -149,9 +149,10 @@ from or written to Firebase. Each flow also fails on any uncaught page error.
 | `e2e/student-flows.spec.js` | 4 | Python: a wrong Run shows the check's hint, the right one prints and shows Correct! (Pyodide from its CDN). Changing task: Next opens the quiz with the Python task gone after the slide, Previous brings the typed code back. Quiz: a wrong card shows its feedback, the right one Correct!. Lesson complete: Next after the last task shows the celebration. |
 | `e2e/scratch-flows.spec.js` | 5 | Calm Scratch with the palette closed: Run moves the cat (x in Sprite settings) and passes. A block dragged out of the palette lands under the pointer and stays. Opening and closing the palette keeps the script still. A script dropped where the closed palette opens stays put (fails without 9e27624a). Next/Previous between Scratch tasks keep the explainer column filled (fails without 61a2cbbb). |
 | `e2e/explainer-real-blocks.spec.js` | 1 | Scratch fences in an explainer are drawn by Blockly and match the workspace's own forever block (size, C-block indent), a fence with an unknown line shows as plain text, no duplicate ids. |
+| `e2e/golden-shots.spec.js` | 18 | Golden shots: each task screen compared with a baseline picture (see below). |
 
-**In CI:** the `smoke` job in `.github/workflows/ci.yml` runs `npx playwright test` (every spec)
-in Chromium on one worker, with 2 retries. A failure uploads `test-results/` (screenshots and
+**In CI:** the `smoke` job in `.github/workflows/ci.yml` runs the `chromium` project (every spec
+but the golden shots), then the `golden` project, in Chromium on one worker, with 2 retries. A failure uploads `test-results/` (screenshots and
 retry traces) as the `playwright-report` artifact.
 
 **Run locally:** `npx playwright test --workers=1` (or one file, e.g. `npx playwright test
@@ -159,6 +160,42 @@ e2e/scratch-flows.spec.js --workers=1`). Needs Chromium (`npx playwright install
 On a busy PC keep to one worker. Add a flow by adding a task to a fixture lesson and a test that
 opens it with `openShot`; find controls by role, text or `data-testid`, and measure Blockly
 blocks with `svg.blocklySvg g.<opcode>` (the palette is `svg.blocklyFlyout`).
+
+#### Golden shots (visual baselines)
+
+`e2e/golden-shots.spec.js` (the `golden` Playwright project) photographs one made-up lesson
+(`e2e/fixtures/goldenLesson.js`, invented words only: the pictures are public) on `#/shot` and
+compares each picture with `toHaveScreenshot` against a committed baseline in `e2e/golden/`. It
+covers the task screen of each module that is not frozen (Python, Turtle, Arcade, Electronics,
+Scratch), a quiz, and the Binary, Keyboard and Code Arrange activities, each at 1366x768 and at a
+1024x768 touch tablet (`hasTouch`, `isMobile`): 18 shots. HTML, Filesystem and Desktop are frozen
+and not covered; nor are tutor screens, the Student View modal or the sandbox (they need a session).
+
+To keep pictures repeatable (`e2e/fixtures/golden.js`): CSS animations are stopped and the caret
+hidden, the clock starts at a fixed date (`page.clock`), `Math.random` is seeded, and Firebase is
+made offline the same way every run: the anonymous sign-in gets a fake token at once (so the
+"Couldn't connect" banner never shows), Firestore is refused and the Realtime Database socket goes
+nowhere. Each shot waits for Pyodide where it is used, fonts, images and the Topic library chip.
+
+**Baselines are made on the CI Linux runner**, never on Windows (fonts differ). The spec skips
+off Linux unless `GOLDEN_ANY_OS=1` (handy to check a wait locally; those `-win32.png` files are
+git-ignored). In CI (`updateSnapshots: 'none'`) a missing baseline fails rather than being written.
+
+**A failing shot:** the CI `smoke` job's `playwright-report` artifact has
+`test-results/golden/**/<name>-expected.png`, `-actual.png` and `-diff.png`. Put the
+before/after pair in the merge ask.
+
+**Accepting a deliberate change:** push the branch; when the Golden shots step fails, CI makes
+the new baselines on the same runner and uploads them as the `golden-shots-new` artifact. Then,
+from the worktree:
+
+```
+gh run download <run-id> -n golden-shots-new -D e2e/golden
+git status e2e/golden        # only the shots you meant to change should differ
+git add e2e/golden && git commit -m "test(golden): accept <what changed>"
+```
+
+A new shot works the same way: add it to `SHOTS` in the spec, push, download, commit.
 
 **Flows still to cover:**
 
@@ -319,8 +356,9 @@ Its jobs run in parallel:
 - **rules:** the security rules tests (see above).
 - **smoke:** Playwright, every spec in `e2e/`, in Chromium with a demo Firebase config: the
   landing and login pages render, and the child's flows (Python Run, task change, quiz, lesson
-  complete, Scratch drag, palette and explainer) work in a real browser (see Layer 3). A failure
-  uploads the `playwright-report` artifact.
+  complete, Scratch drag, palette and explainer) work in a real browser (see Layer 3). Then the
+  golden shots, as their own step; when one fails, the job makes new baselines and uploads them
+  as `golden-shots-new`. A failure uploads the `playwright-report` artifact.
 
 Every job installs through `.github/actions/setup`, which caches `node_modules` against the
 lockfile hash and only runs `npm install` when the lockfile changes. It uses `npm install`, not
@@ -353,4 +391,4 @@ test files; if a file fails under Node, leave it on jsdom.
 
 ---
 
-*Last updated: November 2026: browser flows for Python, task change, quiz, lesson complete and Scratch added to `e2e/` and CI (Deep Review T1); stale Builder and solo-student specs removed.*
+*Last updated: December 2026: golden shots (visual baselines) added to `e2e/` and CI (Deep Review T3). November 2026: browser flows for Python, task change, quiz, lesson complete and Scratch added (Deep Review T1); stale Builder and solo-student specs removed.*

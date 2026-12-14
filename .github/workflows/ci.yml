@@ -137,14 +137,37 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
-      # Every spec in e2e/: the smoke checks plus the child's flows (Python Run, task change, quiz,
-      # lesson complete, Scratch) on the no-session #/shot page. playwright.config.js starts its
-      # own dev server with a demo Firebase config, so CI never touches the live project.
-      # Pyodide loads from its CDN on the first Python run.
+      # Every spec in e2e/ but the golden shots: the smoke checks plus the child's flows (Python
+      # Run, task change, quiz, lesson complete, Scratch) on the no-session #/shot page.
+      # playwright.config.js starts its own dev server with a demo Firebase config, so CI never
+      # touches the live project. Pyodide loads from its CDN on the first Python run.
       - name: Browser flows
-        run: npx playwright test --reporter=line
+        run: npx playwright test --project=chromium --reporter=line --output=test-results/flows
 
-      # Failure screenshots and retry traces (test-results/); the line reporter writes no HTML report.
+      # Golden shots (e2e/golden-shots.spec.js): each task screen against its baseline picture in
+      # e2e/golden/. Runs even when a flow failed. A failure keeps expected / actual / diff PNGs.
+      - name: Golden shots
+        id: golden
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=golden --reporter=line --output=test-results/golden
+
+      # A changed or missing shot: make its new baseline here, on the runner that checks it, and
+      # upload e2e/golden/ as golden-shots-new. To accept a deliberate change, download that
+      # artifact into e2e/golden/ and commit it (docs/TESTING.md, "Golden shots").
+      - name: Make new golden baselines
+        if: ${{ failure() && steps.golden.outcome == 'failure' }}
+        run: npx playwright test --project=golden --reporter=line --retries=0 --update-snapshots=changed --output=test-results/golden-update || true
+
+      - name: Upload new golden baselines
+        if: ${{ failure() && steps.golden.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-shots-new
+          path: e2e/golden/
+          retention-days: 7
+
+      # Failure screenshots, retry traces and golden diffs (test-results/); the line reporter
+      # writes no HTML report.
       - name: Upload Playwright report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

@@ -20,3 +20,7 @@ headstartcoding-repl-*.json
 .claude
 .codex
 logs/
+
+# Golden shot baselines made off Linux (only the CI Linux ones are committed)
+e2e/golden/*-win32.png
+e2e/golden/*-darwin.png

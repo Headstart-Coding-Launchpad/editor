@@ -31,9 +31,23 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
+  // Golden shots (e2e/golden-shots.spec.js): baselines live in e2e/golden/, named for the OS that
+  // made them; only the Linux ones (made on the CI runner) are committed. CI never writes a missing
+  // baseline (a retry would then pass against it); it fails and keeps the actual picture instead.
+  snapshotPathTemplate: '{testDir}/golden/{arg}-{platform}{ext}',
+  updateSnapshots: process.env.CI ? 'none' : 'missing',
+  expect: {
+    toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css' },
+  },
   projects: [
     {
       name: 'chromium',
+      testIgnore: /golden-shots\.spec\.js/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'golden',
+      testMatch: /golden-shots\.spec\.js/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],

@@ -1266,13 +1266,17 @@ Node.js CLI for lesson and topic library management against Firestore and Fireba
 | `src/test/activityBuilderHarness.jsx` | Test harness rendering an activity `BuilderEditor` with the task held in state (`renderBuilderEditor`), so tests edit through the UI and read the resulting task |
 | `src/test/activityUiHarness.jsx` | Test harness rendering an activity StudentView with a real state store (`renderActivityUi`), so UI tests exercise updater-style `onChange` like `useActivityState` |
 | `src/test/fixtures/legacyActivityTasks.js` | Test-only fixtures: one valid task per quiz sub-type, Python/HTML `code_arrange` tasks, and invalid variants, shared by the Phase 0 characterisation tests that pin quiz/code_arrange behaviour before the Activity migration (`docs/architecture/modular-activities-plan.md`) |
-| `playwright.config.js` | Playwright config for `e2e/`: Chromium, its own Vite dev server on port 5179 with a demo Firebase config (`DEMO_FIREBASE_ENV`), never reusing another server |
+| `playwright.config.js` | Playwright config for `e2e/`: Chromium (`chromium` and `golden` projects), golden baseline paths, its own Vite dev server on port 5179 with a demo Firebase config (`DEMO_FIREBASE_ENV`), never reusing another server |
 | `e2e/smoke.spec.js` | Browser smoke: the landing page and the login page render |
 | `e2e/student-flows.spec.js` | Browser flows on `#/shot`: Python Run (hint, then pass), Next/Previous between tasks, a quiz answer, the lesson-complete screen |
 | `e2e/scratch-flows.spec.js` | Browser flows on `#/shot`, calm Scratch: Run moves the sprite, a palette drag lands under the pointer, palette toggles keep the script still, a drop where the closed palette opens stays put, Next/Previous keep the explainer |
 | `e2e/explainer-real-blocks.spec.js` | Browser check that Scratch fences in an explainer are drawn by Blockly and match the workspace's blocks |
 | `e2e/fixtures/shot.js` | `openShot(page, lesson, taskId)`: hands a lesson to the no-session `#/shot` page and collects page errors |
 | `e2e/fixtures/lessons.js` | Made-up lessons for the browser flows (`STUDENT_LESSON`, `SCRATCH_LESSON`) |
+| `e2e/golden-shots.spec.js` | Golden shots: each non-frozen module's task screen, a quiz and three activities on `#/shot`, at 1366x768 and a touch tablet, compared with `toHaveScreenshot` (Linux CI only) |
+| `e2e/fixtures/goldenLesson.js` | The made-up lesson the golden shots photograph (`GOLDEN_LESSON`) |
+| `e2e/fixtures/golden.js` | `prepareGoldenPage` (fixed clock, seeded `Math.random`, Firebase made offline with a fake anonymous sign-in) and `settle` for the golden shots |
+| `e2e/golden/` | Golden shot baselines (`<shot>-<size>-linux.png`), made on the CI runner; see `docs/TESTING.md` "Golden shots" |
 | `package.json` | Dependencies and scripts |
 | `index.html` | Classroom app HTML shell |
 | `builder/index.html` | Lesson builder HTML shell |
