@@ -41,7 +41,7 @@
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-small-fixes, 218590 -> 218623 (+33; running total +57 of 476).
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-keys-rows, 218623 -> 218674 (+51; running total +108 of 476).
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-scratch-landscape, 218674 -> 218859 (+185; running total +293 of 476); LessonTaskContent.jsx (1589) now tracked in the top 10 in place of station.js.
-// Ryan OK 14 Dec 2026 (copy-box sketch, at most +130): feature/copy-box-notes, Indent note and #@yours row, 218859 -> 218979 (+120).
+// Ryan OK 14 Dec 2026 (copy-box sketch, at most +130): feature/copy-box-notes, Indent note and #@yours row, 218859 -> 218979 (+120); review fixes -> 218989 (+130).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

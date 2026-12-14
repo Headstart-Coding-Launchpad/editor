@@ -23,7 +23,19 @@ const TRAIL =
 
 describe('the Indent note in the copy box (request 151)', () => {
   it('names the starter lines the new while line wraps, at their new indent', () => {
-    render(<CopyCodePanel calm code="while energy > 0:" after="steps = 0" starter={TRAIL} />)
+    const complete = TRAIL.replace('\nprint', '\nwhile energy > 0:\nprint').replace(
+      /^(?=print|steps = steps|energy = energy)/gm,
+      '    '
+    )
+    render(
+      <CopyCodePanel
+        calm
+        code="while energy > 0:"
+        after="steps = 0"
+        {...{ complete }}
+        starter={TRAIL}
+      />
+    )
     const note = within(box()).getByRole('group', { name: 'Select these 3 lines and press Tab' })
     expect(within(note).getByText('Select these 3 lines and press Tab')).toBeInTheDocument()
     expect(within(note).getAllByText('Indent')).toHaveLength(3)
@@ -144,5 +156,98 @@ describe('the "some code goes here" row (request 158)', () => {
       { changeView: true }
     )
     expect([...errors, ...warnings]).toEqual([])
+  })
+})
+
+// Review findings on 9b452f1b: a wrong instruction to a child is worse than no note.
+describe('the Indent note only says what the Complete stage shows', () => {
+  const LOOP = 'size = 100\nfor i in range(4):\n    forward(size)\ndone()\n'
+  const indentOf = (args) => copyAnchorRows(args).indent?.lines
+
+  it('a header that replaces or extends one already there never indents the old block', () => {
+    const args = { code: 'for i in range(8):', after: 'size = 100', starter: LOOP }
+    expect(indentOf(args)).toBeUndefined()
+    expect(indentOf({ ...args, complete: LOOP.replace('4', '8') })).toBeUndefined()
+  })
+
+  it('gives no note without a Complete stage, or one that does not hold the typed line', () => {
+    const args = { code: 'while energy > 0:', after: 'steps = 0', starter: TRAIL }
+    expect(indentOf(args)).toBeUndefined()
+    expect(indentOf({ ...args, complete: TRAIL })).toBeUndefined()
+  })
+
+  it("a Complete stage that can't be matched never indents an unrelated next line", () => {
+    const starter = "total = 0\nprint('done')\n"
+    const complete = "total = 0\nfor n in range(3):\n    total += n\nprint('done')\n"
+    const args = { code: 'for i in range(3):', after: 'total = 0', starter, complete }
+    expect(indentOf(args)).toBeUndefined()
+  })
+
+  it('an elif, else or except line never takes the next line into its branch', () => {
+    const starter = "if x:\n    a()\nprint('done')\n"
+    for (const code of ['elif y:', 'else:', 'except:']) {
+      expect(indentOf({ code, after: 'a()', starter })).toBeUndefined()
+    }
+  })
+
+  const BODY = 'x = 1\na()\nb()\nc()\n'
+  const wrap = { code: 'if x:', after: 'x = 1', starter: BODY }
+
+  it('a new line in the middle of the block does not cut the list short', () => {
+    const complete = 'x = 1\nif x:\n    a()\n    new()\n    b()\nc()\n'
+    expect(indentOf({ ...wrap, complete })).toEqual(['    a()', '    b()'])
+  })
+
+  it('shows no note when the list cannot be complete (a block line was also edited)', () => {
+    const complete = 'x = 1\nif x:\n    a()\n    b(2)\n    c()\n'
+    expect(indentOf({ ...wrap, complete })).toBeUndefined()
+  })
+
+  it('with copyBefore on the first line, that line is not also the place marker', () => {
+    const rows = copyAnchorRows({
+      code: 'while True:',
+      before: 'a()',
+      starter: 'a()\nb()\n',
+      complete: 'while True:\n    a()\n    b()\n',
+    })
+    expect(rows.indent.lines).toEqual(['    a()', '    b()'])
+    expect(rows.anchor).toBeNull()
+  })
+
+  const wrapOne = { after: 'x = 1', starter: 'x = 1\na()\n' }
+
+  it('reads a block line with a trailing comment, and not a comment ending in ":"', () => {
+    const complete = 'x = 1\nif x:  # only then\n    a()\n'
+    expect(indentOf({ ...wrapOne, code: 'if x:  # only then', complete })).toEqual(['    a()'])
+    expect(indentOf({ ...wrapOne, code: 'if x:  # "#" then', complete })).toEqual(['    a()'])
+    const note = 'x = 1\n# then:\n    a()\n'
+    expect(indentOf({ ...wrapOne, code: '# then:', complete: note })).toBeUndefined()
+  })
+
+  it('an earlier #@yours line does not stop the Complete match', () => {
+    const code = 'if x:\n    #@yours\nwhile x:'
+    const complete = 'x = 1\nif x:\n    mine()\n    more()\nwhile x:\n    a()\nb()\n'
+    expect(indentOf({ ...wrapOne, starter: 'x = 1\na()\nb()\n', code, complete })).toEqual([
+      '    a()',
+    ])
+    const before = { code, before: 'a()', starter: 'a()\nb()\n', complete }
+    expect(indentOf(before)).toEqual(['    a()'])
+  })
+
+  it("the tutor's idea tabs box shows the same note as the child's", () => {
+    const task = {
+      id: 1,
+      title: 'Loops',
+      codeStages: [
+        { role: 'starter', code: 'x = 1\na()\nb()\n' },
+        { role: 'complete', code: 'x = 1\nif x:\n    a()\nb()\n' },
+      ],
+      copyIdeas: [
+        { title: 'One', copyCode: 'if x:', copyAfter: 'x = 1' },
+        { title: 'Two', copyCode: 'y = 2', copyAfter: 'x = 1' },
+      ],
+    }
+    render(<StudentModalLeftColumn task={task} lessonType="python" ideasKey="t4" />)
+    screen.getByRole('group', { name: 'Select this line and press Tab' })
   })
 })

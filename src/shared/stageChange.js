@@ -710,64 +710,69 @@ export function copyAnchorRows({ code, after, before, starter = '', complete, sw
       ? beyond && !touches(beyond) && beyond
       : candidates.length === 2 && !candidates.some(touches) && near
   const indent = copyIndent(typed, anchorText, position, starter, complete)
-  const flip = indent && position === 'before' && beside
-  if (indent && !flip) beside = position === 'before' && beside
+  // With `before` and an indent note the place line is in the note: the line before it marks
+  // the place instead, none on the first line.
+  let anchor = { lines: [shown], position }
+  const above = beside || near
+  if (indent && position === 'before') anchor = above ? { lines: [above], position: 'after' } : null
+  if (indent) beside = false
   return {
-    anchor: flip ? { lines: [beside], position: 'after' } : { lines: [shown], position },
+    anchor,
     rows: typed.map((text, at) => {
       if (isYoursLine(text)) return { type: 'yours', text: /^\s*/.exec(text)[0] }
       if (at === swapAt) return { type: 'change', text, inline: swapOf(text) }
       const inline = extension(text)
       return inline ? { type: 'add', text, inline } : { type: 'add', text }
     }),
-    beside:
-      beside && !flip
-        ? { lines: [beside], position: position === 'after' ? 'before' : 'after' }
-        : undefined,
+    beside: beside
+      ? { lines: [beside], position: position === 'after' ? 'before' : 'after' }
+      : undefined,
     ...(indent && { indent }),
   }
 }
 
+// A line's code without its comment.
+const codeOf = (line) => /^(?:[^#'"]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")*/.exec(line)[0].trim()
+
 // Request 151: when the last typed line opens a block (ends in ':'), the starter lines after the
-// place that the child pushes in with Tab, at their new indent, or null. With a Complete stage
-// that holds the typed lines at the place: the lines after them there that are the starter's next
-// lines further in, so a line repeated elsewhere never counts. Without one: the starter's next
-// lines from the block line's indent, one step in, up to a blank or shallower line.
+// place that the child pushes in with Tab, at their new indent, or null. Only the Complete stage
+// says which: a wrong instruction is worse than none. Its typed lines are found by those after
+// the last `#@yours` (the child's own lines can be anything).
 function copyIndent(typed, anchorText, position, starter, complete) {
   const real = typed.filter((text) => text.trim())
-  if (!real.length || !real.at(-1).endsWith(':')) return null
+  if (!real.length || !codeOf(real.at(-1)).endsWith(':')) return null
   const lines = cleanCodeLines(starter)
   const key = anchorText.trim()
   const hits = lines.flatMap((line, at) => (line.trim() === key ? [at] : []))
   if (hits.length !== 1) return null
-  let from = hits[0] + (position === 'after' ? 1 : 0)
-  while (from < lines.length && !lines[from].trim()) from += 1
-  const next = lines.slice(from)
-  const moved = indentFromComplete(real, key, position, next, complete) ?? indentByWidth(real, next)
-  return moved.length ? { lines: moved, direction: 'tab' } : null
-}
-
-function indentFromComplete(real, key, position, next, complete) {
-  const lines = cleanCodeLines(complete).filter((line) => line.trim())
-  const n = real.length
-  const starts = lines.flatMap((_, j) => {
-    const placed = (position === 'after' ? lines[j - 1] : lines[j + n])?.trim() === key
-    return placed && real.every((text, i) => lines[j + i]?.trim() === text.trim()) ? [j] : []
+  const next = lines.slice(hits[0] + (position === 'after' ? 1 : 0)).filter((line) => line.trim())
+  const full = cleanCodeLines(complete).filter((line) => line.trim())
+  const bare = (line = '') => codeOf(line) || line.trim()
+  const isKey = (line) => line?.trim() === key
+  const own = real.slice(real.map(isYoursLine).lastIndexOf(true) + 1).map(bare)
+  const ends = full.flatMap((_, from) => {
+    const end = from + own.length
+    const after = own.length < real.length ? full.slice(0, from).some(isKey) : isKey(full[from - 1])
+    const placed = position === 'after' ? after : isKey(full[end])
+    return placed && own.every((text, i) => bare(full[from + i]) === text) ? [end] : []
   })
-  if (starts.length !== 1) return null
-  const body = lines.slice(starts[0] + n)
-  const own = next.filter((line) => line.trim())
-  const end = own.findIndex(
-    (line, i) => body[i]?.trim() !== line.trim() || indentWidth(body[i]) <= indentWidth(line)
-  )
-  return body.slice(0, end < 0 ? own.length : end)
-}
-
-function indentByWidth(real, next) {
-  const width = indentWidth(real.at(-1))
-  if (!next.length || indentWidth(next[0]) !== width) return []
-  const end = next.findIndex((line) => !line.trim() || indentWidth(line) < width)
-  return next.slice(0, end < 0 ? next.length : end).map((line) => ' '.repeat(TAB_WIDTH) + line)
+  if (ends.length !== 1) return null
+  // The next starter lines inside the typed block, past any new lines there.
+  const header = indentWidth(full[ends[0] - 1])
+  const moved = []
+  let at = ends[0]
+  for (; at < full.length && indentWidth(full[at]) > header; at += 1) {
+    const line = next[moved.length]
+    if (line?.trim() === full[at].trim() && indentWidth(full[at]) > indentWidth(line)) {
+      moved.push(full[at])
+    }
+  }
+  // The line after the block shows the list is whole.
+  const rest = next[moved.length]
+  const whole =
+    rest === undefined ||
+    (full[at]?.trim() === rest.trim() && indentWidth(full[at]) <= indentWidth(rest))
+  return whole && moved.length ? { lines: moved, direction: 'tab' } : null
 }
 
 // The starter lines a typed line may extend: the anchor line (when its text names one line) and
