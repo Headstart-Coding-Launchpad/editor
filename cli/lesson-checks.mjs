@@ -30,14 +30,20 @@ export function plainFailure(check, task = {}) {
   const code = blocks ? 'blocks' : 'code'
   const seen = detail.match(/the child sees: "(.*?)"(?:;|$)/)
   const withSeen = (reason) => (seen ? { reason, childSees: seen[1] } : { reason })
+  const graded = task.format === 'activity' ? 'activity' : 'quiz'
   if (detail.startsWith('grading stopped')) {
-    return { reason: 'The quiz could not be marked: its marking stopped with an error.' }
+    return { reason: `The ${graded} could not be marked: its marking stopped with an error.` }
   }
   if (name === 'blank answer does not pass') {
     return { reason: 'A blank answer already passes, so a child could finish without answering.' }
   }
+  if (name === 'untouched activity does not pass') {
+    return {
+      reason: 'The activity already passes before the child does anything, so it marks nothing.',
+    }
+  }
   if (name === 'model answer passes') {
-    return { reason: "The quiz's own answer is marked wrong, so no child can pass it." }
+    return { reason: `The ${graded}'s own answer is marked wrong, so no child can pass it.` }
   }
   if (name === 'every blank has a gap') {
     return {
@@ -115,7 +121,12 @@ function plainReason(reason, numberOf) {
   if (/Submit runs nothing/.test(r)) {
     return 'Submit does not run the code, so the checker cannot tell whether it runs without an error'
   }
-  if (/no model answer/.test(r)) return 'the checker cannot guess a typed answer'
+  if (/own screen is not played/.test(r)) {
+    return 'the checker marked its model answer but cannot play the activity itself'
+  }
+  if (/not one this app knows/.test(r)) return 'this app does not have the activity'
+  if (/typed answer is not guessed/.test(r)) return 'the checker cannot guess a typed answer'
+  if (/no model answer/.test(r)) return 'there is no model answer to mark'
   if (/calls input\(\)/.test(r)) {
     return 'the code asks the child to type something, which the checker cannot guess'
   }

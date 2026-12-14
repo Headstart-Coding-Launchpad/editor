@@ -103,6 +103,18 @@ describe('plain tutor words for every failure the checker emits', () => {
     for (const [check, words] of cases) expect(plainFailure(check).reason).toMatch(words)
   })
 
+  it('activities: already passed untouched, own answer wrong, marking stopped', () => {
+    const activity = { format: 'activity', method: 'grade' }
+    const cases = [
+      [{ name: 'untouched activity does not pass' }, /already passes before the child/],
+      [{ name: 'model answer passes', detail: '' }, /activity's own answer is marked wrong/],
+      [{ name: 'model answer passes', detail: 'grading stopped: x' }, /activity could not be/],
+    ]
+    for (const [check, words] of cases) {
+      expect(plainFailure(check, activity).reason).toMatch(words)
+    }
+  })
+
   it('arrangements, errors, broken blocks and the run-and-read starter', () => {
     const cases = [
       [{ name: 'start arrangement does not pass' }, /already start in a passing arrangement/],
@@ -236,6 +248,31 @@ describe('buildLessonCheckRecord', () => {
       kind: 'failed',
       reason: '1 task failed',
     })
+  })
+
+  it('never counts an activity as passed: its marking is checked, playing it is by hand', () => {
+    const keys = {
+      id: 1,
+      title: 'Find the keys',
+      taskType: 'activity',
+      activityType: 'keyboard',
+      mode: 'find_key',
+      items: [{ id: 'k', key: 'a' }],
+    }
+    const lesson = lessonOf([keys])
+    const record = buildLessonCheckRecord(lesson, report(lesson, [judged(lesson, keys, {})]))
+    expect(record).toMatchObject({
+      result: 'not_fully_checked',
+      passedCount: 0,
+      failed: [],
+      unchecked: [
+        {
+          taskId: 1,
+          reason: 'the checker marked its model answer but cannot play the activity itself',
+        },
+      ],
+    })
+    expect(getLessonCheckState(lesson, record)).toMatchObject({ kind: 'byHand' })
   })
 
   it('names non-task problems: a validation error and a broken picture', () => {

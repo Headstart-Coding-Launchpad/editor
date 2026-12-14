@@ -39,6 +39,15 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-14
 
+- **`lessons ready` now marks activities with their own grader.** For a `taskType: activity`
+  task the model answer must pass and the untouched activity must not (Make 0 in Binary already
+  passes, so it marks nothing). The activity's screen is not played, so the task is still listed
+  as not checked ("try it by hand") and never counted as passed in Admin, unless its marking
+  fails. No new lesson fields. See [lessons-ready-cli.md](lessons-ready-cli.md).
+- Affects: cli, activities · Existing lessons: no changes needed; an activity already passed
+  before the child starts, or whose own answer is marked wrong, is now reported as a failure ·
+  Resolves: none (Deep Review C1, 10 Nov 2026)
+
 - **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line
   ends in `:` and is placed with `copyAfter` / `copyBefore`, the What to change box shows the
   starter lines after the place that now go inside the block as a violet note, "Select these 3

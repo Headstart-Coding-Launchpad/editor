@@ -35,12 +35,13 @@ A lesson with anything not checked is never reported as `ready`.
 4. **Scratch tasks** are judged on each stage's blocks without a run, as the classroom judges block checks: the starter must not pass, each complete stage must pass and each Support stage with blocks must not pass (the shared stage verification `lessons test-checks` uses). Run-time checks (`sprite_property`…) are not checked.
 5. **`code_arrange` tasks** (Python and Turtle) run in the browser as the host module's code task, as the classroom runs an arrangement through that module's Run and checks: **the model arrangement** (every blank holding its own tile, or every line at its authored depth) must pass, or run without an error when the task has no check. In indent mode **the start depths** must not pass (a child could otherwise finish without moving a line). An arrangement whose only check is `run_attempted` without `requireSuccess` passes on any run: its model arrangement must only run without an error. **Each Support stage** must not pass, as on a code task. A slot board can't Run until every blank is filled, so it has no starter run; a check's hint is then shown by no run and is listed as not checked.
 6. **Graded quizzes** (multiple choice, match, fill in the gaps, click the lines) are marked with the quiz's own grader, as the classroom marks a submitted answer: **the model answer must pass** (read back as a stored answer is, so an answer naming an option the quiz no longer offers fails) and **a blank answer must not**. A numeric answer (`value: 1` for option id `"1"`) is read as the text a child's pick stores. A fill-in-the-gaps quiz with more blanks than `___` gaps in its text fails (a child can never fill them all). Polls, confidence ratings and short answers with no check are ungraded: nothing to judge.
+7. **Activities** (`taskType: activity`: Keyboard, Mouse, Binary, Station and the rest) are marked with the activity's own grader on its state, as the classroom marks one: **the model answer must pass** and **the untouched activity must not** (one that already passes, such as Make 0 in Binary, marks nothing). The activity's own screen (keys, drags, a game) is not played, so an activity task is **never counted as passed**: it is listed as not checked ("try it by hand") unless its marking fails. An activity this app does not know is not checked.
 
 ## What it does not check
 
 Each of these is reported as not checked, with its reason:
 
-- activities, and short-answer quizzes with a check (a typed answer is not guessed);
+- playing an activity on its own screen (its marking is checked, above), and short-answer quizzes with a check (a typed answer is not guessed);
 - HTML `code_arrange` tasks (HTML is a frozen module);
 - Arcade and Electronics tasks; HTML, Filesystem and Desktop tasks (frozen modules);
 - Turtle `tests` and submit-mode tasks, and `code_arrange` tasks with either (no Run Tests or Submit button there);
@@ -48,7 +49,7 @@ Each of these is reported as not checked, with its reason:
 - predict-mode tasks whose checks mark the child's predictions, and run-count predictions on a task with no name-tag panel;
 - `carryCodeFromLesson` starters (the child's own work from an earlier lesson).
 
-Never looked at: Topic Library links (use `lessons preflight`), tutor views and live sessions, how the lesson reads or looks (use `lessons screenshot`), Starter stages after the first and Python or Turtle Complete stages after the first, quiz feedback and hints, and `code_arrange` arrangements other than the model one (wrong tiles, tile hints).
+Never looked at: Topic Library links (use `lessons preflight`), tutor views and live sessions, how the lesson reads or looks (use `lessons screenshot`), Starter stages after the first and Python or Turtle Complete stages after the first, quiz and activity feedback and hints, and `code_arrange` arrangements other than the model one (wrong tiles, tile hints).
 
 ## Options
 
