@@ -37,6 +37,24 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-14
+
+- **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line
+  ends in `:` and is placed with `copyAfter` / `copyBefore`, the What to change box shows the
+  starter lines after the place that now go inside the block as a violet note, "Select these 3
+  lines and press Tab", each at its new indent. Worked out from the starter and the Complete
+  stage (no new field); without a Complete stage it takes the starter's next lines at the block
+  line's indent up to a blank or less indented line. See
+  [python-tasks.md](python-tasks.md#change-view).
+- **Copy code box: `#@yours` marks where the child's own lines go.** A `copyCode` line that is
+  only `#@yours` shows as a dashed "some code goes here" row at its indent. It is never shown as
+  code: the tutor's student window and printed lesson give the words, and the key row and typing
+  statistics skip it. See [python-tasks.md](python-tasks.md#change-view).
+- Affects: python, turtle, arcade · Existing lessons: no changes needed (a step that puts every
+  body line in `copyCode` only to show where the child's lines go can use `#@yours` instead; give
+  a wrap step a Complete stage when a line after the block stays outside it) · Resolves: platform
+  requests 151 and 158 (Ryan, 14 Dec)
+
 ## 2026-12-10
 
 - **Electronics: `print()` and `input()` work as in Python.** A Micro Controller program's
