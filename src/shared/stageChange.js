@@ -763,7 +763,7 @@ function copyIndent(typed, anchorText, position, starter, complete) {
   let at = ends[0]
   for (; at < full.length && indentWidth(full[at]) > header; at += 1) {
     const line = next[moved.length]
-    if (line?.trim() === full[at].trim() && indentWidth(full[at]) > indentWidth(line)) {
+    if (line?.trim() === full[at].trim() && indentWidth(full[at]) === indentWidth(line) + 4) {
       moved.push(full[at])
     }
   }
@@ -771,7 +771,7 @@ function copyIndent(typed, anchorText, position, starter, complete) {
   const rest = next[moved.length]
   const whole =
     rest === undefined ||
-    (full[at]?.trim() === rest.trim() && indentWidth(full[at]) <= indentWidth(rest))
+    (codeOf(rest) && full[at]?.trim() === rest.trim() && indentWidth(full[at]) <= indentWidth(rest))
   return whole && moved.length ? { lines: moved, direction: 'tab' } : null
 }
 

@@ -224,6 +224,19 @@ describe('the Indent note only says what the Complete stage shows', () => {
     expect(indentOf({ ...wrapOne, code: '# then:', complete: note })).toBeUndefined()
   })
 
+  it('a comment part way through the block does not cut the list short', () => {
+    const complete = 'if x:\n    a()\n# c\n    b()'
+    expect(
+      indentOf({ code: 'if x:', after: 's = 0', starter: 's = 0\na()\n# c\nb()', complete })
+    ).toBeUndefined()
+  })
+
+  it('shows no note when a line has to move two steps, which one Tab cannot do', () => {
+    const code = 'for i in range(3):\n    if x:'
+    const complete = 's = 0\nfor i in range(3):\n    if x:\n        a()'
+    expect(indentOf({ code, after: 's = 0', starter: 's = 0\na()', complete })).toBeUndefined()
+  })
+
   it('an earlier #@yours line does not stop the Complete match', () => {
     const code = 'if x:\n    #@yours\nwhile x:'
     const complete = 'x = 1\nif x:\n    mine()\n    more()\nwhile x:\n    a()\nb()\n'

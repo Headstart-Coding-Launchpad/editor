@@ -45,6 +45,9 @@ Entries written before 2026-09-29 are not tagged.
   lines and press Tab", each at its new indent. Worked out from the starter and the Complete
   stage (no new field); the note needs a Complete stage, and shows nothing without one. See
   [python-tasks.md](python-tasks.md#change-view).
+- Affects: python, turtle, arcade · Existing lessons: no changes needed (give a wrap step a
+  Complete stage, or it has no Indent note) · Resolves: platform request 151 (Ryan, 14 Dec)
+
 - **Copy code box: `#@yours` marks where the child's own lines go.** A `copyCode` line that is
   only `#@yours` shows as a dashed "some code goes here" row at its indent. It is never shown as
   code: the tutor's student window and printed lesson give the words, and the key row and typing
@@ -52,7 +55,7 @@ Entries written before 2026-09-29 are not tagged.
 - Affects: python, turtle, arcade · Existing lessons: no changes needed (a step that puts every
   body line in `copyCode` only to show where the child's lines go can use `#@yours` instead; give
   a wrap step a Complete stage, or it has no Indent note) · Resolves: platform
-  requests 151 and 158 (Ryan, 14 Dec)
+  request 158 (Ryan, 14 Dec)
 
 ## 2026-12-10
 
