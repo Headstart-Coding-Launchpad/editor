@@ -2,6 +2,7 @@ import React from 'react'
 import ExplainerPanel from '../ExplainerPanel'
 import StudentHintPanel from './StudentHintPanel'
 import CopyCodePanel from '../CopyCodePanel'
+import { CopyText } from '../ChangeLines'
 import { copyIdeasOf } from '../../../shared/copyIdeasOf'
 import { starterCodeOf } from '../../../modules/moduleContract'
 
@@ -81,7 +82,9 @@ export default function StudentModalLeftColumn({
           ) : (
             <>
               <div style={s.copyTitle}>⌨️ Type this out</div>
-              <pre style={s.copyCode}>{copyCode}</pre>
+              <pre style={s.copyCode}>
+                <CopyText text={copyCode} />
+              </pre>
             </>
           )}
         </div>

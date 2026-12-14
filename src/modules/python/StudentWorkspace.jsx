@@ -17,7 +17,7 @@ import {
 import CopyCodePanel from '../../app/components/CopyCodePanel'
 import { hasCopyText } from '../../shared/copyIdeas'
 import { copyIdeasOf } from '../../shared/copyIdeasOf'
-import { starterCodeOf } from '../moduleContract'
+import { completeCodeOf, starterCodeOf } from '../moduleContract'
 import TaskVariablesPanel from '../../shared/variablesPanel/TaskVariablesPanel.jsx'
 import { useVariableLinks } from '../../shared/variablesPanel/useVariableLinks.js'
 import { codeCallsInput, getTaskRunOnOpen } from '../../shared/scrub/runOnOpen.js'
@@ -444,6 +444,7 @@ export default function StudentWorkspace({
           after={task.copyAfter}
           before={task.copyBefore}
           starter={starterCodeOf(task)}
+          complete={completeCodeOf(task)}
           calm={calm}
           folded={calm && !!whatToChange.folded}
           onToggleFolded={calm ? whatToChange.onToggle : undefined}

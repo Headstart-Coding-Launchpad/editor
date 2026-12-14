@@ -1,4 +1,5 @@
 import { copyIdeasCode } from '../../shared/copyIdeas.js'
+import { withoutYours } from '../../shared/copyYours.js'
 // The Python touch key row (request #125): symbols that are fiddly to reach on an on-screen
 // keyboard but come up constantly in Python source, most-used first (the colon leads).
 // One list for both the row PythonEditor draws and the `key:<symbol>` highlight targets a tutor
@@ -76,15 +77,15 @@ function keyUses(code, symbol) {
 
 /**
  * The text a task's key row is chosen from: its complete code, its code stages and its Type this
- * out text and idea tabs (the code the student is heading for), or '' without a task.
+ * out text and idea tabs (the code the student is heading for, no `#@yours` line), or ''.
  */
 export function taskKeyCode(task) {
   if (!task) return ''
   return [
     task.completeCode,
     ...(Array.isArray(task.codeStages) ? task.codeStages.map((stage) => stage?.code) : []),
-    task.copyCode,
-    ...copyIdeasCode(task),
+    withoutYours(task.copyCode),
+    ...copyIdeasCode(task).map(withoutYours),
   ]
     .filter((text) => typeof text === 'string')
     .join('\n')

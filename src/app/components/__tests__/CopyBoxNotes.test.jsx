@@ -1,4 +1,3 @@
-import React from 'react'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import CopyCodePanel from '../CopyCodePanel'
@@ -14,9 +13,13 @@ import { validateStageChange } from '../../../shared/stageChangeValidation'
 // Tab; and a dashed "some code goes here" row shows where their own lines go, never the marker.
 
 const box = () => screen.getByRole('region', { name: 'What to change' })
-const labels = () => within(box()).getAllByRole('listitem').map((row) => row.getAttribute('aria-label'))
+const labels = () =>
+  within(box())
+    .getAllByRole('listitem')
+    .map((row) => row.getAttribute('aria-label'))
 
-const TRAIL = 'energy = 3\nsteps = 0\n\nprint("One step along the trail")\nsteps = steps + 1\nenergy = energy - 1\n'
+const TRAIL =
+  'energy = 3\nsteps = 0\n\nprint("One step along the trail")\nsteps = steps + 1\nenergy = energy - 1\n'
 
 describe('the Indent note in the copy box (request 151)', () => {
   it('names the starter lines the new while line wraps, at their new indent', () => {
@@ -61,7 +64,8 @@ describe('the Indent note in the copy box (request 151)', () => {
 
   it('one line is "Select this line and press Tab" (Turtle)', () => {
     const starter = 'from turtle import *\nsize = 100\nforward(size)\ndone()\n'
-    const complete = 'from turtle import *\nsize = 100\nfor i in range(5):\n    forward(size)\ndone()\n'
+    const complete =
+      'from turtle import *\nsize = 100\nfor i in range(5):\n    forward(size)\ndone()\n'
     render(
       <CopyCodePanel calm code="for i in range(5):" after="size = 100" {...{ starter, complete }} />
     )
@@ -102,7 +106,7 @@ describe('the "some code goes here" row (request 158)', () => {
     ])
   })
 
-  it('shows it in a box with no place line, and in a tutor\'s own text', () => {
+  it("shows it in a box with no place line, and in a tutor's own text", () => {
     render(<CopyCodePanel code={'if roll == 1:\n    #@yours'} />)
     expect(screen.getByText('some code goes here')).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('#@yours')
@@ -110,7 +114,11 @@ describe('the "some code goes here" row (request 158)', () => {
 
   it("the tutor's student window shows the words, not the marker", () => {
     render(
-      <StudentModalLeftColumn task={{ id: 1, title: 'Rocks' }} lessonType="python" copyCode={ELIF} />
+      <StudentModalLeftColumn
+        task={{ id: 1, title: 'Rocks' }}
+        lessonType="python"
+        copyCode={ELIF}
+      />
     )
     expect(screen.getByText('some code goes here')).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('#@yours')
@@ -125,7 +133,11 @@ describe('the "some code goes here" row (request 158)', () => {
     const errors = []
     const warnings = []
     validateStageChange(
-      { copyCode: ELIF, copyAfter: 'energy = energy + 2', codeStages: [{ role: 'starter', code: ROLL }] },
+      {
+        copyCode: ELIF,
+        copyAfter: 'energy = energy + 2',
+        codeStages: [{ role: 'starter', code: ROLL }],
+      },
       1,
       errors,
       warnings,

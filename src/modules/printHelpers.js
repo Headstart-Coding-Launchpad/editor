@@ -1,6 +1,7 @@
 // Node-safe helpers for the modules' `authoring.printTask` hooks (the Builder's printable lesson,
 // src/builder/printLesson.js). Every function takes the printer's `esc` (HTML escaper) so the
 // output stays byte-identical to what printLesson has always produced.
+import { yoursInWords } from '../shared/copyYours.js'
 
 export function parseObjectLike(value, fallback = {}) {
   if (value && typeof value === 'object') return value
@@ -55,11 +56,12 @@ export function printCarryFrom(label, taskId, esc) {
   return `<div class="field"><div class="field-label">${label}</div><div class="field-value">Task ${esc(String(taskId))}</div></div>`
 }
 
-// The optional Copy code panel (modules with `supportsCopyCode`), or each idea tab that shows.
+// The optional Copy code panel (modules with `supportsCopyCode`), or each idea tab that shows;
+// a `#@yours` line prints as `# some code goes here`.
 export function printCopyCode(task, esc, ideas = []) {
   const field = (label, code) =>
     code?.trim?.()
-      ? `<div class="field"><div class="field-label">${esc(label)}</div><pre class="code-block">${esc(code)}</pre></div>`
+      ? `<div class="field"><div class="field-label">${esc(label)}</div><pre class="code-block">${esc(yoursInWords(code))}</pre></div>`
       : ''
   const ideaFields = ideas.map((i) => field(`Idea: ${[i.emoji, i.title].join(' ')}`, i.copyCode))
   return field('Copy Code Panel', task.copyCode) + ideaFields.join('')
