@@ -164,7 +164,10 @@ describe('picture answer options (Fun moment)', () => {
     }
     render(<QuizTask task={task} showQuestion />)
     const picture = screen.getByRole('img', { name: 'Red circle in the middle' })
-    expect(picture.style.maxHeight).toBe('min(240px, 32vh)')
+    // Up to 240px, smaller when the quiz shrinks the question to fit (quiz fit, 14 Dec 2026).
+    expect(picture.style.maxHeight).toBe(
+      'calc(min(240px, 32vh) * var(--quiz-question-zoom, 1.35) / 1.35)'
+    )
     expect(screen.getAllByRole('radio')).toHaveLength(2)
     expect(screen.getByRole('radiogroup')).not.toHaveAttribute('data-picture-columns')
   })

@@ -21,9 +21,16 @@ import {
   OPTION_COLOURS,
   OPTION_VERDICT_COLOURS,
   QuestionPanel,
+  QUESTION_ZOOM_MAX,
+  QUESTION_ZOOM_MIN,
   QUIZ_PICTURE_HEIGHT,
   shrinkToFit,
 } from './quizUtils'
+
+// Quiz fit (Ryan OK 14 Dec 2026): answers that would shrink below this go side by side with the
+// question on a wide, landscape quiz (at least SIDE_MIN_WIDTH), else the question's blocks shrink.
+const STACKED_MIN_SCALE = 0.8
+const SIDE_MIN_WIDTH = 640
 
 export default function MultipleChoiceQuiz({
   task,
@@ -48,6 +55,7 @@ export default function MultipleChoiceQuiz({
   const revealAnswers = showCorrectAnswer && submitted && disabled && correctId
   const correctOption = options.find((o) => o.id === correctId)
   const locked = disabled || (submitted && checkPassed)
+  const quizRef = React.useRef(null)
   const optionsFrameRef = React.useRef(null)
   const optionsGridRef = React.useRef(null)
   const [optionsScale, setOptionsScale] = React.useState(1)
@@ -69,11 +77,17 @@ export default function MultipleChoiceQuiz({
   const pictureMode = !multiple && task?.quizType !== 'poll' && quizHasPictureOptions(task)
   const pictureColumns = options.length === 3 ? 3 : 2
   const long = options.some((o) => normalizeQuizAnswerText(o.text ?? '').length > 40)
+  const scripts = options.every(
+    (o) => isScratchMarkdown(o.text ?? '') && hasFencedCodeBlock(o.text)
+  )
 
   React.useLayoutEffect(() => {
+    const quiz = quizRef.current
     const container = optionsFrameRef.current
     const content = optionsGridRef.current
-    if (!container || !content) return undefined
+    if (!quiz || !container || !content) return undefined
+    const question = quiz.querySelector(':scope > .quiz-question')
+    const body = question?.querySelector('.quiz-question-body')
 
     // A rising option (entrance) is translated down, which scrollHeight counts as overflow;
     // measure at rest (an !important declaration outranks the animation without restarting it).
@@ -88,7 +102,21 @@ export default function MultipleChoiceQuiz({
         running = false
       }
     }
-    const fit = () => {
+    const setScale = (scale) => {
+      content.style.setProperty('--quiz-option-scale', String(scale))
+      setOptionsScale(scale)
+    }
+    // An option's own text scrolls sideways rather than spilling (unbroken code), so check each
+    // one too: shrink before falling back to a scroll. While fitting, words never break
+    // (data-quiz-fitting, index.css), so a word too long for its tile shrinks the tiles first.
+    const overflowing = () =>
+      content.scrollHeight > container.clientHeight + 1 ||
+      content.scrollWidth > container.clientWidth + 1 ||
+      Array.from(content.querySelectorAll('.quiz-option-text')).some(
+        (text) => text.scrollWidth > text.clientWidth + 1
+      )
+    // Fits the answers to their frame; the scale they fit at, or 0 when they cannot.
+    const fitOptions = (side) => {
       // Picture cards go to one column when the frame is narrow (index.css), with hysteresis
       // (nextPictureNarrow) so a frame whose width follows the layout cannot flip back and
       // forth. Set on the DOM before measuring, so the fit below sees the final layout and
@@ -103,7 +131,15 @@ export default function MultipleChoiceQuiz({
         const wasWide = content.dataset.quizWide === 'true'
         const width = container.clientWidth
         const screenWide = window.innerWidth >= 900
-        const layout = quizWordLayout(content.children.length, width, wasWide, long, screenWide)
+        const fitHints = { scripts, side }
+        const layout = quizWordLayout(
+          content.children.length,
+          width,
+          wasWide,
+          long,
+          screenWide,
+          fitHints
+        )
         content.dataset.quizWide = String(layout.wide)
         content.dataset.quizCols = String(layout.cols)
         content.style.setProperty('--quiz-cols', String(layout.cols))
@@ -122,27 +158,37 @@ export default function MultipleChoiceQuiz({
       const options = Array.from(content.children)
       options.forEach((option) => option.style.setProperty('transform', 'none', 'important'))
       container.style.minHeight = '0px'
+      content.setAttribute('data-quiz-fitting', '')
       try {
-        shrinkToFit({
-          setScale: (scale) => {
-            content.style.setProperty('--quiz-option-scale', String(scale))
-            setOptionsScale(scale)
-          },
-          // An option's own text scrolls sideways rather than spilling (unbroken code), so
-          // check each one too: shrink before falling back to a scroll.
-          isOverflowing: () =>
-            content.scrollHeight > container.clientHeight + 1 ||
-            content.scrollWidth > container.clientWidth + 1 ||
-            Array.from(content.querySelectorAll('.quiz-option-text')).some(
-              (text) => text.scrollWidth > text.clientWidth + 1
-            ),
-        })
+        const scale = shrinkToFit({ setScale, isOverflowing: overflowing })
+        if (!overflowing()) return scale
         // Too tall even at the smallest size: frame = tiles' height, so the pane scrolls to them.
         if (content.scrollHeight > container.clientHeight + 1)
           container.style.minHeight = `${content.scrollHeight}px`
+        return 0
       } finally {
         options.forEach((option) => option.style.removeProperty('transform'))
+        content.removeAttribute('data-quiz-fitting')
       }
+    }
+    // As it always was first: question above answers, at full size. Answers that would shrink
+    // past STACKED_MIN_SCALE go beside the question on a wide, landscape quiz, whose Scratch
+    // blocks then shrink to its column; elsewhere the blocks shrink first, then the answers. Both
+    // are decided from the stacked layout each time, so the choice cannot flip back and forth.
+    const fit = () => {
+      const zoomTo = (zoom) => quiz.style.setProperty('--quiz-question-zoom', String(zoom))
+      quiz.setAttribute('data-quiz-layout', 'stacked')
+      zoomTo(QUESTION_ZOOM_MAX)
+      if (fitOptions(false) >= STACKED_MIN_SCALE || !body) return
+      const side = quiz.clientWidth >= SIDE_MIN_WIDTH && quiz.clientWidth > quiz.clientHeight
+      quiz.setAttribute('data-quiz-layout', side ? 'side' : 'stacked')
+      container.style.minHeight = '0px'
+      const tooTall = side
+        ? () => body.scrollHeight > body.clientHeight + 1
+        : () => (setScale(STACKED_MIN_SCALE), overflowing())
+      for (let zoom = QUESTION_ZOOM_MAX; zoom > QUESTION_ZOOM_MIN && tooTall();)
+        zoomTo((zoom = Math.max(QUESTION_ZOOM_MIN, Math.round((zoom - 0.1) * 100) / 100)))
+      fitOptions(side)
     }
 
     run()
@@ -184,16 +230,18 @@ export default function MultipleChoiceQuiz({
     // layout, so observing it would re-trigger this observer on our own writes.
     const observer = new ResizeObserver(run)
     observer.observe(container)
+    // The question too: a picture or blocks drawn late change what fits beside or above it.
+    if (question) observer.observe(question)
     return () => {
       observer.disconnect()
       stopPictureRefit()
     }
-  }, [displayedOptions, pictureMode, long])
+  }, [displayedOptions, pictureMode, long, scripts])
 
   return (
-    <div style={s.wrap}>
+    <div ref={quizRef} className="quiz-choice">
       {showQuestion && <QuestionPanel task={task} />}
-      <div ref={optionsFrameRef} style={s.optionsFrame}>
+      <div ref={optionsFrameRef} style={s.optionsFrame} className="quiz-options-frame">
         <div
           ref={optionsGridRef}
           style={pictureMode ? { ...s.options, ...s.pictureOptions } : s.options}

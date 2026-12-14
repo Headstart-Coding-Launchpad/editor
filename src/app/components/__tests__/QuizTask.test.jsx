@@ -147,7 +147,10 @@ describe('QuizTask multiple choice', () => {
     const questionPanel = screen.getByText('Image question').parentElement
     const questionTextWrap = closestElementWithFontSize(/what does this show/i)
 
-    expect(image.style.maxHeight).toBe('min(240px, 32vh)')
+    // Up to 240px, shrinking with the question's Scratch zoom when the quiz is fitted (14 Dec).
+    expect(image.style.maxHeight).toBe(
+      'calc(min(240px, 32vh) * var(--quiz-question-zoom, 1.35) / 1.35)'
+    )
     expect(questionPanel.style.maxHeight).toBe('')
     expect(questionPanel.style.flexShrink).toBe('0')
     expect(questionTextWrap.style.fontSize).toBe('17.25px')

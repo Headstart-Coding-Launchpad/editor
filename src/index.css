@@ -5642,7 +5642,70 @@ label.te-backdrop-tag,
    or tablet screen (HSC Audit 08). zoom scales the whole stack, SVG and text together, so its
    measured widths stay consistent. */
 .quiz-question-body [data-scratch-stack='true'] {
-  zoom: 1.35;
+  zoom: var(--quiz-question-zoom, 1.35);
+}
+
+/* Quiz fit (Ryan OK 14 Dec 2026, scroll audit mock-ups). A question's labelled scripts and
+   pictures sit in one row, each label over its own script (quizUtils splitQuestionFigures). */
+.quiz-question-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 28px;
+}
+
+.quiz-question-figure {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A choice quiz (MultipleChoiceQuiz) is stacked, question above answers, unless that would push
+   the answers off a wide, landscape screen: then (data-quiz-layout='side') the question is on the
+   left, scrolling on its own if it must, and the answers fill the right. The fit shrinks the
+   question's Scratch blocks (--quiz-question-zoom, 1.35 down to 0.85) before the answers. */
+.quiz-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.quiz-choice[data-quiz-layout='side'] {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px 16px;
+}
+
+.quiz-choice[data-quiz-layout='side'] > * {
+  grid-column: 2;
+}
+
+.quiz-choice[data-quiz-layout='side'] > .quiz-question {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.quiz-choice[data-quiz-layout='side'] .quiz-question-body {
+  overflow-y: auto;
+}
+
+/* While the answers are fitted no word breaks, so a word too long for its tile shrinks the tiles
+   first (children's words were split mid-word on phones); only past the smallest size it breaks. */
+.quiz-word-grid[data-quiz-fitting] .quiz-option-text,
+.quiz-word-grid[data-quiz-fitting] .quiz-option-text code {
+  overflow-wrap: normal !important;
+}
+
+/* A Scratch script answer scales itself to its tile afterwards (MultipleChoiceQuiz
+   ScratchQuizOptionContent), so the fit measures it at its own size. */
+.quiz-word-grid[data-quiz-fitting] [data-scratch-quiz-scale] {
+  transform: none !important;
 }
 
 /* ─── Activities (src/activities) ──────────────────────────────────────────────
@@ -9332,6 +9395,27 @@ label.te-backdrop-tag,
 /* Wider than a phone the wrapper takes no space: the popup is fixed, as it always was. */
 .quiz-feedback-slot {
   display: contents;
+}
+
+/* Quiz fit: above a stacked choice quiz the feedback is a strip in the page on every screen (the
+   corner popup sat over answer C), and the tutor's own verdict sits under the answers. Beside a
+   side-by-side quiz it stays the bottom-left popup, over the question column, never an answer. */
+.quiz-feedback-slot:has(~ * .quiz-choice[data-quiz-layout='stacked']) {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.quiz-feedback-slot:has(~ * .quiz-choice[data-quiz-layout='stacked']) > .check-feedback-popup,
+.quiz-choice[data-quiz-layout='stacked'] > .check-feedback-popup {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: auto;
+  max-height: none;
+  box-shadow: none !important;
 }
 
 /* Phone fixes (sketch 6, Ryan OK 11 Dec 2026). A quiz's feedback on a phone is a strip in the
