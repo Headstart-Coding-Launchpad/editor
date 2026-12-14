@@ -211,7 +211,10 @@ export default function ExplainerPanel({
         </div>
       )}
       {footer && (
-        <div data-explainer-footer="" style={isCollapsed ? s.footerAlone : s.footer}>
+        <div
+          data-explainer-footer={isCollapsed ? 'folded' : 'open'}
+          style={isCollapsed ? s.footerAlone : s.footer}
+        >
           {footer}
         </div>
       )}
@@ -385,15 +388,25 @@ const s = {
     padding: '18px 22px 48px',
   },
   contentFillAboveFooter: { paddingBottom: 12 },
+  // Scrolls rather than clips; open, capped so a long hint leaves the steps their room.
   footer: {
     flexShrink: 1,
     minHeight: 0,
+    maxHeight: '45%',
+    overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
     padding: '0 12px 12px',
   },
-  // Folded: the whole footer under the title.
-  footerAlone: { flexShrink: 0, display: 'flex', flexDirection: 'column', padding: 12 },
+  // Folded: the footer has all the room under the title.
+  footerAlone: {
+    flexShrink: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    padding: 12,
+  },
   contentExpanded: {
     flex: 1,
     maxHeight: 'calc(min(62vh, 560px) - 42px)',

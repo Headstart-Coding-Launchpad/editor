@@ -1,6 +1,6 @@
 import React from 'react'
 import { readFileSync } from 'node:fs'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ExplainerPanel from '../../../app/components/ExplainerPanel.jsx'
 import {
@@ -60,17 +60,34 @@ describe('palette: a finger swipe that starts on a block', () => {
 })
 
 describe('the task card and its hint', () => {
-  it('a folded card shows its whole hint; open, the text keeps a line above it', () => {
-    const { container } = render(
-      <ExplainerPanel title="Build" content="Steps" fill footer={<p>The hint</p>} />
-    )
-    const footer = container.querySelector('[data-explainer-footer]')
-    expect(footer.style.maxHeight).toBe('')
-    expect(footer.style.flexShrink).toBe('1')
+  const card = () =>
+    render(<ExplainerPanel title="Build" content="Steps" fill footer={<p>The hint</p>} />)
+  const footerOf = (container) => container.querySelector('[data-explainer-footer]')
+
+  it('open: a long hint is capped and scrolls, so the steps keep their room', () => {
+    const { container } = card()
+    const footer = footerOf(container)
+    expect(footer.dataset.explainerFooter).toBe('open')
+    expect(footer.style.maxHeight).toBe('45%')
+    expect(footer.style.overflowY).toBe('auto')
     const shell = container.querySelector('[data-explainer-content]').parentElement
     expect(shell.style.minHeight).toBe('38px')
-    screen.getByRole('button', { name: /Build/ }).click()
-    expect(screen.getByText('The hint')).toBeInTheDocument()
+  })
+
+  it('folded: a long hint takes what the card has and scrolls, never clipped', () => {
+    const { container } = card()
+    fireEvent.click(screen.getByRole('button', { name: /Build/ }))
+    const footer = footerOf(container)
+    expect(footer.dataset.explainerFooter).toBe('folded')
+    expect(footer.style.maxHeight).toBe('')
+    expect([footer.style.flexShrink, footer.style.minHeight]).toEqual(['1', '0px'])
+    expect(footer.style.overflowY).toBe('auto')
+  })
+
+  it('a sideways phone lifts the cap when open, and keeps space over a folded hint', () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    expect(css).toMatch(/\[data-explainer-footer='open'\] \{[^}]*max-height: none !important/)
+    expect(css).toMatch(/\[data-explainer-footer='folded'\] \{[^}]*padding: 6px 8px !important/)
   })
 
   it('a sideways phone gives the card nearly half the height, the blocks the rest', () => {
@@ -93,6 +110,10 @@ describe('the stage column', () => {
 
   it('makes room for a mouse screen’s scrollbar, so the stage never scrolls sideways', () => {
     expect(source).toContain('var(--scratch-gutter, 0px)')
-    expect(css).toMatch(/pointer: fine[\s\S]{0,200}scrollbar-gutter: stable/)
+    // Only the calm side-by-side column: the compact stage pane sizes its own stage.
+    expect(css).toMatch(
+      /pointer: fine[\s\S]{0,200}\[data-calm-column\] \{[^}]*scrollbar-gutter: stable/
+    )
+    expect(source).toContain('data-calm-column={calmOn && !compact')
   })
 })

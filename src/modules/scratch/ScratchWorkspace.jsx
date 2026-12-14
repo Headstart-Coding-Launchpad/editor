@@ -1194,8 +1194,8 @@ export default function ScratchWorkspace({
   const rootRef = useRef(null)
   const [rootSizeRef, rootSize] = useElementSize()
   // The stacked layout's rows (calm, portrait): worked out once by LessonTaskContent
-  // (`calm.layout`), so the explainer cap here and its card's fold threshold are one number. Only
-  // a caller without it falls back to this workspace's own size.
+  // (`calm.layout`), so the explainer column has one cap (35% of the height, 48% on a sideways
+  // phone). Only a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
   // A landscape phone (sketch 2): the stage a full-height column, `calm.result` under it.
@@ -4076,6 +4076,7 @@ export default function ScratchWorkspace({
       {!hideStage && (compact || !stagePanelCollapsed) && (
         <div
           data-testid="scratch-stage"
+          data-calm-column={calmOn && !compact ? '' : undefined}
           style={
             compact
               ? {

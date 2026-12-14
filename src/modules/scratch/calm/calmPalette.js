@@ -274,9 +274,9 @@ export function calmStackedStageScale(width) {
 }
 
 // The stacked layout's rows, worked out ONCE (LessonTaskContent, from the task panel's measured
-// size) and handed to the workspace (`calm.layout`), so the card's fold threshold and the cap on
-// its column are the same number. The explainer column beside the pinned stage is capped at 35%
-// of the height (never below 140px) and its card scrolls inside. The Blocks pane below keeps up to
+// size) and handed to the workspace (`calm.layout`). The explainer column beside the pinned stage
+// is capped at 35% of the height (48% on a sideways phone, calmShortLayout; never below 140px)
+// and its card scrolls inside. The Blocks pane below keeps up to
 // 360px: never more than what is left under the top row (the stage, about 234px plus its toolbar,
 // or the capped card if taller) and the gap, never below 120px. A 14-step card with a picture once
 // grew the top row until the Blocks pane was 2px tall at 768x1024; a fixed 360px minimum overflowed

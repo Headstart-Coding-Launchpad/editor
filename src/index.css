@@ -3257,7 +3257,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
    scrolled sideways. It is added to the column (ScratchWorkspace) and kept reserved. Touch screens
    draw their scrollbars over the content. */
 @media (hover: hover) and (pointer: fine) {
-  .scratch-workspace [data-testid='scratch-stage'] {
+  .scratch-workspace [data-calm-column] {
     --scratch-gutter: 15px;
     scrollbar-gutter: stable;
   }
@@ -3269,8 +3269,12 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   [data-testid='scratch-calm-stacked-aside'] [data-explainer-content] {
     padding: 4px 12px !important;
   }
-  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer] {
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='open'] {
     padding: 0 8px 6px !important;
+    max-height: none !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='folded'] {
+    padding: 6px 8px !important;
   }
   [data-testid='scratch-calm-stacked-aside'] [data-testid='task-hint'] > div {
     padding: 6px 10px !important;
