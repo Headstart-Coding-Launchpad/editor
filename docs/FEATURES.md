@@ -33,7 +33,7 @@ New lessons are composed lessons: each code task selects one of the workspace ty
 
 ## Quiz Variants
 
-- **Multiple choice** — grid of colour-coded option buttons with per-option feedback text
+- **Multiple choice** — grid of colour-coded option buttons with per-option feedback text. The answers stay on screen (quiz fit, Dec 2026): when a tall question would push them off a wide, landscape screen the question goes on the left and the answers on the right; otherwise the question's Scratch blocks shrink first (to 0.85 zoom), then the answers. Labelled scripts and pictures in a question sit side by side, Scratch script answers four across on a wide screen, and on a phone every answer has its own row and no word is split. The feedback after answering never sits over an answer (a strip above a stacked quiz, the corner pop-up beside a side-by-side one). The same layout shows in the tutor's student window, the presentation window and Builder preview
 - **Match** — drag-and-drop pairs
 - **Fill in the blank** — fill blanks by dragging tiles or typing
 - **Short answer** — free-text response; an open one (no check) with `showResponses: teacher_picks` lets the teacher pick answers from the student cards (📺 Show) to put on the presentation window, anonymous unless the teacher turns a name on

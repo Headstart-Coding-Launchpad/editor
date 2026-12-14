@@ -100,6 +100,33 @@ words. No `# <-- this line` comments and no hand-written line numbers. See
 (stacked as bars on a screen under about 900px wide, when the quiz frame itself is under about
 600px wide, as in a tutor's small student window, or when any answer is over about 40 characters), 4 make a 2x2 grid, 5 are one column of bars, and 6 make 3x2 (2x3 when narrow). The
 tiles stop growing at a capped height and sit under the question. Prefer 2 to 4 short options.
+On a phone-width screen every word answer has its own row. Scratch script answers (a
+` ```scratch ` fence per option) go four across on a wide screen and one per row on a phone.
+
+**Tall questions** (quiz fit, Dec 2026): if the question would push the answers off a wide,
+landscape screen, the question sits on the left and the answers on the right; on a tablet held
+upright the question's Scratch blocks shrink (down to 0.85 of their usual size) before the
+answers do. Nothing to write for it, but shorter scripts still read best.
+
+**Labelled scripts and pictures side by side:** put a `**Label**` line directly above each
+` ```scratch ` fence; scripts (and a picture on its own line) with nothing but blank lines, or
+one short line of words, between them sit in one row, each label over its own script, and that
+line of words goes under the row. Words ending in `:` ("Now look at this one:") keep the
+scripts apart, in the order written.
+
+````markdown
+![The kart leaves too soon](https://...)
+
+What goes wrong at the start?
+**Lights**
+```scratch
+when green flag clicked
+```
+**Kart**
+```scratch
+when green flag clicked
+```
+````
 
 ### Picture options
 
@@ -174,7 +201,8 @@ option an `image` (or an `emoji`) plus `alt`, and optionally a short `text` capt
 
 **A picture in the question** ("Which code drew this?") needs nothing new: put the picture in
 the `explainer` as Markdown (`![Red circle in the middle](https://...)`) and keep code or word
-options. The question panel shows it up to 240px tall (less on a short screen).
+options. The question panel shows it up to 240px tall (less on a short screen, and smaller
+when the quiz shrinks its Scratch blocks to fit).
 
 ---
 

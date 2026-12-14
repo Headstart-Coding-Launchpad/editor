@@ -39,6 +39,16 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-14
 
+- **Choice quizzes keep their answers on screen.** A tall question goes on the left with the
+  answers on the right on a wide screen; its Scratch blocks shrink to fit (to 0.85). Labelled
+  scripts (`**Label**` directly above a ` ```scratch ` fence) and a picture on its own line sit
+  side by side in the question; a single short line of words between them moves under the row.
+  Script answers go four across on a wide screen; on a phone every answer has its own row. See
+  [quiz-tasks.md](quiz-tasks.md).
+- Affects: quiz_multiple_choice, quiz_poll, markdown (quiz questions) · Existing lessons: no
+  changes needed (label each script with a `**Label**` line just above it to keep the label with
+  it) · Resolves: none (scroll audit, Ryan OK 14 Dec)
+
 - **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line
   ends in `:` and is placed with `copyAfter` / `copyBefore`, the What to change box shows the
   starter lines after the place that now go inside the block as a violet note, "Select these 3
