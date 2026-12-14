@@ -3253,6 +3253,31 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   color: var(--colour-muted-soft);
 }
 
+/* Calm Scratch stage column: a mouse screen's scrollbar takes width from the column, which then
+   scrolled sideways. It is added to the column (ScratchWorkspace) and kept reserved. Touch screens
+   draw their scrollbars over the content. */
+@media (hover: hover) and (pointer: fine) {
+  .scratch-workspace [data-testid='scratch-stage'] {
+    --scratch-gutter: 15px;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* A sideways phone: a tighter task card and hint, so both can be read (!important: these beat
+   inline styles). */
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-content] {
+    padding: 4px 12px !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer] {
+    padding: 0 8px 6px !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-testid='task-hint'] > div {
+    padding: 6px 10px !important;
+    font-size: 14px !important;
+  }
+}
+
 /* Scratch editor polish */
 .scratch-workspace .blocklyToolboxDiv {
   background: #fff7ed;

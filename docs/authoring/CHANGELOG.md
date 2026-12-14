@@ -37,6 +37,16 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-14 - Scratch: the task card starts open on phones and portrait tablets
+
+- A long task no longer starts folded to its title on a portrait tablet or sideways phone. The
+  card starts open and scrolls inside its space; only a tap folds it. See [scratch.md](scratch.md).
+- More variable readouts than fit down the stage now wrap into a second column instead of running
+  off the bottom. They still cover that corner of the stage, so show only the variables a child
+  needs to watch.
+- Affects: Scratch · Existing lessons: no changes needed ·
+  Resolves: scroll audit 14 Dec
+
 ## 2026-12-14
 
 - **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line

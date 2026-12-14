@@ -521,12 +521,10 @@ Scratch tasks open on a calm screen, the same at every screen size:
   tablet up (about 232px wide on a 1366 laptop, 208px on a 1024 tablet, at most 320px), and beside the stage (pinned above the blocks) on a portrait tablet. It folds to its
   one-line title, never behind a tab, and a long explainer scrolls inside the card. On a
   portrait tablet the card gets at most about a third of the height (the blocks keep up to 360px,
-  less on a short screen so the stage row still fits), and a card taller than that starts folded
-  to its title on the task's first view (one tap opens it). That is decided once, as the card
-  arrives (after its pictures load, within about 1.5 seconds): a card the student is already
-  scrolling or tapping is never folded under them. Keep explainers short for portrait tablets. Turning a
-  tablet round keeps the card as it was (folded or open, scrolled where it was). Each new task
-  opens its card. There is no "Task N of N+1" explainer slide.
+  less on a short screen so the stage row still fits); on a sideways phone, about half. It starts
+  open on every task, and only a tap folds it. Keep explainers short for portrait tablets and
+  phones. Turning a tablet round keeps the card as it was (folded or open, scrolled where it
+  was). There is no "Task N of N+1" explainer slide.
 - **The hint sits inside the card**, straight under the steps (the same hint box as the calm
   Python screen), and stays in view when the card is folded to its title: a nudge
   to try the green flag before any run, then the check's hint in amber after a failed run (it

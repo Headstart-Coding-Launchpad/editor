@@ -330,24 +330,14 @@ export default function LessonTaskContent({
   // The student has the stage full screen (Enlarge): the card is behind it, so the tutor's card
   // does not list Instructions as on screen (the workspace reports the stage alone).
   const [calmStageFullscreen, setCalmStageFullscreen] = useState(false)
-  // Stacked, a card too tall for its capped space beside the stage starts folded on the task's
-  // first view (ExplainerPanel foldIfTallerThan), never again once a tutor's force reopened it.
-  const [calmFoldBase, setCalmFoldBase] = useState({ task: task?.id, openings: 0 })
-  if (calmFoldBase.task !== task?.id) {
-    setCalmFoldBase({ task: task?.id, openings: calmExplainerOpenings })
-  }
   // The stacked rows, worked out once from the task panel's size: the workspace caps the card's
-  // column with the same number the card folds against (`calm.layout`).
+  // column with that number (`calm.layout`).
   // A landscape phone (sketch 2): the stage takes a full-height column of its own instead.
   const calmShort = calmStacked && isCalmShortPanel(taskPanelSize.width, taskPanelSize.height)
   const calmStackedRows = calmShort
     ? calmShortLayout(taskPanelSize.height)
     : calmStacked
       ? calmStackedLayout(taskPanelSize.height, { width: taskPanelSize.width })
-      : null
-  const calmFoldIfTallerThan =
-    calmStacked && calmFoldBase.task === task?.id && calmFoldBase.openings === calmExplainerOpenings
-      ? calmStackedRows.asideMaxHeight
       : null
   // The calm palette's last category, for this view (ScratchWorkspace `calm.categoryMemory`).
   const [paletteCategoryMemory] = useState(createPaletteCategoryMemory)
@@ -723,7 +713,6 @@ export default function LessonTaskContent({
           titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
           // The calm card collapses to its one-line title strip (never a rail or a tab).
           collapsible={!useSideExplainer || calmScratch}
-          foldIfTallerThan={calmScratch ? calmFoldIfTallerThan : null}
           markdownTextScale={useSideExplainer ? 1.08 : 1}
           onCollapsedChange={
             !useSideExplainer || calmScratch ? setAccordionExplainerCollapsed : undefined
