@@ -175,11 +175,15 @@ export default function MultipleChoiceQuiz({
     // past STACKED_MIN_SCALE go beside the question on a wide, landscape quiz, whose Scratch
     // blocks then shrink to its column; elsewhere the blocks shrink first, then the answers. Both
     // are decided from the stacked layout each time, so the choice cannot flip back and forth.
+    // Feedback shown in the page over a stacked quiz never swaps the layout: it stays stacked
+    // while the answers fit at all (the strip above it, or the tutor's verdict under it).
     const fit = () => {
       const zoomTo = (zoom) => quiz.style.setProperty('--quiz-question-zoom', String(zoom))
+      const keep = quiz.getAttribute('data-quiz-layout') !== 'side' && feedbackShown(quiz)
       quiz.setAttribute('data-quiz-layout', 'stacked')
       zoomTo(QUESTION_ZOOM_MAX)
-      if (fitOptions(false) >= STACKED_MIN_SCALE || !body) return
+      const scale = fitOptions(false)
+      if (scale >= STACKED_MIN_SCALE || (keep && scale) || !body) return
       const side = quiz.clientWidth >= SIDE_MIN_WIDTH && quiz.clientWidth > quiz.clientHeight
       quiz.setAttribute('data-quiz-layout', side ? 'side' : 'stacked')
       container.style.minHeight = '0px'
@@ -472,6 +476,11 @@ export default function MultipleChoiceQuiz({
       {footer}
     </div>
   )
+}
+
+function feedbackShown(quiz) {
+  const strip = quiz.parentElement?.querySelector(':scope > .quiz-feedback-slot > *')
+  return !!(strip || quiz.querySelector(':scope > .check-feedback-popup'))
 }
 
 function quizOptionHasCaption(option) {

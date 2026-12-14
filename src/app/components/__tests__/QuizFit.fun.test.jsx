@@ -132,6 +132,34 @@ describe('Fun moment: a tall script never pushes the answers off a laptop screen
   })
 })
 
+describe('answering never swaps the layout', () => {
+  // Stacked, the answers need 0.75 here: side by side without feedback, but with the feedback
+  // strip just shown above a stacked quiz it stays stacked (they still fit).
+  const quizWithStrip = (strip) => (
+    <div>
+      {strip && (
+        <div className="quiz-feedback-slot">
+          <div className="check-feedback-popup">Not quite right, try again.</div>
+        </div>
+      )}
+      <QuizTask task={tallQuiz} showQuestion />
+    </div>
+  )
+  it('goes side by side when the answers would get small, with no feedback showing', () => {
+    window.innerWidth = 1366
+    screenOf({ width: 1330, height: 640, question: 420 })
+    render(quizWithStrip(false))
+    expect(document.querySelector('.quiz-choice')).toHaveAttribute('data-quiz-layout', 'side')
+  })
+
+  it('stays stacked while the feedback strip shows above it', () => {
+    window.innerWidth = 1366
+    screenOf({ width: 1330, height: 640, question: 420 })
+    render(quizWithStrip(true))
+    expect(document.querySelector('.quiz-choice')).toHaveAttribute('data-quiz-layout', 'stacked')
+  })
+})
+
 describe('labelled scripts and pictures sit side by side in the question', () => {
   it('keeps each label with its own script, in one row', () => {
     const task = {
@@ -205,8 +233,11 @@ describe('answer tiles on wide screens and phones', () => {
 
 describe('the feedback pop-up never sits over the answers', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    .replace(/\s+/g, ' ')
+    .replace(/\( /g, '(')
   it('is a strip in the page above a stacked quiz on a wide screen', () => {
-    const at = css.indexOf(".quiz-feedback-slot:has(~ * .quiz-choice[data-quiz-layout='stacked'])")
+    // The quiz is the slot's next sibling (or inside one).
+    const at = css.indexOf(".quiz-feedback-slot:has(~ .quiz-choice[data-quiz-layout='stacked'],")
     expect(at).toBeGreaterThan(0)
     expect(css.slice(at, css.indexOf('}', at))).toMatch(/display: block/)
   })
