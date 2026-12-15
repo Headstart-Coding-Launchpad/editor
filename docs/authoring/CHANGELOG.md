@@ -37,6 +37,18 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-15
+
+- **Electronics: the validator warns about wires that connect nothing.** A wire whose `from` or
+  `to` is written as an object (`{ component, pin }`) instead of a `componentId.pin` string, names
+  a part or pin the board does not have, or is missing, now gives a warning naming the board and
+  wire (starter, each stage, complete). Still not an error: the lesson stays valid. The docs also
+  say what the simulator does not model: an LED needs no resistor (a flat 330 ohm load, no
+  warning, no burn-out; use `circuit_path_includes` to require one) and a high GPIO pin drives a
+  motor, buzzer or LED directly. See [electronics.md](electronics.md#what-the-simulator-does-not-model).
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed (fix any wire the
+  new warning names; it never connected) · Resolves: none (electronics trial findings)
+
 ## 2026-12-14
 
 - **Choice quizzes keep their answers on screen.** A tall question goes on the left with the

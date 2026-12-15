@@ -64,7 +64,7 @@ wires:
     color: '#ef4444'
 ```
 
-> **Wires are strings; check endpoints are objects.** A Checks endpoint selector further down uses `{ type, pin }` to match flexibly by component type, and a wire looks superficially similar but is not the same shape. Writing a wire as `from: { component: battery1, pin: positive }` produces **no error and no warning** — `lessons validate` still reports the lesson valid. The object is used directly as a graph key in `buildGraph` and stringified by `pinPoint`, so the wire connects nothing in the simulation *and* draws nothing on the board: the parts appear correctly placed but entirely unwired, and no check involving them can ever pass. If a starter board renders with its components but no wires between them, this is almost always the cause.
+> **Wires are strings; check endpoints are objects.** A Checks endpoint selector further down uses `{ type, pin }` to match flexibly by component type, and a wire looks superficially similar but is not the same shape. Writing a wire as `from: { component: battery1, pin: positive }` produces **no error**, only a warning — `lessons validate` and the Builder still report the lesson valid, and list `Task N starter board wire w1: "from" is written as an object…` among the warnings. The object is used directly as a graph key in `buildGraph` and stringified by `pinPoint`, so the wire connects nothing in the simulation *and* draws nothing on the board: the parts appear correctly placed but entirely unwired, and no check involving them can ever pass. If a starter board renders with its components but no wires between them, this is almost always the cause.
 
 `color` takes one of the palette values from `WIRE_COLORS` in `src/modules/electronics/circuit.js` — `#ef4444` (positive red), `#111827` (negative black), `#f59e0b` (signal amber), `#2563eb` (signal blue), `#16a34a` (signal green), or `#7c3aed` (signal purple). **Always set `color` on an authored wire**: a wire written without one is drawn red, whatever its pins. Automatic colours apply only to wires drawn in the Builder or by students with the toolbar's **Wire colour** on Auto. Auto looks at both ends' pin names together and takes the first rule that matches, in this order: a `green` pin gets green; `blue`, `wiper`, `signal`, `base` or a `GP*` pin gets blue; `positive`, `anode` or `red` gets red; `negative`, `cathode` or `emitter` gets black; anything else gets amber. So `battery1.positive` → `led1.cathode` is red. A CSS colour name such as `red` still strokes the wire, but it will not match any palette entry, so the builder's wire-colour dropdown shows no selection for it.
 
@@ -74,7 +74,7 @@ In the builder, available components can be toggled one at a time or by group: P
 
 Powered components and selected wires show estimated voltage and current. Parallel branches receive the same supply voltage and add to total battery current; series devices share the supply voltage and draw less current. This is a classroom DC estimate for simple breadboard circuits, not a SPICE-grade solver.
 
-Pin names by component type. These strings are the exact values a wire's `from`/`to` and a Checks endpoint selector must use; naming a pin that a component does not have produces a wire that silently never connects, not a validation error. The source of truth is `COMPONENT_PINS` in `src/modules/electronics/circuit.js`, which also drives the builder's Check Editor pin dropdowns.
+Pin names by component type. These strings are the exact values a wire's `from`/`to` and a Checks endpoint selector must use; naming a pin that a component does not have (or a component id not on the board) produces a wire that never connects. The validator warns about such a wire, and about a missing `from`/`to`, on the starter, stage and complete boards, but it is not an error, so read the warnings. The source of truth is `COMPONENT_PINS` in `src/modules/electronics/circuit.js`, which also drives the builder's Check Editor pin dropdowns.
 
 | Type | Pins | Notes |
 |---|---|---|
@@ -96,6 +96,26 @@ Pin names by component type. These strings are the exact values a wire's `from`/
 | `terminal` | `pin` | Shown to students as a junction. It has one shared pin, and any number of wires can attach to it. |
 
 To make a switch or button control something, put it in series between the supply and the load: wire `battery.positive` to one of the switch's pins, the switch's other pin to the load's `positive` (or an LED's `anode`), and the load's `negative` (or `cathode`) back to `battery.negative`. Because `a` and `b` are interchangeable, either pin can face the supply.
+
+## What the simulator does not model
+
+The simulator is forgiving in two ways that a real board is not. Neither shows a warning to the student, so if the lesson teaches the real rule, say it in the explainer and enforce it with a check.
+
+- **An LED needs no resistor.** An `led` (and each `rgb_led` channel) is modelled as a flat 330 ohm load, so an LED wired straight across a 5V battery lights normally at about 15 mA. There is no forward-voltage drop, no current limit, no warning and no burn-out. A resistor in series is therefore good practice, not something the simulator enforces. To require one, add a `circuit_path_includes` check:
+
+  ```yaml
+  check:
+    - type: circuit_component_powered
+      component: { type: led }
+    - type: circuit_path_includes
+      from: { type: battery, pin: positive }
+      to: { type: led, pin: anode }
+      includes: { type: resistor }
+      hint: Real LEDs need a resistor. Put one between the battery and the LED.
+  ```
+
+  This passes only when every path from battery positive to the LED's anode goes through a resistor, so it expects the resistor on the anode side. For a resistor on the cathode side, check `from: { type: led, pin: cathode }` to `to: { type: battery, pin: negative }` instead.
+- **A GPIO pin drives anything.** A Micro Controller GPIO pin set high is a 3.3V source with no current limit, so it drives a `motor`, `buzzer` or `led` wired directly between the pin and `GND`. A real pin could not power a motor, and the simulator does not stop a student doing it; if the lesson is about driving a load through a `transistor`, say so in the explainer and check for the transistor.
 
 ## Controls
 
