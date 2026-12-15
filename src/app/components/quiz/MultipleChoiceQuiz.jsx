@@ -478,8 +478,11 @@ export default function MultipleChoiceQuiz({
   )
 }
 
+// As index.css finds the slot: a sibling of the quiz or of any box holding it.
 function feedbackShown(quiz) {
-  const strip = quiz.parentElement?.querySelector(':scope > .quiz-feedback-slot > *')
+  let box = quiz.parentElement
+  while (box && !box.querySelector(':scope > .quiz-feedback-slot')) box = box.parentElement
+  const strip = box?.querySelector(':scope > .quiz-feedback-slot > *')
   return !!(strip || quiz.querySelector(':scope > .check-feedback-popup'))
 }
 

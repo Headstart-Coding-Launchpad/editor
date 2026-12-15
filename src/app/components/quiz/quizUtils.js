@@ -106,7 +106,7 @@ export function shrinkToFit({
   let scale = 1
   setScale(scale)
   for (let i = 0; i < maxSteps && scale > minScale && isOverflowing(); i++) {
-    scale = Math.max(minScale, scale - step)
+    scale = Math.max(minScale, Math.round((scale - step) * 1e4) / 1e4) // 0.8, not 0.7999999999999998
     setScale(scale)
   }
   return scale

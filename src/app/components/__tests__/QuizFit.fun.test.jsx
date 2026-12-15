@@ -111,6 +111,13 @@ describe('Fun moment: a tall script never pushes the answers off a laptop screen
     ).toBe('1.35')
   })
 
+  it('keeps a quiz stacked whose answers fit at 0.8, the stacked floor', () => {
+    window.innerWidth = 1366
+    screenOf({ width: 1330, height: 640, question: 412 })
+    render(<QuizTask task={tallQuiz} showQuestion />)
+    expect(document.querySelector('.quiz-choice')).toHaveAttribute('data-quiz-layout', 'stacked')
+  })
+
   it('on a portrait tablet stays stacked and shrinks the question blocks, never under 0.85', () => {
     window.innerWidth = 768
     screenOf({ width: 740, height: 900, question: 800 })
@@ -135,14 +142,20 @@ describe('Fun moment: a tall script never pushes the answers off a laptop screen
 describe('answering never swaps the layout', () => {
   // Stacked, the answers need 0.75 here: side by side without feedback, but with the feedback
   // strip just shown above a stacked quiz it stays stacked (they still fit).
-  const quizWithStrip = (strip) => (
+  const quizWithStrip = (strip, nested) => (
     <div>
       {strip && (
         <div className="quiz-feedback-slot">
           <div className="check-feedback-popup">Not quite right, try again.</div>
         </div>
       )}
-      <QuizTask task={tallQuiz} showQuestion />
+      {nested ? (
+        <div>
+          <QuizTask task={tallQuiz} showQuestion />
+        </div>
+      ) : (
+        <QuizTask task={tallQuiz} showQuestion />
+      )}
     </div>
   )
   it('goes side by side when the answers would get small, with no feedback showing', () => {
@@ -152,10 +165,10 @@ describe('answering never swaps the layout', () => {
     expect(document.querySelector('.quiz-choice')).toHaveAttribute('data-quiz-layout', 'side')
   })
 
-  it('stays stacked while the feedback strip shows above it', () => {
+  it.each([false, true])('stays stacked while the strip shows above it (nested %s)', (nested) => {
     window.innerWidth = 1366
     screenOf({ width: 1330, height: 640, question: 420 })
-    render(quizWithStrip(true))
+    render(quizWithStrip(true, nested))
     expect(document.querySelector('.quiz-choice')).toHaveAttribute('data-quiz-layout', 'stacked')
   })
 })
@@ -237,12 +250,12 @@ describe('the feedback pop-up never sits over the answers', () => {
     .replace(/\( /g, '(')
   it('is a strip in the page above a stacked quiz on a wide screen', () => {
     // The quiz is the slot's next sibling (or inside one).
-    const at = css.indexOf(".quiz-feedback-slot:has(~ .quiz-choice[data-quiz-layout='stacked'],")
+    const at = css.indexOf(".quiz-feedback-slot:has(~ .quiz-choice:not([data-quiz-layout='side']),")
     expect(at).toBeGreaterThan(0)
     expect(css.slice(at, css.indexOf('}', at))).toMatch(/display: block/)
   })
 
   it("keeps the tutor's own verdict pop-up off the answers too", () => {
-    expect(css).toContain(".quiz-choice[data-quiz-layout='stacked'] > .check-feedback-popup")
+    expect(css).toContain(".quiz-choice:not([data-quiz-layout='side']) > .check-feedback-popup")
   })
 })

@@ -9397,12 +9397,12 @@ label.te-backdrop-tag,
   display: contents;
 }
 
-/* Quiz fit: above a stacked choice quiz the feedback is a strip in the page on every screen (the
-   corner popup sat over answer C), and the tutor's own verdict sits under the answers. Beside a
-   side-by-side quiz it stays the bottom-left popup, over the question column, never an answer. */
+/* Quiz fit: above a stacked (or not yet fitted) choice quiz the feedback is a strip in the page
+   on every screen (the corner popup sat over answer C), and the tutor's own verdict sits under the
+   answers. Beside a side-by-side quiz it stays the bottom-left popup, over the question column. */
 .quiz-feedback-slot:has(
-  ~ .quiz-choice[data-quiz-layout='stacked'],
-  ~ * .quiz-choice[data-quiz-layout='stacked']
+  ~ .quiz-choice:not([data-quiz-layout='side']),
+  ~ * .quiz-choice:not([data-quiz-layout='side'])
 ) {
   display: block;
   position: sticky;
@@ -9412,11 +9412,11 @@ label.te-backdrop-tag,
 }
 
 .quiz-feedback-slot:has(
-    ~ .quiz-choice[data-quiz-layout='stacked'],
-    ~ * .quiz-choice[data-quiz-layout='stacked']
+    ~ .quiz-choice:not([data-quiz-layout='side']),
+    ~ * .quiz-choice:not([data-quiz-layout='side'])
   )
   > .check-feedback-popup,
-.quiz-choice[data-quiz-layout='stacked'] > .check-feedback-popup {
+.quiz-choice:not([data-quiz-layout='side']) > .check-feedback-popup {
   position: relative;
   left: auto;
   bottom: auto;

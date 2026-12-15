@@ -238,7 +238,7 @@ describe('QuizTask multiple choice', () => {
       step: 0.05,
     })
 
-    expect(scale).toBeCloseTo(0.9, 5)
+    expect(scale).toBe(0.9)
     expect(setScale).toHaveBeenLastCalledWith(scale)
   })
 
