@@ -1,5 +1,5 @@
 // Click-the-line quiz (legacy `taskType: 'quiz'`, `quizType: 'code_lines'`): a read-only, numbered
-// code block; the student taps the line (or `pick` lines) the question asks for, then Check.
+// code block; the student taps the line (marked at once) or `pick` lines (then Check) it asks for.
 // State: the picked line numbers, "3" for one, a JSON array "[4,5]" (in pick order) for more, ''
 // before picking: the same currentAnswer field as every quiz, so the tutor sees the pick live.
 // Helpers and lesson rules: ./lines.js.
@@ -12,7 +12,7 @@ const FIELDS = [
   ['language', 'string', 'Colouring: python (default), html, css or js.'],
   ['correctLines', 'array', 'The right line numbers, from 1: [3], or [4, 5].', true],
   ['pick', 'number', 'How many lines to pick; defaults to the length of correctLines.'],
-  ['explanation', 'string', 'One line saying why, shown after Check.'],
+  ['explanation', 'string', 'One line saying why, shown when it is right.'],
   ['lineFeedback', 'object', 'Line number to the words shown when that wrong line is picked.'],
   ['feedback', 'string', 'Shown for a wrong pick with no lineFeedback.'],
 ]

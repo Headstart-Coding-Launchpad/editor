@@ -5,13 +5,13 @@ import * as L from '../../../activities/quiz_code_lines/lines.js'
 import { baseStyles as s } from './quizUtils'
 
 // Click-the-line quiz (quizType code_lines; sketch OK'd 24 Nov 2026): the question, then the code
-// as numbered rows the student taps (a listbox: arrows move, Space or Enter picks), and one Check.
-// Check marks it here: the right line(s) green, a wrong pick amber, one line saying why, and Try
-// again. A pick is an in-progress answer (onSelectAnswer(answer, null): mirrored to the tutor as
-// currentAnswer); Check is the final one, with its pass or fail for the Builder preview. On the
-// tutor's screens (disabled) the rows show the student's pick, the answer line(s) dashed green
-// (showCorrectAnswer) and the verdict once checked; a pick after Try again is a draft again (the
-// host clears `submitted`, retryClearsCheck).
+// as numbered rows the student taps (a listbox: arrows move, Space or Enter picks). One answer (15
+// Dec): no button, a tap is final (onSelectAnswer(answer, passed)) and marked at once, green "Yes!"
+// and why, or amber and why with the right line kept hidden; another tap marks that line. Several:
+// a pick is in progress (onSelectAnswer(answer, null): the tutor's currentAnswer), Check is final,
+// then right lines green, wrong amber, and Try again. On the tutor's screens (disabled) the rows
+// show the pick, the answer dashed green (showCorrectAnswer) and the verdict once marked; a pick
+// after Try again is a draft again (the host clears `submitted`, retryClearsCheck).
 export default function CodeLinesQuiz(props) {
   const { task, selectedAnswer: answer, onSelectAnswer: send, submitted, disabled } = props
   const rows = L.codeRows(task)
@@ -28,13 +28,17 @@ export default function CodeLinesQuiz(props) {
   const full = picks.length === need
   const verdict =
     submitted && full && (disabled || !retrying) ? L.gradeLinePicks(task, answer) : null
-  const locked = disabled || !!verdict
+  const one = need === 1
+  const missed = !!verdict && !verdict.passed
+  const locked = disabled || (!!verdict && !(one && missed))
 
   function toggle(n) {
-    if (locked) return
+    if (locked || (verdict && one && picks[0] === n)) return
     const kept = picks.filter((p) => p !== n)
-    const next = kept.length < picks.length ? kept : need === 1 ? [n] : [...picks, n].slice(-need)
-    send?.(L.encodeLinePicks(next), null)
+    const next = L.encodeLinePicks(
+      one ? [n] : kept.length < picks.length ? kept : [...picks, n].slice(-need)
+    )
+    send?.(next, one ? L.gradeLinePicks(task, next).passed : null)
   }
   // Roving focus: arrows move one row, Home / End to the first / last; Space or Enter picks.
   function onKeyDown(event, index) {
@@ -51,12 +55,11 @@ export default function CodeLinesQuiz(props) {
   }
   // [verdict mark, tag words] for line n: the tag means colour is never the only cue.
   const tagFor = (n, picked) =>
-    verdict && right.includes(n)
+    verdict && right.includes(n) && (picked || !one || disabled)
       ? ['right', picked ? '✓ Yes!' : '✓ This is the one']
       : verdict && picked
         ? ['wrong', 'Your pick']
         : [undefined, picked ? '✓ picked' : showAnswer && right.includes(n) ? 'answer' : '']
-  const one = need === 1
   const status = verdict
     ? verdict.passed
       ? `Yes! ${task?.explanation ?? ''}`
@@ -65,14 +68,11 @@ export default function CodeLinesQuiz(props) {
       ? picks.length
         ? `Picked ${L.linesLabel(picks).toLowerCase()} (not checked yet)`
         : 'No line picked yet'
-      : !picks.length
-        ? one
-          ? 'Tap a line to pick it.'
+      : one
+        ? 'Tap a line to pick it.'
+        : picks.length
+          ? `${picks.length} of ${need} lines picked`
           : `Tap ${need} lines to pick them.`
-        : one
-          ? `You picked line ${picks[0]}.`
-          : `${picks.length} of ${need} lines picked`
-  const retry = verdict && !verdict.passed
 
   return (
     <div style={s.wrap} className="cl-quiz">
@@ -128,23 +128,23 @@ export default function CodeLinesQuiz(props) {
           <p
             role="status"
             className="cl-quiz__status"
-            data-verdict={verdict && (retry ? 'wrong' : 'right')}
+            data-verdict={verdict && (missed ? 'wrong' : 'right')}
           >
             {status}
           </p>
         )}
-        {!disabled && (!verdict || retry) && (
+        {!disabled && !one && (!verdict || missed) && (
           <button
             type="button"
             className="btn-primary cl-quiz__button"
-            disabled={!retry && !full}
+            disabled={!missed && !full}
             onClick={() => {
-              setRetrying(!!retry)
-              if (retry) send?.('', null)
+              setRetrying(missed)
+              if (missed) send?.('', null)
               else send?.(answer, L.gradeLinePicks(task, answer).passed)
             }}
           >
-            {retry ? 'Try again' : 'Check'}
+            {missed ? 'Try again' : 'Check'}
           </button>
         )}
       </div>

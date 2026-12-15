@@ -62,7 +62,7 @@ export function CodeLinesBuilder({ task, onUpdate }) {
           </div>
         ))}
       </Field>
-      <Field label="Explanation (one line, shown after Check)">
+      <Field label="Explanation (one line, shown when it is right)">
         <input
           className="te-input"
           aria-label="Explanation"
