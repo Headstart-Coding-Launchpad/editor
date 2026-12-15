@@ -117,7 +117,7 @@ export function useActivityState({
   const phaseRef = useLatestRef(phase)
   const sessionRef = useLatestRef(session)
   const currentTaskIdRef = useLatestRef(currentTaskId)
-  const checkedTaskRef = useRef(null) // the task whose answer was last submitted (retryClearsCheck)
+  const lastCheckRef = useRef(null) // last submit { taskId, answer, passed }: repeats are ignored
   const actorIdRef = useLatestRef(actorId)
   const identityIdRef = useLatestRef(identity?.anonymousId ?? null)
   const viewingTaskIdRef = useLatestRef(viewingTaskId ?? null)
@@ -327,17 +327,20 @@ export function useActivityState({
     const currentTask = taskRef.current
     if (!def || !currentTask) return null
     if (def.completion === 'none' && stateArg === undefined) return null
+    const submitted = stateArg ?? stateRef.current
+    const serialized = def.serializeShared(submitted)
+    const last = def.retryClearsCheck && !fromTeacher && lastCheckRef.current
+    const same = last?.taskId === currentTaskIdRef.current && last.answer === serializeCurrent()
+    if (same && (last.passed || last.answer === serialized)) return null
     if (supersede && !fromTeacher) supersedeTeacherAnswerEdit()
     if (stateArg !== undefined && stateArg !== stateRef.current) commit(stateArg)
-    checkedTaskRef.current = currentTaskIdRef.current
-    const submitted = stateArg ?? stateRef.current
     const result = def.grade(currentTask, submitted) ?? {}
     const passed = !!result.passed
+    lastCheckRef.current = { taskId: currentTaskIdRef.current, answer: serialized, passed }
     const suggestion = passed ? '' : String(result.suggestion ?? '')
     const cb = callbacksRef.current
     cb.applyCheckFeedback(passed, suggestion)
     cb.setRunStatus?.('submitted')
-    const serialized = def.serializeShared(submitted)
     cancelPendingWrites()
     writersRef.current.teacherLive.cancel()
     // The answer is in: whatever was being typed is no longer a draft.
@@ -384,8 +387,8 @@ export function useActivityState({
     commit(next)
     // The first change after a Check (the click-the-line quiz's Try again) is a draft again: the
     // run status and check go, so the tutor's view stops marking it (`retryClearsCheck`).
-    if (def.retryClearsCheck && checkedTaskRef.current === currentTaskIdRef.current) {
-      checkedTaskRef.current = null
+    if (def.retryClearsCheck && lastCheckRef.current?.taskId === currentTaskIdRef.current) {
+      lastCheckRef.current = null
       callbacksRef.current.resetCheckFeedback()
       callbacksRef.current.setRunStatus?.(null)
       if (writesToSession())

@@ -4,14 +4,10 @@ import { splitHighlightedLines } from '../../../shared/markdown/codeLines.js'
 import * as L from '../../../activities/quiz_code_lines/lines.js'
 import { baseStyles as s } from './quizUtils'
 
-// Click-the-line quiz (quizType code_lines; sketch OK'd 24 Nov 2026): the question, then the code
-// as numbered rows the student taps (a listbox: arrows move, Space or Enter picks). One answer (15
-// Dec): no button, a tap is final (onSelectAnswer(answer, passed)) and marked at once, green "Yes!"
-// and why, or amber and why with the right line kept hidden; another tap marks that line. Several:
-// a pick is in progress (onSelectAnswer(answer, null): the tutor's currentAnswer), Check is final,
-// then right lines green, wrong amber, and Try again. On the tutor's screens (disabled) the rows
-// show the pick, the answer dashed green (showCorrectAnswer) and the verdict once marked; a pick
-// after Try again is a draft again (the host clears `submitted`, retryClearsCheck).
+// Click-the-line quiz (code_lines; sketches OK'd 24 Nov, 15 Dec 2026): numbered rows in a listbox
+// (tap, or arrows then Space / Enter). One answer: a tap is final (onSelectAnswer(answer, passed)),
+// marked at once. Several: picks are drafts (onSelectAnswer(answer, null)) until Check, then Try
+// again. The tutor's screens (disabled) show the pick, the answer dashed green and the verdict.
 export default function CodeLinesQuiz(props) {
   const { task, selectedAnswer: answer, onSelectAnswer: send, submitted, disabled } = props
   const rows = L.codeRows(task)
@@ -25,9 +21,10 @@ export default function CodeLinesQuiz(props) {
   const [focus, setFocus] = React.useState(Math.max(0, (picks[0] ?? 1) - 1))
   const listRef = React.useRef(null)
   const id = React.useId()
-  const full = picks.length === need
   const verdict =
-    submitted && full && (disabled || !retrying) ? L.gradeLinePicks(task, answer) : null
+    submitted && picks.length === need && (disabled || !retrying)
+      ? L.gradeLinePicks(task, answer)
+      : null
   const one = need === 1
   const missed = !!verdict && !verdict.passed
   const locked = disabled || (!!verdict && !(one && missed))
@@ -69,7 +66,7 @@ export default function CodeLinesQuiz(props) {
         ? `Picked ${L.linesLabel(picks).toLowerCase()} (not checked yet)`
         : 'No line picked yet'
       : one
-        ? 'Tap a line to pick it.'
+        ? `Tap ${picks.length ? 'your line again to check it' : 'a line to pick it'}.`
         : picks.length
           ? `${picks.length} of ${need} lines picked`
           : `Tap ${need} lines to pick them.`
@@ -137,11 +134,10 @@ export default function CodeLinesQuiz(props) {
           <button
             type="button"
             className="btn-primary cl-quiz__button"
-            disabled={!missed && !full}
+            disabled={!missed && picks.length < need}
             onClick={() => {
               setRetrying(missed)
-              if (missed) send?.('', null)
-              else send?.(answer, L.gradeLinePicks(task, answer).passed)
+              send?.(missed ? '' : answer, missed ? null : L.gradeLinePicks(task, answer).passed)
             }}
           >
             {missed ? 'Try again' : 'Check'}

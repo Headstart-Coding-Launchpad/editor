@@ -102,7 +102,7 @@ describe('code_lines validation', () => {
 
   it('warns when a one-line question says nothing for a wrong tap', () => {
     expect(validate(TASK).warnings).toEqual([
-      'Task 1 is a code-lines quiz with one answer but no lineFeedback or feedback, so a wrong tap only says "Try another line."',
+      'Task 1 is a code-lines quiz but has no lineFeedback or feedback (a wrong tap says "Try another line.")',
     ])
   })
 

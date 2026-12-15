@@ -1,8 +1,7 @@
 // Click-the-line quiz (legacy `taskType: 'quiz'`, `quizType: 'code_lines'`): a read-only, numbered
 // code block; the student taps the line (marked at once) or `pick` lines (then Check) it asks for.
-// State: the picked line numbers, "3" for one, a JSON array "[4,5]" (in pick order) for more, ''
-// before picking: the same currentAnswer field as every quiz, so the tutor sees the pick live.
-// Helpers and lesson rules: ./lines.js.
+// State: the picked line numbers, "3" or "[4,5]" (pick order), '' before picking, in currentAnswer
+// like every quiz, so the tutor sees the pick live. Helpers and lesson rules: ./lines.js.
 import { defineQuizActivity, printTable } from '../quiz/quizActivity.js'
 import * as lines from './lines.js'
 
@@ -47,7 +46,7 @@ export default defineQuizActivity('code_lines', {
   // Only lines the code still has are an answer (a block shortened since drops the rest).
   deserialize: (raw, task) => lines.encodeLinePicks(lines.parseLinePicks(raw, task)),
   grade: lines.gradeLinePicks,
-  // Try again turns a checked answer back into a draft (the tutor stops seeing a verdict).
+  // Try again (several lines) makes a checked answer a draft; the host ignores repeats (one line).
   retryClearsCheck: true,
   summarize: (task, state) => ({
     text: lines.linesLabel(lines.parseLinePicks(state, task)) || 'No line picked',
