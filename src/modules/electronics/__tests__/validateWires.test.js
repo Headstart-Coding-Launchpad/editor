@@ -105,6 +105,16 @@ describe('electronics validateTask: unconnectable wires', () => {
     expect(warnings.filter((w) => /wire/i.test(w))).toEqual([])
   })
 
+  it('accepts a real pin the authored pins list leaves out', () => {
+    const { warnings } = validate({
+      starterCircuit: {
+        components: [battery, { ...led, pins: ['anode'] }],
+        wires: [{ id: 'w1', from: 'battery1.negative', to: 'led1.cathode' }],
+      },
+    })
+    expect(warnings.filter((w) => /wire/i.test(w))).toEqual([])
+  })
+
   it('reports a board shared by starterCircuit and the starter stage once', () => {
     const shared = board([{ id: 'w1', from: { component: 'battery1' }, to: 'led1.anode' }])
     const { wireWarnings } = validate({

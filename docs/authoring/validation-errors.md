@@ -922,6 +922,7 @@ Python and Turtle tasks; see [python.md](python.md#screen-layout-layout).
 | `Task … complete filesystem does not satisfy a check — review the complete filesystem` | The complete filesystem fails a check. | Fix the complete state or the check. |
 | `Task … complete desktop does not satisfy a check — review the complete desktop` | The complete Desktop state fails a file or window check (`browser_visited`, `search_query` and `window_state` `resized` are not tested against it). | Fix the complete state or the check. |
 | `Task … complete breadboard does not satisfy a check — review the complete circuit` | The complete Electronics circuit fails a circuit check. | Fix the complete circuit or the check. |
+| `Task … … board wire …: "…" …, so the wire connects nothing` (warning) | An Electronics wire on the starter, a stage or the complete board can never connect: its `from` or `to` "is missing", "is written as an object, not a "componentId.pin" string", or "names …, not a part and pin on this board". It draws nothing and no check through it can pass. Each distinct board is reported once. | Write each end as a `componentId.pin` string naming a part on that board and one of its pins, e.g. `from: battery1.positive`. See [electronics.md](electronics.md). |
 | `Task … has a completion check that hasn't been tested — run the task to verify it` (**Builder only**) | The check hasn't been run against the task since it was edited. | Run the task in the Builder. |
 
 ## Class forks
