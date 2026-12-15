@@ -12,12 +12,15 @@ import { validateElectronicsChecks } from '../../shared/checkAuthoringValidation
 import { getStarterStage } from '../../shared/taskStages.js'
 import { isRunAttemptedCheck, normalizeChecks } from '../checks.js'
 import {
+  COMPONENT_PINS,
   DEFAULT_AVAILABLE_COMPONENTS,
   DEFAULT_CIRCUIT,
   cloneCircuit,
   evaluateElectronicsCheck,
   getMicrocontrollerCode,
+  normalizeMicrocontrollerPins,
   parseCircuit,
+  pinRef,
   serializeCircuit,
 } from './circuit.js'
 import {
@@ -30,6 +33,58 @@ import {
   personalSandboxWhenLessonHas,
 } from '../moduleContract.js'
 import { printElectronicsTask } from './print.js'
+
+// The simulator joins wires by exact `componentId.pin` string (buildGraph, analyzeCircuit), so
+// an endpoint written as an object, or naming a part or pin the board lacks, connects nothing,
+// draws nothing and raises nothing at run time. These warnings are the only place it shows.
+function boardPinRefs(circuit) {
+  const refs = new Set()
+  circuit.components.forEach((component) => {
+    if (typeof component?.id !== 'string') return
+    const pins =
+      component.type === 'microcontroller'
+        ? normalizeMicrocontrollerPins(component.pins)
+        : Array.isArray(component.pins) && component.pins.length > 0
+          ? component.pins
+          : (COMPONENT_PINS[component.type] ?? [])
+    pins.forEach((pin) => refs.add(pinRef(component.id, pin)))
+  })
+  return refs
+}
+
+function warnUnconnectableWires(task, n, warnings) {
+  const boards = [['starter board', task.starterCircuit]]
+  ;(task.codeStages ?? []).forEach((stage, i) =>
+    boards.push([`stage "${stage?.label ?? i + 1}" board`, stage?.circuit])
+  )
+  boards.push(['complete board', task.completeCircuit])
+  const seen = new Set()
+  boards.forEach(([where, circuit]) => {
+    if (!circuit || !Array.isArray(circuit.components) || !Array.isArray(circuit.wires)) return
+    const key = JSON.stringify(circuit)
+    if (seen.has(key)) return
+    seen.add(key)
+    const refs = boardPinRefs(circuit)
+    circuit.wires.forEach((wire, i) => {
+      if (!wire || typeof wire !== 'object') return
+      const name = `Task ${n} ${where} wire ${wire.id ?? `#${i + 1}`}`
+      ;['from', 'to'].forEach((end) => {
+        const ref = wire[end]
+        if (ref == null || ref === '') {
+          warnings.push(`${name}: "${end}" is missing, so the wire connects nothing`)
+        } else if (typeof ref !== 'string') {
+          warnings.push(
+            `${name}: "${end}" is written as an object; write it as a "componentId.pin" string (e.g. battery1.positive), or the wire connects nothing`
+          )
+        } else if (!refs.has(ref)) {
+          warnings.push(
+            `${name}: "${end}" names ${ref}, which is not a part and pin on this board, so the wire connects nothing`
+          )
+        }
+      })
+    })
+  })
+}
 
 export default defineModule({
   type: 'electronics',
@@ -283,6 +338,7 @@ export default defineModule({
     validateStageStates(task, n, errors)
     validateTaskChecks(task, (checks, kind) => validateElectronicsChecks(checks, n, errors, kind))
     warnCompleteCircuit(task, n, warnings)
+    warnUnconnectableWires(task, n, warnings)
     // The Run button lives in the Code tab, which only exists with a Micro Controller.
     const hasMicrocontroller =
       task.microcontroller?.enabled === true ||
