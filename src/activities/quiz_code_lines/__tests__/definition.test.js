@@ -39,9 +39,9 @@ describe('code_lines definition', () => {
     expect(definition.grade(task, '3').suggestion).toBe('Line 3 is fine.')
     // One answer: the explanation names the right line, so a wrong tap never shows it.
     expect(definition.grade(task, '1').suggestion).toBe('Try another line.')
-    // Several lines: the explanation is shown with Try again, as before.
+    // Several lines too: the explanation is only ever shown with a right answer.
     const two = { ...task, correctLines: [1, 2], lineFeedback: {} }
-    expect(definition.grade(two, '[1,3]').suggestion).toBe('Why 2.')
+    expect(definition.grade(two, '[1,3]').suggestion).toBe('Try another line.')
     expect(definition.grade({ ...task, feedback: 'Look again.' }, '1').suggestion).toBe(
       'Look again.'
     )
@@ -67,7 +67,7 @@ describe('code_lines definition', () => {
 
   it('never reads lineFeedback for a missing wrong pick', () => {
     const task = { ...TASK, correctLines: [1, 2], lineFeedback: { undefined: 'oops' } }
-    expect(definition.grade(task, '1').suggestion).toBe('')
+    expect(definition.grade(task, '1').suggestion).toBe('Try another line.')
     expect(definition.grade({ ...task, feedback: 'Pick two.' }, '1').suggestion).toBe('Pick two.')
   })
 
@@ -97,10 +97,11 @@ describe('code_lines validation', () => {
   it('accepts a well-formed task', () => {
     expect(validate({ ...TASK, feedback: 'Look again.' })).toEqual({ errors: [], warnings: [] })
     expect(validate({ ...TASK, lineFeedback: { 1: 'Fine.' } }).warnings).toEqual([])
-    expect(validate({ ...TASK, correctLines: [1, 2] }).warnings).toEqual([])
+    expect(validate({ ...TASK, correctLines: [1, 2], feedback: 'x' }).warnings).toEqual([])
   })
 
-  it('warns when a one-line question says nothing for a wrong tap', () => {
+  it('warns when a question says nothing for a wrong pick, whatever the count', () => {
+    expect(validate({ ...TASK, correctLines: [1, 2] }).warnings).toHaveLength(1)
     expect(validate(TASK).warnings).toEqual([
       'Task 1 is a code-lines quiz but has no lineFeedback or feedback (a wrong tap says "Try another line.")',
     ])

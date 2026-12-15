@@ -1,6 +1,7 @@
-import { act } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANON, actAsync, renderStudentCodeState } from '../../../test/studentCodeStateHarness'
+import { useActivityState } from '../useActivityState'
 
 vi.mock('../../../modules/python/pyodide', async () =>
   (await import('../../../test/studentCodeStateMocks')).pyodideMock()
@@ -135,5 +136,51 @@ describe('useActivityState: click-the-line repeat guard', () => {
     expect(result.current.activity.state).toBe('')
     await actAsync(() => result.current.activity.onSubmit('3'))
     expect(attempts(writers)).toEqual([true, false])
+  })
+})
+
+// Round-2 review: the guard never blocks a fresh check (a new visit to the task, a tutor reset),
+// and never breaks submit when there is no last check and no task id.
+describe('useActivityState: click-the-line guard resets', () => {
+  const attempts = (writers) => writers.logAttempt.mock.calls.map(([, , f]) => f.passed)
+
+  it('leaving the task and coming back, the same answer is checked again', async () => {
+    const { result, writers, update } = renderStudentCodeState({ lesson: LESSON, currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    update({ currentTaskId: 1 })
+    update({ currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(attempts(writers)).toEqual([false, false])
+  })
+
+  it("a tutor's reset to the same answer lets it be checked again", async () => {
+    const { result, writers, updateStudent } = renderStudentCodeState({
+      lesson: LESSON,
+      currentTaskId: 2,
+    })
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    updateStudent({ remoteResetAction: 'complete', remoteResetPushedAt: 1000 })
+    expect(result.current.activity.state).toBe('2')
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    expect(attempts(writers)).toEqual([true, true])
+  })
+
+  it('still grades with no last check and no task id (a task saved without an id)', async () => {
+    const applyCheckFeedback = vi.fn()
+    const { id: _id, ...quiz } = QUIZ
+    const { result } = renderHook(() =>
+      useActivityState({
+        lesson: { ...LESSON, tasks: [quiz] },
+        currentTaskId: undefined,
+        phase: 'solo',
+        persistence: { readSavedFile: () => null, saveHtmlFile: vi.fn() },
+        applyCheckFeedback,
+        resetCheckFeedback: vi.fn(),
+        setRunStatus: vi.fn(),
+      })
+    )
+    expect(result.current.definition?.id).toBe('quiz_code_lines')
+    await actAsync(() => result.current.onSubmit('2'))
+    expect(applyCheckFeedback).toHaveBeenCalledWith(true, '')
   })
 })
