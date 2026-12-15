@@ -529,6 +529,7 @@ Two lines (the student must pick both; order does not matter, and there is no pa
     print("Bye"
   correctLines: [2, 3]
   explanation: Line 2 adds a word and a number; line 3 is missing its closing bracket.
+  feedback: Line 1 is fine. Look for a line that would crash.
 ```
 
 | Field | Required | Notes |

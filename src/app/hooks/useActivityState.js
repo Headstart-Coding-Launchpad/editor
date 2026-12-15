@@ -117,7 +117,7 @@ export function useActivityState({
   const phaseRef = useLatestRef(phase)
   const sessionRef = useLatestRef(session)
   const currentTaskIdRef = useLatestRef(currentTaskId)
-  const lastCheckRef = useRef(null) // this visit's last submit { answer, passed }: retryClearsCheck
+  const lastCheckRef = useRef(null) // last submit { answer, passed }, kept until the answer changes
   const actorIdRef = useLatestRef(actorId)
   const identityIdRef = useLatestRef(identity?.anonymousId ?? null)
   const viewingTaskIdRef = useLatestRef(viewingTaskId ?? null)
@@ -280,6 +280,7 @@ export function useActivityState({
 
   function commit(next) {
     stateRef.current = next
+    lastCheckRef.current = null
     const commitKey = keyRef.current
     setEntry((prev) => (prev.key === commitKey ? { key: commitKey, state: next } : prev))
     const def = definitionRef.current
@@ -382,11 +383,11 @@ export function useActivityState({
     const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater
     if (next === prev || next === undefined) return
     supersedeTeacherAnswerEdit()
+    const retry = def.retryClearsCheck && lastCheckRef.current
     commit(next)
     // The first change after a Check (the click-the-line quiz's Try again) is a draft again: the
     // run status and check go, so the tutor's view stops marking it (`retryClearsCheck`).
-    if (def.retryClearsCheck && lastCheckRef.current) {
-      lastCheckRef.current = null
+    if (retry) {
       callbacksRef.current.resetCheckFeedback()
       callbacksRef.current.setRunStatus?.(null)
       if (writesToSession())
@@ -463,7 +464,6 @@ export function useActivityState({
     const action = myStudentData.remoteResetAction
     if (action !== 'starter' && action !== 'complete') return
     seenResetAtRef.current = resetPushedAt
-    lastCheckRef.current = null
     const next =
       action === 'complete'
         ? solutionOrInitialState(def, currentTask)
