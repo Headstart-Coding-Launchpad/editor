@@ -34,10 +34,14 @@ describe('code_lines definition', () => {
     expect(definition.grade(two, '[1]').passed).toBe(false)
   })
 
-  it("gives a wrong pick's lineFeedback, else feedback, else the explanation", () => {
+  it("gives a wrong pick's lineFeedback, else feedback, else try another line", () => {
     const task = { ...TASK, lineFeedback: { 3: 'Line 3 is fine.' }, explanation: 'Why 2.' }
     expect(definition.grade(task, '3').suggestion).toBe('Line 3 is fine.')
-    expect(definition.grade(task, '1').suggestion).toBe('Why 2.')
+    // One answer: the explanation names the right line, so a wrong tap never shows it.
+    expect(definition.grade(task, '1').suggestion).toBe('Try another line.')
+    // Several lines: the explanation is shown with Try again, as before.
+    const two = { ...task, correctLines: [1, 2], lineFeedback: {} }
+    expect(definition.grade(two, '[1,3]').suggestion).toBe('Why 2.')
     expect(definition.grade({ ...task, feedback: 'Look again.' }, '1').suggestion).toBe(
       'Look again.'
     )
@@ -91,7 +95,15 @@ describe('code_lines definition', () => {
 
 describe('code_lines validation', () => {
   it('accepts a well-formed task', () => {
-    expect(validate(TASK)).toEqual({ errors: [], warnings: [] })
+    expect(validate({ ...TASK, feedback: 'Look again.' })).toEqual({ errors: [], warnings: [] })
+    expect(validate({ ...TASK, lineFeedback: { 1: 'Fine.' } }).warnings).toEqual([])
+    expect(validate({ ...TASK, correctLines: [1, 2] }).warnings).toEqual([])
+  })
+
+  it('warns when a one-line question says nothing for a wrong tap', () => {
+    expect(validate(TASK).warnings).toEqual([
+      'Task 1 is a code-lines quiz with one answer but no lineFeedback or feedback, so a wrong tap only says "Try another line."',
+    ])
   })
 
   it('needs code and at least one correct line', () => {
@@ -120,10 +132,12 @@ describe('code_lines validation', () => {
   })
 
   it('warns about lineFeedback for a line that is not a wrong pick, and long blocks', () => {
-    expect(validate({ ...TASK, lineFeedback: { 2: 'x', 7: 'y' } }).warnings).toEqual([
-      'Task 1 is a code-lines quiz but lineFeedback has line 2, which is a correct line (it is never shown)',
-      'Task 1 is a code-lines quiz but lineFeedback has line 7, which is not a line of its code',
-    ])
+    expect(validate({ ...TASK, feedback: 'x', lineFeedback: { 2: 'x', 7: 'y' } }).warnings).toEqual(
+      [
+        'Task 1 is a code-lines quiz but lineFeedback has line 2, which is a correct line (it is never shown)',
+        'Task 1 is a code-lines quiz but lineFeedback has line 7, which is not a line of its code',
+      ]
+    )
     const long = Array.from({ length: 14 }, (_, i) => `print(${i})`).join('\n')
     expect(validate({ ...TASK, code: long }).warnings).toContain(
       'Task 1 is a code-lines quiz with 14 lines; keep it to 12 or fewer so it fits the screen'

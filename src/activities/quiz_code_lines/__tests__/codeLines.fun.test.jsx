@@ -37,8 +37,8 @@ const TWO = {
 }
 
 // `sent` gets every answer; `results` every final answer's pass or fail, as the host marks it.
-function Host({ task, sent = [], results = [] }) {
-  const [state, setState] = useState('')
+function Host({ task, sent = [], results = [], saved = '' }) {
+  const [state, setState] = useState(saved)
   const [result, setResult] = useState(null)
   return (
     <ActivityView
@@ -120,6 +120,25 @@ describe('Click-the-line quiz: one answer, a tap marks it', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/^Yes!/)
     expect(sent).toEqual(['4', '2', '3'])
     expect(results).toEqual([false, false, true])
+  })
+
+  it('a wrong tap with no words written for that line says try another, never the explanation', async () => {
+    const user = userEvent.setup()
+    render(<Host task={TASK} />)
+    await user.click(line(2))
+    expect(screen.getByRole('status')).toHaveTextContent('Not quite. Try another line.')
+    expect(screen.getByRole('status')).not.toHaveTextContent(/Line 3/)
+  })
+
+  it('a pick saved with no mark (the old Check flow) asks for one more tap, which marks it', async () => {
+    const user = userEvent.setup()
+    const results = []
+    render(<Host task={TASK} saved="4" results={results} />)
+    expect(line(4)).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Tap your line again to check it.')
+    await user.click(line(4))
+    expect(results).toEqual([false])
+    expect(line(4)).toHaveAttribute('data-verdict', 'wrong')
   })
 
   it('tapping the marked wrong line again sends nothing new', async () => {

@@ -87,3 +87,53 @@ describe('useActivityState: click-the-line one-answer taps', () => {
     ])
   })
 })
+
+// The host guard (review, 15 Dec): a final answer to a task already passed, or the same answer
+// again, is not another attempt; Try again or a tutor reset lets the next one count.
+describe('useActivityState: click-the-line repeat guard', () => {
+  const attempts = (writers) => writers.logAttempt.mock.calls.map(([, , f]) => f.passed)
+
+  it('after a pass, another final answer is ignored and the pass stays', async () => {
+    const { result, writers } = renderStudentCodeState({ lesson: LESSON, currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(attempts(writers)).toEqual([true])
+    expect(result.current.checkPassed).toBe(true)
+    expect(result.current.activity.state).toBe('2')
+    expect(writers.writeStudentRun).toHaveBeenCalledTimes(1)
+  })
+
+  it('the same answer submitted twice (two quick taps) is one attempt', async () => {
+    const { result, writers } = renderStudentCodeState({ lesson: LESSON, currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(attempts(writers)).toEqual([false])
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    expect(attempts(writers)).toEqual([false, true])
+  })
+
+  it('after Try again the same answer is checked again', async () => {
+    const { result, writers } = renderStudentCodeState({ lesson: LESSON, currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    act(() => result.current.activity.onChange(''))
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(result.current.runStatus).toBe('submitted')
+    expect(writers.writeStudentRun).toHaveBeenLastCalledWith(ANON, {
+      answer: '3',
+      status: 'submitted',
+      checkPassed: false,
+    })
+  })
+
+  it("a tutor's reset lets a passed task be answered again", async () => {
+    const { result, writers, updateStudent } = renderStudentCodeState({
+      lesson: LESSON,
+      currentTaskId: 2,
+    })
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    updateStudent({ remoteResetAction: 'starter', remoteResetPushedAt: 1000 })
+    expect(result.current.activity.state).toBe('')
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(attempts(writers)).toEqual([true, false])
+  })
+})
