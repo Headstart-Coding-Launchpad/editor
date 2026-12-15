@@ -165,6 +165,34 @@ describe('useActivityState: click-the-line guard resets', () => {
     expect(attempts(writers)).toEqual([true, true])
   })
 
+  it.each([
+    ['an unmarked', null],
+    ['a marked', false],
+  ])(
+    'after a pass, %s tutor edit to a wrong line lets the right line be graded',
+    async (_, passed) => {
+      const { result, writers, updateStudent } = renderStudentCodeState({
+        lesson: LESSON,
+        currentTaskId: 2,
+      })
+      await actAsync(() => result.current.activity.onSubmit('2'))
+      await act(async () => {
+        updateStudent({ teacherAnswerEdit: { answer: '3', passed, taskId: 2, at: 77 } })
+      })
+      expect(result.current.activity.state).toBe('3')
+      const runs = writers.writeStudentRun.mock.calls.length
+      await actAsync(() => result.current.activity.onSubmit('2'))
+      expect(result.current.activity.state).toBe('2')
+      expect(writers.writeStudentRun).toHaveBeenCalledTimes(runs + 1)
+      expect(result.current.checkPassed).toBe(true)
+      expect(writers.writeStudentRun).toHaveBeenLastCalledWith(ANON, {
+        answer: '2',
+        status: 'submitted',
+        checkPassed: true,
+      })
+    }
+  )
+
   it('still grades with no last check and no task id (a task saved without an id)', async () => {
     const applyCheckFeedback = vi.fn()
     const { id: _id, ...quiz } = QUIZ
