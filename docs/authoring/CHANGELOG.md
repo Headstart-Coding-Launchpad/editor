@@ -43,13 +43,14 @@ Entries written before 2026-09-29 are not tagged.
   marks it at once: green with "Yes!" and the `explanation`, or amber with one line saying why
   (the right line stays hidden); tapping another line marks that one, and there is no Try again.
   Each marked tap is an attempt, like a wrong Check was; a tap after a pass, or the same line
-  twice, is not. A wrong tap shows the line's `lineFeedback`, else `feedback`, else "Try another
-  line." (never the `explanation`, which names the answer), and the validator warns when a
-  one-line question has neither. Questions with several lines keep Check and Try again, and still
-  fall back to the `explanation`. See [quiz-tasks.md](quiz-tasks.md#click-the-line).
+  twice, is not. Questions with several lines keep Check and Try again. For every question a
+  wrong pick shows the line's `lineFeedback`, else `feedback`, else "Try another line."; the
+  `explanation` (which names the answer) is shown only with a right answer, and the validator
+  warns when a question has neither `lineFeedback` nor `feedback`. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
 - Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed (one-answer
-  Click the Line tasks lose the Check button; those with no `lineFeedback` or `feedback` now say
-  "Try another line." on a wrong tap instead of the `explanation`, so add `lineFeedback` where
+  Click the Line tasks lose the Check button; tasks with no `lineFeedback` or `feedback` now say
+  "Try another line." on a wrong pick instead of the `explanation`, so add `lineFeedback` where
   the warning names a task) · Resolves: none (Ryan OK on the sketch, 15 Dec)
 
 - **Electronics: the validator warns about wires that connect nothing.** A wire whose `from` or

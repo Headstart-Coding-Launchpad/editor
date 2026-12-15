@@ -172,10 +172,10 @@ definition carries `legacy: { taskType: 'quiz', quizType }`. An unknown `quizTyp
   `quiz_code_lines/lines.js`, called by `legacyValidation.js`. Its definition sets
   `retryClearsCheck`: the first change after a Check (Try again) makes the answer a draft again,
   so `useActivityState` clears the run status and check (`writeStudentRun` with `status: null`,
-  `checkPassed: null`, one write) and the tutor's view stops marking the new pick. While the
-  state is still the last checked answer, `submit` ignores another answer after a pass, or the
-  same answer again (two quick taps), so neither logs an attempt; a tutor's marked edit is never
-  ignored.
+  `checkPassed: null`, one write) and the tutor's view stops marking the new pick. Within one
+  visit to the task, `submit` ignores another answer after a pass, or the same answer again (two
+  quick taps), so neither logs an attempt; Try again, a tutor reset and leaving the task forget
+  the last check, and a tutor's marked edit is never ignored.
 - Quiz-only rules kept via `isLegacyQuizTask`: the feedback banner shows only for a quiz with a
   `check` or an auto-marked match / fill-in-the-gaps; the StudentModal hides the stage dropdown
   and Edit Code on quizzes.

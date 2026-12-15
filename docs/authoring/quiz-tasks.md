@@ -494,9 +494,9 @@ line the question asks about ("Which line is wrong?", "Which line runs next?").
 Every marked row also says it in words ("Yes!", "Your pick"), so colour is never the only cue.
 The app draws the line numbers, so never number the lines or mark them with comments in `code`.
 Rows are at least 44px tall and work by keyboard (arrow keys move, Space or Enter picks).
-Copying is off on the rows. For a one-line question write `lineFeedback` (or `feedback`) for the
-likely wrong lines: a wrong tap with neither says only "Try another line." (the `explanation`
-usually names the right line, so it is kept for a right answer), and the validator warns. A pick
+Copying is off on the rows. Write `lineFeedback` (or `feedback`) for the likely wrong lines: a
+wrong pick with neither says only "Try another line." (the `explanation` usually names the right
+line, so it is shown only with a right answer), and the validator warns. A pick
 saved with no mark (from before this change) says "Tap your line again to check it."
 
 ```yaml
@@ -537,9 +537,9 @@ Two lines (the student must pick both; order does not matter, and there is no pa
 | `correctLines` | Yes | The right line numbers, counting from 1: `[3]`, or `[2, 3]` for a two-line question. Each must be a line of `code`, with no repeats. |
 | `language` | No | Colouring: `python` (default), `html`, `css` or `js`. |
 | `pick` | No | How many lines the student picks. Defaults to the length of `correctLines`; if set it must match it. |
-| `explanation` | No | One line saying why, shown after "Yes!" when right (and, on a several-line question, for a wrong pick with no `lineFeedback` or `feedback`). |
+| `explanation` | No | One line saying why, shown after "Yes!" when right (never for a wrong pick). |
 | `lineFeedback` | No | A map of wrong line number to the words shown when that line is picked. A key that is a correct line, or not a line of the code, is a warning. |
-| `feedback` | No | Shown for a wrong pick with no `lineFeedback` entry (else "Try another line." for one line, or `explanation` for several). |
+| `feedback` | No | Shown for a wrong pick with no `lineFeedback` entry (else "Try another line."). |
 
 No `options`, `check` or `answer:`: the answer is `correctLines`. The student's answer (live
 `currentAnswer` and each attempt's `submission` in the report) is the line number as text, `"3"`,
