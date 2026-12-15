@@ -59,3 +59,31 @@ describe('useActivityState: click-the-line Try again', () => {
     expect(writers.writeStudentRun).toHaveBeenCalledTimes(2)
   })
 })
+
+// One-answer questions (15 Dec): each tap is a final answer, sent straight to onSubmit. A wrong
+// tap is a logged attempt like a wrong Check was; a right tap after it still passes the task.
+describe('useActivityState: click-the-line one-answer taps', () => {
+  it('a wrong tap then the right one: two attempts, and the task ends passed for the tutor', async () => {
+    const { result, writers } = renderStudentCodeState({ lesson: LESSON, currentTaskId: 2 })
+    await actAsync(() => result.current.activity.onSubmit('3'))
+    expect(result.current.checkPassed).toBe(false)
+    await actAsync(() => result.current.activity.onSubmit('2'))
+    expect(result.current.runStatus).toBe('submitted')
+    expect(result.current.checkPassed).toBe(true)
+    expect(writers.writeStudentRun).toHaveBeenLastCalledWith(ANON, {
+      answer: '2',
+      status: 'submitted',
+      checkPassed: true,
+    })
+    // Never cleared to a draft in between: the tutor sees each tap with its verdict.
+    expect(writers.writeStudentRun).not.toHaveBeenCalledWith(
+      ANON,
+      expect.objectContaining({ status: null })
+    )
+    const attempts = writers.logAttempt.mock.calls.map(([, taskId, f]) => [taskId, f.passed])
+    expect(attempts).toEqual([
+      [2, false],
+      [2, true],
+    ])
+  })
+})
