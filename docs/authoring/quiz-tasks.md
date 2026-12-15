@@ -481,11 +481,22 @@ is a validation error). For a quick question the teacher thinks of during a live
 ## Click the Line
 
 `quizType: code_lines`. A short program shown as numbered, read-only rows; the student taps the
-line the question asks about ("Which line is wrong?", "Which line runs next?"), or two lines for
-a two-line question, then presses **Check**. The right line(s) turn green; a wrong pick turns
-amber with one line saying why, and **Try again** clears the pick. The app draws the line
-numbers, so never number the lines or mark them with comments in `code`. Rows are at least 44px
-tall and work by keyboard (arrow keys move, Space or Enter picks). Copying is off on the rows.
+line the question asks about ("Which line is wrong?", "Which line runs next?").
+
+- **One line is the answer** (`correctLines: [3]`): there is no button. A tap marks the line at
+  once: the right line turns green with "Yes!" and the `explanation`, and the rows lock; a wrong
+  line turns amber with one line saying why, and the right line stays hidden. Tapping another
+  line marks that one instead.
+- **Several lines** (`correctLines: [2, 3]`): the student picks them all, then presses **Check**.
+  The right lines turn green; a wrong pick turns amber with one line saying why, and **Try
+  again** clears the picks.
+
+Every marked row also says it in words ("Yes!", "Your pick"), so colour is never the only cue.
+The app draws the line numbers, so never number the lines or mark them with comments in `code`.
+Rows are at least 44px tall and work by keyboard (arrow keys move, Space or Enter picks).
+Copying is off on the rows. For a one-line question write `lineFeedback` (or `feedback`) for the
+likely wrong lines: a wrong tap with neither shows the `explanation`, which usually names the
+right line.
 
 ```yaml
 - type: quiz
@@ -525,15 +536,18 @@ Two lines (the student must pick both; order does not matter, and there is no pa
 | `correctLines` | Yes | The right line numbers, counting from 1: `[3]`, or `[2, 3]` for a two-line question. Each must be a line of `code`, with no repeats. |
 | `language` | No | Colouring: `python` (default), `html`, `css` or `js`. |
 | `pick` | No | How many lines the student picks. Defaults to the length of `correctLines`; if set it must match it. |
-| `explanation` | No | One line saying why, shown after Check (after "Yes!" when right). |
+| `explanation` | No | One line saying why, shown after "Yes!" when right (and for a wrong pick with no `lineFeedback` or `feedback`). |
 | `lineFeedback` | No | A map of wrong line number to the words shown when that line is picked. A key that is a correct line, or not a line of the code, is a warning. |
 | `feedback` | No | Shown for a wrong pick with no `lineFeedback` entry (else `explanation` is shown). |
 
 No `options`, `check` or `answer:`: the answer is `correctLines`. The student's answer (live
 `currentAnswer` and each attempt's `submission` in the report) is the line number as text, `"3"`,
 or a JSON array for more than one line, `"[2,3]"`. The tutor sees the picked line on the
-student's card ("Line 3") and highlighted in their live view before Check, then marked right or
-wrong once checked.
+student's card ("Line 3") and in their live view: on a one-line question each tap arrives marked
+right or wrong (with the answer line shown to the tutor); on a several-line question the picks
+show before Check, then marked once checked. Each marked answer is an attempt in the report, so a
+wrong tap counts like a wrong Check did (it is not right first time); a later right tap still
+passes the task.
 
 ---
 

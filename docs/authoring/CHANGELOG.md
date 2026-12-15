@@ -39,6 +39,15 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-15
 
+- **Click the Line: a one-line question has no Check.** When `correctLines` has one line, a tap
+  marks it at once: green with "Yes!" and the `explanation`, or amber with one line saying why
+  (the right line stays hidden); tapping another line marks that one, and there is no Try again.
+  Each marked tap is an attempt, like a wrong Check was. Questions with several lines keep Check
+  and Try again. Write `lineFeedback` (or `feedback`) for the likely wrong lines: a wrong tap with
+  neither shows the `explanation`. See [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines · Existing lessons: no changes needed (existing one-answer Click the
+  Line tasks lose the Check button) · Resolves: none (Ryan OK on the sketch, 15 Dec)
+
 - **Electronics: the validator warns about wires that connect nothing.** A wire whose `from` or
   `to` is written as an object (`{ component, pin }`) instead of a `componentId.pin` string, names
   a part or pin the board does not have, or is missing, now gives a warning naming the board and
