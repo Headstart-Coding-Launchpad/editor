@@ -117,7 +117,7 @@ export function useActivityState({
   const phaseRef = useLatestRef(phase)
   const sessionRef = useLatestRef(session)
   const currentTaskIdRef = useLatestRef(currentTaskId)
-  const lastCheckRef = useRef(null) // last submit { taskId, answer, passed }: repeats are ignored
+  const lastCheckRef = useRef(null) // this visit's last submit { answer, passed }: retryClearsCheck
   const actorIdRef = useLatestRef(actorId)
   const identityIdRef = useLatestRef(identity?.anonymousId ?? null)
   const viewingTaskIdRef = useLatestRef(viewingTaskId ?? null)
@@ -249,9 +249,8 @@ export function useActivityState({
   // task change, and keeps it for the report).
   useEffect(
     () => () => {
-      clearTimeout(debounceRef.current)
-      debounceRef.current = null
-      writersRef.current?.continuous.cancel()
+      cancelPendingWrites()
+      lastCheckRef.current = null
       writersRef.current?.teacherLive.cancel()
       writersRef.current?.draft.cancel()
       clearTimeout(draftRef.current.timer)
@@ -329,14 +328,13 @@ export function useActivityState({
     if (def.completion === 'none' && stateArg === undefined) return null
     const submitted = stateArg ?? stateRef.current
     const serialized = def.serializeShared(submitted)
-    const last = def.retryClearsCheck && !fromTeacher && lastCheckRef.current
-    const same = last?.taskId === currentTaskIdRef.current && last.answer === serializeCurrent()
-    if (same && (last.passed || last.answer === serialized)) return null
+    const last = def.retryClearsCheck && !fromTeacher ? lastCheckRef.current : null
+    if (last && (last.passed || last.answer === serialized)) return null
     if (supersede && !fromTeacher) supersedeTeacherAnswerEdit()
     if (stateArg !== undefined && stateArg !== stateRef.current) commit(stateArg)
     const result = def.grade(currentTask, submitted) ?? {}
     const passed = !!result.passed
-    lastCheckRef.current = { taskId: currentTaskIdRef.current, answer: serialized, passed }
+    lastCheckRef.current = { answer: serialized, passed }
     const suggestion = passed ? '' : String(result.suggestion ?? '')
     const cb = callbacksRef.current
     cb.applyCheckFeedback(passed, suggestion)
@@ -387,7 +385,7 @@ export function useActivityState({
     commit(next)
     // The first change after a Check (the click-the-line quiz's Try again) is a draft again: the
     // run status and check go, so the tutor's view stops marking it (`retryClearsCheck`).
-    if (def.retryClearsCheck && lastCheckRef.current?.taskId === currentTaskIdRef.current) {
+    if (def.retryClearsCheck && lastCheckRef.current) {
       lastCheckRef.current = null
       callbacksRef.current.resetCheckFeedback()
       callbacksRef.current.setRunStatus?.(null)
@@ -465,6 +463,7 @@ export function useActivityState({
     const action = myStudentData.remoteResetAction
     if (action !== 'starter' && action !== 'complete') return
     seenResetAtRef.current = resetPushedAt
+    lastCheckRef.current = null
     const next =
       action === 'complete'
         ? solutionOrInitialState(def, currentTask)
