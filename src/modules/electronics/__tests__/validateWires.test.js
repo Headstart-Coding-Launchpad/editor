@@ -115,6 +115,28 @@ describe('electronics validateTask: unconnectable wires', () => {
     expect(warnings.filter((w) => /wire/i.test(w))).toEqual([])
   })
 
+  const mcBoard = (pins, to) =>
+    board(
+      [{ id: 'w1', from: 'led1.anode', to }],
+      [{ id: 'mc', type: 'microcontroller', position: { row: 8, col: 2 }, pins, props: {} }]
+    )
+
+  it('matches Micro Controller pin names as the app normalises them', () => {
+    const pins = ['GND', 'GP 1']
+    expect(validate({ starterCircuit: mcBoard(pins, 'mc.GP_1') }).wireWarnings).toEqual([])
+    expect(validate({ starterCircuit: mcBoard(pins, 'mc.GP 1') }).wireWarnings).toHaveLength(1)
+  })
+
+  it('warns when custom Micro Controller pins leave out a default pin', () => {
+    const { wireWarnings } = validate({ starterCircuit: mcBoard(['GND', 'GP15'], 'mc.GP3') })
+    expect(wireWarnings).toHaveLength(1)
+    expect(wireWarnings[0]).toContain('mc.GP3')
+  })
+
+  it('accepts default Micro Controller pins when none are authored', () => {
+    expect(validate({ starterCircuit: mcBoard(undefined, 'mc.GP3') }).wireWarnings).toEqual([])
+  })
+
   it('reports a board shared by starterCircuit and the starter stage once', () => {
     const shared = board([{ id: 'w1', from: { component: 'battery1' }, to: 'led1.anode' }])
     const { wireWarnings } = validate({
