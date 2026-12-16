@@ -129,9 +129,8 @@ export default function OutputPanel({
   const contentCollapsed = collapsible && isCollapsed
 
   useEffect(() => {
-    if (openOnRun && running && !prevRunningRef.current) {
-      setIsCollapsed(false)
-    }
+    if (running && !prevRunningRef.current) setHelpFor(null) // the same error asks again
+    if (openOnRun && running && !prevRunningRef.current) setIsCollapsed(false)
     prevRunningRef.current = running
   }, [running, openOnRun])
 
@@ -200,11 +199,12 @@ export default function OutputPanel({
     !contentCollapsed &&
     !showCursor &&
     !!explainPythonError(output, { code })
-  const helpOpen = helpFor === output // a new run asks again
+  const helpOpen = helpFor === output
   useEffect(() => {
     // The panel itself scrolls now (.output-help-scroll): keep the question or help in view.
-    if (showHelp && panelRef.current) panelRef.current.scrollTop = panelRef.current.scrollHeight
-  }, [showHelp, helpOpen])
+    if (shown && showHelp && panelRef.current)
+      panelRef.current.scrollTop = panelRef.current.scrollHeight
+  }, [shown, showHelp, helpOpen])
 
   return (
     <div

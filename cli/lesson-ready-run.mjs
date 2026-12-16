@@ -66,11 +66,11 @@ export function readShotVerdict([setupErrorText, runErrorSource] = []) {
   const testsPassed = tests.length ? tests.every((el) => /^Pass\b/.test(el.textContent)) : null
   const passed = banner ? banner.passed : testsPassed
   const panels = [...document.querySelectorAll('[data-testid="output-panel"]')]
-  // The panel's header holds its title and status word ("Ran OK" / "Error"); the rest is the
-  // output. A crash's traceback may be folded away under "What Python said", so the status
-  // word is what says the run errored.
+  // The panel's header holds its title and status word ("Ran OK" / "Error"); the output is its
+  // <pre>, never the error help's question or card under it. The status word says the run
+  // errored (a Turtle crash may show no traceback).
   const headers = panels.map((el) => el.firstElementChild?.textContent ?? '')
-  const output = panels.map((el, i) => (el.textContent ?? '').slice(headers[i].length)).join('\n')
+  const output = panels.map((el) => el.querySelector('pre')?.textContent ?? '').join('\n')
   return {
     verdict: passed == null ? null : passed ? 'passed' : 'failed',
     hintShown: banner && !banner.passed ? banner.text : null,
