@@ -32,14 +32,14 @@ export const linesLabel = (picks) =>
       : `Lines ${picks.slice(0, -1).join(', ')} and ${picks.at(-1)}`
 
 /** `{ passed, suggestion }`: the picks match correctLines in any order. A wrong pick's words are
- * its lineFeedback, else the task's feedback, else its explanation. */
+ * its lineFeedback, else feedback, else "Try another line." (the explanation is for a right one). */
 export function gradeLinePicks(task, answer) {
   const picks = parseLinePicks(answer, task)
   const right = correctLinesOf(task)
   const passed = picks.length === right.length && right.every((n) => picks.includes(n))
   const wrong = picks.find((n) => !right.includes(n))
   const own = wrong == null ? undefined : task?.lineFeedback?.[wrong]
-  const feedback = own ?? task?.feedback ?? task?.explanation ?? ''
+  const feedback = own ?? task?.feedback ?? 'Try another line.'
   return { passed, suggestion: passed ? '' : String(feedback).trim() }
 }
 
@@ -73,6 +73,8 @@ export function validateCodeLinesTask(task, { n, errors, warnings = [] }) {
     else if (!(Number.isInteger(line) && line >= 1 && line <= size))
       warnings.push(say(`but lineFeedback has line ${key}, which is not a line of its code`))
   }
+  if (right.length && !task?.feedback && !Object.keys(task?.lineFeedback ?? {}).length)
+    warnings.push(say('but has no lineFeedback or feedback (a wrong tap says "Try another line.")'))
   if (size > MAX_LINES)
     warnings.push(
       `Task ${n} is a code-lines quiz with ${size} lines; keep it to ${MAX_LINES} or fewer so it fits the screen`
