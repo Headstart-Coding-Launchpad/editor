@@ -31,11 +31,12 @@ describe('ErrorHelp', () => {
       runStatus: 'error',
       collapsible: false,
     }
-    const { rerender } = render(<OutputPanel {...props} />)
-    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
-    rerender(<OutputPanel {...props} errorHelp />)
+    const { rerender } = render(<OutputPanel {...props} typewriter={false} />)
+    expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
+    rerender(<OutputPanel {...props} typewriter={false} errorHelp />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, help me' }))
     expect(screen.getByTestId('error-help')).toHaveTextContent("Python doesn't know the name x")
-    rerender(<OutputPanel {...props} errorHelp runStatus="success" />)
+    rerender(<OutputPanel {...props} typewriter={false} errorHelp runStatus="success" />)
     expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
   })
 

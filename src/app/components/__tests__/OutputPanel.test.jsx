@@ -231,21 +231,53 @@ describe('OutputPanel status and placeholder', () => {
     expect(outputPlaceholder({ runStatus: 'success' })).toMatch(/didn't print anything/)
   })
 
-  it('puts the plain-words help first and folds the raw Python message away', async () => {
+  // Ryan 16 Dec (sketch "error flow"): Python's own error first, then one question; the
+  // readable card and clue ladder only when the child says yes.
+  it("shows Python's own error, asks first, and opens the help under it on yes", async () => {
     const user = userEvent.setup()
+    const props = {
+      runStatus: 'error',
+      errorHelp: true,
+      code: 'print("Hello!")\npritn("hi")',
+      collapsible: false,
+    }
+    const { rerender } = render(
+      <OutputPanel
+        {...props}
+        output={"Hello!\nLine 2: NameError: name 'pritn' is not defined. Did you mean: 'print'?"}
+      />
+    )
+    expect(await screen.findByText(/NameError: name 'pritn'/)).toBeInTheDocument()
+    expect(screen.getByText(/Hello!/)).toBeInTheDocument()
+    expect(screen.getByText('Want some help with this?')).toBeInTheDocument()
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /What Python said/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Yes, help me' }))
+    expect(screen.getByTestId('error-help')).toHaveTextContent(/pritn/)
+    expect(screen.getByRole('button', { name: 'Give me a clue' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
+    expect(screen.getByText(/NameError: name 'pritn'/)).toBeInTheDocument()
+    expect(screen.getByTestId('output-panel')).toHaveClass('output-help-scroll')
+
+    // The next crash asks again.
+    rerender(<OutputPanel {...props} output={"Line 2: NameError: name 'x' is not defined"} />)
+    expect(await screen.findByRole('button', { name: 'Yes, help me' })).toBeInTheDocument()
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+  })
+
+  it('shows an error it cannot explain as today, with no question', async () => {
     render(
       <OutputPanel
-        output={"Line 1: NameError: name 'pritn' is not defined. Did you mean: 'print'?"}
+        output="Line 1: OSError: odd"
         runStatus="error"
         errorHelp
-        code="pritn('hi')"
         collapsible={false}
       />
     )
-    expect(screen.getByTestId('error-help')).toBeInTheDocument()
-    expect(screen.queryByText(/NameError/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'What Python said' }))
-    expect(await screen.findByText(/NameError/)).toBeInTheDocument()
+    expect(await screen.findByText(/OSError: odd/)).toBeInTheDocument()
+    expect(screen.queryByText('Want some help with this?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
   })
 })
 
