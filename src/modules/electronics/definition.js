@@ -17,6 +17,7 @@ import {
   cloneCircuit,
   evaluateElectronicsCheck,
   getMicrocontrollerCode,
+  normalizeMicrocontrollerPins,
   parseCircuit,
   pinRef,
   serializeCircuit,
@@ -32,8 +33,9 @@ import {
 } from '../moduleContract.js'
 import { printElectronicsTask } from './print.js'
 
-// Wires join by exact `componentId.pin` string; any other end connects nothing, silently.
-const pinsOf = (c) => [...(c?.pins ?? []), ...(COMPONENT_PINS[c?.type] ?? [])]
+// Wires join by exact `componentId.pin` string (Micro Controller pins as the app normalises them).
+const mcPins = (c) => c?.type === 'microcontroller' && normalizeMicrocontrollerPins(c.pins)
+const pinsOf = (c) => mcPins(c) || [...(c?.pins ?? []), ...(COMPONENT_PINS[c?.type] ?? [])]
 function warnUnconnectableWires(task, n, warnings) {
   const stages = (task.codeStages ?? []).map((s, i) => [`stage "${s?.label ?? i + 1}"`, s?.circuit])
   const boards = [['starter', task.starterCircuit], ...stages, ['complete', task.completeCircuit]]
@@ -111,8 +113,7 @@ export default defineModule({
     run: 'runtime',
     lineHints: 'python', // `#> …` markers in every board's Micro Controller code (lineHints.js)
   },
-  // The MicroPython the tutor's mirror shows (highlights, hint count), as ElectronicsWorkspace
-  // does: the Micro Controller's code, else an enabled task's starter code; null with no tab.
+  // The code the tutor's mirror shows: the Micro Controller's, else an enabled task's starter.
   mirrorCode: (displayState, task) => {
     const circuit = parseCircuit(displayState, DEFAULT_CIRCUIT)
     if (circuit.components.some((component) => component.type === 'microcontroller'))
@@ -250,8 +251,7 @@ export default defineModule({
   workSlot: {
     kind: 'state',
     starter: (task) => serializeCircuit(getStarterStage(task)?.stage?.circuit ?? starterOf(task)),
-    // The tutor's Starter tab shows `starterCircuit`, or the starter stage's board when that is
-    // empty (a stage-only board showed tutors an empty board; HSC Audit 09).
+    // Tutor's Starter tab: `starterCircuit`, or the starter stage's board if empty (HSC Audit 09).
     teacherStarter: (task) => {
       const own = task.starterCircuit
       const stageCircuit = getStarterStage(task)?.stage?.circuit
