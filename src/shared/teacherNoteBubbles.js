@@ -69,10 +69,11 @@ function joinIndents(items, lineOf) {
     const line = lineOf(h)
     if (run && line <= run.last + 1) {
       run.item.ids.push(h.id)
+      run.item.spots.push(h.from)
       if (line > run.last) run.item.note = `${words} ${++run.lines} lines`
       run.last = line
     } else {
-      run = { item: { ...h, ids: [h.id], beside: true }, last: line, lines: 1 }
+      run = { item: { ...h, ids: [h.id], spots: [h.from], beside: true }, last: line, lines: 1 }
       out.push(run.item)
     }
   }
@@ -210,6 +211,11 @@ class Bubbles {
       })
       taken.push(spot)
       entry.place = { x, width, height, mark: spot }
+      // The other joined lines' spots are marked too: cover none of them.
+      for (const pos of entry.h.spots?.slice(1) ?? []) {
+        const at = view.coordsAtPos(Math.min(pos, max), 1)
+        if (at) taken.push(toLocal({ ...at, right: at.left + 12 }))
+      }
       if (entry.h.beside) continue
       const key = Math.round(spot.top)
       if (!rows.has(key)) rows.set(key, { spot, list: [] })
@@ -250,7 +256,7 @@ class Bubbles {
         bottom: place.top + height - 3,
       }
       const others = taken.filter((b) => !b.cursor)
-      if (rect && rect.right <= maxRight && !overlaps(rect, others)) {
+      if (rect && rect.left >= minLeft && rect.right <= maxRight && !overlaps(rect, others)) {
         entry.place = place
         taken.push({ ...rect, bubble: true })
       } else {

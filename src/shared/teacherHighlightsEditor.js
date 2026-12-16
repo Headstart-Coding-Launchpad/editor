@@ -288,11 +288,20 @@ export const teacherHighlightsField = StateField.define({
       const { state, startState } = transaction
       const unit = state.facet(indentUnit).length
       const byUser = USER_EDIT_EVENTS.some((type) => transaction.isUserEvent(type))
-      // The child's own edit indented an indent mark's line: that mark is done.
+      // The child's own edit indented an indent mark's line: that mark is done. Only the line's
+      // leading space may grow: not a delete or a join that leaves it on an indented line.
+      const codeAt = (s, pos) => s.doc.lineAt(pos).text.trimStart()
+      let lines = false // a line break was deleted
+      transaction.changes.iterChangedRanges((fromA, toA) => {
+        lines ||= startState.doc.sliceString(fromA, toA).includes('\n')
+      })
       const done = (h, next) => {
-        if (!byUser || !('indent' in h)) return false
+        if (!byUser || lines || !('indent' in h)) return false
         const now = indentAt(state, next.from)
-        return now >= h.indent + unit && now > indentAt(startState, h.from)
+        const grew = now > indentAt(startState, h.from)
+        return (
+          grew && now >= h.indent + unit && codeAt(state, next.from) === codeAt(startState, h.from)
+        )
       }
       highlights = highlights
         .filter((h) => !touched.has(h.id))

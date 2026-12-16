@@ -1,7 +1,7 @@
 // Indent marks on neighbouring lines (sketch 3 Dec 2026): both lines shaded and tagged, one note
 // beside them, no under-line arrow, and a line's mark goes by itself once the child indents it.
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render } from '@testing-library/react'
+import { fireEvent, render, waitFor } from '@testing-library/react'
 import { EditorView } from '@codemirror/view'
 import { indentMore } from '@codemirror/commands'
 import { CodeEditor } from '../CodeEditor'
@@ -36,6 +36,12 @@ describe('quickNoteMarks', () => {
     const marks = quickNoteMarks(code, { from: elseAt + 2, to: code.indexOf('print') }, indent)
     expect(marks.map((m) => m.from)).toEqual([elseAt, tallyAt])
     expect(marks.every((m) => m.kind === 'pin' && m.to === m.from)).toBe(true)
+  })
+
+  it('leaves out the line a drag only starts at the end of', () => {
+    const from = code.indexOf('else:') + 'else:'.length
+    const marks = quickNoteMarks(code, { from, to: tallyAt + 3 }, indent)
+    expect(marks.map((m) => m.from)).toEqual([tallyAt])
   })
 
   it('is one mark for a tap, and for any other message', () => {
@@ -94,5 +100,80 @@ describe('indent marks on neighbouring lines', () => {
     expect(onHighlightDismiss).not.toHaveBeenCalled()
     space(elseAt)
     expect(onHighlightDismiss.mock.calls).toEqual([['a']])
+  })
+})
+
+describe('an indent mark stays through a delete or a join', () => {
+  const run = (value, from, changes) => {
+    const onHighlightDismiss = vi.fn()
+    const utils = renderEditor({ value, teacherHighlights: [pin('a', from)], onHighlightDismiss })
+    utils.view.dispatch({ changes, userEvent: 'delete.backward' })
+    return onHighlightDismiss
+  }
+
+  it('does not clear when the line is joined onto an indented one', () => {
+    const value = 'if a:\n    b = 1\nelse:\n'
+    const at = value.indexOf('else')
+    expect(run(value, at, { from: at - 1, to: at })).not.toHaveBeenCalled()
+  })
+
+  it('does not clear when the line is deleted, even with the same code indented below', () => {
+    const value = 'go()\n    go()\n'
+    expect(run(value, 0, { from: 0, to: 5 })).not.toHaveBeenCalled()
+  })
+
+  it('does not clear when deleting text leaves spaces at the start', () => {
+    expect(run('if    b:\n', 0, { from: 0, to: 2 })).not.toHaveBeenCalled()
+  })
+})
+
+// jsdom measures nothing, so each line is given a place: 20px tall, 8px a character.
+describe('where the bubbles go', () => {
+  const layout = (tagRight) => {
+    const spies = [
+      vi.spyOn(EditorView.prototype, 'coordsAtPos').mockImplementation(function (pos) {
+        const line = this.state.doc.lineAt(pos)
+        const [left, top] = [(pos - line.from) * 8, line.number * 20]
+        return { left, right: left, top, bottom: top + 20 }
+      }),
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+        const tag = this.classList.contains('cm-teacherTag')
+        const [right, top] = tag ? [tagRight, 60] : [0, 0]
+        return { left: right, right, top, bottom: tag ? top + 20 : top }
+      }),
+    ]
+    const size = (proto, name, value) => {
+      const spy = vi.spyOn(proto, name, 'get').mockReturnValue(value)
+      spies.push(spy)
+    }
+    spies.push(
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () {
+        return this.classList.contains('cm-teacherBubble') ? 200 : 0
+      })
+    )
+    size(HTMLElement.prototype, 'offsetHeight', 14)
+    size(Element.prototype, 'clientWidth', 900)
+    size(Element.prototype, 'clientHeight', 600)
+    return () => spies.forEach((spy) => spy.mockRestore())
+  }
+  const placed = async (teacherHighlights, tagRight) => {
+    const restore = layout(tagRight)
+    const { notes, unmount } = renderEditor({ teacherHighlights, readOnly: true })
+    await waitFor(() => expect(notes()[0].style.left).not.toBe(''))
+    const classes = notes().map((n) => n.className)
+    unmount()
+    restore()
+    return classes
+  }
+
+  it('beside the tag, but not once the tag has scrolled off to the left', async () => {
+    expect((await placed(both, 100))[0]).toContain('cm-teacherBubbleBeside')
+    expect((await placed(both, -300))[0]).not.toContain('cm-teacherBubbleBeside')
+  })
+
+  it('never over the marked spot of any joined line', async () => {
+    const other = { ...pin('z', code.indexOf('\n\n') + 1), emoji: '📌', note: 'Here' }
+    const classes = await placed([...both, other], 100)
+    expect(classes[1]).toContain('cm-teacherBubbleBelow')
   })
 })

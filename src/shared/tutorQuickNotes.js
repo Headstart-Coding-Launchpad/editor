@@ -114,7 +114,8 @@ export function quickNoteMarks(text, { from, to }, note) {
     for (let at = from; at < to;) {
       const next = text.indexOf('\n', at) + 1 || text.length
       const mark = placeQuickNote(text, { from: at, to: at }, note)
-      if (/\S/.test(text.slice(mark.from, next))) marks.push(mark)
+      // A drag that starts at the very end of a line takes none of that line.
+      if (text[at] !== '\n' && /\S/.test(text.slice(mark.from, next))) marks.push(mark)
       at = next
     }
   }
