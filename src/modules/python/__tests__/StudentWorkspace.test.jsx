@@ -188,6 +188,30 @@ describe('Python StudentWorkspace input() live-mirror wiring', () => {
   })
 })
 
+// Review 16 Dec: the Output panel scrolls the error question into view only while it is shown.
+describe('Python StudentWorkspace tells the Output panel when it is shown', () => {
+  it('is shown side by side', () => {
+    outputPanelSpy.mockClear()
+    render(
+      <StudentWorkspace
+        task={{}}
+        cs={cs}
+        lessonId="lesson-1"
+        identityId="student-1"
+        viewingTaskId={null}
+        isSandbox={false}
+        isViewingPrev={false}
+        isForcedTeacherLive={false}
+        isMobile={false}
+        isTeacherEditing={false}
+        teacherLiveCode=""
+      />
+    )
+    fireEvent.click(screen.getByText('Run'))
+    expect(outputPanelSpy.mock.calls.at(-1)[0].shown).toBe(true)
+  })
+})
+
 describe('Python StudentWorkspace forced-live output-collapse lock', () => {
   it('mirrors displayOutputCollapsed=true (collapsed) while forced-live', () => {
     const onVisiblePanesChange = vi.fn()

@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import OutputPanel, { outputPlaceholder, outputStatus, splitEmojiRuns } from '../OutputPanel'
@@ -266,6 +266,39 @@ describe('OutputPanel status and placeholder', () => {
     rerender(<OutputPanel {...props} output={"Line 2: NameError: name 'x' is not defined"} />)
     expect(await screen.findByRole('button', { name: 'Yes, help me' })).toBeInTheDocument()
     expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+  })
+
+  // Review 16 Dec: the same error again (a re-run) asks again; it never reopens the help and
+  // pulls focus from the editor to the clue button.
+  it('asks again when the same error comes back from a new run', async () => {
+    const output = "Line 1: NameError: name 'x' is not defined"
+    const props = { output, runStatus: 'error', errorHelp: true, collapsible: false }
+    const { rerender } = render(<OutputPanel {...props} typewriter={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, help me' }))
+    expect(screen.getByTestId('error-help')).toBeInTheDocument()
+    rerender(<OutputPanel {...props} typewriter={false} running />)
+    rerender(<OutputPanel {...props} typewriter={false} />)
+    expect(screen.getByRole('button', { name: 'Yes, help me' })).toBeInTheDocument()
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Give me a clue' })).toBeNull()
+  })
+
+  // Review 16 Dec: a hidden tab (display: none) has no height; scroll once it is shown.
+  it('scrolls the question into view only while the panel is shown', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(500)
+    const props = {
+      output: "Line 1: NameError: name 'x' is not defined",
+      runStatus: 'error',
+      errorHelp: true,
+      collapsible: false,
+      typewriter: false,
+    }
+    const { rerender } = render(<OutputPanel {...props} shown={false} />)
+    const panel = screen.getByTestId('output-panel')
+    expect(panel.scrollTop).toBe(0)
+    rerender(<OutputPanel {...props} shown />)
+    expect(panel.scrollTop).toBe(500)
+    height.mockRestore()
   })
 
   it('shows an error it cannot explain as today, with no question', async () => {

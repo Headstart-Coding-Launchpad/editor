@@ -76,6 +76,24 @@ describe('readShotVerdict reads the real check banner and output panel', () => {
     expect(seen.output.startsWith('Output')).toBe(false)
   })
 
+  // The error help's question and button (OutputPanel errorHelp) are not program output.
+  it("leaves the error help's question out of the output", async () => {
+    render(
+      h(OutputPanel, {
+        output: "Line 1: NameError: name 'x' is not defined",
+        runStatus: 'error',
+        errorHelp: true,
+        typewriter: false,
+        collapsible: false,
+      })
+    )
+    await waitFor(() => expect(document.body.textContent).toContain('Yes, help me'))
+    const seen = read()
+    expect(seen.output).toContain('NameError')
+    expect(seen.output).not.toMatch(/Want some help|Yes, help me/)
+    expect(seen.runError).toBe(true)
+  })
+
   it('reads a run error from the status word when no traceback shows', async () => {
     render(
       h(OutputPanel, { output: 'turtle has no Turtle', runStatus: 'error', collapsible: false })
