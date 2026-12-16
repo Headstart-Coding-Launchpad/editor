@@ -40,7 +40,7 @@ describe('ErrorHelp', () => {
   })
 
   // Ryan 16 Dec: "Hint in the output cannot scroll". The panel has a fixed height and clips.
-  it('keeps a long help ladder and the raw message reachable by scrolling the panel', async () => {
+  it('makes the panel scroll while the help shows, so a long ladder stays reachable', () => {
     render(
       <OutputPanel
         output="Line 2: NameError: name 'x' is not defined"
@@ -49,11 +49,8 @@ describe('ErrorHelp', () => {
         errorHelp
       />
     )
-    const help = screen.getByTestId('error-help')
-    // jsdom has no layout: pin what makes it scroll (checked in a real browser too).
-    expect(screen.getByTestId('output-panel')).toHaveStyle({ overflowY: 'auto' })
-    expect(help).toHaveStyle({ flexShrink: '0' })
-    fireEvent.click(screen.getByRole('button', { name: 'What Python said' }))
-    expect((await screen.findByText(/NameError/)).closest('pre')).toHaveStyle({ flex: 'none' })
+    // jsdom has no layout or stylesheet: the .output-help-scroll rule in index.css does the
+    // scrolling (checked in a real browser).
+    expect(screen.getByTestId('output-panel')).toHaveClass('output-help-scroll')
   })
 })

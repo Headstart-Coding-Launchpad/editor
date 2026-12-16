@@ -50,7 +50,6 @@ const s = {
   wrap: {
     display: 'flex',
     flexDirection: 'column',
-    flexShrink: 0, // the Output panel scrolls instead of squashing this
     gap: 6,
     margin: '8px',
     padding: '8px 12px',

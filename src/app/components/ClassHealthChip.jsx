@@ -69,7 +69,7 @@ export default function ClassHealthChip(props) {
               <div className="class-health__text">
                 <b>{r.name}</b>
                 <div>{r.headline}</div>
-                {r.message && <code className="class-health__error">{r.message}</code>}
+                <code className="class-health__error">{r.message}</code>
                 {r.detail && <em>{r.detail}</em>}
                 <div className="class-health__actions">
                   {/* Open only: a broken screen needs a look, and the pop-up has 🔔 Nudge. */}

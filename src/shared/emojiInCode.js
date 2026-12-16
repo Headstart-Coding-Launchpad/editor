@@ -5,7 +5,7 @@
 // - HTML: text and attribute values. `<!-- -->` comments never count, nor CSS `/* */` and JS
 //   `//` / `/* */` comments inside <style> and <script> (or in a .css / .js file of the project).
 // Typed, pasted or picked from the emoji picker all look the same here.
-// Emoji the task already gave the student (its code stages, copyCode, tiles, a tutor's sandbox code)
+// Emoji the task already gave the student (its code stages, copyCode, tiles, sandbox code)
 // don't count (Ryan, 2026-10-16): only ones the student added (codeHasNewEmoji).
 
 // Extended_Pictographic is the emoji set without the plain characters the Emoji property also
@@ -199,33 +199,24 @@ export function codeHasNewEmoji(work, language, given = []) {
 }
 
 /**
- * The code a task gives the student, as works for codeHasNewEmoji: every code stage (starter,
- * support, complete; `code` or `files`), the legacy starterCode / starterFiles, the copyCode (and
- * copyIdeas), a code_arrange task's tiles and `extra` (e.g. the tutor's sandbox code). `tasks`
- * (the lesson's) adds the same for the tasks whose code is carried into this one.
+ * The code a task gives the student, as works for codeHasNewEmoji: code stages, starterCode /
+ * starterFiles, copyCode, copyIdeas, arrange tiles (quoted for the Python scan, repeated for
+ * reuse), `extra` (sandbox code) and the same for the tasks in `tasks` carried into this one.
  */
 export function givenCodeOf(task, extra = [], tasks = []) {
   const given = []
   const add = (work) => {
     if (typeof work === 'string' ? work : Array.isArray(work) && work.length) given.push(work)
   }
-  const seen = new Set()
-  for (let t = task; t && !seen.has(t);) {
-    seen.add(t)
-    for (const stage of Array.isArray(t.codeStages) ? t.codeStages : []) {
-      add(stage?.code)
-      add(stage?.files)
-    }
-    add(t.starterCode)
-    add(t.starterFiles)
-    add(t.copyCode)
-    for (const idea of Array.isArray(t.copyIdeas) ? t.copyIdeas : []) add(idea?.copyCode)
-    // A code_arrange task's tiles are given however many blanks they are put in. As one string literal per copy, so
-    // the Python scan reads them too.
-    if (t.lines || t.distractors) add(JSON.stringify([t.lines, t.distractors]).repeat(50))
-    const from = t.carryCodeFrom
-    t = from == null ? null : tasks.find((other) => other?.id === from)
+  for (const stage of Array.isArray(task?.codeStages) ? task.codeStages : []) {
+    add(stage?.code)
+    add(stage?.files)
   }
-  for (const work of extra) add(work)
+  for (const idea of Array.isArray(task?.copyIdeas) ? task.copyIdeas : []) add(idea?.copyCode)
+  if (task?.lines) add(JSON.stringify([task.lines, task.distractors]).repeat(50))
+  const rest = tasks.filter((t) => t !== task)
+  const source = rest.find((t) => t?.id === task?.carryCodeFrom)
+  const carried = source ? givenCodeOf(source, [], rest) : []
+  ;[task?.starterCode, task?.starterFiles, task?.copyCode, ...extra, ...carried].forEach(add)
   return given
 }

@@ -1696,6 +1696,21 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   font-size: 13px;
 }
 
+/* A long error help ladder is taller than the Output panel: scroll the panel, header pinned. */
+.output-help-scroll {
+  overflow-y: auto !important;
+}
+
+.output-help-scroll > * {
+  flex: none !important;
+}
+
+.output-help-scroll > :first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 .class-health__error {
   display: block;
   overflow-wrap: anywhere;
