@@ -10,15 +10,16 @@ import { baseStyles as s } from './quizUtils'
 // again. The tutor's screens (disabled) show the pick, the answer dashed green and the verdict.
 export default function CodeLinesQuiz(props) {
   const { task, selectedAnswer: answer, onSelectAnswer: send, submitted, disabled } = props
-  const rows = L.codeRows(task)
+  const rows = L.shownRows(task)
   const lang = hljsName(task?.language || 'python')
-  const html = splitHighlightedLines(highlightHtml(rows.join('\n'), lang))
+  const html = splitHighlightedLines(highlightHtml(L.codeRows(task).join('\n'), lang))
   const picks = L.parseLinePicks(answer, task)
   const need = L.pickCountOf(task)
   const right = L.correctLinesOf(task)
   const showAnswer = disabled && props.showCorrectAnswer
   const [retrying, setRetrying] = React.useState(false)
-  const [focus, setFocus] = React.useState(Math.max(0, (picks[0] ?? 1) - 1))
+  const shownAt = rows.findIndex((row) => row.n === picks[0])
+  const [focus, setFocus] = React.useState(Math.max(0, shownAt))
   const listRef = React.useRef(null)
   const id = React.useId()
   const verdict =
@@ -46,7 +47,7 @@ export default function CodeLinesQuiz(props) {
     if (to >= 0 && to <= last) {
       setFocus(to)
       listRef.current?.children[to]?.focus()
-    } else if (event.key === ' ' || event.key === 'Enter') toggle(index + 1)
+    } else if (event.key === ' ' || event.key === 'Enter') toggle(rows[index].n)
     else if (!(event.key in moves)) return
     event.preventDefault()
   }
@@ -87,8 +88,7 @@ export default function CodeLinesQuiz(props) {
             aria-disabled={locked || undefined}
             className="cl-quiz__lines hljs"
           >
-            {rows.map((code, index) => {
-              const n = index + 1
+            {rows.map(({ n, code }, index) => {
               const picked = picks.includes(n)
               const [mark, tag] = tagFor(n, picked)
               return (
@@ -108,7 +108,7 @@ export default function CodeLinesQuiz(props) {
                   onClick={() => toggle(n)}
                   onKeyDown={(event) => onKeyDown(event, index)}
                 >
-                  <code dangerouslySetInnerHTML={{ __html: html[index] || '&nbsp;' }} />
+                  <code dangerouslySetInnerHTML={{ __html: html[n - 1] }} />
                   {tag && (
                     <span id={`${id}-${n}`} className="cl-quiz__tag">
                       {tag}

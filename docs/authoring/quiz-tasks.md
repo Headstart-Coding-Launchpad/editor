@@ -534,8 +534,8 @@ Two lines (the student must pick both; order does not matter, and there is no pa
 
 | Field | Required | Notes |
 |---|:---:|---|
-| `code` | Yes | The program, one row per line. Keep it to 12 lines or fewer (a warning above that) so it fits the screen. |
-| `correctLines` | Yes | The right line numbers, counting from 1: `[3]`, or `[2, 3]` for a two-line question. Each must be a line of `code`, with no repeats. |
+| `code` | Yes | The program, one row per line. Blank lines are not shown; the other rows keep their line numbers. Keep it to 12 shown lines or fewer (a warning above that) so it fits the screen. |
+| `correctLines` | Yes | The right line numbers, counting from 1: `[3]`, or `[2, 3]` for a two-line question. Each must be a line of `code` that is not blank, with no repeats. Blank lines still count when numbering. |
 | `language` | No | Colouring: `python` (default), `html`, `css` or `js`. |
 | `pick` | No | How many lines the student picks. Defaults to the length of `correctLines`; if set it must match it. |
 | `explanation` | No | One line saying why, shown after "Yes!" when right (never for a wrong pick). |

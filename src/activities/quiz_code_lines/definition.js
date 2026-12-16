@@ -55,8 +55,8 @@ export default defineQuizActivity('code_lines', {
   printHtml: (task, { esc }) => {
     const right = lines.correctLinesOf(task)
     const rows = lines
-      .codeRows(task)
-      .map((code, i) => [i + 1, code, right.includes(i + 1) ? 'Yes' : ''])
+      .shownRows(task)
+      .map(({ n, code }) => [n, code, right.includes(n) ? 'Yes' : ''])
     return printTable('Lines', ['Line', 'Code', 'Answer'], rows, esc)
   },
 })
