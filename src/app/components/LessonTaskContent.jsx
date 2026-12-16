@@ -668,7 +668,7 @@ export default function LessonTaskContent({
   // flex-allotted space or stay visible while doing so.
   const transitionStyle = useFluidWorkspace
     ? { ...taskContentStyle, ...s.fluidTaskContent }
-    : taskContentStyle
+    : { ...taskContentStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
 
   // The explainer is copy-blocked alongside the workspace while watching a
   // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
@@ -1266,7 +1266,7 @@ export default function LessonTaskContent({
               ...s.fluidWorkspace,
               ...(isCodeArrangeTask && !activityUsesHostWorkspace ? { overflow: 'auto' } : {}),
             }
-          : editorAreaStyle
+          : { ...editorAreaStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
       }
       className={
         [
@@ -1316,7 +1316,7 @@ export default function LessonTaskContent({
     taskExplainer
   )
   const editorPane = calmScreen ? (
-    <div style={s.calmColumn}>
+    <div style={isCodeArrangeTask ? { ...s.calmColumn, overflow: 'clip' } : s.calmColumn}>
       {editorArea}
       {calmHintSlot === 'editor' && !hintInWorkspace && hintBox}
     </div>
