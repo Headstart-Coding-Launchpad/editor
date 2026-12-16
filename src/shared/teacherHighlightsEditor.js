@@ -225,8 +225,10 @@ const teacherHighlightsTheme = EditorView.baseTheme({
     fontWeight: 700,
     lineHeight: 1,
     pointerEvents: 'none',
+    content: '"⟵"',
+    right: '0.2em',
+    top: '0.1em',
   },
-  '.cm-teacherPinOut::after': { content: '"⟵"', right: '0.2em', top: '0.1em' },
   '.cm-teacherTag': {
     marginLeft: '0.8em',
     padding: '0 8px',
