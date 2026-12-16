@@ -4,6 +4,7 @@
 // the code never moves. Rules: docs/agents/classroom-behaviours.md, "Teacher Code Highlights".
 import { Facet } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
+import { NOTE_SHAPES } from './tutorQuickNotes'
 
 /** The editor's Got it / Remove handler, (id) => void (CodeEditor's onHighlightDismiss). */
 export const teacherNoteDismiss = Facet.define({ combine: (values) => values[0] ?? null })
@@ -52,6 +53,32 @@ export function packBubbles(bubbles, { minLeft, maxRight, gap }) {
   return out
 }
 
+/**
+ * The notes to draw: indent marks on neighbouring lines share one ("Indent these 2 lines"),
+ * whose button clears them all (`ids`); it sits `beside` the first line's tag.
+ */
+function joinIndents(items, lineOf) {
+  const out = []
+  let run = null
+  for (const h of [...items].sort((a, b) => a.from - b.from)) {
+    const words = h.kind === 'pin' && NOTE_SHAPES[h.emoji]?.indent
+    if (!words) {
+      out.push(h)
+      continue
+    }
+    const line = lineOf(h)
+    if (run && line <= run.last + 1) {
+      run.item.ids.push(h.id)
+      if (line > run.last) run.item.note = `${words} ${++run.lines} lines`
+      run.last = line
+    } else {
+      run = { item: { ...h, ids: [h.id], beside: true }, last: line, lines: 1 }
+      out.push(run.item)
+    }
+  }
+  return out
+}
+
 const el = (tag, className, text = '') =>
   Object.assign(document.createElement(tag), { className, textContent: text })
 
@@ -73,7 +100,8 @@ class Bubbles {
   press(event, act) {
     if (!act) return
     const button = event.target.closest?.('.cm-teacherNoteGotIt')
-    if (button) this.view.state.facet(teacherNoteDismiss)?.(button.dataset.highlightId)
+    const dismiss = this.view.state.facet(teacherNoteDismiss)
+    if (button) button.dataset.highlightId.split(' ').forEach((id) => dismiss?.(id))
     this.view.focus()
   }
 
@@ -87,8 +115,9 @@ class Bubbles {
   // keep their DOM, so a focused button survives the student's typing.
   draw() {
     const { state } = this.view
-    const items = state.field(this.field).highlights.filter((h) => !h.pending)
     const lineOf = (h) => state.doc.lineAt(h.from).number
+    const shown = state.field(this.field).highlights.filter((h) => !h.pending)
+    const items = joinIndents(shown, lineOf)
     const perLine = new Map()
     for (const h of items) perLine.set(lineOf(h), [...(perLine.get(lineOf(h)) ?? []), h])
     const cache = new Map()
@@ -96,7 +125,7 @@ class Bubbles {
       const group = perLine.get(lineOf(h)).sort((a, b) => a.from - b.from)
       const num = group.length >= NUMBER_FROM ? group.indexOf(h) + 1 : null
       const compact = group.length >= COMPACT_FROM
-      const sig = [h.emoji, h.note, num, compact, state.readOnly].join('|')
+      const sig = [h.emoji, h.note, h.ids, num, compact, state.readOnly].join('|')
       const prev = this.cache.get(h.id)
       const entry = prev?.sig === sig ? prev : build(h, num, compact)
       cache.set(h.id, { ...entry, sig, h, side: prev?.side })
@@ -113,7 +142,7 @@ class Bubbles {
       mark.setAttribute('aria-hidden', 'true')
       const button = el('button', 'cm-teacherNoteGotIt', state.readOnly ? 'Remove' : 'Got it ✓')
       Object.assign(button, { type: 'button' })
-      button.dataset.highlightId = h.id
+      button.dataset.highlightId = h.ids?.join(' ') ?? h.id
       bubble.append(mark, el('span', 'cm-teacherNoteText', h.note || ''), button)
       return { bubble, marker: num ? el('span', 'cm-teacherHighlightNum', String(num)) : null }
     }
@@ -161,7 +190,7 @@ class Bubbles {
     // On touch a button's hit area reaches past the bubble (see the theme): keep that clear too.
     const reach = coarse ? 8 : 0
     const cursor = !state.readOnly && view.coordsAtPos(state.selection.main.head)
-    if (cursor) taken.push({ ...toLocal(cursor), left: -1e6, right: 1e6 })
+    if (cursor) taken.push({ ...toLocal(cursor), left: -1e6, right: 1e6, cursor: true })
     const rows = new Map()
     for (const entry of this.entries) {
       const { from, to } = entry.h
@@ -180,16 +209,17 @@ class Bubbles {
         right: sameRow ? Math.max(end.right, start.left + 2) : start.left + 12,
       })
       taken.push(spot)
+      entry.place = { x, width, height, mark: spot }
+      if (entry.h.beside) continue
       const key = Math.round(spot.top)
       if (!rows.has(key)) rows.set(key, { spot, list: [] })
       rows.get(key).list.push(entry)
-      entry.place = { x, width, height, mark: spot }
     }
     // Against another bubble, both touch hit areas count (each reaches `reach` up and down).
-    const overlaps = (r) =>
+    const overlaps = (r, boxes = taken) =>
       r.top < viewTop ||
       r.bottom > viewBottom ||
-      taken.some((b) => {
+      boxes.some((b) => {
         const pad = b.bubble ? 2 * reach : 0
         return (
           r.left < b.right - 1 &&
@@ -198,6 +228,37 @@ class Bubbles {
           b.top - pad < r.bottom - 1
         )
       })
+    // An indent note goes right of its first line's tag, on that line, where it covers no code
+    // (the cursor's line too: the child is at the other end of it); else it packs like the rest.
+    for (const entry of this.entries.filter((e) => e.h.beside && e.place)) {
+      const { node } = view.domAtPos(Math.min(entry.h.from, max))
+      const line = (node.nodeType === 1 ? node : node.parentElement).closest('.cm-line')
+      const tag = line?.querySelector('.cm-teacherTag')?.getBoundingClientRect()
+      const { width, height, mark } = entry.place
+      const place = tag && {
+        ...entry.place,
+        left: tag.right + ox + 9,
+        top: (tag.top + tag.bottom - height) / 2 + oy,
+        beside: true,
+        arrow: 0,
+      }
+      // A bubble is a little taller than a line: its edges may touch the lines around.
+      const rect = place && {
+        left: place.left,
+        right: place.left + width,
+        top: place.top + 3,
+        bottom: place.top + height - 3,
+      }
+      const others = taken.filter((b) => !b.cursor)
+      if (rect && rect.right <= maxRight && !overlaps(rect, others)) {
+        entry.place = place
+        taken.push({ ...rect, bubble: true })
+      } else {
+        const key = Math.round(mark.top)
+        if (!rows.has(key)) rows.set(key, { spot: mark, list: [] })
+        rows.get(key).list.push(entry)
+      }
+    }
     for (const { spot, list } of [...rows.values()].sort((a, b) => a.spot.top - b.spot.top)) {
       const packed = packBubbles(
         list.map((e) => e.place),
@@ -240,7 +301,8 @@ class Bubbles {
       if (!p) return
       Object.assign(bubble.style, { left: `${p.left}px`, top: `${p.top}px` })
       bubble.style.setProperty('--arrow', `${p.arrow ?? 0}px`)
-      bubble.classList.toggle('cm-teacherBubbleBelow', p.below)
+      bubble.classList.toggle('cm-teacherBubbleBelow', !!p.below)
+      bubble.classList.toggle('cm-teacherBubbleBeside', !!p.beside)
       bubble.classList.toggle('cm-teacherBubbleNoArrow', p.arrow == null)
       // The highlight's number sits on its corner away from the bubble (clear of the arrow).
       const { left, top, bottom } = p.mark
@@ -299,6 +361,13 @@ const bubblesTheme = EditorView.baseTheme({
     },
   },
   '.cm-teacherBubbleBelow::after': { bottom: 'auto', top: '-5px', borderWidth: '1px 0 0 1px' },
+  '.cm-teacherBubbleBeside::after': {
+    left: '-1px',
+    top: '50%',
+    bottom: 'auto',
+    borderWidth: '0 0 1px 1px',
+    transform: 'translate(-50%, -50%) rotate(45deg)',
+  },
   '.cm-teacherBubbleNoArrow::after': { display: 'none' },
   '.cm-teacherNoteText:empty, .cm-teacherBubbleCompact .cm-teacherNoteText': { display: 'none' },
   '.cm-teacherBubbleNum': badge,

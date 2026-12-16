@@ -9,7 +9,7 @@ import {
   PIN_NOTE_MAX,
   teacherHighlightsFor,
 } from '../../shared/teacherHighlightsEditor'
-import { placeQuickNote } from '../../shared/tutorQuickNotes'
+import { quickNoteMarks } from '../../shared/tutorQuickNotes'
 import { resolveAssetsPath } from '../../shared/assetPaths'
 import { decodeSessionFiles, parseScratchState } from '../../shared/workspaceData'
 import {
@@ -2057,7 +2057,7 @@ export default function StudentModal({
                       onSendHighlight={handleSendHighlight}
                       onSendQuickNote={(quickNote) =>
                         livePending &&
-                        sendHighlight(placeQuickNote(mirroredText, livePending, quickNote))
+                        quickNoteMarks(mirroredText, livePending, quickNote).forEach(sendHighlight)
                       }
                       onCancelHighlight={handleCancelHighlight}
                       answerEditing={supportsAnswerEdit && answerEditing}

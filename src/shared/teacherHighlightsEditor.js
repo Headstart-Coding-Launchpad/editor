@@ -3,6 +3,7 @@
 // docs/agents/classroom-behaviours.md, "Teacher Code Highlights".
 import { ChangeSet, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
+import { indentUnit } from '@codemirror/language'
 import { decodeFileKey } from './fileKeys'
 import { teacherNoteBubbles } from './teacherNoteBubbles'
 import { NOTE_SHAPES } from './tutorQuickNotes'
@@ -126,7 +127,7 @@ export function mapThroughText(item, nextText) {
 }
 
 // A pin's caret; `pending` is the tutor's clicked spot before Send (mirror only, no note); `arrow`
-// ('In' / 'Out') adds an indent arrow by it.
+// ('Out') adds a move-back arrow by it.
 class PinWidget extends WidgetType {
   constructor(pending, arrow) {
     super()
@@ -164,6 +165,7 @@ class TagWidget extends WidgetType {
 
 function buildDecorations(doc, items) {
   const ranges = []
+  const indented = new Set() // lines already shaded and tagged by an indent mark
   for (const h of items) {
     // A selection ending at the very start of a line (a whole line with its newline) belongs
     // to the line before.
@@ -171,7 +173,11 @@ function buildDecorations(doc, items) {
     const first = doc.lineAt(h.from)
     const last = doc.lineAt(endsAtLineStart ? h.to - 1 : h.to)
     const shape = h.pending ? null : NOTE_SHAPES[h.emoji]
-    if (isPin(h)) {
+    if (isPin(h) && shape?.indent) {
+      if (indented.has(first.number)) continue
+      indented.add(first.number)
+      ranges.push(Decoration.line({ class: 'cm-teacherHighlightBand' }).range(first.from))
+    } else if (isPin(h)) {
       const pin = new PinWidget(h.pending, shape?.pin)
       ranges.push(Decoration.widget({ widget: pin, side: 1 }).range(h.from))
       if (h.pending) continue
@@ -211,20 +217,14 @@ const teacherHighlightsTheme = EditorView.baseTheme({
     verticalAlign: 'text-bottom',
   },
   '.cm-teacherPinPending': { borderLeft: '3px solid #6222CC', boxShadow: '0 0 0 2px #ede9fe' },
-  // Indent arrows, drawn over the code without moving it: under the caret (in), before it (out).
-  '.cm-teacherPinIn, .cm-teacherPinOut': { position: 'relative' },
-  '.cm-teacherPinIn::after, .cm-teacherPinOut::after': {
+  // The move-back arrow, drawn over the code before the caret without moving it.
+  '.cm-teacherPinOut': { position: 'relative' },
+  '.cm-teacherPinOut::after': {
     position: 'absolute',
     color: '#2563eb',
     fontWeight: 700,
     lineHeight: 1,
     pointerEvents: 'none',
-  },
-  '.cm-teacherPinIn::after': {
-    content: '"⟶"',
-    left: '-0.1em',
-    bottom: '-0.7em',
-    fontSize: '1.2em',
   },
   '.cm-teacherPinOut::after': { content: '"⟵"', right: '0.2em', top: '0.1em' },
   '.cm-teacherTag': {
@@ -256,6 +256,13 @@ function mapItem(h, changes) {
   return { ...h, from, to: isPin(h) ? from : changes.mapPos(h.to, -1) }
 }
 
+// The width of the leading spaces and tabs on the line holding `pos`.
+const indentAt = (state, pos) =>
+  [.../^[ \t]*/.exec(state.doc.lineAt(pos).text)[0]].reduce(
+    (width, c) => width + (c === '\t' ? state.tabSize : 1),
+    0
+  )
+
 export const teacherHighlightsField = StateField.define({
   create() {
     return { decorations: Decoration.none, highlights: [], hidden: new Map() }
@@ -276,10 +283,21 @@ export const teacherHighlightsField = StateField.define({
           }
         })
       }
+      const { state, startState } = transaction
+      const unit = state.facet(indentUnit).length
+      const byUser = USER_EDIT_EVENTS.some((type) => transaction.isUserEvent(type))
+      // The child's own edit indented an indent mark's line: that mark is done.
+      const done = (h, next) => {
+        if (!byUser || !('indent' in h)) return false
+        const now = indentAt(state, next.from)
+        return now >= h.indent + unit && now > indentAt(startState, h.from)
+      }
       highlights = highlights
         .filter((h) => !touched.has(h.id))
-        .map((h) => mapItem(h, transaction.changes))
-        .filter((h) => isPin(h) || h.from < h.to)
+        .flatMap((h) => {
+          const next = mapItem(h, transaction.changes)
+          return done(h, next) || (!isPin(h) && next.from >= next.to) ? [] : [next]
+        })
       hidden = new Map([...hidden].map(([id, h]) => [id, mapItem(h, transaction.changes)]))
       changed = true
     }
@@ -311,7 +329,10 @@ export const teacherHighlightsField = StateField.define({
         const to = isPin(h) ? from : Math.min(Math.max(placed.to ?? from, 0), max)
         if (!isPin(h) && from >= to) continue
         const { id, kind, emoji, note, pending } = h
-        highlights.push({ id, kind, emoji, note, pending, from, to })
+        const item = { id, kind, emoji, note, pending, from, to }
+        if (isPin(h) && !pending && NOTE_SHAPES[emoji]?.indent)
+          item.indent = back ? placed.indent : indentAt(transaction.state, from)
+        highlights.push(item)
       }
       changed = true
     }

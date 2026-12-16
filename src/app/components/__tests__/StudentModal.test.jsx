@@ -420,6 +420,25 @@ describe('StudentModal', () => {
     expect(editorSpy.highlights.filter((h) => h.pending)).toEqual([])
   })
 
+  it('marks every line of a drag with an indent message', async () => {
+    const { act } = await import('@testing-library/react')
+    const onAddHighlight = vi.fn()
+    const code = 'if ok:\nprint(1)\nprint(2)\n'
+    render(<StudentModal {...mkProps({ isLive: true, onAddHighlight }, { currentCode: code })} />)
+    act(() =>
+      editorSpy.onSelectionChange(
+        { from: code.indexOf('print'), to: code.length - 3 },
+        { user: true }
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Indent/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Just indent this line/ }))
+    expect(onAddHighlight.mock.calls.map(([, entry]) => entry.from)).toEqual([
+      code.indexOf('print(1)'),
+      code.indexOf('print(2)'),
+    ])
+  })
+
   it('pins a tap away from an old range at once (a touch selection arrives after the tap)', async () => {
     const { act } = await import('@testing-library/react')
     render(<StudentModal {...mkProps({ isLive: true, onAddHighlight: vi.fn() })} />)
