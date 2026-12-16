@@ -37,6 +37,16 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-16
+
+- **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a
+  `code: |` block ends with) has no row. The other rows keep their line numbers, so
+  `correctLines`, `lineFeedback` and saved answers mean the same as before; a blank line in the
+  middle leaves a gap in the numbers. A `correctLines` entry on a blank line is now an error, and
+  blank lines no longer count towards the 12-line warning. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-15
 
 - **Click the Line: a one-line question has no Check.** When `correctLines` has one line, a tap
