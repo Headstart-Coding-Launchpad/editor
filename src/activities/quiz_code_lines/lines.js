@@ -1,9 +1,7 @@
-// Click-the-line quiz helpers (quizType code_lines): the code's rows, the stored pick ("3", or
-// "[4,5]" in pick order, '' before picking), marking and the lesson rules. Pure: used by the
-// definition, the quiz UI, the shared quiz validator (legacyValidation.js) and the CLI.
+// Click-the-line quiz helpers, pure (definition, UI, shared quiz validator, CLI). The stored pick
+// is "3" or "[4,5]" by line number in `code` ('' before picking); blank lines get no row.
 const MAX_LINES = 12
 export const codeRows = (task) => String(task?.code ?? '').split(/\r\n?|\n/)
-// Rows shown: not the blank ones. Each keeps its line number in `code` (answers are stored by it).
 export const allRows = (task) => codeRows(task).map((code, i) => ({ n: i + 1, code }))
 export const shownRows = (task) => allRows(task).filter((row) => row.code.trim())
 export const correctLinesOf = (task) => (Array.isArray(task?.correctLines) ? task.correctLines : [])
