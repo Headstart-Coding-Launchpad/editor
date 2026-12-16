@@ -1699,6 +1699,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
 /* A long error help ladder is taller than the Output panel: scroll the panel, header pinned. */
 .output-help-scroll {
   overflow-y: auto !important;
+  background: #fafafa !important;
 }
 
 .output-help-scroll > * {
@@ -1709,6 +1710,24 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   position: sticky;
   top: 0;
   z-index: 1;
+}
+
+/* Under an error OutputPanel can explain: one question, help only on "Yes, help me" (16 Dec). */
+.output-help-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 14px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--ui-border-neutral);
+  color: var(--colour-muted);
+  font-size: 0.95rem;
+}
+
+.output-help-ask > button {
+  min-height: 36px;
+  font-size: 0.95rem;
 }
 
 .class-health__error {

@@ -247,15 +247,17 @@ describe('OutputPanel status and placeholder', () => {
         output={"Hello!\nLine 2: NameError: name 'pritn' is not defined. Did you mean: 'print'?"}
       />
     )
-    expect(await screen.findByText(/NameError: name 'pritn'/)).toBeInTheDocument()
-    expect(screen.getByText(/Hello!/)).toBeInTheDocument()
-    expect(screen.getByText('Want some help with this?')).toBeInTheDocument()
+    // The question waits until the error has been typed out in full.
+    expect(await screen.findByText('Want some help with this?')).toBeInTheDocument()
+    expect(screen.getByTestId('output-panel')).toHaveTextContent(
+      /Hello! Line 2: NameError: name 'pritn' is not defined.*Want some help with this\?/
+    )
     expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /What Python said/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Yes, help me' }))
     expect(screen.getByTestId('error-help')).toHaveTextContent(/pritn/)
-    expect(screen.getByRole('button', { name: 'Give me a clue' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Give me a clue' })).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
     expect(screen.getByText(/NameError: name 'pritn'/)).toBeInTheDocument()
     expect(screen.getByTestId('output-panel')).toHaveClass('output-help-scroll')
@@ -268,12 +270,7 @@ describe('OutputPanel status and placeholder', () => {
 
   it('shows an error it cannot explain as today, with no question', async () => {
     render(
-      <OutputPanel
-        output="Line 1: OSError: odd"
-        runStatus="error"
-        errorHelp
-        collapsible={false}
-      />
+      <OutputPanel output="Line 1: OSError: odd" runStatus="error" errorHelp collapsible={false} />
     )
     expect(await screen.findByText(/OSError: odd/)).toBeInTheDocument()
     expect(screen.queryByText('Want some help with this?')).not.toBeInTheDocument()

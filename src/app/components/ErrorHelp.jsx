@@ -5,11 +5,11 @@ import { MarkdownRenderer } from '../../shared/markdown'
 /**
  * Plain-words help under a crashed run's output (Hub #225; src/shared/pythonErrors.js): what
  * went wrong and where, then a hint ladder the child opens one rung at a time: where to look,
- * the idea, an example with comments, and the fix last. The raw Python error stays in the
- * output above. Renders nothing for an error we have no help for. Remount it (key) for each
- * new error so the ladder starts closed again.
+ * the idea, an example with comments, and the fix last. OutputPanel shows it under Python's own
+ * error once the child presses "Yes, help me" (`focusOnOpen` then focuses the clue button).
+ * Renders nothing for an error we have no help for. Remount it for each new error.
  */
-export default function ErrorHelp({ output, code }) {
+export default function ErrorHelp({ output, code, focusOnOpen = false }) {
   const help = useMemo(() => explainPythonError(output, { code }), [output, code])
   const [open, setOpen] = useState(0)
   if (!help) return null
@@ -34,6 +34,7 @@ export default function ErrorHelp({ output, code }) {
       )}
       {open < last && (
         <button
+          autoFocus={focusOnOpen && open === 0}
           type="button"
           className="btn-ghost-outline touch-44"
           style={s.more}
