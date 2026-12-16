@@ -1,10 +1,12 @@
 // Click-the-line quiz helpers, pure (definition, UI, shared quiz validator, CLI). The stored pick
-// is "3" or "[4,5]" by line number in `code` ('' before picking); blank lines get no row.
+// is "3" or "[4,5]" by line number in `code` ('' before picking); blank lines get no row unless correct.
 const MAX_LINES = 12
 export const codeRows = (task) => String(task?.code ?? '').split(/\r\n?|\n/)
 export const allRows = (task) => codeRows(task).map((code, i) => ({ n: i + 1, code }))
-export const shownRows = (task) => allRows(task).filter((row) => row.code.trim())
 export const correctLinesOf = (task) => (Array.isArray(task?.correctLines) ? task.correctLines : [])
+// A blank line listed as correct still shows: an already published task must stay passable.
+export const shownRows = (task) =>
+  allRows(task).filter((row) => row.code.trim() || correctLinesOf(task).includes(row.n))
 export const pickCountOf = (task) => task?.pick ?? Math.max(1, correctLinesOf(task).length)
 
 /** The picked line numbers in a stored answer ("3" or "[4,5]"), each once; [] for anything else.
@@ -49,7 +51,7 @@ export function gradeLinePicks(task, answer) {
 export function validateCodeLinesTask(task, { n, errors, warnings = [] }) {
   const say = (text) => `Task ${n} is a code-lines quiz ${text}`
   const size = codeRows(task).length
-  const shown = shownRows(task).map((row) => row.n)
+  const shown = shownRows({ code: task?.code }).map((row) => row.n)
   const right = correctLinesOf(task)
   if (!String(task?.code ?? '').trim()) errors.push(say('but has no code'))
   if (!right.length)

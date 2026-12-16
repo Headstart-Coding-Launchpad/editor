@@ -108,7 +108,7 @@ export default function CodeLinesQuiz(props) {
                   onClick={() => toggle(n)}
                   onKeyDown={(event) => onKeyDown(event, index)}
                 >
-                  <code dangerouslySetInnerHTML={{ __html: html[n - 1] }} />
+                  <code dangerouslySetInnerHTML={{ __html: html[n - 1] || '&nbsp;' }} />
                   {tag && (
                     <span id={`${id}-${n}`} className="cl-quiz__tag">
                       {tag}

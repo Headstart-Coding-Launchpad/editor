@@ -10,8 +10,8 @@ import { allRows, codeRows, correctLinesOf } from './lines.js'
 export function CodeLinesBuilder({ task, onUpdate }) {
   const right = correctLinesOf(task)
   const feedback = task.lineFeedback ?? {}
-  // No row for a blank line, unless it is ticked (so it can be unticked).
-  const rows = allRows(task).filter(({ n, code }) => code.trim() || right.includes(n))
+  // No row for a blank line, unless it is ticked or has words (so they can be changed).
+  const rows = allRows(task).filter((r) => r.code.trim() || right.includes(r.n) || feedback[r.n])
   const update = (changes) => onUpdate({ ...task, ...changes, check: null, _checkTested: false })
   const toggle = (n) =>
     update({ correctLines: right.includes(n) ? right.filter((v) => v !== n) : [...right, n] })

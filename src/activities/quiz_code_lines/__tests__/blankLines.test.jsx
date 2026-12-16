@@ -73,4 +73,21 @@ describe('Click-the-line quiz: blank lines', () => {
     const twelve = { ...TASK, code: `${'x = 1\n'.repeat(12)}\n`, correctLines: [1] }
     expect(validate(twelve).warnings).toEqual([])
   })
+
+  // A lesson published before blank lines were dropped may answer with one: it must stay passable.
+  it('still shows a blank line that is listed as correct', () => {
+    const task = { ...TASK, correctLines: [2] }
+    const send = vi.fn()
+    render(<CodeLinesQuiz task={task} selectedAnswer="" onSelectAnswer={send} />)
+    expect(rowNumbers()).toEqual(['1', '2', '3', '5'])
+    fireEvent.click(screen.getByRole('option', { name: /^Line 2:/ }))
+    expect(send).toHaveBeenCalledWith('2', true)
+    expect(definition.grade(task, '2').passed).toBe(true)
+  })
+
+  it('gives a blank line with its own words a Builder row, so they can be seen', () => {
+    const task = { ...TASK, lineFeedback: { 2: 'Nothing here.' } }
+    render(<CodeLinesBuilder task={task} onUpdate={() => {}} />)
+    expect(screen.getByDisplayValue('Nothing here.')).toBeInTheDocument()
+  })
 })

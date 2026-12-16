@@ -1,7 +1,6 @@
 // Emoji in a student's code, for the 🤩 Emoji Artist badge signal (`studentSignals.emojiRun`,
 // src/badges/signals.js). Pure, import-free and Node-safe. Only what the program shows counts:
-// - Python: the contents of string literals (any quotes, prefixes and triple quotes). `#`
-//   comments never count.
+// - Python: the contents of string literals (any quotes, prefixes, triple). Never `#` comments.
 // - HTML: text and attribute values. `<!-- -->` comments never count, nor CSS `/* */` and JS
 //   `//` / `/* */` comments inside <style> and <script> (or in a .css / .js file of the project).
 // Typed, pasted or picked from the emoji picker all look the same here.
@@ -32,9 +31,8 @@ function emojiCountsIn(text, counts = new Map()) {
 }
 
 /**
- * The contents of every string literal in Python `code`, joined by newlines. Comments and code
- * outside strings are left out. Escapes are skipped over, not decoded; an unterminated string
- * runs to the end of its line (or, triple-quoted, the end of the code).
+ * The contents of every string literal in Python `code`, joined by newlines, without comments or
+ * other code. Escapes are skipped over; an unterminated string ends with its line (or the code).
  */
 export function pythonStringText(code) {
   const text = String(code ?? '')
@@ -74,7 +72,7 @@ export function pythonStringText(code) {
 
 /**
  * `text` (CSS or JavaScript) without its comments: `/* … *\/` always, `// …` too when
- * `lineComments`. Quoted strings (' " and `) are kept whole, so `"http://…"` is not a comment.
+ * `lineComments`. Quoted strings (' " `) are kept whole, so `"http://…"` is not a comment.
  */
 export function stripCLikeComments(text, { lineComments = false } = {}) {
   const source = String(text ?? '')
@@ -112,10 +110,8 @@ export function stripCLikeComments(text, { lineComments = false } = {}) {
 const stripJsComments = (text) => stripCLikeComments(text, { lineComments: true })
 const stripCssComments = (text) => stripCLikeComments(text)
 
-/**
- * An HTML document's text and attribute values (with the markup left in), without `<!-- -->`
- * comments and without the comments inside its <style> and <script> elements.
- */
+/** An HTML document's text and attributes (markup left in), without `<!-- -->` comments or those
+ * inside its <style> and <script> elements. */
 export function htmlContentText(html) {
   return String(html ?? '')
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
@@ -127,10 +123,7 @@ export function htmlContentText(html) {
 }
 
 // What counts in each code language a module declares as `meta.language`.
-const LANGUAGE_TEXT = Object.freeze({
-  python: pythonStringText,
-  html: htmlContentText,
-})
+const LANGUAGE_TEXT = Object.freeze({ python: pythonStringText, html: htmlContentText })
 
 // A project file's own syntax, by extension, when it isn't the module's language.
 const FILE_TEXT = Object.freeze({
@@ -153,10 +146,9 @@ function filesOf(work) {
 }
 
 /**
- * Whether the student's work has an emoji the program would show. `work` is a code string, or
- * a project's files (`[{ name, content }]` or a name → content map); each file is read by its
- * extension (.py, .css, .js), else as `language`. `language` is the module's `meta.language`;
- * any other language (or none) is never scanned.
+ * Whether the work has an emoji the program would show. `work`: a code string, or files
+ * (`[{ name, content }]` or name → content), each read by its extension (.py, .css, .js), else
+ * as `language` (the module's `meta.language`; any other language, or none, is never scanned).
  */
 export function codeHasEmoji(work, language) {
   return emojiCounts(work, language).size > 0
@@ -179,9 +171,8 @@ export function emojiCounts(work, language) {
 }
 
 /**
- * Whether the work has an emoji the student added: one emoji more of some kind than any of the
- * `given` works (the code the task gave them, givenCodeOf) has. Running given code unchanged
- * doesn't count; adding another 🐍 to a starter that has one does.
+ * Whether the work has one more of some emoji than any of the `given` works (givenCodeOf) has:
+ * running given code unchanged doesn't count; adding another 🐍 to a starter with one does.
  */
 export function codeHasNewEmoji(work, language, given = []) {
   const counts = emojiCounts(work, language)
@@ -192,18 +183,24 @@ export function codeHasNewEmoji(work, language, given = []) {
       givenMax.set(emoji, Math.max(givenMax.get(emoji) ?? 0, n))
     }
   }
-  for (const [emoji, n] of counts) {
-    if (n > (givenMax.get(emoji) ?? 0)) return true
-  }
-  return false
+  return [...counts].some(([emoji, n]) => n > (givenMax.get(emoji) ?? 0))
+}
+
+// Each arrange tile as its own "file" (so a comment in one can't hide the next), raw and quoted.
+function tileWorks({ lines, distractors }, copies) {
+  const tiles = lines.flatMap((line) => line?.parts ?? [line]).concat(distractors ?? [])
+  const codes = Array(copies)
+    .fill(tiles.map((p) => p?.text ?? p?.code))
+    .flat()
+  return [(c) => c, JSON.stringify].map((as) => codes.map((c) => ({ content: as(c) })))
 }
 
 /**
  * The code a task gives the student, as works for codeHasNewEmoji: code stages, starterCode /
- * starterFiles, copyCode, copyIdeas, arrange tiles (quoted for the Python scan, repeated for
- * reuse), `extra` (sandbox code) and the same for the tasks in `tasks` carried into this one.
+ * starterFiles, copyCode, copyIdeas, arrange tiles (`copies` of each, for reuse; raw and quoted
+ * for Python), `extra` (sandbox code) and once over for the `tasks` carried into this one.
  */
-export function givenCodeOf(task, extra = [], tasks = []) {
+export function givenCodeOf(task, extra = [], tasks = [], copies = 50) {
   const given = []
   const add = (work) => {
     if (typeof work === 'string' ? work : Array.isArray(work) && work.length) given.push(work)
@@ -213,10 +210,10 @@ export function givenCodeOf(task, extra = [], tasks = []) {
     add(stage?.files)
   }
   for (const idea of Array.isArray(task?.copyIdeas) ? task.copyIdeas : []) add(idea?.copyCode)
-  if (task?.lines) add(JSON.stringify([task.lines, task.distractors]).repeat(50))
+  if (task?.lines) tileWorks(task, copies).forEach(add)
   const rest = tasks.filter((t) => t !== task)
   const source = rest.find((t) => t?.id === task?.carryCodeFrom)
-  const carried = source ? givenCodeOf(source, [], rest) : []
+  const carried = source ? givenCodeOf(source, [], rest, 1) : []
   ;[task?.starterCode, task?.starterFiles, task?.copyCode, ...extra, ...carried].forEach(add)
   return given
 }
