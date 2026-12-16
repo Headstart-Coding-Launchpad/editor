@@ -1066,7 +1066,7 @@ export function createUtf8ByteDecoder() {
 }
 
 // Exported for unit testing (pyodide.worker.test.js). Returns { text, line }: the display string
-// and the student's line number (null when none, e.g. a SyntaxError before a <student> frame).
+// and the student's line (innermost <student> frame; null for none or a hidden runtime line).
 // `lineOffset`: the runtime's own first lines (Electronics' shim), taken off that number and a
 // syntax error's "on line N". `setupFrom` (hidden setupCode): the setup's first line; an error
 // inside the setup (`<setup>`, or its lines with no student line calling it) is SETUP_ERROR_TEXT
@@ -1083,8 +1083,6 @@ export function formatPythonError(traceback, { setupFrom = null, lineOffset = 0 
     return { text: SETUP_ERROR_TEXT, line: null, setupError: true }
   }
 
-  // Find the innermost <student> frame to get the student's line number (the setup's own
-  // lines skipped).
   let lineNum = null
   let setupFrame = false
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -1102,10 +1100,11 @@ export function formatPythonError(traceback, { setupFrom = null, lineOffset = 0 
     return { text: SETUP_ERROR_TEXT, line: null, setupError: true }
   }
 
-  const errorLine = lines[lines.length - 1].replace(/^(Syntax|Indentation|Tab)Error.*/, (text) =>
-    text.replace(/(?<=(on|at) line )\d+/g, (n) => n - lineOffset)
-  )
-  if (lineNum != null) lineNum -= lineOffset
+  // A student's own exec/eval counts its own lines: only a <student> syntax error is shifted.
+  const own = lines.findLast((l) => /^ *File "/.test(l))?.includes('"<student>"')
+  const shift = (text) => text.replace(/(?<=(on|at) line )\d+/g, (n) => n - (own ? lineOffset : 0))
+  const errorLine = lines.at(-1).replace(/^(Syntax|Indentation|Tab)Error.*/, shift)
+  if (lineNum != null) lineNum = lineNum > lineOffset ? lineNum - lineOffset : null
   return lineNum != null
     ? { text: `Line ${lineNum}: ${errorLine}`, line: lineNum }
     : { text: errorLine, line: null }

@@ -600,6 +600,9 @@ const JOBS = {
     asyncNames: ['sleep', 'sleep_ms'],
   },
   electronicsBlock: { code: buildMicroPythonProgram(lines('if True:', 'print(1)')) },
+  electronicsOwnExec: {
+    code: buildMicroPythonProgram(lines('x = 1', 'exec("if True:\\nprint(1)")')),
+  },
   electronics: [
     {
       code: buildMicroPythonProgram(
@@ -663,6 +666,20 @@ describe.skipIf(!PYTHON)("Electronics errors use the editor's line numbers", () 
 
   it('in the Line N prefix', () => {
     expect(errorOf('electronicsRaise', options)).toBe("Line 3: NameError: name 'y' is not defined")
+  })
+
+  it("but not in a student's own exec, which counts its own lines", () => {
+    expect(errorOf('electronicsOwnExec', options)).toBe(
+      "Line 2: IndentationError: expected an indented block after 'if' statement on line 1"
+    )
+  })
+
+  it('and no line at all for an error on a hidden line', () => {
+    const traceback = 'Traceback:\n  File "<student>", line 2, in <module>\nValueError: bad map'
+    expect(formatPythonError(traceback, options)).toEqual({
+      text: 'ValueError: bad map',
+      line: null,
+    })
   })
 
   it('and in an "on line N" inside the message', () => {
