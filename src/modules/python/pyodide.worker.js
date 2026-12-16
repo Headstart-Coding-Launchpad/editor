@@ -923,7 +923,7 @@ self.onmessage = async ({ data }) => {
         })
         return
       }
-      const { text, line, setupError } = formatPythonError(raw, { setupFrom })
+      const { text, line, setupError } = formatPythonError(raw, { setupFrom, ...data.capture })
       // The setup is the author's: its traceback goes to the console, never to the student.
       if (setupError) console.warn(`[setupCode] ${raw}`)
       self.postMessage({ type: 'output', text: text + '\n', kind: 'stderr', line })
@@ -1065,17 +1065,13 @@ export function createUtf8ByteDecoder() {
   return (byteCode) => decoder.decode(new Uint8Array([byteCode]), { stream: true })
 }
 
-// Exported for unit testing (see src/modules/python/__tests__/pyodide.worker.test.js).
-// Returns { text, line } — `text` is the existing flat display string (unchanged
-// shape, still relied on elsewhere); `line` is the parsed student line number
-// (or null when no clean line number could be determined, e.g. a raw
-// SyntaxError before the student's <student> frame exists).
-//
-// `setupFrom` (a task with hidden setupCode): the first line number of the setup's statements.
-// An error inside the setup — a SyntaxError in it (`<setup>`), or one raised on its lines with
-// no student line calling it — comes back as SETUP_ERROR_TEXT with `setupError: true`. One
-// raised inside setup code that a student line called reports that student line.
-export function formatPythonError(traceback, { setupFrom = null } = {}) {
+// Exported for unit testing (pyodide.worker.test.js). Returns { text, line }: the display string
+// and the student's line number (null when none, e.g. a SyntaxError before a <student> frame).
+// `lineOffset`: the runtime's own first lines (Electronics' shim), taken off that number and a
+// syntax error's "on line N". `setupFrom` (hidden setupCode): the setup's first line; an error
+// inside the setup (`<setup>`, or its lines with no student line calling it) is SETUP_ERROR_TEXT
+// with `setupError: true`; one in setup code a student line called reports that line.
+export function formatPythonError(traceback, { setupFrom = null, lineOffset = 0 } = {}) {
   const lines = traceback
     .split('\n')
     .map((l) => l.trimEnd())
@@ -1106,8 +1102,10 @@ export function formatPythonError(traceback, { setupFrom = null } = {}) {
     return { text: SETUP_ERROR_TEXT, line: null, setupError: true }
   }
 
-  // The last line is the actual error type and message
-  const errorLine = lines[lines.length - 1]
+  const errorLine = lines[lines.length - 1].replace(/^(Syntax|Indentation|Tab)Error.*/, (text) =>
+    text.replace(/(?<=(on|at) line )\d+/g, (n) => n - lineOffset)
+  )
+  if (lineNum != null) lineNum -= lineOffset
   return lineNum != null
     ? { text: `Line ${lineNum}: ${errorLine}`, line: lineNum }
     : { text: errorLine, line: null }

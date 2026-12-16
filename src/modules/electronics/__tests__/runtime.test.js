@@ -22,6 +22,13 @@ describe('electronics MicroPython runtime', () => {
     expect(buildMicroPythonProgram('pass')).toContain('LCD1602')
   })
 
+  it("asks the worker for error line numbers as the editor's", async () => {
+    runPython.mockResolvedValue({ status: 'success' })
+    await electronicsModule.runtime.run(DEFAULT_CIRCUIT, {}, {})
+    const [program, options] = runPython.mock.calls[0]
+    expect(program.split('\n')).toHaveLength(options.capture.lineOffset + 1)
+  })
+
   it('streams private GPIO writes back to the circuit while keeping sentinels out of output', async () => {
     const microcontroller = {
       ...makeComponent('microcontroller', 1, { row: 2, col: 2 }),
