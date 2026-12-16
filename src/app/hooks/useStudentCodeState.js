@@ -2125,7 +2125,7 @@ export function useStudentCodeState({
       work: storedWork(moduleType).work,
       language: definition?.meta?.language ?? null,
       // Emoji the task (or the tutor's sandbox code) gave them don't count.
-      given: givenCodeOf(task, [session?.sandboxCode]),
+      given: givenCodeOf(task, [session?.sandboxCode], lesson?.tasks),
     })
 
     setRunning(true)
@@ -2611,7 +2611,7 @@ export function useStudentCodeState({
     badgeSignals.reportRunCode({
       work: code,
       language: getModuleDefinition(lesson?.type)?.meta?.language ?? null,
-      given: givenCodeOf(task, [session?.sandboxCode]),
+      given: givenCodeOf(task, [session?.sandboxCode], lesson?.tasks),
     })
 
     setRunningTests(true)

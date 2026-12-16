@@ -503,6 +503,36 @@ describe('handleRun characterization (python)', () => {
     `)
   })
 
+  // Ryan 16 Dec: "Arrange tasks give out emoji artist". The child only moves tiles.
+  it('Emoji Artist: emoji from a code_arrange task’s tiles never count', async () => {
+    mockModuleRun('python', printing('\u{1F438}\n'))
+    const arrange = {
+      id: 't1',
+      title: 'Arrange',
+      taskType: 'code_arrange',
+      lines: [
+        {
+          id: 'l1',
+          parts: [
+            { type: 'text', text: 'print("' },
+            { type: 'slot', id: 's1', code: '\u{1F40D}' },
+            { type: 'text', text: '")' },
+          ],
+        },
+      ],
+      distractors: [{ id: 'd1', code: '\u{1F438}' }],
+    }
+    const lesson = pythonLesson()
+    lesson.tasks = [arrange, { id: 't2', title: 'Carried', carryCodeFrom: 't1' }]
+
+    for (const currentTaskId of ['t1', 't2']) {
+      const h = renderStudentCodeState({ lesson, currentTaskId })
+      actSync(() => h.result.current.handleCodeChange('print("\u{1F438}")'))
+      expect((await pressRun(h)).writes).not.toContain('recordEmojiRunSignal')
+      h.unmount()
+    }
+  })
+
   it('typing stats: the first Run on a copyCode task records the copy distance', async () => {
     mockModuleRun('python', printing('hi\n'))
     const lesson = pythonLesson()
