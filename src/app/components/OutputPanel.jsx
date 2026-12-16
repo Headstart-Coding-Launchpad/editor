@@ -211,6 +211,8 @@ export default function OutputPanel({
         ...(fill ? s.panelFill : {}),
         minHeight: contentCollapsed ? 'auto' : fill ? 0 : 140,
         maxHeight: contentCollapsed ? 'auto' : fill ? 'none' : 300,
+        // A long help ladder is taller than the panel: the whole panel scrolls, header pinned.
+        ...(showHelp ? s.panelScroll : {}),
       }}
       className="card"
       data-testid="output-panel"
@@ -258,7 +260,10 @@ export default function OutputPanel({
         </button>
       )}
       {!contentCollapsed && (!showHelp || showRaw) && (
-        <pre ref={preRef} style={large ? { ...s.pre, ...s.preLarge } : s.pre}>
+        <pre
+          ref={preRef}
+          style={{ ...s.pre, ...(large ? s.preLarge : {}), ...(showHelp ? s.preUnderHelp : {}) }}
+        >
           {displayedOutput
             ? splitEmojiRuns(displayedOutput).map((run, index) =>
                 run.emoji ? (
@@ -306,7 +311,15 @@ export default function OutputPanel({
 }
 
 const s = {
-  rawToggle: { alignSelf: 'flex-start', minHeight: 36, margin: '0 8px 8px', fontSize: '0.85rem' },
+  rawToggle: {
+    alignSelf: 'flex-start',
+    flexShrink: 0,
+    minHeight: 36,
+    margin: '0 8px 8px',
+    fontSize: '0.85rem',
+  },
+  panelScroll: { overflowY: 'auto' },
+  preUnderHelp: { flex: 'none' },
   preLarge: { fontSize: 'clamp(1.1rem, 2.4vw, 2rem)', lineHeight: 1.4 },
   panel: {
     display: 'flex',
@@ -329,6 +342,9 @@ const s = {
     alignItems: 'center',
     borderRadius: '10px 10px 0 0',
     flexShrink: 0,
+    position: 'sticky',
+    top: 0,
+    zIndex: 1,
   },
   headerLabel: {
     fontFamily: 'var(--font-title)',
