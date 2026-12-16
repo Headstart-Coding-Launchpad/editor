@@ -126,6 +126,19 @@ describe('CodeArrangeTask — single-slot ("whole line") lines', () => {
     expect(screen.getByRole('button', { name: 'Run' })).toHaveClass('btn-primary')
   })
 
+  it('puts Run in a Code row above the board, like the other code workspaces', () => {
+    render(
+      <CodeArrangeTask task={PYTHON_TASK} moduleType="python" selectedAnswer={{}} onRun={vi.fn()} />
+    )
+    const row = screen.getByRole('group', { name: 'Code' })
+    const run = screen.getByRole('button', { name: 'Run' })
+    expect(row).toHaveClass('ui-tabs', 'ui-tabs--code-row')
+    expect(row.lastElementChild).toBe(run)
+    expect(
+      row.compareDocumentPosition(screen.getByText('Code tiles')) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('calls onRun when Run is clicked with a complete arrangement', async () => {
     const user = userEvent.setup()
     const onRun = vi.fn()
