@@ -65,7 +65,7 @@ describe('Click-the-line quiz: blank lines', () => {
 
   it('refuses a blank correct line and does not count blank lines towards the limit', () => {
     expect(validate({ ...TASK, correctLines: [2] }).errors).toEqual([
-      'Task 1 is a code-lines quiz but correctLines has 2, which is a blank line (blank lines are not shown)',
+      'Task 1 is a code-lines quiz but correctLines has 2, which is not a line of its code (it has 7 lines; a blank one cannot be an answer)',
     ])
     expect(validate({ ...TASK, lineFeedback: { 2: 'x' } }).warnings).toEqual([
       'Task 1 is a code-lines quiz but lineFeedback has line 2, which is not a line of its code',

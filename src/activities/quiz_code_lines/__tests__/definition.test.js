@@ -118,7 +118,7 @@ describe('code_lines validation', () => {
 
   it('keeps correctLines inside the block, whole and different', () => {
     expect(validate({ ...TASK, correctLines: [4] }).errors).toContain(
-      'Task 1 is a code-lines quiz but correctLines has 4, which is not a line of its code (it has 3 lines)'
+      'Task 1 is a code-lines quiz but correctLines has 4, which is not a line of its code (it has 3 lines; a blank one cannot be an answer)'
     )
     expect(validate({ ...TASK, correctLines: [2, 2] }).errors).toContain(
       'Task 1 is a code-lines quiz but correctLines lists a line twice'

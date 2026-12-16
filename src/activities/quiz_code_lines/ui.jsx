@@ -3,7 +3,7 @@ import { Field } from '../ui/BuilderField.jsx'
 import { QuizActivityStudentView, makeItemsCardSummary } from '../quiz/QuizActivityViews.jsx'
 import { switchQuizType } from '../quiz/quizBuilder.js'
 import definition from './definition.js'
-import { codeRows, correctLinesOf } from './lines.js'
+import { allRows, codeRows, correctLinesOf } from './lines.js'
 
 // Builder editor: the code, its colouring, which line(s) are the answer (tick them), what a wrong
 // pick of each other line says, and the one-line explanation. pick follows the ticks.
@@ -11,9 +11,7 @@ export function CodeLinesBuilder({ task, onUpdate }) {
   const right = correctLinesOf(task)
   const feedback = task.lineFeedback ?? {}
   // No row for a blank line, unless it is ticked (so it can be unticked).
-  const rows = codeRows(task)
-    .map((code, i) => ({ n: i + 1, code }))
-    .filter(({ n, code }) => code.trim() || right.includes(n))
+  const rows = allRows(task).filter(({ n, code }) => code.trim() || right.includes(n))
   const update = (changes) => onUpdate({ ...task, ...changes, check: null, _checkTested: false })
   const toggle = (n) =>
     update({ correctLines: right.includes(n) ? right.filter((v) => v !== n) : [...right, n] })
