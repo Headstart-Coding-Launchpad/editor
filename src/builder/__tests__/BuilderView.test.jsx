@@ -22,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
   query: vi.fn(),
   setDoc: mocks.setDoc,
   where: vi.fn(),
+  onSnapshot: vi.fn(() => () => {}),
 }))
 
 vi.mock('../../shared/firebase', () => ({
@@ -146,6 +147,71 @@ describe('BuilderView Firestore save', () => {
 
     await waitFor(() => expect(onMarkSaved).toHaveBeenCalledOnce())
     expect(mocks.setDoc).toHaveBeenCalledOnce()
+    expect(window.alert).not.toHaveBeenCalled()
+  })
+
+  const VALID_TASKS = [
+    {
+      id: 1,
+      title: 'Print',
+      explainer: 'Print a word.',
+      starterCode: 'print("hi")',
+      check: { type: 'output_contains', value: 'hi' },
+    },
+  ]
+
+  it('never saves a new lesson over another lesson that already has its ID', async () => {
+    mocks.getDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({ id: 'score-game', title: 'Someone else', type: 'python', tasks: [] }),
+    })
+    const onMarkSaved = vi.fn()
+    const blank = { id: '', title: '', type: 'python', tasks: VALID_TASKS }
+    const view = (lesson) => (
+      <BuilderView
+        lesson={lesson}
+        dirty
+        onUpdate={vi.fn()}
+        onNew={vi.fn()}
+        onMarkSaved={onMarkSaved}
+      />
+    )
+    const { rerender } = render(view(blank))
+    // The ID typed (or made) on this new lesson is one another lesson already uses.
+    rerender(view({ ...blank, id: 'score-game', title: 'Score Game' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(window.alert).toHaveBeenCalledOnce())
+    expect(window.alert.mock.calls[0][0]).toMatch(/already has the ID "score-game"/)
+    expect(mocks.setDoc).not.toHaveBeenCalled()
+    expect(onMarkSaved).not.toHaveBeenCalled()
+  })
+
+  it('saves a new lesson again after its first save, to its own lesson', async () => {
+    const onMarkSaved = vi.fn()
+    const view = (lesson) => (
+      <BuilderView
+        lesson={lesson}
+        dirty
+        onUpdate={vi.fn()}
+        onNew={vi.fn()}
+        onMarkSaved={onMarkSaved}
+      />
+    )
+    const lesson = { id: '', title: '', type: 'python', tasks: VALID_TASKS }
+    const { rerender } = render(view(lesson))
+    const named = { ...lesson, id: 'fresh-game', title: 'Fresh Game' }
+    rerender(view(named))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(onMarkSaved).toHaveBeenCalledOnce())
+
+    // Now it is the stored lesson: the next save updates it.
+    mocks.getDoc.mockResolvedValue({ exists: () => true, data: () => named })
+    rerender(view({ ...named, title: 'Fresh Game 2' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(onMarkSaved).toHaveBeenCalledTimes(2))
+    expect(mocks.setDoc).toHaveBeenCalledTimes(2)
     expect(window.alert).not.toHaveBeenCalled()
   })
 })

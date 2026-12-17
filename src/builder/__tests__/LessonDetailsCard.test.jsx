@@ -1,16 +1,18 @@
 import React, { useState } from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import BuilderView from '../views/BuilderView'
 
 // Builder, new blank lesson (sketch OK'd 17 Dec 2026): the lesson's title, ID and level are in a
 // "Lesson details" card in the empty area, not only behind the small tab on the left.
 
+// The lesson IDs already in Firestore (lessons/<id>).
+const taken = vi.hoisted(() => new Set())
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
-  doc: vi.fn(),
-  getDoc: vi.fn(),
+  doc: vi.fn((_db, _collection, id) => ({ id })),
+  getDoc: vi.fn(async (ref) => ({ exists: () => taken.has(ref.id), data: () => ({}) })),
   getDocs: vi.fn(() => Promise.resolve({ docs: [] })),
   query: vi.fn(),
   setDoc: vi.fn(),
@@ -55,7 +57,9 @@ function Harness({ start }) {
 const BLANK = { id: '', type: 'composed', title: '', description: '', version: 0, tasks: [] }
 
 describe('Builder: lesson details on a new lesson', () => {
-  it('shows the title, ID and level card, and makes the ID from the title', () => {
+  beforeEach(() => taken.clear())
+
+  it('shows the title, ID and level card, and makes the ID from the title', async () => {
     render(<Harness start={BLANK} />)
     const card = screen.getByRole('region', { name: 'Lesson details' })
     fireEvent.change(within(card).getByLabelText('Lesson title'), {
@@ -75,9 +79,43 @@ describe('Builder: lesson details on a new lesson', () => {
     expect(latest.levelId).toBe('lvl-1')
     expect(latest.level).toBe('Level 1')
 
-    // Folds away once filled.
-    fireEvent.click(within(card).getByRole('button', { name: 'Done' }))
+    // Folds away once filled (and the ID is checked as free).
+    const done = within(card).getByRole('button', { name: 'Done' })
+    await waitFor(() => expect(done).toBeEnabled())
+    fireEvent.click(done)
     expect(screen.queryByRole('region', { name: 'Lesson details' })).toBeNull()
+  })
+
+  it('never takes an ID another lesson has: a made ID gets -2, a typed one blocks Done', async () => {
+    taken.add('score-game')
+    render(<Harness start={BLANK} />)
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    const done = within(card).getByRole('button', { name: 'Done' })
+    fireEvent.change(within(card).getByLabelText('Lesson title'), {
+      target: { value: 'Score Game' },
+    })
+    expect(done).toBeDisabled()
+    await waitFor(() => expect(latest.id).toBe('score-game-2'))
+    await waitFor(() => expect(done).toBeEnabled())
+
+    fireEvent.change(within(card).getByLabelText(/Lesson ID/), { target: { value: 'score-game' } })
+    expect(await within(card).findByText(/already has this ID/)).toBeInTheDocument()
+    expect(done).toBeDisabled()
+    expect(latest.id).toBe('score-game')
+
+    fireEvent.change(within(card).getByLabelText(/Lesson ID/), { target: { value: 'score-two' } })
+    await waitFor(() => expect(done).toBeEnabled())
+    expect(within(card).queryByText(/already has this ID/)).toBeNull()
+  })
+
+  it('follows the title again once a typed ID is emptied', () => {
+    render(<Harness start={BLANK} />)
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    fireEvent.change(within(card).getByLabelText(/Lesson ID/), { target: { value: 'mine' } })
+    fireEvent.change(within(card).getByLabelText(/Lesson ID/), { target: { value: '' } })
+    expect(within(card).getByRole('button', { name: 'Done' })).toBeDisabled()
+    fireEvent.change(within(card).getByLabelText('Lesson title'), { target: { value: 'New Name' } })
+    expect(latest.id).toBe('new-name')
   })
 
   it('stays out of the way on a lesson that already has a title and ID', () => {

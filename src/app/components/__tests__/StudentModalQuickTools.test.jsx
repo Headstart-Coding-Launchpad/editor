@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import StudentModal from '../StudentModal'
+import { editToolLabel } from '../student-modal/constants'
 
 // The Student View's Tools menu (sketch OK'd 17 Dec 2026): six plain actions first, then More
 // with every other tool in plain words. The highlight bar's marks say what they mean.
@@ -129,6 +130,26 @@ describe('Student View Tools: six plain actions, the rest behind More', () => {
     expect(within(more).queryByRole('button', { name: /Run their code|Run on student/ })).toBeNull()
     expect(within(more).queryByRole('button', { name: /Mark task passed/ })).toBeNull()
     expect(within(more).queryByRole('button', { name: /Edit Code|Edit their code/ })).toBeNull()
+  })
+
+  it('shows no empty Reveal heading when the solution (now above) is the only reveal', () => {
+    const task = { ...LESSON.tasks[0], codeStages: [LESSON.tasks[0].codeStages[1]] }
+    render(
+      <StudentModal {...props()} lesson={{ ...LESSON, tasks: [task] }} onSetAutoReveal={vi.fn()} />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    expect(screen.getByRole('button', { name: 'Reveal solution' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'More tools' }))
+    const more = screen.getByTestId('student-modal-tools')
+    expect(within(more).getByText('Show hints on every task')).toBeInTheDocument()
+    expect(within(more).queryByText('Reveal')).toBeNull()
+  })
+
+  it('words the edit action from the module copy only when it starts with Edit', () => {
+    expect(editToolLabel('Edit Blocks')).toBe('Edit their blocks')
+    expect(editToolLabel('Edit Code')).toBe('Edit their code')
+    expect(editToolLabel('Change the breadboard')).toBe('Edit their work')
+    expect(editToolLabel(undefined)).toBe('Edit their work')
   })
 })
 

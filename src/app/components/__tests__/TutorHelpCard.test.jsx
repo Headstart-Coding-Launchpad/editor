@@ -68,6 +68,20 @@ describe('the help card: the child who needs help is the biggest thing in the co
     await user.click(within(rowOf('Ava')).getByRole('button', { name: 'Open Ava' }))
     expect(props.onGoLive).toHaveBeenCalledTimes(2)
   })
+
+  it('keeps Help, I’m on it and Open clicks inside the card, like the row’s other buttons', async () => {
+    const user = userEvent.setup()
+    const outside = vi.fn()
+    render(
+      <div onClick={outside}>
+        <StudentGrid {...mkProps({ students: [st('a', 'Ava', { needsHelp: true })] })} />
+      </div>
+    )
+    await user.click(within(rowOf('Ava')).getByRole('button', { name: 'Help Ava' }))
+    await user.click(within(rowOf('Ava')).getByRole('button', { name: /I.m on it/ }))
+    await user.click(within(rowOf('Ava')).getByRole('button', { name: 'Open Ava' }))
+    expect(outside).not.toHaveBeenCalled()
+  })
 })
 
 describe('after a hint, thumbs up or nudge: a toast and a row marker', () => {
@@ -102,6 +116,21 @@ describe('after a hint, thumbs up or nudge: a toast and a row marker', () => {
     expect(within(rowOf('Dev')).getByTestId('row-sent')).toHaveTextContent('Nudge sent')
     rerender(<StudentGrid {...props} students={[{ ...away, windowFocused: true }]} />)
     expect(within(rowOf('Dev')).queryByTestId('row-sent')).toBeNull()
+  })
+
+  it('shows no toast or marker when the send says it did not go (false or { ok: false })', async () => {
+    const onThumbsUpStudent = vi.fn(() => false)
+    const onNudgeStudent = vi.fn(() => Promise.resolve({ ok: false }))
+    const ben = st('b', 'Ben', { windowFocused: false })
+    render(<StudentGrid {...mkProps({ students: [ben], onThumbsUpStudent, onNudgeStudent })} />)
+    fireEvent.mouseEnter(rowOf('Ben'))
+    fireEvent.click(within(rowOf('Ben')).getByRole('button', { name: 'Send Ben a thumbs up' }))
+    fireEvent.click(within(rowOf('Ben')).getByRole('button', { name: 'Nudge Ben' }))
+    expect(onThumbsUpStudent).toHaveBeenCalledWith('b')
+    expect(onNudgeStudent).toHaveBeenCalledWith('b')
+    await act(async () => {})
+    expect(screen.queryByRole('status', { name: 'Sent' })).toBeNull()
+    expect(within(rowOf('Ben')).queryByTestId('row-sent')).toBeNull()
   })
 
   it('says Hint sent to Cara after the row menu’s Send hint, and the toast goes after 3 s', async () => {
