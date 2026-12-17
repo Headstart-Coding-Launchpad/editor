@@ -7457,6 +7457,41 @@ label.te-backdrop-tag,
   }
 }
 
+/* The tutor's live copy of a student's falling words screen (sketch OK'd 17 Dec 2026): a short
+   play area, so the scores under it stay in view in the Student View. */
+.act-falling-mirror {
+  position: relative;
+  flex: none;
+  height: 190px;
+  width: 100%;
+  overflow: hidden;
+  border: 2px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-soft);
+}
+
+.act-falling-mirror .act-falling-token {
+  font-size: 0.95rem;
+}
+
+/* Keyboard tasks, tutor's Student View: has the student clicked into the box? */
+.act-keys-on {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--colour-success-edge);
+  border-radius: 999px;
+  background: var(--colour-success-bg);
+  color: var(--colour-success-text);
+  font-weight: 700;
+}
+
+.act-keys-on--off {
+  border-color: var(--colour-warning-edge);
+  background: var(--colour-warning-bg);
+  color: var(--colour-warning-text);
+}
+
 .act-osk {
   display: flex;
   flex-direction: column;
@@ -12274,6 +12309,26 @@ input.act-lt-binname {
   margin: 0;
   font-size: 0.85rem;
   color: var(--colour-ink-muted, #555);
+}
+
+/* A teacher card's keyboard "Clicked in" / "Not clicked in" label (sketch OK'd 17 Dec 2026). */
+.card-summary-keys {
+  display: block;
+  width: fit-content;
+  margin: 3px 0;
+  padding: 1px 8px;
+  border: 1px solid var(--colour-success-edge);
+  border-radius: 999px;
+  background: var(--colour-success-bg);
+  color: var(--colour-success-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.card-summary-keys--off {
+  border-color: var(--colour-warning-edge);
+  background: var(--colour-warning-bg);
+  color: var(--colour-warning-text);
 }
 
 /* A teacher card's second summary line (falling words: the missed words), cut to one line. */

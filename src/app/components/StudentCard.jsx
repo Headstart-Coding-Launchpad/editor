@@ -880,6 +880,15 @@ export default function StudentCard({
               }}
             >
               {activitySummary?.text ?? 'Activity'}
+              {activitySummary?.keys && (
+                // Keyboard tasks: has the student clicked into the box (sketch 17 Dec 2026)?
+                <span
+                  className={`card-summary-keys${activitySummary.keys.startsWith('✓') ? '' : ' card-summary-keys--off'}`}
+                  data-testid="card-keys-on"
+                >
+                  {activitySummary.keys}
+                </span>
+              )}
               {activitySummary?.detail && (
                 <span className="card-summary-detail">{activitySummary.detail}</span>
               )}

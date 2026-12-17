@@ -237,6 +237,31 @@ export function bufferOnTrack(game) {
   return !game.buffer || isPrefixOfAny(game, game.buffer)
 }
 
+// What is on the student's screen, for the tutor's live copy (sketch OK'd 17 Dec 2026): the typed
+// buffer, whether the round is paused, and each token as [word index, x, y, fall ms] (rounded
+// small). Kept beside the round result as the state's `screen`; a change to it alone is continuous,
+// so it is sent only while the tutor watches. The copy keeps the tokens falling between updates
+// at y + elapsed / fall ms.
+export function fallingScreen(game, paused = false) {
+  const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places
+  return {
+    buffer: game.buffer,
+    paused: !!paused,
+    tokens: game.tokens.map((t) => [
+      t.wordIndex,
+      round(t.x, 3),
+      round(t.y, 3),
+      Math.round(t.fallMs),
+    ]),
+  }
+}
+
+// The lowest token that starts with the typed buffer: the one the student is typing.
+export function aimedToken(tokens, buffer) {
+  if (!buffer) return null
+  return tokens.filter((token) => token.text.startsWith(buffer)).sort((a, b) => b.y - a.y)[0]
+}
+
 // The stored per-round result.
 export function fallingResult(game, source = 'hardware') {
   const minutes = game.elapsedMs / 60000

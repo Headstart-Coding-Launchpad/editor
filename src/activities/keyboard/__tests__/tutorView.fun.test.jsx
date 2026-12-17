@@ -75,9 +75,11 @@ describe('Fun moment: the tutor watches the falling words game as the child sees
 
     renderTutor(FALLING, childState)
     const copy = screen.getByTestId('falling-mirror')
-    expect(within(copy).getAllByTestId('falling-mirror-token').map((t) => t.textContent)).toEqual(
-      onTheirScreen
-    )
+    expect(
+      within(copy)
+        .getAllByTestId('falling-mirror-token')
+        .map((t) => t.textContent)
+    ).toEqual(onTheirScreen)
     expect(screen.getByTestId('falling-mirror-typed')).toHaveTextContent(`They typed: ${typed}`)
     expect(screen.getByTestId('falling-stats')).toHaveTextContent('Score 0')
     expect(screen.getByText(/Playing: \d+s of 30s/)).toBeInTheDocument()
