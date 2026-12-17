@@ -77,8 +77,6 @@ export function buildStudentHintState({
       studentData?.checkOverridePassed === false &&
       !!overrideHint &&
       overrideHint === String(checkSuggestion ?? '').trim()
-    // A crashed run has no suggestion text, but its fail streak still has to reach the tutor
-    // (needsYou's Stuck rule reads it); readStudentHint ignores a hint without text.
     studentHint =
       text || Number(checkFailCount) > 0
         ? {
