@@ -546,7 +546,16 @@ const grader =
 
 function planQuizTask(task, base, stop) {
   const def = getTaskActivity(task)
-  if (def.completion === 'none' || !def.isGraded(task)) {
+  let graded0 = false
+  try {
+    graded0 = def.completion !== 'none' && Boolean(def.isGraded(task))
+  } catch {
+    return stop(
+      NOT_CHECKED,
+      'the activity could not be read (its marking threw): check the task fields'
+    )
+  }
+  if (!graded0) {
     return stop(NOTHING_TO_RUN, 'an ungraded quiz: any answer completes it')
   }
   if (!def.solutionState) {
@@ -587,7 +596,16 @@ function planActivityTask(task, base, stop) {
   if (def.id === UNKNOWN_ACTIVITY_ID) {
     return stop(NOT_CHECKED, `activity "${task.activityType}" is not one this app knows`)
   }
-  if (def.completion === 'none' || !def.isGraded(task)) {
+  let graded0 = false
+  try {
+    graded0 = def.completion !== 'none' && Boolean(def.isGraded(task))
+  } catch {
+    return stop(
+      NOT_CHECKED,
+      'the activity could not be read (its marking threw): check the task fields'
+    )
+  }
+  if (!graded0) {
     return stop(NOTHING_TO_RUN, 'an ungraded activity: nothing marks it')
   }
   if (!def.solutionState) return stop(NOT_CHECKED, 'no model answer to grade')
