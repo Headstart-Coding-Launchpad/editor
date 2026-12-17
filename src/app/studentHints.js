@@ -77,14 +77,17 @@ export function buildStudentHintState({
       studentData?.checkOverridePassed === false &&
       !!overrideHint &&
       overrideHint === String(checkSuggestion ?? '').trim()
-    studentHint = text
-      ? {
-          text,
-          source: isOverride ? 'override' : 'check',
-          failStreak: Number(checkFailCount) || 0,
-          taskId: String(taskId),
-        }
-      : null
+    // A crashed run has no suggestion text, but its fail streak still has to reach the tutor
+    // (needsYou's Stuck rule reads it); readStudentHint ignores a hint without text.
+    studentHint =
+      text || Number(checkFailCount) > 0
+        ? {
+            text,
+            source: isOverride ? 'override' : 'check',
+            failStreak: Number(checkFailCount) || 0,
+            taskId: String(taskId),
+          }
+        : null
   }
 
   let hintOffer
