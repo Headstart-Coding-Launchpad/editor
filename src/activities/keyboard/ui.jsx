@@ -16,6 +16,7 @@ import {
   describeComboPart,
   describeItem,
   gradeKeyboardItem,
+  gradeKeyboardTask,
   keyboardItems,
 } from './keyboard.js'
 import { applyEditKey, initialEditModel } from './editText.js'
@@ -282,10 +283,12 @@ export function KeyboardStudentView({
   const hintKey = mode === 'find_key' ? current?.key : mode === 'symbols' ? current?.char : null
   const pageKeyRef = useRef(null)
   const panelRef = useRef(null)
-  // "Clicked in" for the tutor's tile; falling_words reports it from its own view.
+  // "Clicked in" for the tutor's tile, until the task is done (the card shows it no longer);
+  // falling_words reports it from its own view.
   useKeysOn(panelRef, {
     enabled: !tutor && !virtualKeyboard && mode !== 'falling_words',
-    keysOn: state?.keysOn,
+    finished: gradeKeyboardTask(task, state).done,
+    state,
     onChange,
   })
 

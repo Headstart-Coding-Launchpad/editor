@@ -78,22 +78,32 @@ function FallingTokens({ tokens, buffer, testId }) {
 
 // Tutor only (sketch OK'd 17 Dec 2026): the student's play area, redrawn from their last screen
 // snapshot. Between snapshots the words keep falling at the speed the student's game gave them;
-// a paused game stands still.
+// a paused game stands still. The clock restarts only when the snapshot itself changes (not when
+// some other part of the state does), timed by this tab, as the two clocks may differ. A playing
+// game that sends nothing for STALE_AFTER_MS (the child's tab closed or asleep) stands still too,
+// and says how long it has been.
+const STALE_AFTER_MS = 3 * SCREEN_REFRESH_MS
+
 function TutorScreen({ words, screen }) {
   const [since, setSince] = useState(0)
+  const content = JSON.stringify([screen.timeMs, screen.buffer, !!screen.paused, screen.tokens])
   useEffect(() => {
     setSince(0)
     if (screen.paused) return undefined
     const start = Date.now()
     const id = window.setInterval(() => setSince(Date.now() - start), 100)
     return () => window.clearInterval(id)
-  }, [screen])
+    // `content` stands for the snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content])
+  const stale = !screen.paused && since >= STALE_AFTER_MS
+  const fell = Math.min(since, STALE_AFTER_MS)
   const tokens = (Array.isArray(screen.tokens) ? screen.tokens : [])
     .map(([wordIndex, x, y, fallMs], i) => ({
       id: i,
       text: String(words[wordIndex] ?? ''),
       x: Number(x) || 0,
-      y: Math.round((Number(y) + (fallMs > 0 ? since / fallMs : 0)) * 1000) / 1000,
+      y: Math.round((Number(y) + (fallMs > 0 ? fell / fallMs : 0)) * 1000) / 1000,
     }))
     .filter((token) => token.text && token.y < 1)
   const buffer = String(screen.buffer ?? '')
@@ -101,7 +111,11 @@ function TutorScreen({ words, screen }) {
     <>
       <p className="act-falling-words-head" data-testid="falling-mirror-head">
         On their screen now ·{' '}
-        {screen.paused ? '⚠ not clicked in (game paused)' : '✓ clicked in, playing'}
+        {screen.paused
+          ? '⚠ not clicked in (game paused)'
+          : stale
+            ? `⚠ no update for ${Math.floor(since / 1000)}s (their tab may be closed)`
+            : '✓ clicked in, playing'}
       </p>
       <div className="act-falling-mirror" data-testid="falling-mirror">
         <FallingTokens tokens={tokens} buffer={buffer} testId="falling-mirror-token" />
@@ -180,10 +194,12 @@ export default function FallingWordsView({
   const screenRef = useRef({ key: null, at: 0 })
   const playing = !!game && !game.over
 
-  // "Clicked in" for the tutor's tile: the play area has the keys (only while playing).
+  // "Clicked in" for the tutor's tile: the play area has the keys (only while playing). Not for
+  // a round already over, until Play again.
   useKeysOn(panelRef, {
     enabled: !readOnly && !teacher && !device.virtualKeyboard,
-    keysOn: state?.keysOn,
+    finished: !playing && !!saved.done,
+    state,
     onChange,
   })
 

@@ -435,7 +435,10 @@ export default defineActivity({
     if (task?.mode === 'falling_words') {
       const round = state?.items?.[FALLING_ROUND_ID]
       const line = summarizeFalling(task, round)
-      return keys && round?.cleared != null && !round.done ? { ...line, keys } : line
+      // Started: a result, the live copy, or the play area has had the keys (a round start's
+      // first result is continuous, so a card may see keysOn before it).
+      const started = round?.cleared != null || !!state?.screen || state?.keysOn === true
+      return keys && started && !round?.done ? { ...line, keys } : line
     }
     const { total, correct, core, done } = gradeKeyboardTask(task, state)
     const label = keys && !done ? { keys } : {}
