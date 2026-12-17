@@ -8,12 +8,15 @@ import BuilderView from '../views/BuilderView'
 
 // The lesson IDs already in Firestore (lessons/<id>).
 const taken = vi.hoisted(() => new Set())
+// A lookup held open until the test lets it answer (lessons/<id> -> promise).
+const held = vi.hoisted(() => new Map())
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: vi.fn((_db, _collection, id) => ({ id })),
   getDoc: vi.fn(async (ref) => {
     if (ref.id === 'offline') throw new Error('offline')
+    if (held.has(ref.id)) await held.get(ref.id)
     return { exists: () => taken.has(ref.id), data: () => ({}) }
   }),
   getDocs: vi.fn(() => Promise.resolve({ docs: [] })),
@@ -60,7 +63,10 @@ function Harness({ start }) {
 const BLANK = { id: '', type: 'composed', title: '', description: '', version: 0, tasks: [] }
 
 describe('Builder: lesson details on a new lesson', () => {
-  beforeEach(() => taken.clear())
+  beforeEach(() => {
+    taken.clear()
+    held.clear()
+  })
 
   it('shows the title, ID and level card, and makes the ID from the title', async () => {
     render(<Harness start={BLANK} />)
@@ -126,11 +132,39 @@ describe('Builder: lesson details on a new lesson', () => {
     expect(screen.queryByRole('region', { name: 'Lesson details' })).toBeNull()
     expect(screen.getByText(/Select a task from the left panel/)).toBeInTheDocument()
   })
-  it('says so when the ID cannot be checked, and lets Done through (Save checks it again)', async () => {
+  it('says so when the ID cannot be checked, and lets Done through', async () => {
     render(<Harness start={BLANK} />)
     const card = screen.getByRole('region', { name: 'Lesson details' })
     fireEvent.change(within(card).getByLabelText('Lesson title'), { target: { value: 'Offline' } })
     expect(await within(card).findByText(/Could not check this ID/)).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Done' })).toBeEnabled()
+  })
+
+  it("does not call a lesson's own stored ID a clash (a loaded lesson with no title)", async () => {
+    taken.add('score-game')
+    render(<Harness start={{ ...BLANK, id: 'score-game' }} />)
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    fireEvent.change(within(card).getByLabelText('Lesson title'), {
+      target: { value: 'Score Game' },
+    })
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Done' })).toBeEnabled())
+    expect(within(card).queryByText(/already has this ID/)).toBeNull()
+    expect(latest.id).toBe('score-game')
+  })
+
+  it('drops a check the author has moved on from (a newer ID wins)', async () => {
+    const { getDoc } = await import('firebase/firestore')
+    let answer
+    held.set('first', new Promise((resolve) => (answer = resolve)))
+    taken.add('first')
+    render(<Harness start={BLANK} />)
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    fireEvent.change(within(card).getByLabelText('Lesson title'), { target: { value: 'First' } })
+    await waitFor(() => expect(getDoc).toHaveBeenCalledWith({ id: 'first' }))
+    fireEvent.change(within(card).getByLabelText('Lesson title'), { target: { value: 'Second' } })
+    answer()
+    const done = within(card).getByRole('button', { name: 'Done' })
+    await waitFor(() => expect(done).toBeEnabled())
+    expect(latest.id).toBe('second')
   })
 })

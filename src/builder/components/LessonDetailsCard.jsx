@@ -1,28 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
+import { doc, getDoc } from 'firebase/firestore'
+import { firestore } from '../../shared/firebase'
 import { slugifyClassId } from '../../shared/lessonForks'
-import { lessonIdTaken } from '../storedLessonId'
 import { s as meta } from './lesson-meta/styles'
 import { useLessonLevels } from './lesson-meta/useLessonLevels'
+
+const idTaken = async (id) => (await getDoc(doc(firestore, 'lessons', id))).exists()
 
 // A new lesson's title, ID and level, open in the Builder's empty area (sketch OK'd 17 Dec 2026).
 // The same fields as Lesson Details (the tab on the left), which keeps every other setting. The ID
 // follows the title (made as Admin's class ids are) until typed, and again once emptied; a typed
-// ID keeps the Lesson Details rule (a-z, 0-9, dashes). Checked against lessons/<id> as it settles:
-// a made ID takes the next free -2, -3…; a taken typed one keeps Done off (Save refuses it too).
-// Once the lesson is stored (storedId) its ID is fixed: a new title would otherwise fork a copy.
-export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }) {
+// ID keeps the Lesson Details rule (a-z, 0-9, dashes). An advisory check against lessons/<id> as
+// it settles: a made ID takes the next free -2, -3…; a taken typed one keeps Done off. The card
+// never touches Save, which behaves as it always has.
+export default function LessonDetailsCard({ lesson, onUpdate, onDone }) {
   const { availableLevels, levelRef, setLevel } = useLessonLevels(lesson, onUpdate)
   const idTyped = useRef(!!lesson.id)
+  // An ID the lesson came in with (a loaded or restored lesson) is its own, not a clash.
+  const ownId = useRef(lesson.id || null)
   const [checked, setChecked] = useState({ id: null, taken: false })
   const id = lesson.id ?? ''
 
   useEffect(() => {
     if (!id) return undefined
     let cancelled = false
-    // Its own stored copy is no clash. A failed check lets Done through (Save checks again).
     const check = async () => {
       let free = id
-      for (let n = 2; !cancelled && free !== storedId && (await lessonIdTaken(free)); n += 1) {
+      for (let n = 2; !cancelled && free !== ownId.current && (await idTaken(free)); n += 1) {
         if (idTyped.current) return !cancelled && setChecked({ id, taken: true })
         free = `${id}-${n}`
       }
@@ -30,19 +34,20 @@ export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }
       if (free === id) setChecked({ id, taken: false })
       else onUpdate((prev) => (prev.id === id ? { ...prev, id: free } : prev))
     }
+    // A failed check says so and lets Done through.
     const failed = () => !cancelled && setChecked({ id, taken: false, failed: true })
     const timer = setTimeout(() => check().catch(failed), 300)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [id, storedId, onUpdate])
+  }, [id, onUpdate])
 
   const setTitle = (title) =>
     onUpdate((prev) => ({
       ...prev,
       title,
-      ...(idTyped.current || storedId ? null : { id: slugifyClassId(title) }),
+      ...(idTyped.current ? null : { id: slugifyClassId(title) }),
     }))
   const setId = (value) => {
     const next = value.toLowerCase().replace(/[^a-z0-9-]/g, '')
@@ -81,13 +86,12 @@ export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }
           <input
             style={meta.input}
             value={id}
-            readOnly={!!storedId}
             onChange={(e) => setId(e.target.value)}
             placeholder="made from the title, e.g. score-game"
           />
           {taken && <span style={s.taken}>Another lesson already has this ID</span>}
           {checked.id === id && checked.failed && (
-            <span style={s.taken}>Could not check this ID; Save checks it again</span>
+            <span style={s.taken}>Could not check this ID</span>
           )}
         </label>
         <label style={s.field}>
