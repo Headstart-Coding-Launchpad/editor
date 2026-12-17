@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore'
 import LessonMetaPanel from '../components/LessonMetaPanel'
@@ -39,6 +39,8 @@ export default function BuilderView({
   const [metaOpen, setMetaOpen] = useState(false)
   // A new lesson opens with its title, ID and level in the empty area (sketch OK'd 17 Dec 2026).
   const [detailsOpen, setDetailsOpen] = useState(() => !lesson.id || !lesson.title)
+  // The ID this lesson is stored under (empty for a new one); handleSave writes only there.
+  const storedIdRef = useRef(lesson.id)
   const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'done' | 'error'
   const [taskFeedback, setTaskFeedback] = useState([])
   const [taskReviewNotes, setTaskReviewNotes] = useState([])
@@ -174,6 +176,15 @@ export default function BuilderView({
       )
       const lessonRef = doc(firestore, 'lessons', lesson.id)
       const existingSnap = await getDoc(lessonRef)
+      // A lesson saves only over its own stored copy: the one it was opened, uploaded or last
+      // saved as. A new ID that another lesson has is refused, never overwritten.
+      if (existingSnap.exists() && lesson.id !== storedIdRef.current) {
+        setSaveStatus(null)
+        alert(
+          `Another lesson already has the ID "${lesson.id}", so this lesson was not saved. Give it a different ID in Lesson details.`
+        )
+        return
+      }
       const existing = existingSnap.exists() ? decodeLessonFromFirestore(existingSnap.data()) : null
       const audited = applyLessonAuditMetadata(existing, exported)
       // A lesson stored before answer sealing is rewritten (sealed) even when unchanged.
@@ -181,6 +192,7 @@ export default function BuilderView({
       if (audited.material || needsSealing)
         await setDoc(lessonRef, encodeLessonForFirestore(audited.lesson))
       if (audited.material) onUpdate(audited.lesson)
+      storedIdRef.current = lesson.id
       setSaveStatus('done')
       onMarkSaved()
     } catch (err) {
@@ -217,6 +229,7 @@ export default function BuilderView({
         try {
           const parsed = JSON.parse(ev.target.result)
           if (!parsed.id || !parsed.tasks) throw new Error('Unrecognised format')
+          storedIdRef.current = parsed.id
           handleLessonUpdate(parsed)
           const firstFlat = flattenTasks(parsed.tasks)
           selectTask(firstFlat[0]?.id ?? null)
@@ -358,6 +371,7 @@ export default function BuilderView({
               {detailsOpen && (
                 <LessonDetailsCard
                   lesson={lesson}
+                  storedId={storedIdRef.current}
                   onUpdate={onUpdate}
                   onDone={() => setDetailsOpen(false)}
                 />

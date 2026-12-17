@@ -1,15 +1,48 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { doc, getDoc } from 'firebase/firestore'
+import { firestore } from '../../shared/firebase'
 import { slugifyClassId } from '../../shared/lessonForks'
 import { s as meta } from './lesson-meta/styles'
 import { useLessonLevels } from './lesson-meta/useLessonLevels'
 
+const lessonIdTaken = async (id) => (await getDoc(doc(firestore, 'lessons', id))).exists()
+
 // A new lesson's title, ID and level, open in the Builder's empty area (sketch OK'd 17 Dec 2026).
 // The same fields as Lesson Details (the tab on the left), which keeps every other setting. The ID
-// follows the title (made as Admin's class ids are) until it is typed; a typed ID keeps the
-// Lesson Details rule: lowercase letters, digits and dashes.
-export default function LessonDetailsCard({ lesson, onUpdate, onDone }) {
+// follows the title (made as Admin's class ids are) until it is typed, and again once emptied; a
+// typed ID keeps the Lesson Details rule: lowercase letters, digits and dashes. The ID is checked
+// against lessons/<id> as it settles: a made one takes the next free -2, -3…; a typed one that is
+// taken keeps Done off (and Save refuses it too, in BuilderView).
+export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }) {
   const { availableLevels, levelRef, setLevel } = useLessonLevels(lesson, onUpdate)
   const idTyped = useRef(!!lesson.id)
+  const [checked, setChecked] = useState({ id: null, taken: false })
+  const id = lesson.id ?? ''
+
+  useEffect(() => {
+    if (!id) return undefined
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        let free = id
+        // Its own stored copy (a lesson opened without a title) is not a clash.
+        for (let n = 2; free !== storedId && (await lessonIdTaken(free)); n += 1) {
+          if (idTyped.current) return !cancelled && setChecked({ id, taken: true })
+          free = `${id}-${n}`
+        }
+        if (cancelled) return
+        if (free === id) setChecked({ id, taken: false })
+        else onUpdate((prev) => (prev.id === id ? { ...prev, id: free } : prev))
+      } catch {
+        // Offline or refused: Done stays off; Save still refuses a taken ID.
+      }
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const setTitle = (title) =>
     onUpdate((prev) => ({
       ...prev,
@@ -17,9 +50,11 @@ export default function LessonDetailsCard({ lesson, onUpdate, onDone }) {
       ...(idTyped.current ? null : { id: slugifyClassId(title) }),
     }))
   const setId = (value) => {
-    idTyped.current = true
-    onUpdate((prev) => ({ ...prev, id: value.toLowerCase().replace(/[^a-z0-9-]/g, '') }))
+    const next = value.toLowerCase().replace(/[^a-z0-9-]/g, '')
+    idTyped.current = next !== ''
+    onUpdate((prev) => ({ ...prev, id: next }))
   }
+  const taken = checked.id === id && checked.taken
   return (
     <section aria-label="Lesson details" style={s.card}>
       <div style={s.head}>
@@ -29,7 +64,7 @@ export default function LessonDetailsCard({ lesson, onUpdate, onDone }) {
           type="button"
           className="btn-ghost-outline"
           style={s.done}
-          disabled={!lesson.title?.trim() || !lesson.id}
+          disabled={!lesson.title?.trim() || !id || checked.id !== id || taken}
           onClick={onDone}
         >
           Done
@@ -50,10 +85,11 @@ export default function LessonDetailsCard({ lesson, onUpdate, onDone }) {
           Lesson ID (letters and dashes)
           <input
             style={meta.input}
-            value={lesson.id ?? ''}
+            value={id}
             onChange={(e) => setId(e.target.value)}
             placeholder="made from the title, e.g. score-game"
           />
+          {taken && <span style={s.taken}>Another lesson already has this ID</span>}
         </label>
         <label style={s.field}>
           Level
@@ -101,6 +137,7 @@ const s = {
   row: { display: 'flex', gap: 14 },
   wide: { ...label, flex: 2 },
   field: { ...label, flex: 1 },
+  taken: { color: '#b91c1c', fontWeight: 600 },
   note: {
     margin: '10px 0 0',
     fontFamily: 'var(--font-body)',
