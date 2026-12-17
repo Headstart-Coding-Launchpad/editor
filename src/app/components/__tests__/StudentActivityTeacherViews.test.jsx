@@ -96,6 +96,36 @@ describe('StudentCard on an activity task', () => {
     )
   })
 
+  // Sketch OK'd 17 Dec 2026: an amber "Not clicked in" or green "Clicked in" label on the tile.
+  it('says whether the student has clicked into a keyboard task', () => {
+    const task = {
+      ...BINARY,
+      activityType: 'keyboard',
+      mode: 'find_key',
+      bits: undefined,
+      items: [{ id: 'a', key: 'Backspace' }],
+    }
+    const answer = (keysOn) => JSON.stringify({ v: 1, keysOn, items: { a: {} } })
+    const { rerender } = render(
+      <StudentCard
+        student={{ ...STUDENT, currentAnswer: answer(false) }}
+        lesson={{ ...LESSON, tasks: [task] }}
+        session={SESSION}
+      />
+    )
+    expect(screen.getByTestId('card-keys-on')).toHaveTextContent('Not clicked in')
+    expect(screen.getByTestId('card-keys-on')).toHaveClass('card-summary-keys--off')
+    rerender(
+      <StudentCard
+        student={{ ...STUDENT, currentAnswer: answer(true) }}
+        lesson={{ ...LESSON, tasks: [task] }}
+        session={SESSION}
+      />
+    )
+    expect(screen.getByTestId('card-keys-on')).toHaveTextContent('Clicked in')
+    expect(screen.getByTestId('card-keys-on')).not.toHaveClass('card-summary-keys--off')
+  })
+
   it('says not started before any answer arrives', () => {
     render(
       <StudentCard
