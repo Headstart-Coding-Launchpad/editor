@@ -3,13 +3,15 @@ import { Field } from '../ui/BuilderField.jsx'
 import { QuizActivityStudentView, makeItemsCardSummary } from '../quiz/QuizActivityViews.jsx'
 import { switchQuizType } from '../quiz/quizBuilder.js'
 import definition from './definition.js'
-import { codeRows, correctLinesOf } from './lines.js'
+import { allRows, codeRows, correctLinesOf } from './lines.js'
 
 // Builder editor: the code, its colouring, which line(s) are the answer (tick them), what a wrong
 // pick of each other line says, and the one-line explanation. pick follows the ticks.
 export function CodeLinesBuilder({ task, onUpdate }) {
   const right = correctLinesOf(task)
   const feedback = task.lineFeedback ?? {}
+  // No row for a blank line, unless it is ticked or has words (so they can be changed).
+  const rows = allRows(task).filter((r) => r.code.trim() || right.includes(r.n) || feedback[r.n])
   const update = (changes) => onUpdate({ ...task, ...changes, check: null, _checkTested: false })
   const toggle = (n) =>
     update({ correctLines: right.includes(n) ? right.filter((v) => v !== n) : [...right, n] })
@@ -39,30 +41,26 @@ export function CodeLinesBuilder({ task, onUpdate }) {
         />
       </Field>
       <Field label="Answer: tick the right line (tick two for a two-line question)">
-        {codeRows(task).map((code, i) => (
-          <div key={i} className="cl-builder__line">
+        {rows.map(({ n, code }) => (
+          <div key={n} className="cl-builder__line">
             <label>
-              <input
-                type="checkbox"
-                checked={right.includes(i + 1)}
-                onChange={() => toggle(i + 1)}
-              />
-              <span className="cl-builder__n">{i + 1}</span>
+              <input type="checkbox" checked={right.includes(n)} onChange={() => toggle(n)} />
+              <span className="cl-builder__n">{n}</span>
               <code>{code || ' '}</code>
             </label>
-            {!right.includes(i + 1) && (
+            {!right.includes(n) && (
               <input
                 className="te-input"
-                aria-label={`Says when line ${i + 1} is picked`}
+                aria-label={`Says when line ${n} is picked`}
                 placeholder="Optional: says when this line is picked"
-                value={feedback[i + 1] ?? ''}
-                onChange={(e) => setFeedback(i + 1, e.target.value)}
+                value={feedback[n] ?? ''}
+                onChange={(e) => setFeedback(n, e.target.value)}
               />
             )}
           </div>
         ))}
       </Field>
-      <Field label="Explanation (one line, shown after Check)">
+      <Field label="Explanation (one line, shown when it is right)">
         <input
           className="te-input"
           aria-label="Explanation"

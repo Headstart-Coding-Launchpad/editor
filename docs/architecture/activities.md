@@ -165,13 +165,17 @@ definition carries `legacy: { taskType: 'quiz', quizType }`. An unknown `quizTyp
   byte-for-byte by the Phase 0 tests. Validation still runs the shared legacy rules
   (`legacyValidation.js`), which each definition's `validateTask` wraps.
 - `quiz_code_lines` (click the line): state / `currentAnswer` is the picked line number `"3"`,
-  or a JSON array `"[2,3]"` (pick order) for a two-line question; each tap is a discrete change,
-  Check is the final answer (`on_submit`, graded against `correctLines` in any order). Its UI is
+  or a JSON array `"[2,3]"` (pick order) for a two-line question. With one answer each tap is the
+  final answer (`on_submit`, no Check); with several each tap is a discrete change and Check is the
+  final answer (graded against `correctLines` in any order). Its UI is
   `src/app/components/quiz/CodeLinesQuiz.jsx` (via `QuizTask`); its lesson rules live in
   `quiz_code_lines/lines.js`, called by `legacyValidation.js`. Its definition sets
   `retryClearsCheck`: the first change after a Check (Try again) makes the answer a draft again,
   so `useActivityState` clears the run status and check (`writeStudentRun` with `status: null`,
-  `checkPassed: null`, one write) and the tutor's view stops marking the new pick.
+  `checkPassed: null`, one write) and the tutor's view stops marking the new pick. Within one
+  visit to the task, `submit` ignores another answer after a pass, or the same answer again (two
+  quick taps), so neither logs an attempt; Try again, a tutor reset and leaving the task forget
+  the last check, and a tutor's marked edit is never ignored.
 - Quiz-only rules kept via `isLegacyQuizTask`: the feedback banner shows only for a quiz with a
   `check` or an auto-marked match / fill-in-the-gaps; the StudentModal hides the stage dropdown
   and Edit Code on quizzes.

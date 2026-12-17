@@ -37,6 +37,42 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-16
+
+- **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a
+  `code: |` block ends with) has no row. The other rows keep their line numbers, so
+  `correctLines`, `lineFeedback` and saved answers mean the same as before; a blank line in the
+  middle leaves a gap in the numbers. A `correctLines` entry on a blank line is now an error, and
+  blank lines no longer count towards the 12-line warning. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed · Resolves: none
+
+## 2026-12-15
+
+- **Click the Line: a one-line question has no Check.** When `correctLines` has one line, a tap
+  marks it at once: green with "Yes!" and the `explanation`, or amber with one line saying why
+  (the right line stays hidden); tapping another line marks that one, and there is no Try again.
+  Each marked tap is an attempt, like a wrong Check was; a tap after a pass, or the same line
+  twice, is not. Questions with several lines keep Check and Try again. For every question a
+  wrong pick shows the line's `lineFeedback`, else `feedback`, else "Try another line."; the
+  `explanation` (which names the answer) is shown only with a right answer, and the validator
+  warns when a question has neither `lineFeedback` nor `feedback`. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed (one-answer
+  Click the Line tasks lose the Check button; tasks with no `lineFeedback` or `feedback` now say
+  "Try another line." on a wrong pick instead of the `explanation`, so add `lineFeedback` where
+  the warning names a task) · Resolves: none (Ryan OK on the sketch, 15 Dec)
+
+- **Electronics: the validator warns about wires that connect nothing.** A wire whose `from` or
+  `to` is written as an object (`{ component, pin }`) instead of a `componentId.pin` string, names
+  a part or pin the board does not have, or is missing, now gives a warning naming the board and
+  wire (starter, each stage, complete). Still not an error: the lesson stays valid. The docs also
+  say what the simulator does not model: an LED needs no resistor (a flat 330 ohm load, no
+  warning, no burn-out; use `circuit_path_includes` to require one) and a high GPIO pin drives a
+  motor, buzzer or LED directly. See [electronics.md](electronics.md#what-the-simulator-does-not-model).
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed (fix any wire the
+  new warning names; it never connected) · Resolves: none (electronics trial findings)
+
 ## 2026-12-14
 
 - **`lessons ready` now marks activities with their own grader.** For a `taskType: activity`
@@ -47,6 +83,16 @@ Entries written before 2026-09-29 are not tagged.
 - Affects: cli, activities · Existing lessons: no changes needed; an activity already passed
   before the child starts, or whose own answer is marked wrong, is now reported as a failure ·
   Resolves: none (Deep Review C1, 10 Nov 2026)
+
+- **Choice quizzes keep their answers on screen.** A tall question goes on the left with the
+  answers on the right on a wide screen; its Scratch blocks shrink to fit (to 0.85). Labelled
+  scripts (`**Label**` directly above a ` ```scratch ` fence) and a picture on its own line sit
+  side by side in the question; a single short line of words between them moves under the row.
+  Script answers go four across on a wide screen; on a phone every answer has its own row. See
+  [quiz-tasks.md](quiz-tasks.md).
+- Affects: quiz_multiple_choice, quiz_poll, markdown (quiz questions) · Existing lessons: no
+  changes needed (label each script with a `**Label**` line just above it to keep the label with
+  it) · Resolves: none (scroll audit, Ryan OK 14 Dec)
 
 - **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line
   ends in `:` and is placed with `copyAfter` / `copyBefore`, the What to change box shows the

@@ -677,6 +677,7 @@ export default function StudentWorkspace({
   const outputPanel = (
     <OutputPanel
       {...shownOutputProps}
+      shown={!tabbed || result.active === 'console'}
       errorHelp={!isForcedTeacherLive && !isTeacherEditing && !isViewingPrev && !slowMoView}
       code={cs.code}
       drew={stageCommands.length > 0}

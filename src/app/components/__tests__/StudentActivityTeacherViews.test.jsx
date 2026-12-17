@@ -5,6 +5,13 @@ import StudentModal from '../StudentModal'
 import { buildStageOptions } from '../../../shared/taskUtils'
 import binary from '../../../activities/binary/definition.js'
 
+// Tools opens on six plain actions; More tools unfolds the rest (sketch OK'd 17 Dec 2026).
+function openToolsNow(scope = screen) {
+  fireEvent.click(scope.getByRole('button', { name: /^Tools/ }))
+  const more = screen.queryByRole('button', { name: 'More tools' })
+  if (more) fireEvent.click(more)
+}
+
 // Teacher surfaces for hosted activity tasks (plan step 2.3): the card summary and device
 // badge from currentAnswer, the modal's read-only/editable activity view, starter/complete
 // reset options, and the Go Live restriction on quiz and activity tasks.
@@ -96,6 +103,36 @@ describe('StudentCard on an activity task', () => {
     )
   })
 
+  // Sketch OK'd 17 Dec 2026: an amber "Not clicked in" or green "Clicked in" label on the tile.
+  it('says whether the student has clicked into a keyboard task', () => {
+    const task = {
+      ...BINARY,
+      activityType: 'keyboard',
+      mode: 'find_key',
+      bits: undefined,
+      items: [{ id: 'a', key: 'Backspace' }],
+    }
+    const answer = (keysOn) => JSON.stringify({ v: 1, keysOn, items: { a: {} } })
+    const { rerender } = render(
+      <StudentCard
+        student={{ ...STUDENT, currentAnswer: answer(false) }}
+        lesson={{ ...LESSON, tasks: [task] }}
+        session={SESSION}
+      />
+    )
+    expect(screen.getByTestId('card-keys-on')).toHaveTextContent('Not clicked in')
+    expect(screen.getByTestId('card-keys-on')).toHaveClass('card-summary-keys--off')
+    rerender(
+      <StudentCard
+        student={{ ...STUDENT, currentAnswer: answer(true) }}
+        lesson={{ ...LESSON, tasks: [task] }}
+        session={SESSION}
+      />
+    )
+    expect(screen.getByTestId('card-keys-on')).toHaveTextContent('Clicked in')
+    expect(screen.getByTestId('card-keys-on')).not.toHaveClass('card-summary-keys--off')
+  })
+
   it('says not started before any answer arrives', () => {
     render(
       <StudentCard
@@ -156,7 +193,7 @@ describe('StudentModal on an activity task', () => {
     const more = screen.queryByRole('button', { name: /^Tools/ })
     if (more) fireEvent.click(more)
     expect(screen.queryByRole('button', { name: /Go Live for All/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '▶ Run on student' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Run their code' })).not.toBeInTheDocument()
     // Support is a section of the open More menu now.
     expect(screen.getByRole('region', { name: 'Support' })).toBeInTheDocument()
     expect(screen.queryByText('Reveal')).not.toBeInTheDocument()
@@ -172,7 +209,7 @@ describe('StudentModal on an activity task', () => {
   it('lets the teacher edit the activity and pushes the serialised state', () => {
     const onTeacherAnswerEdit = vi.fn()
     render(<StudentModal {...modalProps({ onTeacherAnswerEdit })} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    openToolsNow()
     fireEvent.click(screen.getByRole('button', { name: '✏️ Edit answers' }))
     // Question 1 is already right, so the tutor's view is on question 2: make 2. (The tutor-only
     // picker can open any question; students have no in-task navigation.)
@@ -197,7 +234,7 @@ describe('StudentModal on an activity task', () => {
   it('pushes a partial edit unmarked', () => {
     const onTeacherAnswerEdit = vi.fn()
     render(<StudentModal {...modalProps({ onTeacherAnswerEdit })} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    openToolsNow()
     fireEvent.click(screen.getByRole('button', { name: '✏️ Edit answers' }))
     fireEvent.click(screen.getByRole('switch', { name: 'Bits 8 column' }))
     expect(onTeacherAnswerEdit).toHaveBeenLastCalledWith('student-1', {
@@ -212,8 +249,8 @@ describe('StudentModal on an activity task', () => {
       { value: 'starter', label: 'Start again' },
       { value: 'complete', label: 'Complete (show answers)' },
     ])
-    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
-    expect(screen.getByText('Set stage')).toBeInTheDocument()
+    openToolsNow()
+    expect(screen.getByText('Choose what they see first')).toBeInTheDocument()
   })
 })
 

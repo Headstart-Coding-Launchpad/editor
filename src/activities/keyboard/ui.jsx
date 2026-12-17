@@ -9,12 +9,14 @@ import OnScreenKeyboard, { charsByCode, codesForKey } from './OnScreenKeyboard.j
 import { spokenChar } from './keyTargets.js'
 import TypeCodeBlock from './TypeCodeBlock.jsx'
 import FallingWordsView from './FallingWordsView.jsx'
+import { useKeysOn } from './useKeysOn.js'
 import {
   NAMED_KEYS,
   SHOW_KEY_MODES,
   describeComboPart,
   describeItem,
   gradeKeyboardItem,
+  gradeKeyboardTask,
   keyboardItems,
 } from './keyboard.js'
 import { applyEditKey, initialEditModel } from './editText.js'
@@ -47,8 +49,10 @@ import {
 //   edit_text: { text, orig, caret, anchor, used, source, done }   (see editText.js)
 //   type_code: { mode, typed, accuracy, cpm, wpm, corrections, timeMs, source, done }
 //   falling_words: one 'round' item, run by FallingWordsView.jsx (see fallingWords.js)
-// Keystrokes are continuous changes (synced only while the teacher watches); finishing an
-// item is discrete (see classifyChange in definition.js).
+// The state also carries keysOn (useKeysOn.js): whether the student's key presses reach the
+// practice area, for the tutor's "Clicked in" label. Keystrokes are continuous changes (synced
+// only while the teacher watches); finishing an item, and clicking in or out, is discrete (see
+// classifyChange in definition.js).
 
 const MISSES_BEFORE_HINT = 2
 const NATIVE_TEXT_COMBOS = new Set([
@@ -212,6 +216,17 @@ function TargetText({ text, typed }) {
   )
 }
 
+// Tutor only: has the student clicked into the box, so their key presses count?
+export function KeysOnLine({ keysOn }) {
+  return (
+    <p className={`act-keys-on${keysOn ? '' : ' act-keys-on--off'}`} data-testid="keys-on">
+      {keysOn
+        ? '✓ Clicked in: their keys reach the box'
+        : '⚠ Not clicked in: their key presses are not counting'}
+    </p>
+  )
+}
+
 export function KeyboardStudentView({
   task,
   state,
@@ -267,6 +282,15 @@ export function KeyboardStudentView({
   const showKey = SHOW_KEY_MODES.includes(mode) && task?.showKey === true
   const hintKey = mode === 'find_key' ? current?.key : mode === 'symbols' ? current?.char : null
   const pageKeyRef = useRef(null)
+  const panelRef = useRef(null)
+  // "Clicked in" for the tutor's tile, until the task is done (the card shows it no longer);
+  // falling_words reports it from its own view.
+  useKeysOn(panelRef, {
+    enabled: !tutor && !virtualKeyboard && mode !== 'falling_words',
+    finished: gradeKeyboardTask(task, state).done,
+    state,
+    onChange,
+  })
 
   // A new item starts a new recording and puts the caret back in the practice area.
   useEffect(() => {
@@ -610,9 +634,12 @@ export function KeyboardStudentView({
   const target = showKey ? bigTarget(task, current, platform) : null
   const showPicture = !virtualKeyboard && (mode === 'find_key' || mode === 'symbols')
   const needsRealKeyboard = !!REAL_KEYBOARD_NOTES[mode] && virtualKeyboard
+  // The tutor's Student View says it beside the box until every item is done (sketch 17 Dec 2026).
+  const showKeysOn =
+    readOnly && teacher && typeof state?.keysOn === 'boolean' && !items.every(isDone)
 
   return (
-    <div className="act-panel" data-testid="keyboard-activity">
+    <div className="act-panel" data-testid="keyboard-activity" ref={panelRef}>
       <RoundProgress done={flow.doneCount} total={items.length} core={core} />
       {tutor && (
         <TutorItemPicker
@@ -676,6 +703,8 @@ export function KeyboardStudentView({
           {String(current.target ?? '')}
         </p>
       )}
+
+      {showKeysOn && <KeysOnLine keysOn={state.keysOn} />}
 
       {needsRealKeyboard ? (
         <p className="act-hint" role="status" data-testid="keyboard-needs-keyboard">
@@ -774,6 +803,7 @@ export function KeyboardStudentView({
               ? 'Typing area: click here and type the line'
               : 'Practice area: click here, then press the key'
           }
+          data-keyboard-practice="true"
           data-testid="keyboard-practice"
           onKeyDown={onPracticeKeyDown}
           onKeyUp={onPracticeKeyUp}

@@ -138,6 +138,13 @@ function summarizeFalling(task, result) {
     : { text: `playing · ${counts}`, tone: 'neutral', detail }
 }
 
+// The card's clicked-in label, or undefined before the student's tab has said.
+function keysLabel(state) {
+  if (state?.keysOn === true) return '✓ Clicked in'
+  if (state?.keysOn === false) return '⚠ Not clicked in'
+  return undefined
+}
+
 export default defineActivity({
   id: 'keyboard',
   label: 'Keyboard skills',
@@ -383,8 +390,11 @@ export default defineActivity({
 
   // Keystrokes are continuous (synced only while the teacher watches); finishing an item is a
   // discrete change every teacher card should see, and so is each cleared or missed falling
-  // word: the card's got and missed line has to move while the game runs (#242).
+  // word: the card's got and missed line has to move while the game runs (#242). So is clicking
+  // into or out of the practice area (`keysOn`, the card's "Clicked in" label). The falling
+  // words `screen` (the tutor's live copy) alone is continuous.
   classifyChange: (prev, next) => {
+    if (prev?.keysOn !== next?.keysOn) return 'discrete'
     const progress = (state) =>
       Object.values(state?.items ?? {}).reduce(
         (sum, r) =>
@@ -418,10 +428,20 @@ export default defineActivity({
     }
   },
 
+  // `keys`: the card's "Clicked in" / "Not clicked in" label (sketch OK'd 17 Dec 2026), while
+  // there is something left to type and the student has been seen (falling words: while playing).
   summarize: (task, state) => {
-    if (task?.mode === 'falling_words')
-      return summarizeFalling(task, state?.items?.[FALLING_ROUND_ID])
+    const keys = keysLabel(state)
+    if (task?.mode === 'falling_words') {
+      const round = state?.items?.[FALLING_ROUND_ID]
+      const line = summarizeFalling(task, round)
+      // Started: a result, the live copy, or the play area has had the keys (a round start's
+      // first result is continuous, so a card may see keysOn before it).
+      const started = round?.cleared != null || !!state?.screen || state?.keysOn === true
+      return keys && started && !round?.done ? { ...line, keys } : line
+    }
     const { total, correct, core, done } = gradeKeyboardTask(task, state)
+    const label = keys && !done ? { keys } : {}
     const doneText = roundSummaryText(correct, total, core)
     if (task?.mode === 'type_code') {
       // Averages over the blocks typed so far: "2/3 done · 94% · 71 cpm".
@@ -436,6 +456,7 @@ export default defineActivity({
       return {
         text: `${doneText}${stats}`,
         tone: done ? 'success' : 'neutral',
+        ...label,
       }
     }
     // edit_text: say how many finished lines were typed out again instead of edited.
@@ -449,6 +470,7 @@ export default defineActivity({
     return {
       text: `${doneText}${retyped ? ` · ${retyped} retyped` : ''}${hardestItemText(task, state)}`,
       tone: done ? 'success' : 'neutral',
+      ...label,
     }
   },
 

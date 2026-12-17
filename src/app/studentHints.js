@@ -77,14 +77,15 @@ export function buildStudentHintState({
       studentData?.checkOverridePassed === false &&
       !!overrideHint &&
       overrideHint === String(checkSuggestion ?? '').trim()
-    studentHint = text
-      ? {
-          text,
-          source: isOverride ? 'override' : 'check',
-          failStreak: Number(checkFailCount) || 0,
-          taskId: String(taskId),
-        }
-      : null
+    studentHint =
+      text || Number(checkFailCount) > 0
+        ? {
+            text,
+            source: isOverride ? 'override' : 'check',
+            failStreak: Number(checkFailCount) || 0,
+            taskId: String(taskId),
+          }
+        : null
   }
 
   let hintOffer

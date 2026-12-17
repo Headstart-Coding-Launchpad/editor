@@ -206,11 +206,12 @@ isn't listed here, so add a row whenever you add a message.
 | `Task … is a short-answer quiz but anonymiseResponses is not true or false` | `anonymiseResponses` is set to something other than `true` or `false`. | Use `anonymiseResponses: false` to show names by default, or remove the field (default `true`). |
 | `Task … is a code-lines quiz but has no code` | A click-the-line quiz (`quizType: code_lines`) has an empty `code`. | Add the program, one row per line. |
 | `Task … is a code-lines quiz but has no correctLines (list the line numbers to pick, e.g. [3])` | No answer line is given. | Add `correctLines: [3]` (or two lines, `[2, 4]`). |
-| `Task … is a code-lines quiz but correctLines has …, which is not a line of its code (it has … lines)` | A correct line is past the end of `code`, below 1, or not a whole number. | Count the rows of `code` from 1 and fix the number. |
+| `Task … is a code-lines quiz but correctLines has …, which is not a line of its code (it has … lines; a blank one cannot be an answer)` | A correct line is blank, past the end of `code`, below 1, or not a whole number. | Count every row of `code` from 1, blank ones too, and fix the number. |
 | `Task … is a code-lines quiz but correctLines lists a line twice` | The same line appears twice in `correctLines`. | List each line once. |
 | `Task … is a code-lines quiz but pick is … and correctLines has … (leave pick out, or make them match)` | `pick` differs from the number of `correctLines`. | Remove `pick` (it follows `correctLines`) or make them match. |
 | `Task … is a code-lines quiz but lineFeedback has line …, which is a correct line (it is never shown)` | Warning: `lineFeedback` is only shown for wrong picks. | Move the words to `explanation`, or remove the entry. |
 | `Task … is a code-lines quiz but lineFeedback has line …, which is not a line of its code` | Warning: a `lineFeedback` key is not a row of `code`. | Fix the line number or remove the entry. |
+| `Task … is a code-lines quiz but has no lineFeedback or feedback (a wrong tap says "Try another line.")` | Warning: the question has nothing to say for a wrong pick (the `explanation` names the answer, so it is shown only when right). | Add `lineFeedback` for the likely wrong lines, or one `feedback`. |
 | `Task … is a code-lines quiz with … lines; keep it to … or fewer so it fits the screen` | Warning: the block is over 12 lines and may not fit a 1366x768 screen without scrolling. | Cut the program down to the lines that matter. |
 
 ## Activity tasks
@@ -922,6 +923,7 @@ Python and Turtle tasks; see [python.md](python.md#screen-layout-layout).
 | `Task … complete filesystem does not satisfy a check — review the complete filesystem` | The complete filesystem fails a check. | Fix the complete state or the check. |
 | `Task … complete desktop does not satisfy a check — review the complete desktop` | The complete Desktop state fails a file or window check (`browser_visited`, `search_query` and `window_state` `resized` are not tested against it). | Fix the complete state or the check. |
 | `Task … complete breadboard does not satisfy a check — review the complete circuit` | The complete Electronics circuit fails a circuit check. | Fix the complete circuit or the check. |
+| `Task … … board wire …: "…" …, so the wire connects nothing` (warning) | An Electronics wire on the starter, a stage or the complete board can never connect: its `from` or `to` "is missing", "is written as an object, not a "componentId.pin" string", or "names …, not a part and pin on this board". It draws nothing and no check through it can pass. Each distinct board is reported once. | Write each end as a `componentId.pin` string naming a part on that board and one of its pins, e.g. `from: battery1.positive`. See [electronics.md](electronics.md). |
 | `Task … has a completion check that hasn't been tested — run the task to verify it` (**Builder only**) | The check hasn't been run against the task since it was edited. | Run the task in the Builder. |
 
 ## Class forks

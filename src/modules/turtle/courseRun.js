@@ -6,10 +6,8 @@
  * - Several maps: the output gets a "── Map 2 of 3 ──" line before each map's own output.
  * - Those lines and crash messages are listed in the result's `runtimeText`: the console shows
  *   them, the output checks leave them out (outputForChecks, ../checks.js).
- * - The first map's run carries `firstRunOptions` (the name-tag panel capture, slow-mo
- *   recording), so the panel and slow-mo follow map 1; later maps run plainly.
- * - A run that errors (a real Python error) ends there: later maps are 'not_run'. A crash is not
- *   an error (the program just stopped), so the next map still runs.
+ * - Only map 1's run carries `firstRunOptions`, so the name-tag panel and slow-mo follow it.
+ * - A real Python error ends the run (later maps are 'not_run'); a crash is not one.
  * - Stop (or slow-mo's step cap) on any map makes the whole run 'stopped'.
  *
  * The merged result is the first map's result (output variables, name-tag panel, slow-mo, and
@@ -19,11 +17,10 @@
  *   map's outcome (courseDrive.js result: goalReached, crashed, crash, pickups, pickupsTotal,
  *   moves, stopped, message) plus its run `status` and its own drawing (`commands`, `state`).
  *
- * Student-made maps (course.studentMap): when map 1's run sets the student's own map
- * (turtle.course_map), that map replaces the task's maps: the run ends there and the result has
- * one map, carrying the map text (`studentMap`). Code that doesn't set one drives every map.
+ * Student-made maps (course.studentMap): a map set by map 1's run (turtle.course_map) replaces the
+ * task's maps: the result has that one map and its text (`studentMap`).
  */
-import { buildTurtleProgram } from './shim.js'
+import { buildTurtleProgram, TURTLE_LINE_OFFSET } from './shim.js'
 import { buildCourseWorld, codeCallsCourseMap, courseRunSpec, getTaskCourse } from './course.js'
 
 export function courseMapHeading(index, count) {
@@ -40,7 +37,10 @@ export async function runTurtleTask(
   { runPython, getStopCount = () => 0, firstRunOptions = {}, ...callbacks } = {}
 ) {
   const course = getTaskCourse(task)
-  if (!course) return runPython(buildTurtleProgram(code), { ...callbacks, ...firstRunOptions })
+  // Every run says how many lines come before the code, so errors name the editor's lines.
+  const run = (program, { capture, ...options }) =>
+    runPython(program, { ...options, capture: { ...capture, lineOffset: TURTLE_LINE_OFFSET } })
+  if (!course) return run(buildTurtleProgram(code), { ...callbacks, ...firstRunOptions })
   const stops = getStopCount()
   const count = course.maps.length
   // Student-made maps: code that sets its own map runs on that one map, so map 1 gets no
@@ -56,7 +56,7 @@ export async function runTurtleTask(
       callbacks.onOutput?.(courseMapHeading(index, count), 'stdout', null)
     }
     const program = buildTurtleProgram(code, { course: courseRunSpec(course, index, task?.id) })
-    const result = await runPython(program, {
+    const result = await run(program, {
       ...callbacks,
       ...(index === 0 ? firstRunOptions : {}),
     })

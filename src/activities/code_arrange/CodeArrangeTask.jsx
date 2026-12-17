@@ -57,7 +57,7 @@ const DRAG_CURSOR_STALE_MS = 2000
 //
 // An indent-mode task (`arrangeMode: indent`) swaps the program and tile pool
 // for CodeArrangeIndentBoard (fixed lines, the student sets each depth); the
-// Run row and output below are shared.
+// Code row and output are shared.
 //
 // `showResult: false` leaves the console / preview out: the board then sits in a host module's
 // own StudentWorkspace (Turtle, a Python Stage arrangement), which shows the result itself.
@@ -209,8 +209,33 @@ export default function CodeArrangeTask({
   }
 
   return (
-    <div style={s.wrap}>
+    <div style={ca.wrap}>
       {showQuestion && <QuestionPanel task={task} />}
+
+      {/* The code row of the other code workspaces (modules/python/StudentWorkspace.jsx). */}
+      {!disabled && (
+        <div
+          className="ui-tabs ui-tabs--editor ui-tabs--code-row"
+          style={ca.codeRow}
+          role="group"
+          aria-label="Code"
+        >
+          <span className="sv-editor-title" aria-hidden="true">
+            Code
+          </span>
+          <button
+            type="button"
+            // Not ready to run: a plain grey outline at full opacity, rather than the faded
+            // amber (white on pale tan) the global disabled style gave it.
+            className={running ? 'btn-danger' : runDisabled ? 'btn-ghost-outline' : 'btn-primary'}
+            style={runDisabled ? { ...ca.runBtn, ...ca.runBtnWaiting } : ca.runBtn}
+            onClick={running ? onStop : onRun}
+            disabled={runDisabled}
+          >
+            {runLabel}
+          </button>
+        </div>
+      )}
 
       <div
         ref={boardRef}
@@ -375,29 +400,11 @@ export default function CodeArrangeTask({
           </div>
         )}
 
-        {!disabled && (
-          <div style={ca.runRow}>
-            <button
-              type="button"
-              // Not ready to run: a plain grey outline at full opacity, rather than the faded
-              // amber (white on pale tan) the global disabled style gave it.
-              className={running ? 'btn-danger' : runDisabled ? 'btn-ghost-outline' : 'btn-primary'}
-              style={runDisabled ? { ...ca.runBtn, ...ca.runBtnWaiting } : ca.runBtn}
-              onClick={running ? onStop : onRun}
-              disabled={runDisabled}
-            >
-              {runLabel}
-            </button>
-            {pythonFailed && !running ? (
-              <PythonAsleepPrompt onReload={onPythonReload} style={{ flex: 1 }} />
-            ) : (
-              !complete && (
-                <span style={ca.runHint}>
-                  Fill in every blank to run{remainingCount > 0 ? ` (${remainingCount} left)` : ''}.
-                </span>
-              )
-            )}
-          </div>
+        {!disabled && pythonFailed && !running && <PythonAsleepPrompt onReload={onPythonReload} />}
+        {!disabled && !pythonFailed && !complete && (
+          <span style={ca.runHint}>
+            Fill in every blank to run{remainingCount > 0 ? ` (${remainingCount} left)` : ''}.
+          </span>
         )}
 
         {showResult && resultExtra}
@@ -741,17 +748,10 @@ const ca = {
     borderRadius: 3,
     background: 'rgba(255, 255, 255, 0.7)',
   },
-  runRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  runBtn: {
-    padding: '8px 22px',
-    fontSize: 14,
-    flexShrink: 0,
-  },
+  // Never shorter than the board, so the sticky code row stays on screen however far it scrolls.
+  wrap: { ...s.wrap, flexShrink: 0 },
+  codeRow: { position: 'sticky', top: 0, zIndex: 4, flexShrink: 0 },
+  runBtn: { padding: '0 18px', fontSize: 16, minHeight: 44, minWidth: 84, marginLeft: 'auto' },
   runBtnWaiting: {
     opacity: 1,
     color: 'var(--colour-ink-strong)',

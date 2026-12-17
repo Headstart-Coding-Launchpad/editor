@@ -153,10 +153,11 @@ describe('review fix: a momentary empty list', () => {
     const { rerender } = render(<StudentGrid {...props} />)
     expect(rowNames()).toEqual(['Max', 'Bob', 'Zoe'])
     await user.click(within(rowOf('Max')).getByRole('button', { name: /on it/ }))
-    expect(rowNames()).toEqual(['Bob', 'Max', 'Zoe'])
+    // The help card stays at the top, saying "You're helping" (sketch OK'd 17 Dec 2026).
+    expect(rowNames()).toEqual(['Max', 'Bob', 'Zoe'])
     rerender(<StudentGrid {...props} students={[]} />)
     rerender(<StudentGrid {...props} students={students} />)
-    expect(rowNames()).toEqual(['Bob', 'Max', 'Zoe'])
+    expect(rowNames()).toEqual(['Max', 'Bob', 'Zoe'])
     expect(within(rowOf('Max')).queryByRole('button', { name: /on it/ })).toBeNull()
   })
 })
