@@ -200,7 +200,7 @@ describe('handleRun characterization (python)', () => {
       writeStudentStageResult ["stu-1",null]
       writeStudentTaskRun ["stu-1","t1","print(\\"start\\")"]
       logAttempt ["stu-1","t1",{"submission":"print(\\"start\\")","passed":false,"suggestion":"","teacherAssisted":false,"error":"NameError"}]
-      writeStudentHintState ["stu-1",{"studentHint":null,"hintOffer":{"kind":"support","stageIndex":0,"label":"Support A","taskId":"t1","at":"<time>"}}]",
+      writeStudentHintState ["stu-1",{"studentHint":{"text":"","source":"check","failStreak":1,"taskId":"t1","at":"<time>"},"hintOffer":{"kind":"support","stageIndex":0,"label":"Support A","taskId":"t1","at":"<time>"}}]",
       }
     `)
   })

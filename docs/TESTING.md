@@ -302,8 +302,9 @@ the generators (planning against the repo, applying in a temporary copy).
 
 ## Continuous Integration
 
-`.github/workflows/ci.yml` runs on every branch push (and by hand with `gh workflow run ci.yml --ref
-<branch>`). Pushing a branch never deploys; only a green run on `main` does. A tip: when one shard
+`.github/workflows/ci.yml` runs on pushes to `main` and by hand (`gh workflow run ci.yml --ref
+<branch>`); branches are checked by the laptop suite, so a work-in-progress push sends no failure
+email (Ryan 17 Dec 2026). Only a green run on `main` deploys. A tip: when one shard
 fails, rerun the whole run, not just the failed job, or `coverage` merges the old shard's report.
 Its jobs run in parallel:
 

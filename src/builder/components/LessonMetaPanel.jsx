@@ -1,18 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { collection, onSnapshot } from 'firebase/firestore'
 import { useAssets } from '../../shared/useAssets'
 import { useLessonStorageAssets } from '../../shared/useLessonStorageAssets'
 import { useTypeAssets } from '../../shared/useTypeAssets'
 import { resolveAssetsPath } from '../../shared/assetPaths'
 import { useAuth } from '../../auth/useAuth'
-import { firestore } from '../../shared/firebase'
-import {
-  getLessonLevelRef,
-  getLessonLevelScope,
-  levelTitleFromLesson,
-  LEVEL_COLLECTION,
-  normalizeLevelRecord,
-} from '../../shared/lessonLevels'
+import { levelTitleFromLesson } from '../../shared/lessonLevels'
 import {
   getLessonModules,
   isComposedLesson,
@@ -26,6 +18,7 @@ import SandboxStarterModal, { getSandboxStarterSummary } from './lesson-meta/San
 import SharedAssetsSelector from './lesson-meta/SharedAssetsSelector'
 import StorageAssetUploader from './lesson-meta/StorageAssetUploader'
 import { s } from './lesson-meta/styles'
+import { useLessonLevels } from './lesson-meta/useLessonLevels'
 import { isValidRecordingUrl } from '../../shared/youtube'
 
 export default function LessonMetaPanel({
@@ -44,8 +37,10 @@ export default function LessonMetaPanel({
   const { typeStorageAssets } = useTypeAssets(offersSharedTypeAssets ? lesson.type : null)
   const lastAutoKeyRef = useRef('')
   const { role } = useAuth()
-  const [levels, setLevels] = useState([])
-  const [levelsError, setLevelsError] = useState(null)
+  const { levels, levelsError, scope, availableLevels, levelRef, setLevel } = useLessonLevels(
+    lesson,
+    onUpdate
+  )
 
   function set(field, value) {
     onUpdate((prev) => ({ ...prev, [field]: value }))
@@ -72,20 +67,6 @@ export default function LessonMetaPanel({
           ]
       return { ...prev, modules: nextModules }
     })
-  }
-
-  function setLevel(levelId) {
-    const level = levels.find((item) => item.id === levelId)
-    if (!level) {
-      onUpdate((prev) => ({ ...prev, levelId: undefined, levelRef: undefined, level: undefined }))
-      return
-    }
-    onUpdate((prev) => ({
-      ...prev,
-      levelId: level.id,
-      levelRef: { id: level.id, scopeType: level.scopeType, scopeId: level.scopeId },
-      level: level.title,
-    }))
   }
 
   // Keep assetsPath in sync with lesson ID for relative costume/backdrop resolution
@@ -119,26 +100,7 @@ export default function LessonMetaPanel({
     }
   }, [lesson.id, lesson.type, assetsLoading]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    return onSnapshot(
-      collection(firestore, LEVEL_COLLECTION),
-      (snap) => {
-        setLevels(snap.docs.map((d) => normalizeLevelRecord({ id: d.id, ...d.data() })))
-        setLevelsError(null)
-      },
-      (err) => {
-        setLevels([])
-        setLevelsError(err.message)
-      }
-    )
-  }, [])
-
   const lessonTypeLabel = getLessonTypeLabel(lesson)
-  const scope = getLessonLevelScope(lesson)
-  const availableLevels = levels
-    .filter((level) => level.scopeType === scope.scopeType && level.scopeId === scope.scopeId)
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-  const levelRef = getLessonLevelRef(lesson)
   // The calm Scratch screen's closed-palette opt-in (scratchPaletteClosed), offered where the lesson has a
   // module with that screen (a Scratch lesson, or a composed lesson with a Scratch module), and
   // wherever the field is set, so a stale value can still be cleared.
