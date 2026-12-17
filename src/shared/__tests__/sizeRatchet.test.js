@@ -43,6 +43,7 @@
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-scratch-landscape, 218674 -> 218859 (+185; running total +293 of 476); LessonTaskContent.jsx (1589) now tracked in the top 10 in place of station.js.
 // Ryan OK 14 Dec 2026 (copy-box sketch, at most +130): feature/copy-box-notes, Indent note and #@yours row, 218859 -> 218979 (+120); review fixes -> 218989 (+130).
 // Ryan OK 14 Dec 2026 (quiz fit mock-ups, at most +150): feature/quiz-fit-layout, 218989 -> 219102 (+113); feedback fix -> 219111 (+122).
+// Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', at most +870 across two branches): feature/tutor-ui-fixes, 219114 -> 219658 (+544)
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
