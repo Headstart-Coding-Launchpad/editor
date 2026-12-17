@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore'
+import { collection, doc, getDocs, query, runTransaction, where } from 'firebase/firestore'
 import LessonMetaPanel from '../components/LessonMetaPanel'
 import LessonDetailsCard from '../components/LessonDetailsCard'
 import TaskList from '../components/TaskList'
@@ -25,11 +25,13 @@ import { useAuth } from '../../auth/useAuth'
 import { useTopicLibrary } from '../../shared/topicLibrary'
 import { collectLessonTopicReferences, validateLessonTopics } from '../../shared/topicAudit'
 import { listTaskReviewNotes } from '../../app/reviewNotes/reviewNotesService'
+import { confirmStoredLessonId } from '../storedLessonId'
 
 export default function BuilderView({
   lesson,
   dirty,
   advanced = false,
+  storedId: openedAsId = '',
   initialTaskId = null,
   onUpdate,
   onNew,
@@ -39,8 +41,8 @@ export default function BuilderView({
   const [metaOpen, setMetaOpen] = useState(false)
   // A new lesson opens with its title, ID and level in the empty area (sketch OK'd 17 Dec 2026).
   const [detailsOpen, setDetailsOpen] = useState(() => !lesson.id || !lesson.title)
-  // The ID this lesson is stored under (empty for a new one); handleSave writes only there.
-  const storedIdRef = useRef(lesson.id)
+  // The stored lesson Save may write over (opened, confirmed or last saved); '' for a new one.
+  const [storedId, setStoredId] = useState(openedAsId)
   const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'done' | 'error'
   const [taskFeedback, setTaskFeedback] = useState([])
   const [taskReviewNotes, setTaskReviewNotes] = useState([])
@@ -175,24 +177,26 @@ export default function BuilderView({
         })
       )
       const lessonRef = doc(firestore, 'lessons', lesson.id)
-      const existingSnap = await getDoc(lessonRef)
-      // A lesson saves only over its own stored copy: the one it was opened, uploaded or last
-      // saved as. A new ID that another lesson has is refused, never overwritten.
-      if (existingSnap.exists() && lesson.id !== storedIdRef.current) {
+      // Never over another stored lesson with this ID, even one created meanwhile.
+      const audited = await runTransaction(firestore, async (tx) => {
+        const snap = await tx.get(lessonRef)
+        if (snap.exists() && lesson.id !== storedId) return null
+        const existing = snap.exists() ? decodeLessonFromFirestore(snap.data()) : null
+        const result = applyLessonAuditMetadata(existing, exported)
+        // A lesson stored before answer sealing is rewritten (sealed) even when unchanged.
+        if (result.material || (snap.exists() && lessonNeedsSealing(snap.data())))
+          tx.set(lessonRef, encodeLessonForFirestore(result.lesson))
+        return result
+      })
+      if (!audited) {
         setSaveStatus(null)
         alert(
           `Another lesson already has the ID "${lesson.id}", so this lesson was not saved. Give it a different ID in Lesson details.`
         )
         return
       }
-      const existing = existingSnap.exists() ? decodeLessonFromFirestore(existingSnap.data()) : null
-      const audited = applyLessonAuditMetadata(existing, exported)
-      // A lesson stored before answer sealing is rewritten (sealed) even when unchanged.
-      const needsSealing = existingSnap.exists() && lessonNeedsSealing(existingSnap.data())
-      if (audited.material || needsSealing)
-        await setDoc(lessonRef, encodeLessonForFirestore(audited.lesson))
       if (audited.material) onUpdate(audited.lesson)
-      storedIdRef.current = lesson.id
+      setStoredId(lesson.id)
       setSaveStatus('done')
       onMarkSaved()
     } catch (err) {
@@ -225,11 +229,11 @@ export default function BuilderView({
       const file = e.target.files[0]
       if (!file) return
       const reader = new FileReader()
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
           const parsed = JSON.parse(ev.target.result)
           if (!parsed.id || !parsed.tasks) throw new Error('Unrecognised format')
-          storedIdRef.current = parsed.id
+          setStoredId(await confirmStoredLessonId(parsed.id))
           handleLessonUpdate(parsed)
           const firstFlat = flattenTasks(parsed.tasks)
           selectTask(firstFlat[0]?.id ?? null)
@@ -371,7 +375,7 @@ export default function BuilderView({
               {detailsOpen && (
                 <LessonDetailsCard
                   lesson={lesson}
-                  storedId={storedIdRef.current}
+                  storedId={storedId}
                   onUpdate={onUpdate}
                   onDone={() => setDetailsOpen(false)}
                 />

@@ -176,7 +176,9 @@ describe('Lesson Builder entry (no start screen)', () => {
       renderAt(['/builder'])
       await user.click(await screen.findByRole('button', { name: 'Restore' }))
       await user.click(await screen.findByRole('button', { name: 'All lessons' }))
-      expect(confirm).toHaveBeenCalledTimes(1)
+      // Restore asks first (l9 is stored), then All lessons asks about the unsaved changes.
+      expect(confirm).toHaveBeenCalledTimes(2)
+      expect(confirm).toHaveBeenLastCalledWith(expect.stringMatching(/unsaved changes/))
       expect(screen.getByTestId('builder-view')).toHaveTextContent('l9')
       await waitFor(() => expect(screen.queryByText('Admin lessons page')).not.toBeInTheDocument())
     } finally {

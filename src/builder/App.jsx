@@ -5,6 +5,7 @@ import { firestore } from '../shared/firebase'
 import { decodeLessonFromFirestore } from '../shared/lessonBlocksCodec'
 import { useAuth } from '../auth/useAuth'
 import BuilderView from './views/BuilderView'
+import { confirmStoredLessonId } from './storedLessonId'
 import { LogoWithArea } from '../shared/brand/Logo'
 
 const LS_KEY = 'headstart_builder_current'
@@ -36,6 +37,8 @@ export default function BuilderApp() {
   const advanced = searchParams.get('advanced') === '1'
   const newLessonOnMount = useRef(advanced && !loadIdOnMount.current)
   const [lesson, setLesson] = useState(null)
+  // The stored lesson Save may write over: the one opened (?load=) or confirmed at Restore.
+  const [storedId, setStoredId] = useState('')
   const [dirty, setDirty] = useState(false)
   const [restorePrompt, setRestorePrompt] = useState(false)
   const [ready, setReady] = useState(false)
@@ -48,6 +51,7 @@ export default function BuilderApp() {
         .then((snap) => {
           if (snap.exists()) {
             setLesson(normalizeLoadedLesson(decodeLessonFromFirestore(snap.data())))
+            setStoredId(loadId)
           } else {
             alert(`Lesson "${loadId}" not found in Firestore.`)
           }
@@ -112,7 +116,8 @@ export default function BuilderApp() {
             <div style={{ display: 'flex', gap: 12 }}>
               <button
                 className="btn-primary"
-                onClick={() => {
+                onClick={async () => {
+                  setStoredId(await confirmStoredLessonId(saved.id))
                   setLesson(normalizeLoadedLesson(saved))
                   setDirty(true)
                   setRestorePrompt(false)
@@ -153,6 +158,7 @@ export default function BuilderApp() {
       lesson={lesson}
       dirty={dirty}
       advanced={advanced}
+      storedId={storedId}
       initialTaskId={loadIdOnMount.current ? searchParams.get('task') : null}
       onUpdate={updateLesson}
       // All lessons (admins only, as only Admin lists lessons): back to Admin > Lessons.
