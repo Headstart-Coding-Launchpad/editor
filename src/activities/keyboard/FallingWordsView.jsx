@@ -86,16 +86,15 @@ const STALE_AFTER_MS = 3 * SCREEN_REFRESH_MS
 
 function TutorScreen({ words, screen }) {
   const [since, setSince] = useState(0)
-  const content = JSON.stringify([screen.timeMs, screen.buffer, !!screen.paused, screen.tokens])
+  const isPaused = !!screen.paused
+  const content = JSON.stringify([screen.timeMs, screen.buffer, isPaused, screen.tokens])
   useEffect(() => {
     setSince(0)
-    if (screen.paused) return undefined
+    if (isPaused) return undefined
     const start = Date.now()
     const id = window.setInterval(() => setSince(Date.now() - start), 100)
     return () => window.clearInterval(id)
-    // `content` stands for the snapshot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content])
+  }, [content, isPaused])
   const stale = !screen.paused && since >= STALE_AFTER_MS
   const fell = Math.min(since, STALE_AFTER_MS)
   const tokens = (Array.isArray(screen.tokens) ? screen.tokens : [])
@@ -193,6 +192,9 @@ export default function FallingWordsView({
   // The last screen sent: its words, buffer and pause, and the game time it was taken at.
   const screenRef = useRef({ key: null, at: 0 })
   const playing = !!game && !game.over
+  // This render's closures, for the effects below that must run only on a change of something else.
+  const latestRef = useRef({})
+  latestRef.current = { screenFor, save, onChange, state, readOnly, teacher }
 
   // "Clicked in" for the tutor's tile: the play area has the keys (only while playing). Not for
   // a round already over, until Play again.
@@ -270,20 +272,18 @@ export default function FallingWordsView({
   // A screen left from a round this tab is no longer playing (a reload) is cleared, so the
   // tutor's copy never shows words that are not there.
   useEffect(() => {
-    if (readOnly || teacher || !state?.screen || gameRef.current) return
-    onChange?.((prev) => (prev?.screen ? { ...prev, screen: null } : prev))
-    // On mount only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const now = latestRef.current
+    if (now.readOnly || now.teacher || !now.state?.screen || gameRef.current) return
+    now.onChange?.((prev) => (prev?.screen ? { ...prev, screen: null } : prev))
   }, [])
 
   // A pause (or carrying on) changes the tutor's copy straight away.
   useEffect(() => {
     const current = gameRef.current
+    const now = latestRef.current
     if (readOnly || !current || current.over) return
-    const screen = screenFor(current)
-    if (screen !== undefined) save(current, { result: false, screen })
-    // screenFor() and save() only read refs and props.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const screen = now.screenFor(current)
+    if (screen !== undefined) now.save(current, { result: false, screen })
   }, [paused, readOnly])
 
   // The play area takes the keys as soon as a round starts.
