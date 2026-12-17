@@ -238,7 +238,7 @@ export function bufferOnTrack(game) {
 }
 
 // What is on the student's screen, for the tutor's live copy (sketch OK'd 17 Dec 2026): the typed
-// buffer, whether the round is paused, and each token as [word index, x, y, fall ms] (rounded
+// buffer, whether the round is paused, the round's time so far, and each token as [word index, x, y, fall ms] (rounded
 // small). Kept beside the round result as the state's `screen`; a change to it alone is continuous,
 // so it is sent only while the tutor watches. The copy keeps the tokens falling between updates
 // at y + elapsed / fall ms.
@@ -247,6 +247,7 @@ export function fallingScreen(game, paused = false) {
   return {
     buffer: game.buffer,
     paused: !!paused,
+    timeMs: Math.round(game.elapsedMs),
     tokens: game.tokens.map((t) => [
       t.wordIndex,
       round(t.x, 3),

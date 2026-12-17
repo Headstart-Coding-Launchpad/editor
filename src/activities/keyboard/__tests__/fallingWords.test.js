@@ -5,7 +5,9 @@ import {
   FALLING_ROUND_ID,
   bufferOnTrack,
   createFallingGame,
+  aimedToken,
   fallingResult,
+  fallingScreen,
   fallingSolution,
   gradeFallingRound,
   stepFallingGame,
@@ -250,5 +252,40 @@ describe('falling_words: validation', () => {
     expect(errorsOf({ ...TASK, words: [' x'] })[0]).toMatch(/starts or ends with a space/)
     expect(errorsOf({ ...TASK, words: ['x'.repeat(21)] })[0]).toMatch(/at most 20 characters/)
     expect(errorsOf({ ...TASK, words: ['“hi”'] })[0]).toMatch(/can't be typed: “ ”/)
+  })
+})
+
+// The tutor's live copy (sketch OK'd 17 Dec 2026).
+describe('falling_words: the screen snapshot', () => {
+  it('keeps the buffer, the pause, the game time and each token small', () => {
+    const game = {
+      ...withTokens([
+        { text: 'x', wordIndex: 0, x: 0.123456, y: 0.5004321, fallMs: 9000.7 },
+        { text: 'x', wordIndex: 0, x: 0.7, y: 0.1, fallMs: 6500 },
+      ]),
+      buffer: 'pr',
+      elapsedMs: 12345.6,
+    }
+    expect(fallingScreen(game, true)).toEqual({
+      buffer: 'pr',
+      paused: true,
+      timeMs: 12346,
+      tokens: [
+        [0, 0.123, 0.5, 9001],
+        [0, 0.7, 0.1, 6500],
+      ],
+    })
+    expect(fallingScreen(game).paused).toBe(false)
+  })
+
+  it('the aimed token is the lowest one the buffer starts', () => {
+    const tokens = [
+      { id: 1, text: 'print(', y: 0.2 },
+      { id: 2, text: 'print(', y: 0.6 },
+      { id: 3, text: 'for', y: 0.9 },
+    ]
+    expect(aimedToken(tokens, 'pr').id).toBe(2)
+    expect(aimedToken(tokens, '')).toBeNull()
+    expect(aimedToken(tokens, 'zz')).toBeUndefined()
   })
 })

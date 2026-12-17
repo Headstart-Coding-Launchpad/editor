@@ -339,7 +339,8 @@ export default function FallingWordsView({
   const stats = (readOnly ? result.cleared != null : finished) && <Stats result={result} />
   const playingLine = readOnly && result.cleared != null && !finished && (
     <p role="status">
-      Playing: {Math.round((result.timeMs ?? 0) / 1000)}s of {Math.round(durationMs / 1000)}s
+      Playing: {Math.round(Math.max(result.timeMs ?? 0, mirror?.timeMs ?? 0) / 1000)}s of{' '}
+      {Math.round(durationMs / 1000)}s
     </p>
   )
   const justMissed =
