@@ -315,10 +315,12 @@ passes on every machine. Prompts, hints and the keyboard picture use the student
 - **Clicked in.** The tutor's card shows a green **Clicked in** or amber **Not clicked in** label
   while there is something left to type (falling words: while the round plays), so a child whose
   key presses aren't reaching the box is easy to spot; the Student View says it beside the box.
-  It updates within a moment, watched or not. No lesson field is needed.
+  It updates within a moment, watched or not, and turns to Not clicked in when the child hides
+  the tab, leaves the task or closes the page. No lesson field is needed.
 - **Falling words, live copy.** While a round plays, the tutor's Student View shows a small copy
   of the child's play area (the words on their screen, still falling) and what they've typed,
-  with the scores under it. It streams only while the tutor has that student open.
+  with the scores under it. It streams only while the tutor has that student open; if it stops
+  hearing from the child for a few seconds, the copy stands still and says how long it has been.
 - Hints are short and specific: "Try holding Shift for capital letters instead of Caps Lock.",
   "Press Shift + 2.", "Use the keys this time: Ctrl + C.", and for `edit_text` "You typed it all
   again. Try moving the cursor to the mistake with the arrow keys." or "Put the cursor just
