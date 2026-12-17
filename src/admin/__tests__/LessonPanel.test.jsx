@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import LessonPanel from '../LessonPanel'
@@ -965,7 +965,8 @@ describe('LessonPanel', () => {
     render(<LessonPanel />)
     fireAll({ lessons: [PYTHON_LESSON, HTML_LESSON] })
     await openFirstLevel(user)
-    await user.click(screen.getByRole('button', { name: 'Edit Intro to Python' }))
+    const row = screen.getByText('Intro to Python').closest('tr')
+    await user.click(within(row).getByRole('button', { name: 'Edit' }))
     expect(window.open).toHaveBeenCalledWith(
       expect.stringContaining('#/builder?load=py-intro'),
       '_blank',

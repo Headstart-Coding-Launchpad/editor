@@ -136,11 +136,7 @@ describe('Student View Modal tidy: the fun moment', () => {
     // (Nudge is the 🔔 above; Deep Review U7).
     openToolsNow(within(header))
     const menu = screen.getByTestId('student-modal-tools')
-    for (const heading of [
-      'Help this student',
-      'Mark the task',
-      'Their work',
-    ])
+    for (const heading of ['Help this student', 'Mark the task', 'Their work'])
       expect(within(menu).getByText(heading)).toBeInTheDocument()
     expect(within(menu).queryByText('Encourage')).not.toBeInTheDocument()
     expect(within(menu).queryByRole('button', { name: '🔔 Nudge' })).not.toBeInTheDocument()
