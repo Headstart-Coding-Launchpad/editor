@@ -38,6 +38,7 @@ import {
   summariseRowStates,
 } from '../studentList.js'
 import RenderErrorBoundary from './RenderErrorBoundary'
+import { SentToast, useSentNotes } from './TutorSentToast'
 import { studentHealthProblem } from '../../shared/studentHealth'
 
 export default function StudentGrid({
@@ -164,8 +165,9 @@ export default function StudentGrid({
   )
 
   const [showBadgeDialog, setShowBadgeDialog] = useState(false)
-  // The compact list (sketch v2, 8 Nov 2026): the row opened in place, help rows the tutor said
-  // "I'm on it" to, the Finished filter, and the row menu's Award badge / Send hint / Message.
+  // The compact list (sketch v2, 8 Nov 2026): the row opened in place, help cards the tutor said
+  // "I'm on it" to (they stay at the top, "You're helping"; sketch 17 Dec 2026), the Finished
+  // filter, and the row menu's Award badge / Send hint / Message.
   const [openRowId, setOpenRowId] = useState(null)
   const [ackedHelp, setAckedHelp] = useState(() => new Set())
   const [finishedOnly, setFinishedOnly] = useState(false)
@@ -362,13 +364,17 @@ export default function StudentGrid({
   const helpSince = (id) => seenAtRef.current[`${id}:help`] ?? null
   const isAcked = (id) => ackedHelp.has(`${id}:${helpSince(id)}`)
   const order = orderStudentRows(students, {
-    groupOf: (student) =>
-      rowGroup(rowStates[student.anonymousId], { acked: isAcked(student.anonymousId) }),
+    groupOf: (student) => rowGroup(rowStates[student.anonymousId]),
     prev: orderRef.current,
     pinnedId: openRowId,
   })
   orderRef.current = order
   const studentsById = Object.fromEntries(students.map((st) => [st.anonymousId, st]))
+  // A hint, thumbs up or nudge from a row or the student window: a toast and a row marker.
+  const sent = useSentNotes(studentsById)
+  const sendHint = sent.wrap('hint', onSendHint)
+  const thumbsUp = sent.wrap('thumbs', onThumbsUpStudent)
+  const nudge = sent.wrap('nudge', onNudgeStudent)
   const ordered = order.ids.map((id) => studentsById[id]).filter(Boolean)
   const counts = summariseRowStates(Object.values(rowStates))
   // The Finished filter only applies while someone is finished: when the count drops to 0 its
@@ -707,8 +713,9 @@ export default function StudentGrid({
             setOpenRowId((prev) => (prev === studentId ? null : studentId))
           }
           onOpenStudent={handleExpand}
-          onThumbsUp={onThumbsUpStudent}
-          onNudge={onNudgeStudent}
+          onThumbsUp={thumbsUp}
+          onNudge={nudge}
+          sent={sent.marks[id] ?? null}
           onRename={onRename}
           onRemove={onRemove}
           onAwardBadge={onDecideBadge ? setAwardFor : null}
@@ -970,7 +977,7 @@ export default function StudentGrid({
             highlighted={highlightedIds.size > 0 ? highlightedGroup : null}
             onHighlight={setHighlightedGroup}
           />
-          {/* One compact row per student: help rows first (amber, with I'm on it), then the
+          {/* One compact row per student: help cards first (Help <name>, I'm on it), then the
               share requests, the Finished filter, everyone else, and offline last. */}
           <div style={s.list} data-testid="student-list">
             {helpRows.map(renderRow)}
@@ -1027,7 +1034,7 @@ export default function StudentGrid({
           variant="hint"
           student={compose.student}
           isOpen
-          onSendMessage={(id, text) => onSendHint(id, text, session?.currentTaskId ?? null)}
+          onSendMessage={(id, text) => sendHint(id, text, session?.currentTaskId ?? null)}
           onClose={() => setCompose(null)}
         />
       )}
@@ -1108,7 +1115,7 @@ export default function StudentGrid({
           onSendToTopic={onSendToTopic}
           onSendTopicToAll={onSendTopicToAll}
           onSendMessage={onSendMessage}
-          onSendHint={onSendHint}
+          onSendHint={sendHint}
           onSendVideoCallLink={onSendVideoCallLink}
           onRequestTeacherEdit={onRequestTeacherEdit}
           onPushTeacherLiveCode={onPushTeacherLiveCode}
@@ -1133,8 +1140,8 @@ export default function StudentGrid({
           onDeclineShare={onDeclineShare}
           onRequestShareSnapshot={onRequestShareSnapshot}
           onRequestFullscreen={onRequestFullscreenStudent}
-          onNudge={onNudgeStudent}
-          onThumbsUp={onThumbsUpStudent}
+          onNudge={nudge}
+          onThumbsUp={thumbsUp}
           onSetAutoReveal={onSetAutoReveal}
           onDecideBadge={onDecideBadge}
           onRevokeBadge={onRevokeBadge}
@@ -1156,6 +1163,7 @@ export default function StudentGrid({
           commonHints={commonHints}
         />
       )}
+      <SentToast toast={sent.toast} />
     </div>
   )
 }

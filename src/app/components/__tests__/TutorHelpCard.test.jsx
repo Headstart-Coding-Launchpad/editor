@@ -55,7 +55,7 @@ describe('the help card: the child who needs help is the biggest thing in the co
 
     expect(rowNames()[0]).toBe('Ava')
     const card = rowOf('Ava')
-    expect(card).toHaveTextContent(/Ava needs help/)
+    expect(card).toHaveTextContent(/Ava.*Needs help/)
     await user.click(within(card).getByRole('button', { name: 'Help Ava' }))
     expect(props.onGoLive).toHaveBeenCalledWith('a')
     expect(screen.getByTestId('modal-name')).toHaveTextContent('Ava')
