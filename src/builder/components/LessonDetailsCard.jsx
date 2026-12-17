@@ -9,10 +9,9 @@ const lessonIdTaken = async (id) => (await getDoc(doc(firestore, 'lessons', id))
 
 // A new lesson's title, ID and level, open in the Builder's empty area (sketch OK'd 17 Dec 2026).
 // The same fields as Lesson Details (the tab on the left), which keeps every other setting. The ID
-// follows the title (made as Admin's class ids are) until it is typed, and again once emptied; a
-// typed ID keeps the Lesson Details rule: lowercase letters, digits and dashes. The ID is checked
-// against lessons/<id> as it settles: a made one takes the next free -2, -3…; a typed one that is
-// taken keeps Done off (and Save refuses it too, in BuilderView).
+// follows the title (made as Admin's class ids are) until typed, and again once emptied; a typed
+// ID keeps the Lesson Details rule (a-z, 0-9, dashes). Checked against lessons/<id> as it settles:
+// a made ID takes the next free -2, -3…; a taken typed one keeps Done off (Save refuses it too).
 export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }) {
   const { availableLevels, levelRef, setLevel } = useLessonLevels(lesson, onUpdate)
   const idTyped = useRef(!!lesson.id)
@@ -22,26 +21,23 @@ export default function LessonDetailsCard({ lesson, storedId, onUpdate, onDone }
   useEffect(() => {
     if (!id) return undefined
     let cancelled = false
-    const timer = setTimeout(async () => {
-      try {
-        let free = id
-        // Its own stored copy (a lesson opened without a title) is not a clash.
-        for (let n = 2; free !== storedId && (await lessonIdTaken(free)); n += 1) {
-          if (idTyped.current) return !cancelled && setChecked({ id, taken: true })
-          free = `${id}-${n}`
-        }
-        if (cancelled) return
-        if (free === id) setChecked({ id, taken: false })
-        else onUpdate((prev) => (prev.id === id ? { ...prev, id: free } : prev))
-      } catch {
-        // Offline or refused: Done stays off; Save still refuses a taken ID.
+    // Its own stored copy (a lesson opened without a title) is no clash. Offline: Done stays off.
+    const check = async () => {
+      let free = id
+      for (let n = 2; free !== storedId && (await lessonIdTaken(free)); n += 1) {
+        if (idTyped.current) return !cancelled && setChecked({ id, taken: true })
+        free = `${id}-${n}`
       }
-    }, 300)
+      if (cancelled) return
+      if (free === id) setChecked({ id, taken: false })
+      else onUpdate((prev) => (prev.id === id ? { ...prev, id: free } : prev))
+    }
+    const timer = setTimeout(() => check().catch(() => {}), 300)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, storedId, onUpdate])
 
   const setTitle = (title) =>
     onUpdate((prev) => ({
