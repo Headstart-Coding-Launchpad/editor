@@ -18,8 +18,8 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('../views/BuilderView', async () => {
   const { default: BuilderToolbar } = await vi.importActual('../components/BuilderToolbar')
   return {
-    default: ({ lesson, advanced, onNew }) => (
-      <div data-testid="builder-view" data-advanced={String(advanced)}>
+    default: ({ lesson, advanced, storedId, onNew }) => (
+      <div data-testid="builder-view" data-advanced={String(advanced)} data-stored-id={storedId}>
         <BuilderToolbar role={authState.role} errors={[]} onNew={onNew} />
         {lesson.id || 'blank'}
       </div>
@@ -72,6 +72,22 @@ describe('Lesson Builder entry (no start screen)', () => {
     const view = await screen.findByTestId('builder-view')
     expect(view).toHaveTextContent('l1')
     expect(view).toHaveAttribute('data-advanced', 'false')
+    // Opened from Firestore, so Save may write over its own stored copy.
+    expect(view).toHaveAttribute('data-stored-id', 'l1')
+  })
+
+  it.each([
+    [false, ''],
+    [true, 'l1'],
+  ])('Restore of a draft with a stored ID asks first (confirmed %s)', async (ok, storedId) => {
+    vi.spyOn(window, 'confirm').mockReturnValue(ok)
+    localStorage.setItem('headstart_builder_current', JSON.stringify({ id: 'l1', tasks: [] }))
+    renderAt(['/builder'])
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+    const view = await screen.findByTestId('builder-view')
+    expect(window.confirm.mock.calls[0][0]).toMatch(/"l1" already exists[\s\S]*Overwrite/)
+    expect(view).toHaveAttribute('data-stored-id', storedId)
+    window.confirm.mockRestore()
   })
 
   it('with no lesson and no params, sends an admin to Admin > Lessons', async () => {

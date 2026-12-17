@@ -12,7 +12,10 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(),
   doc: vi.fn((_db, _collection, id) => ({ id })),
-  getDoc: vi.fn(async (ref) => ({ exists: () => taken.has(ref.id), data: () => ({}) })),
+  getDoc: vi.fn(async (ref) => {
+    if (ref.id === 'offline') throw new Error('offline')
+    return { exists: () => taken.has(ref.id), data: () => ({}) }
+  }),
   getDocs: vi.fn(() => Promise.resolve({ docs: [] })),
   query: vi.fn(),
   setDoc: vi.fn(),
@@ -122,5 +125,12 @@ describe('Builder: lesson details on a new lesson', () => {
     render(<Harness start={{ ...BLANK, id: 'score-game', title: 'Score Game' }} />)
     expect(screen.queryByRole('region', { name: 'Lesson details' })).toBeNull()
     expect(screen.getByText(/Select a task from the left panel/)).toBeInTheDocument()
+  })
+  it('says so when the ID cannot be checked, and lets Done through (Save checks it again)', async () => {
+    render(<Harness start={BLANK} />)
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    fireEvent.change(within(card).getByLabelText('Lesson title'), { target: { value: 'Offline' } })
+    expect(await within(card).findByText(/Could not check this ID/)).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Done' })).toBeEnabled()
   })
 })

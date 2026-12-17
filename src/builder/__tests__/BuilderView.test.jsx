@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BuilderView from '../views/BuilderView'
 
@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   setDoc: vi.fn(),
   getDoc: vi.fn(),
+  handleLessonUpdate: vi.fn(),
   lessonDoc: { path: 'lessons/incomplete-lesson' },
 }))
 
@@ -21,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(),
   query: vi.fn(),
   setDoc: mocks.setDoc,
+  runTransaction: (_db, run) => run({ get: mocks.getDoc, set: mocks.setDoc }),
   where: vi.fn(),
   onSnapshot: vi.fn(() => () => {}),
 }))
@@ -47,7 +49,7 @@ vi.mock('../hooks/useBuilderState', () => ({
     selectedGroupId: null,
     selectTask: vi.fn(),
     selectGroup: vi.fn(),
-    handleLessonUpdate: vi.fn(),
+    handleLessonUpdate: mocks.handleLessonUpdate,
     handleAddTask: vi.fn(),
     handleAddGroup: vi.fn(),
     handleAddSubtask: vi.fn(),
@@ -77,6 +79,7 @@ describe('BuilderView Firestore save', () => {
     mocks.navigate.mockReset()
     mocks.setDoc.mockReset().mockResolvedValue(undefined)
     mocks.getDoc.mockReset().mockResolvedValue({ exists: () => false })
+    mocks.handleLessonUpdate.mockReset()
     vi.spyOn(window, 'alert').mockImplementation(() => {})
     vi.spyOn(window, 'confirm').mockReturnValue(false)
   })
@@ -213,5 +216,88 @@ describe('BuilderView Firestore save', () => {
     await waitFor(() => expect(onMarkSaved).toHaveBeenCalledTimes(2))
     expect(mocks.setDoc).toHaveBeenCalledTimes(2)
     expect(window.alert).not.toHaveBeenCalled()
+  })
+
+  // Restored drafts, uploads and a title edited after Save (review of 17 Dec): another lesson
+  // stored under the same ID is only ever saved over when the author said so.
+  const stored = {
+    exists: () => true,
+    data: () => ({ id: 'score-game', title: 'Someone else', type: 'python', tasks: [] }),
+  }
+  const SCORE = { id: 'score-game', title: 'Score Game', type: 'python', tasks: VALID_TASKS }
+  const view = (lesson, props) => (
+    <BuilderView
+      lesson={lesson}
+      onUpdate={vi.fn()}
+      onNew={vi.fn()}
+      onMarkSaved={vi.fn()}
+      {...props}
+    />
+  )
+
+  it('never saves a restored draft (not opened from Firestore) over a stored lesson', async () => {
+    mocks.getDoc.mockResolvedValue(stored)
+    render(view(SCORE, { dirty: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(window.alert).toHaveBeenCalledOnce())
+    expect(window.alert.mock.calls[0][0]).toMatch(/already has the ID "score-game"/)
+    expect(mocks.setDoc).not.toHaveBeenCalled()
+  })
+
+  it('saves over the stored lesson it was opened as (or confirmed over)', async () => {
+    mocks.getDoc.mockResolvedValue(stored)
+    const onMarkSaved = vi.fn()
+    render(view(SCORE, { dirty: true, storedId: 'score-game', onMarkSaved }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(onMarkSaved).toHaveBeenCalledOnce())
+    expect(mocks.setDoc).toHaveBeenCalledOnce()
+  })
+
+  async function uploadFile(lesson) {
+    const create = document.createElement.bind(document)
+    let input = null
+    vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+      const el = create(tag, options)
+      if (tag === 'input') input = el
+      return el
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload file' }))
+    input.onchange({ target: { files: [new File([JSON.stringify(lesson)], 'lesson.json')] } })
+    await waitFor(() => expect(mocks.handleLessonUpdate).toHaveBeenCalledOnce())
+  }
+
+  it.each([
+    [false, 0],
+    [true, 1],
+  ])('Upload file with a stored ID asks first; confirmed %s saves %i times', async (ok, saves) => {
+    mocks.getDoc.mockResolvedValue(stored)
+    window.confirm.mockReturnValue(ok)
+    const blank = { id: '', title: '', type: 'python', tasks: VALID_TASKS }
+    const { rerender } = render(view(blank, { advanced: true }))
+    await uploadFile(SCORE)
+    expect(window.confirm).toHaveBeenCalledOnce()
+    expect(window.confirm.mock.calls[0][0]).toMatch(/"score-game" already exists[\s\S]*Overwrite/)
+    rerender(view(SCORE, { advanced: true, dirty: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(mocks.getDoc.mock.calls.length).toBeGreaterThan(1))
+    await waitFor(() => expect(mocks.setDoc).toHaveBeenCalledTimes(saves))
+    expect(window.alert).toHaveBeenCalledTimes(1 - saves)
+  })
+
+  it('once saved, a title edit in Lesson details no longer changes the ID', async () => {
+    const onUpdate = vi.fn()
+    const named = { id: 'fresh-game', title: 'Fresh Game', type: 'python', tasks: VALID_TASKS }
+    const { rerender } = render(view({ ...named, id: '', title: '' }, { onUpdate }))
+    rerender(view(named, { onUpdate, dirty: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }))
+    await waitFor(() => expect(mocks.setDoc).toHaveBeenCalledOnce())
+
+    const card = screen.getByRole('region', { name: 'Lesson details' })
+    fireEvent.change(within(card).getByLabelText('Lesson title'), {
+      target: { value: 'Fresh Game Two' },
+    })
+    const update = onUpdate.mock.calls.at(-1)[0]
+    expect(update(named)).toMatchObject({ id: 'fresh-game', title: 'Fresh Game Two' })
+    expect(within(card).getByLabelText(/Lesson ID/)).toHaveAttribute('readonly')
   })
 })
