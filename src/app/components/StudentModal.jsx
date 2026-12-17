@@ -54,7 +54,7 @@ import ShareRequestPanel from './student-modal/ShareRequestPanel'
 import StudentSideQuestView, { SideQuestViewToggle } from './student-modal/StudentSideQuestView'
 import { studentOpenSideQuest } from '../../shared/sideQuests'
 import TileHighlightBar from './student-modal/TileHighlightBar'
-import { HIGHLIGHT_EMOJI_OPTIONS } from './student-modal/constants'
+import { editToolLabel, HIGHLIGHT_EMOJI_OPTIONS } from './student-modal/constants'
 import { countMirrorLineHints, getMirroredCode } from './student-modal/mirrorLineHints'
 import { formatTaskItemProgress, getTaskItemProgress } from '../taskItemProgress'
 import {
@@ -1183,7 +1183,10 @@ export default function StudentModal({
     <>
       {canReveal && (
         <>
-          <div style={s.menuHeadingFirst}>Reveal</div>
+          {/* The solution is a quick tool above More, so Reveal may have nothing left. */}
+          {(canRevealLiveReference || revealableStages.length > 0) && (
+            <div style={s.menuHeadingFirst}>Reveal</div>
+          )}
           {canRevealLiveReference && (
             <button
               style={sTo.toolBtn}
@@ -1521,7 +1524,7 @@ export default function StudentModal({
       hasEdit && {
         key: 'edit',
         icon: '✏️',
-        label: `Edit their ${moduleDefinition?.meta.teacherEditCopy?.action.replace(/^Edit /, '').toLowerCase() ?? 'code'}`,
+        label: editToolLabel(moduleDefinition?.meta.teacherEditCopy?.action),
         disabled: editHeld,
         title: editHeld ? EDIT_HELD_TITLE : undefined,
         onClick: handleStartEdit,

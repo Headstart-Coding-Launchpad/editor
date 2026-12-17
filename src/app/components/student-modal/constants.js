@@ -1,3 +1,8 @@
+// The Tools menu's edit action from the module's teacherEditCopy.action ("Edit Blocks" ->
+// "Edit their blocks"); copy not worded "Edit …" falls back to plain words.
+export const editToolLabel = (action) =>
+  /^Edit \S/.test(action ?? '') ? `Edit their ${action.slice(5).toLowerCase()}` : 'Edit their work'
+
 export const HIGHLIGHT_EMOJI_OPTIONS = ['✅', '❌', '❓', '💡', '⭐']
 
 // What each highlight mark means: its button's tooltip and accessible name in the tutor's

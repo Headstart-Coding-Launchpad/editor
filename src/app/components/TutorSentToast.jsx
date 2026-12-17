@@ -20,7 +20,8 @@ export function sentMarkShowing(mark, student, now = Date.now()) {
 }
 
 // { marks: { [studentId]: { kind, at, runAt } }, toast, wrap(kind, send) }. `wrap` returns the
-// handler that sends and then notes it (after the send resolves; a failed send notes nothing).
+// handler that sends and then notes it (after the send resolves; a failed send, or one that
+// returns false or { ok: false }, notes nothing).
 export function useSentNotes(studentsById) {
   const [marks, setMarks] = useState({})
   const [toast, setToast] = useState(null)
@@ -42,7 +43,7 @@ export function useSentNotes(studentsById) {
       const student = studentsById[id]
       const result = send(id, ...rest)
       Promise.resolve(result).then(
-        () => student && note(student, kind),
+        (sent) => student && sent !== false && sent?.ok !== false && note(student, kind),
         () => {}
       )
       return result

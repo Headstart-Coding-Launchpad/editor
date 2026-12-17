@@ -708,6 +708,7 @@ export default function StudentListRow({
     />
   )
 
+  const openFromCard = (event) => (event.stopPropagation(), onOpenStudent?.(student))
   return (
     <div
       ref={rowRef}
@@ -842,7 +843,7 @@ export default function StudentListRow({
           {helpAcked ? (
             <span style={s.helping}>✓ You&apos;re helping</span>
           ) : (
-            <button type="button" style={s.helpBtn} onClick={() => onOpenStudent?.(student)}>
+            <button type="button" style={s.helpBtn} onClick={openFromCard}>
               Help {name}
             </button>
           )}
@@ -851,7 +852,7 @@ export default function StudentListRow({
               type="button"
               style={s.helpOpen}
               aria-label={`Open ${name}`}
-              onClick={() => onOpenStudent?.(student)}
+              onClick={openFromCard}
             >
               Open
             </button>
@@ -862,7 +863,7 @@ export default function StudentListRow({
                 className="btn-ghost-outline"
                 style={s.onIt}
                 title="Only on your screen: the card stays, saying You're helping"
-                onClick={() => onAckHelp(id)}
+                onClick={(event) => (event.stopPropagation(), onAckHelp(id))}
               >
                 I&apos;m on it
               </button>
