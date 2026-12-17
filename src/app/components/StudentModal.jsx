@@ -38,7 +38,8 @@ import TeacherPeerHelpStudentPanel from './peerHelp/TeacherPeerHelpStudentPanel'
 import MessageCompose from './student-modal/MessageCompose'
 // Export work (tutor-only download / share link); loaded on first open.
 const ExportWorkDialog = React.lazy(() => import('./student-modal/ExportWorkDialog'))
-import { OverrideItems, OverrideFailModal } from './student-modal/OverrideDropdown'
+import { OverrideItems, OverrideFailModal, overrideLabel } from './student-modal/OverrideDropdown'
+import ToolsMenu from './student-modal/ToolsMenu'
 import OneTapAwardButton from './badges/OneTapAwardButton'
 import ModalTaskNav from './student-modal/ModalTaskNav'
 import { PaneFocusControls } from './student-modal/PaneFocusDropdown'
@@ -1217,26 +1218,9 @@ export default function StudentModal({
               </button>
             )
           })}
-          {completeStage && (
-            <button
-              style={sTo.toolBtn}
-              onClick={() => {
-                close()
-                handleRevealSupportStage(completeStage.index, completeStage.stage)
-                onRemoteReset?.(student.anonymousId, `reveal_stage_${completeStage.index}`)
-              }}
-            >
-              {/* "Reveal solution", or "Reveal solution: Answer" for a named one; never
-                  "Reveal solution: Complete". */}
-              {formatStageLabel(completeStage.stage, completeStage.index).replace(
-                /^Complete(?=:|$)/i,
-                'Reveal solution'
-              )}
-            </button>
-          )}
           {canSetAutoReveal && (
             <>
-              <div style={s.autoRevealHeading}>Show on every task</div>
+              <div style={s.autoRevealHeading}>Show hints on every task</div>
               <div style={s.segs}>
                 {AUTO_REVEAL_OPTIONS.map(({ mode, label }) => (
                   <button
@@ -1257,7 +1241,7 @@ export default function StudentModal({
           )}
           {canShowLiveReference && (
             <>
-              {!canSetAutoReveal && <div style={s.autoRevealHeading}>Show on every task</div>}
+              {!canSetAutoReveal && <div style={s.autoRevealHeading}>Show hints on every task</div>}
               <button
                 style={sTo.toolBtn}
                 aria-pressed={teacherLiveReferencePinned}
@@ -1303,7 +1287,9 @@ export default function StudentModal({
       )}
       {canSetStage && stageRequestState !== 'requesting' && (
         <>
-          <div style={canReveal ? s.autoRevealHeading : s.menuHeadingFirst}>Set stage</div>
+          <div style={canReveal ? s.autoRevealHeading : s.menuHeadingFirst}>
+            Choose what they see first
+          </div>
           <div style={s.menuHint}>{studentName} is asked first</div>
           {stageDeclinedNotice && (
             <div style={s.menuNote}>The student declined the last change.</div>
@@ -1355,24 +1341,11 @@ export default function StudentModal({
             </>
           ),
         },
-        (hasEdit || hasCopyCodeEdit || topicInTools || videoCallInTools || hasFullscreen) && {
+        (hasCopyCodeEdit || topicInTools || videoCallInTools || hasFullscreen) && {
           key: 'help',
           heading: 'Help this student',
           body: (
             <>
-              {hasEdit && (
-                <button
-                  style={sTo.toolBtn}
-                  disabled={editHeld}
-                  title={editHeld ? EDIT_HELD_TITLE : undefined}
-                  onClick={() => {
-                    close()
-                    handleStartEdit()
-                  }}
-                >
-                  ✏ {moduleDefinition?.meta.teacherEditCopy?.action}
-                </button>
-              )}
               {hasCopyCodeEdit && (
                 <button
                   style={sTo.toolBtn}
@@ -1436,31 +1409,15 @@ export default function StudentModal({
               onOverrideCheck={onOverrideCheck}
               onFail={() => setMarkFailOpen(true)}
               close={close}
+              showPass={false}
             />
           ),
         },
-        (hasRunOnStudent || hasAnswerEditItem || hasTileItem) && {
+        (hasAnswerEditItem || hasTileItem) && {
           key: 'screen',
-          heading: 'Their screen and answers',
+          heading: 'Their answers',
           body: (
             <>
-              {hasRunOnStudent && (
-                <button
-                  style={sTo.toolBtn}
-                  disabled={!student.online}
-                  onClick={() => {
-                    close()
-                    handleRemoteRun()
-                  }}
-                  title={
-                    student.online
-                      ? "Run this student's code on their own screen"
-                      : 'Student is offline'
-                  }
-                >
-                  {remoteRunSent ? 'Run sent ✓' : '▶ Run on student'}
-                </button>
-              )}
               {hasAnswerEditItem && (
                 <button
                   style={sTo.toolBtn}
@@ -1514,7 +1471,7 @@ export default function StudentModal({
         // Highlight/force a tab or the Instructions pane on this student's screen.
         hasFocus && {
           key: 'focus',
-          heading: 'Point at their screen',
+          heading: 'Highlight a part of their screen',
           region: 'Focus',
           body: (
             <PaneFocusControls
@@ -1558,7 +1515,65 @@ export default function StudentModal({
       .map((column) => column.filter(Boolean))
       .filter((column) => column.length > 0)
 
-  const hasAnyTool = toolColumns(() => {}).length > 0
+  // The first six (sketch OK'd 17 Dec 2026), in plain words; More (ToolsMenu) has the rest.
+  const quickTools = (close) =>
+    [
+      hasEdit && {
+        key: 'edit',
+        icon: '✏️',
+        label: `Edit their ${moduleDefinition?.meta.teacherEditCopy?.action.replace(/^Edit /, '').toLowerCase() ?? 'code'}`,
+        disabled: editHeld,
+        title: editHeld ? EDIT_HELD_TITLE : undefined,
+        onClick: handleStartEdit,
+      },
+      hasMarkOverride && {
+        key: 'pass',
+        icon: '✓',
+        label: overrideLabel(student) === 'Pass' ? 'Marked passed' : 'Mark passed',
+        tone: 'pass',
+        onClick: () => onOverrideCheck(student.anonymousId, true, null, task?.id),
+      },
+      canReveal &&
+        completeStage && {
+          key: 'solution',
+          icon: '💡',
+          // "Reveal solution", or "Reveal solution: Answer" for a named one; never "…: Complete".
+          label: formatStageLabel(completeStage.stage, completeStage.index).replace(
+            /^Complete(?=:|$)/i,
+            'Reveal solution'
+          ),
+          onClick: () => {
+            handleRevealSupportStage(completeStage.index, completeStage.stage)
+            onRemoteReset?.(student.anonymousId, `reveal_stage_${completeStage.index}`)
+          },
+        },
+      hasRunOnStudent && {
+        key: 'run',
+        icon: '▶',
+        label: remoteRunSent ? 'Run sent ✓' : 'Run their code',
+        disabled: !student.online,
+        title: student.online ? 'Runs their code on their own screen' : 'Student is offline',
+        onClick: handleRemoteRun,
+      },
+      onSendMessage && {
+        key: 'message',
+        icon: '✉',
+        label: 'Send a message…',
+        onClick: () => setShowMessageModal(true),
+      },
+      hasFocus && {
+        key: 'move',
+        icon: '👉',
+        label: 'Move their screen here',
+        title: 'Moves their screen to the instructions now (More: other parts, or just a glow)',
+        onClick: () =>
+          onPushTeacherPaneCommand(student.anonymousId, { mode: 'force', panes: ['instructions'] }),
+      },
+    ]
+      .filter(Boolean)
+      .map((action) => ({ ...action, onClick: () => (close(), action.onClick()) }))
+
+  const hasAnyTool = toolColumns(() => {}).length > 0 || quickTools(() => {}).length > 0
 
   // ─── Body: instructions on the left, the workspace, Output on the right ───────
   const showLeftColumn =
@@ -1822,45 +1837,13 @@ export default function StudentModal({
               buttonStyle={s.toolsButton}
               panelStyle={s.toolsPanel}
             >
-              {(close) => {
-                const columns = toolColumns(close)
-                return (
-                  <div
-                    style={{
-                      ...s.toolsGrid,
-                      gridTemplateColumns: `repeat(${Math.max(1, columns.length)}, minmax(0, 1fr))`,
-                    }}
-                    data-testid="student-modal-tools"
-                  >
-                    {columns.map((column, c) => (
-                      <div key={c} style={s.toolsColumn}>
-                        {column.map((section, i) => {
-                          const heading = section.heading && (
-                            <div style={i === 0 ? s.menuHeadingFirst : s.menuHeading}>
-                              {section.heading}
-                            </div>
-                          )
-                          return section.region ? (
-                            <section
-                              key={section.key}
-                              aria-label={section.region}
-                              style={s.menuSection}
-                            >
-                              {heading}
-                              {section.body}
-                            </section>
-                          ) : (
-                            <React.Fragment key={section.key}>
-                              {heading}
-                              {section.body}
-                            </React.Fragment>
-                          )
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                )
-              }}
+              {(close) => (
+                <ToolsMenu
+                  actions={quickTools(close)}
+                  columns={toolColumns(close)}
+                  headingStyles={{ first: s.menuHeadingFirst, next: s.menuHeading }}
+                />
+              )}
             </DropdownMenu>
           )}
           <button type="button" style={s.closeButton} onClick={handleClose} aria-label="Close">
@@ -2373,7 +2356,6 @@ const s = {
   },
   smallMenu: { minWidth: 260, maxWidth: 360, whiteSpace: 'normal' },
   toolsPanel: {
-    width: 'min(820px, calc(100vw - 48px))',
     maxHeight: 'calc(100vh - 96px)',
     overflowY: 'auto',
     padding: 12,
@@ -2382,10 +2364,7 @@ const s = {
     boxShadow: '0 16px 40px rgba(40,22,78,0.28)',
     whiteSpace: 'normal',
   },
-  toolsGrid: { display: 'grid', gap: 12, color: 'var(--colour-text)' },
-  toolsColumn: { display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 },
   footerNote: { fontSize: 12, fontWeight: 600, color: '#6b7280' },
-  menuSection: { display: 'flex', flexDirection: 'column', gap: 4 },
   menuHeadingFirst: { ...menuHeadingBase, padding: '0 2px 2px' },
   menuHeading: { ...menuHeadingBase, marginTop: 8, padding: '0 2px 2px' },
   autoRevealHeading: {

@@ -10,20 +10,23 @@ export function overrideLabel(student) {
   return student.checkOverridePassed ? 'Pass' : 'Fail'
 }
 
-/** The Pass and Fail items, for a menu. `onFail` opens the hint dialog. */
-export function OverrideItems({ student, task, onOverrideCheck, onFail, close }) {
+/** The Pass and Fail items, for a menu. `onFail` opens the hint dialog. `showPass: false` when
+ * Pass is offered elsewhere (the Student View's six Tools; sketch OK'd 17 Dec 2026). */
+export function OverrideItems({ student, task, onOverrideCheck, onFail, close, showPass = true }) {
   const current = overrideLabel(student)
   return (
     <>
-      <button
-        style={s.passBtn}
-        onClick={() => {
-          close?.()
-          onOverrideCheck(student.anonymousId, true, null, task?.id)
-        }}
-      >
-        {current === 'Pass' ? '✓ Marked passed' : '✓ Mark task passed'}
-      </button>
+      {showPass && (
+        <button
+          style={s.passBtn}
+          onClick={() => {
+            close?.()
+            onOverrideCheck(student.anonymousId, true, null, task?.id)
+          }}
+        >
+          {current === 'Pass' ? '✓ Marked passed' : '✓ Mark task passed'}
+        </button>
+      )}
       <button
         style={s.failBtn}
         onClick={() => {

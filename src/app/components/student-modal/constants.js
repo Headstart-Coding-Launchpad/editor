@@ -9,3 +9,12 @@ export const HIGHLIGHT_EMOJI_LABELS = {
   '💡': 'Give an idea',
   '⭐': 'Mark as great work',
 }
+// The short word for each mark, shown on the bar beside the chosen one and in its hover label
+// (sketch OK'd 17 Dec 2026).
+export const HIGHLIGHT_EMOJI_WORDS = {
+  '✅': 'Right',
+  '❌': 'Mistake',
+  '❓': 'Question',
+  '💡': 'Idea',
+  '⭐': 'Great work',
+}

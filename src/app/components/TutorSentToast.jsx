@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 // What the tutor just sent one student (sketch OK'd 17 Dec 2026): a toast for about 3 s at the

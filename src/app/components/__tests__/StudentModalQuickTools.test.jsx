@@ -66,18 +66,18 @@ describe('Student View Tools: six plain actions, the rest behind More', () => {
     render(<StudentModal {...p} />)
     fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
     const quick = screen.getByTestId('student-modal-quick-tools')
-    const names = within(quick)
-      .getAllByRole('button')
-      .map((button) => button.textContent.trim())
-    expect(names).toEqual([
+    const buttons = within(quick).getAllByRole('button')
+    const names = [
       'Edit their code',
       'Mark passed',
       'Reveal solution',
       'Run their code',
       'Send a message…',
       'Move their screen here',
-      'More ▸',
-    ])
+      'More tools',
+    ]
+    expect(buttons).toHaveLength(names.length)
+    names.forEach((name, i) => expect(buttons[i]).toHaveAccessibleName(name))
     // The long grid waits behind More.
     expect(screen.queryByTestId('student-modal-tools')).toBeNull()
 
@@ -113,7 +113,7 @@ describe('Student View Tools: six plain actions, the rest behind More', () => {
   it('keeps every other tool under More, in plain words', () => {
     render(<StudentModal {...props()} />)
     fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'More ▸' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More tools' }))
     const more = screen.getByTestId('student-modal-tools')
     for (const name of [
       /Share a copy with the class/,
@@ -126,7 +126,8 @@ describe('Student View Tools: six plain actions, the rest behind More', () => {
     expect(within(more).getByText('Highlight a part of their screen')).toBeInTheDocument()
     expect(within(more).queryByText('Set stage')).toBeNull()
     // Not said twice: the six live above.
-    expect(within(more).queryByRole('button', { name: /Run/ })).toBeNull()
+    expect(within(more).queryByRole('button', { name: /Run their code|Run on student/ })).toBeNull()
+    expect(within(more).queryByRole('button', { name: /Mark task passed/ })).toBeNull()
     expect(within(more).queryByRole('button', { name: /Edit Code|Edit their code/ })).toBeNull()
   })
 })

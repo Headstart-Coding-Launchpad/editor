@@ -4,6 +4,13 @@ import { describe, it, expect, vi } from 'vitest'
 import StudentModal from '../StudentModal'
 import { fitChipCount } from '../student-modal/ModalStrip'
 
+// Tools opens on six plain actions; More tools unfolds the rest (sketch OK'd 17 Dec 2026).
+function openToolsNow(scope = screen) {
+  fireEvent.click(scope.getByRole('button', { name: /^Tools/ }))
+  const more = screen.queryByRole('button', { name: 'More tools' })
+  if (more) fireEvent.click(more)
+}
+
 // The tidied Student View Modal (sketch OK'd 7 Nov 2026): one header line, an "Only you see"
 // strip in priority order, a grouped Tools menu, instructions on the left and Output on the
 // right, so the tutor's screen looks like the student's.
@@ -127,12 +134,11 @@ describe('Student View Modal tidy: the fun moment', () => {
 
     // Tools: every old More item, grouped, except those whose one home is the header bar
     // (Nudge is the 🔔 above; Deep Review U7).
-    fireEvent.click(within(header).getByRole('button', { name: /^Tools/ }))
+    openToolsNow(within(header))
     const menu = screen.getByTestId('student-modal-tools')
     for (const heading of [
       'Help this student',
       'Mark the task',
-      'Their screen and answers',
       'Their work',
     ])
       expect(within(menu).getByText(heading)).toBeInTheDocument()
@@ -211,7 +217,7 @@ describe('Student View Modal tidy: the fun moment', () => {
       {}
     )
     const { rerender } = render(<StudentModal {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Tools/ }))
+    openToolsNow()
     fireEvent.click(screen.getByRole('button', { name: /Edit their code|Edit Code/i }))
     const strip = screen.getByTestId('student-modal-strip')
     expect(within(strip).getByTestId('strip-mode')).toHaveTextContent('Waiting for Jordan')
