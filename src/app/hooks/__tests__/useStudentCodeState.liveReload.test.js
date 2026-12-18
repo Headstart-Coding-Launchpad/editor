@@ -2,6 +2,7 @@
 // code; a new class opens the starter and leaves an earlier class's save alone; a tutor's edit is
 // applied once, on the class's screen. src/app/liveCodeTrail.js, src/app/tutorEdits.js. A fresh
 // hook on the same localStorage is a reload.
+import { act } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ANON,
@@ -23,6 +24,7 @@ import {
   htmlLesson,
   normalisedArcadeDesign,
   pythonLesson,
+  scratchBlocks,
   turtleLesson,
 } from '../../../test/fixtures/studentCodeStateLessons'
 
@@ -35,6 +37,10 @@ vi.mock('../../../shared/useTypeAssets', async () =>
 vi.mock('../../../shared/useLessonStorageAssets', async () =>
   (await import('../../../test/studentCodeStateMocks')).lessonStorageAssetsMock()
 )
+vi.mock('../../../shared/roster/crossLessonCarryService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  readCarryInbox: async () => ({ kind: 'code', code: 'lesson_one = 1' }),
+}))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -134,6 +140,19 @@ describe('python, across a reload', () => {
     moveTo(third, 't3')
     expect(readStored(taskKey('t1')).code).toBe('one = 1')
     expect(code(third)).toBe('newest = 3')
+  })
+
+  it('work on top of code carried from another lesson comes back, and is not held again', async () => {
+    const lesson = pythonLesson()
+    lesson.tasks[0].carryCodeFromLesson = { lesson: 'lesson-0', task: 't9' }
+    const waiting = open(lesson)
+    expect(waiting.result.current.crossLessonCarry.state).toBe('hold')
+    waiting.updateSession({ carryStatus: { [ANON]: { t1: { status: 'found', at: 1 } } } })
+    await act(async () => {})
+    expect(code(waiting)).toBe('lesson_one = 1')
+    type(waiting, 'lesson_one = 1\nmore = 2')
+    waiting.unmount()
+    expect(code(open(lesson))).toBe('lesson_one = 1\nmore = 2')
   })
 
   it('a reset pushed by the tutor stays', () => {
@@ -272,6 +291,32 @@ describe("a tutor's edit", () => {
     expect(code(h)).toBe('tutor = 3')
     expect(readStored(taskKey('t1')).code).toBe('first_task = 1')
     expect(readStored(taskKey('t3')).code).toBe('tutor = 3')
+  })
+
+  it('a mixed lesson: blocks edited on the Scratch task never land on the Python one', () => {
+    const tasks = [
+      { id: 'p1', title: 'Python', moduleType: 'python', starterCode: '# p1' },
+      { id: 's2', title: 'Scratch', moduleType: 'scratch', sprites: [{ id: 'cat' }] },
+    ]
+    const lesson = { id: LESSON_ID, type: 'composed', title: 'mixed', tasks }
+    const first = open(lesson, 'p1')
+    type(first, 'mine = 1')
+    moveTo(first, 's2')
+    first.unmount()
+    const blocks = scratchBlocks('tutor')
+    const session = classOf(5, {
+      currentTaskId: 's2',
+      students: { [ANON]: edit(10, JSON.stringify(blocks)) },
+    })
+    const h = open(lesson, 'p1', { phase: 'loading', session })
+    expect(readStored(taskKey('p1')).code).toBe('mine = 1')
+    h.update({ phase: 'lesson', currentTaskId: 's2' })
+    expect(readStored(taskKey('s2')).state).toEqual(blocks)
+    // Before the session's own clearing of the edit has arrived, too.
+    h.update({ currentTaskId: 'p1' })
+    h.updateSession({ currentTaskId: 'p1' })
+    expect(code(h)).toBe('mine = 1')
+    expect(readStored(taskKey('p1')).code).toBe('mine = 1')
   })
 
   it('made in the sandbox, found back on the task, is not saved over the task', () => {
