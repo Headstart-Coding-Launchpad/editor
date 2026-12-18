@@ -1,7 +1,7 @@
 import { createStudentPersistence } from './createStudentPersistence'
 import { loadSavedCode, saveCode } from '../studentStorage'
 
-// Pseudo task id of the last tutor Edit Blocks this device applied, `{ appliedAt }`: one per
+// Pseudo task id of the last tutor edit (blocks, code or files) this device applied, `{ appliedAt }`: one per
 // lesson, as the session keeps the edit while a student moves between tasks.
 const TUTOR_EDIT_TASK = 'tutoredit'
 
@@ -43,10 +43,20 @@ export function createScratchStore({
   }
 
   return {
-    editApplied: (at) =>
-      loadSavedCode(options.lessonId, TUTOR_EDIT_TASK, actorId)?.appliedAt === at,
-    markEditApplied: (at) =>
-      saveCode(options.lessonId, TUTOR_EDIT_TASK, actorId, { appliedAt: at }),
+    editApplied(at) {
+      try {
+        return loadSavedCode(options.lessonId, TUTOR_EDIT_TASK, actorId)?.appliedAt === at
+      } catch {
+        return false
+      }
+    },
+    markEditApplied(at) {
+      try {
+        saveCode(options.lessonId, TUTOR_EDIT_TASK, actorId, { appliedAt: at })
+      } catch {
+        // Storage full or blocked: a reload may apply the edit again.
+      }
+    },
     save(moduleType, work) {
       const fields = inTeacherSandbox ? { session: session?.createdAt ?? null, pushedAt } : {}
       const target = inTeacherSandbox ? sandboxTaskId : taskId

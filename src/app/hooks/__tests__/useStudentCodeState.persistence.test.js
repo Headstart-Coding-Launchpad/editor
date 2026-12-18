@@ -57,19 +57,33 @@ afterEach(() => {
 // ── saveCurrentWork (called by StudentView before a task change) ──────────────
 
 describe('saveCurrentWork', () => {
+  it.each([
+    ['python', pythonLesson],
+    ['arcade', arcadeLesson],
+    ['html', htmlLesson],
+  ])('%s: a task still as it opened is not saved', (_type, lesson) => {
+    const h = renderStudentCodeState({ lesson: lesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.saveCurrentWork())
+    expect(storedKeys()).toEqual([])
+  })
+
   it('python: {code, output, runStatus}', () => {
     const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('print("mine")'))
+    localStorage.clear()
     actSync(() => h.result.current.saveCurrentWork())
     expect(localStorage.getItem(taskKey('t1'))).toBe(
-      '{"code":"print(\\"start\\")","output":"","runStatus":null}'
+      '{"code":"print(\\"mine\\")","output":"","runStatus":null}'
     )
   })
 
   it('arcade: adds the design', () => {
     const h = renderStudentCodeState({ lesson: arcadeLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('player = 2'))
+    localStorage.clear()
     actSync(() => h.result.current.saveCurrentWork())
     expect(JSON.parse(localStorage.getItem(taskKey('t1')))).toEqual({
-      code: 'player = 1',
+      code: 'player = 2',
       output: '',
       runStatus: null,
       arcadeDesign: normalisedArcadeDesign('starter'),
@@ -86,6 +100,8 @@ describe('saveCurrentWork', () => {
 
   it('html: one {content} record per file', () => {
     const h = renderStudentCodeState({ lesson: htmlLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleFileChange('index.html', '<h1>x</h1>'))
+    localStorage.clear()
     actSync(() => h.result.current.saveCurrentWork())
     expect(storedKeys()).toEqual([fileKey('t1', 'index.html'), fileKey('t1', 'style.css')])
   })
@@ -183,7 +199,10 @@ describe.each([
     actSync(() => first.result.current.handleCodeChange('print("old")'))
     first.unmount()
     const second = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1', ...mode })
-    expect(second.result.current.readSavedTaskCode('t1')).toBe(null)
+    // In a preview an untouched task reads as what it opened with: the starter.
+    expect(second.result.current.readSavedTaskCode('t1')).toEqual(
+      mode.previewMode ? { code: 'print("start")' } : null
+    )
   })
 
   it('filesystem changes write no run to Firebase in presentation (lesson phase only)', () => {

@@ -1,11 +1,12 @@
 import { getTaskModuleType, isCodeTask } from '../shared/composedLesson'
 import { getModuleDefinition, getModuleTypesWhere } from '../modules/definitions'
 import { hasKitChooser } from './playgroundKits'
+import { loadShownCode } from './liveCodeTrail'
 import * as store from './studentStorage'
 
 // Lesson end -> playground carry (Ryan, 9 Dec 2026, sketch OK): "Keep playing with my code" puts
 // the final code in an empty playground; one with the child's own work asks (`pick`). The link
-// names the lesson save (?from=&task=&title=). Existing keys only. Playground work is never lost:
+// names the lesson task (?from=&task=&title=), read as its class showed it. Playground work is never lost:
 // before anything replaces it, it is kept under the playground's personal-sandbox key
 // (module_<type>_sandbox), and never over a different backup already there (then nothing changes).
 export const CARRY_LABEL = 'Keep playing with my code'
@@ -58,13 +59,13 @@ function backupFree({ args, anonymousId, type }, own) {
 
 // The lesson save as the playground keeps it: the run cleared (Arcade's design rides along).
 function lessonRecord(lessonId, taskId, anonymousId) {
-  const saved = taskId == null ? null : store.loadSavedCode(lessonId, taskId, anonymousId)
+  const saved = taskId == null ? null : loadShownCode(lessonId, taskId, anonymousId)
   return codeIn(saved) ? { ...saved, output: '', runStatus: null } : null
 }
 
 // The carry, or null (no saved code: the old Open Playground). The playground is the module of
 // the last code task in `tasks`. The final code is the newest (a live lesson's last-edited task,
-// `newestTaskIdFor`, useStudentCodeState's in-memory code trail, so not after a reload), else the
+// `newestTaskIdFor`, src/app/liveCodeTrail.js, or none without browser storage), else the
 // save of the last code task of that module, walking back to the furthest reached.
 export function lessonEndCarry({ lesson, lessonId, anonymousId, tasks, newestTaskIdFor }) {
   const code = tasks.filter(isCodeTask)

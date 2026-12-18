@@ -1,6 +1,7 @@
 import { render, screen, waitFor, act, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EditorView } from '@codemirror/view'
 import StudentView from '../StudentView'
 import { setPythonStuck } from '../../../modules/python/pythonHealth'
 
@@ -130,8 +131,17 @@ function renderLesson() {
 const editorText = (container) => container.querySelector('.cm-content')?.textContent ?? ''
 const savedKeys = () =>
   Object.keys(localStorage).filter(
-    (key) => key.includes(LESSON.id) && key.includes('student-1') && !key.includes('__')
+    (key) =>
+      key.includes(LESSON.id) &&
+      key.includes('student-1') &&
+      !key.includes('__') &&
+      !key.includes('_codetrail_')
   )
+// Puts the student's own code in the editor, as typing it does.
+function writeCode(container, code) {
+  const view = EditorView.findFromDOM(container.querySelector('.cm-editor'))
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code } }))
+}
 
 describe('Python fell asleep: one Reload button (R3)', { timeout: 20000 }, () => {
   beforeEach(() => {
@@ -150,6 +160,8 @@ describe('Python fell asleep: one Reload button (R3)', { timeout: 20000 }, () =>
     const { user, view, session } = renderLesson()
     await screen.findByRole('button', { name: 'Run' })
     expect(screen.queryByText(/Python fell asleep/)).toBeNull()
+    writeCode(view.container, 'print("Hello!") # mine')
+    localStorage.removeItem(savedKeys()[0]) // so what is there later is the button's own save
 
     // The worker dies (onerror, or no "ready" in time).
     act(() => setPythonStuck(true))
@@ -180,15 +192,11 @@ describe('Python fell asleep: one Reload button (R3)', { timeout: 20000 }, () =>
   it('brings the same task back with their own code after the reload', async () => {
     const first = renderLesson()
     await screen.findByRole('button', { name: 'Run' })
+    writeCode(first.view.container, 'print("my own loop")')
     act(() => setPythonStuck(true))
     const prompt = await screen.findByTestId('python-asleep')
     await first.user.click(prompt.querySelector('button'))
     first.view.unmount()
-
-    // Their edits, as the save before the reload would hold them.
-    const [key] = savedKeys()
-    const record = JSON.parse(localStorage.getItem(key))
-    localStorage.setItem(key, JSON.stringify({ ...record, code: 'print("my own loop")' }))
 
     // The page loads again with a fresh Python.
     act(() => setPythonStuck(false))

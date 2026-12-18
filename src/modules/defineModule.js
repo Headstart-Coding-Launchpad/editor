@@ -241,7 +241,7 @@ export const CHECKING_HOOKS = Object.freeze(['buildContext'])
 //   is the inverse, filling whatever `stored` lacks from `fallback`
 // and, in both forms:
 // - kind: 'code' is text code with code stages (python, turtle, arcade). The own save is
-//   restored only in solo and carry-through uses carryCodeFrom; restoring work (stage,
+//   restored in solo or on a live revisit or reload; carry-through uses carryCodeFrom; restoring work (stage,
 //   complete, remote reset) clears the run output and saves the cleared run with it; task load
 //   keeps the check feedback. 'state' (the default) is structured state (electronics,
 //   filesystem, desktop). The own save is always restored and carry uses `carryThroughField`;

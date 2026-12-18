@@ -1,5 +1,5 @@
 import { flattenTasks } from '../shared/taskUtils'
-import { loadSavedCode } from './studentStorage'
+import { loadShownCode } from './liveCodeTrail'
 import { getTaskModuleType, isCodeTask } from '../shared/composedLesson'
 import { getModuleDefinition } from '../modules/definitions'
 
@@ -23,7 +23,7 @@ function findSavedCodeTasks({ lesson, anonymousId, readSavedCode, includeModuleT
     .map((task) => ({ task, saved: readSavedCode(lesson.id, task.id, anonymousId) }))
 }
 
-export function getSavedPythonTasks({ lesson, anonymousId, readSavedCode = loadSavedCode }) {
+export function getSavedPythonTasks({ lesson, anonymousId, readSavedCode = loadShownCode }) {
   return findSavedCodeTasks({
     lesson,
     anonymousId,
@@ -39,7 +39,7 @@ export function getSavedPythonTasks({ lesson, anonymousId, readSavedCode = loadS
 // docs/agents/runtime-model.md. Only Python tasks are downloadable as a
 // `.launchpad` file today, so this is counted separately from
 // getSavedPythonTasks and surfaced with different copy.
-export function getSavedNonPythonTaskCount({ lesson, anonymousId, readSavedCode = loadSavedCode }) {
+export function getSavedNonPythonTaskCount({ lesson, anonymousId, readSavedCode = loadShownCode }) {
   return findSavedCodeTasks({
     lesson,
     anonymousId,

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createStudentPersistence } from '../createStudentPersistence'
 
 vi.mock('../../studentStorage', () => ({
+  studentTaskStorageKey: (...parts) => parts.join('_'),
   saveCode: vi.fn(),
   saveFile: vi.fn(),
   saveFsState: vi.fn(),

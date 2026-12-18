@@ -161,6 +161,10 @@ describe('handleArcadeDesignChange', () => {
 describe('handleFileChange — html', () => {
   it('saves only the changed file as {content}; no Firebase write when unwatched', () => {
     const h = renderStudentCodeState({ lesson: htmlLesson(), currentTaskId: 't1' })
+    // The task's first change saves it whole, as it opened (src/app/liveCodeTrail.js).
+    actSync(() => h.result.current.handleFileChange('index.html', '<h1></h1>'))
+    expect(storedKeys()).toEqual([fileKey('t1', 'index.html'), fileKey('t1', 'style.css')])
+    localStorage.clear()
     actSync(() => h.result.current.handleFileChange('index.html', '<h1>x</h1>'))
     expect(localStorage.getItem(fileKey('t1', 'index.html'))).toBe('{"content":"<h1>x</h1>"}')
     expect(storedKeys()).toEqual([fileKey('t1', 'index.html')])

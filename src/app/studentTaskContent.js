@@ -116,7 +116,7 @@ export function selectPythonTaskCode({
   crossLesson = null,
   // The own save wins in any phase (a reload from "Python fell asleep", src/app/pythonReload.js).
   restoreOwn = false,
-  // A live revisit: these tasks' saves first (the newest code's, then its own; codeTrailFor).
+  // A live revisit: these tasks' saves first (the newest code's, then its own; liveCodeTrail.js).
   revisitFrom = [],
 }) {
   const crossState = crossLessonState(crossLesson)

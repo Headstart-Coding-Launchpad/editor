@@ -252,7 +252,7 @@ function filesValue(files, activeFile) {
  * The work slot of a files module (html): the value is `{ files, activeFile }` — the `files`
  * array (`{ name, type, content }`) is the storage / wire work (one `{ content }` record per file,
  * the `files` wire channel) and `activeFile` the editor tab. `kind: 'code'`: the own save is
- * restored only in solo and carry-through (`carryCodeFrom`) runs per file (selectHtmlTaskFiles).
+ * restored as a code module's, and carry-through (`carryCodeFrom`) runs per file (selectHtmlTaskFiles).
  * Every source copies its files, so an edit never mutates the lesson.
  */
 export function filesWorkSlot(overrides = {}) {

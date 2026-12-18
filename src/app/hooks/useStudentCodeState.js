@@ -63,6 +63,8 @@ import { useSandboxCodePush } from './useSandboxCodePush'
 import { useStudentPresenceReporting } from './useStudentPresenceReporting'
 import { createStudentPersistence } from './createStudentPersistence'
 import { createScratchStore } from './createScratchStore'
+import { codeTrailOf, sameContent } from '../liveCodeTrail'
+import { claimTutorEdit, isClassScreen } from '../tutorEdits'
 import { useTeacherLivePublish } from './useTeacherLivePublish'
 import { useHtmlInspectorLive } from './useHtmlInspectorLive'
 import { useSlowMoLog } from './useSlowMoLog'
@@ -956,6 +958,18 @@ export function useStudentCodeState({
     teacherHint?.at,
   ])
 
+  // This child's trail of this live class (src/app/liveCodeTrail.js), or null outside one.
+  const codeTrailRef = useRef(null)
+  function liveTrail() {
+    const anonymousId = effectiveIdentity?.anonymousId
+    const live = phaseRef.current === 'lesson' || phaseRef.current === 'sandbox'
+    if (!live || teacherPresentation || !anonymousId) return null
+    const session = sessionRef.current?.createdAt
+    return codeTrailOf(codeTrailRef, { lessonId, anonymousId, session, persist: !previewMode })
+  }
+  // The slot holds the class task's own work, so far not replaced by a tutor's sandbox push.
+  const slotIsTaskWorkRef = useRef(false)
+
   const sandboxModuleId = lesson?.lessonModule?.id ?? null
   const activityLivePayloadRef = useRef(null)
   const persistence = createStudentPersistence({
@@ -964,6 +978,8 @@ export function useStudentCodeState({
     previewMode,
     inPersonalSandboxRef,
     sandboxModuleId,
+    codeTrail: liveTrail,
+    holdTaskSaves: () => phaseRef.current === 'sandbox' && !slotIsTaskWorkRef.current,
   })
   const scratchStore = createScratchStore({
     options: { lessonId, teacherPresentation, previewMode, sandboxModuleId },
@@ -1313,7 +1329,7 @@ export function useStudentCodeState({
     const id = effectiveIdentity
     const currentLesson = lessonRef.current
     const taskId = currentTaskIdRef.current
-    if (!id || !currentLesson || inPersonalSandboxRef.current || isBorrowed(taskId)) return
+    if (!id || !currentLesson || inPersonalSandboxRef.current) return
     // A held task shows no workspace: saving its hidden starter would become "their own work".
     if (crossLessonCarryFor(taskId)?.state === 'hold') return
 
@@ -1327,6 +1343,7 @@ export function useStudentCodeState({
     if (!definition || definition.workSlot.workspaceOwned) return
     // The storage adapter picks the record fields: python/turtle keep the run, Arcade adds its
     // design, electronics/filesystem/desktop save the work alone, html one record per file.
+    if (!hasChangesToSave(taskId, currentLesson.type)) return
     const { work: stored, meta } = storedWork(currentLesson.type)
     persistence.saveWork(currentLesson.type, id.anonymousId, taskId, stored, {
       output: outputRef.current,
@@ -1390,9 +1407,7 @@ export function useStudentCodeState({
     const task = flattenTasks(lesson.tasks).find((t) => t.id === taskId)
     if (!task) return
     // Only moving to another task counts as leaving one (a repeat load of this one does not).
-    const trail = codeTrailFor(task, activeIdentity.anonymousId)
-    if (trail?.at != null && String(trail.at) !== String(taskId)) trail.left.add(String(trail.at))
-    if (trail) trail.at = taskId
+    if (phase === 'lesson' && !isModuleHostedActivityTask(task)) liveTrail()?.visit(taskId)
     if (task.taskType === 'information' || isHostedActivityTask(task)) {
       // No code for an information or activity task (the old `setCode('')` / `setFiles([])`); a
       // state module's work (scratch, filesystem, desktop) is left as it was.
@@ -1403,36 +1418,32 @@ export function useStudentCodeState({
     if (workSlotDefinition(lesson.type)) loadWorkSlotTask(task, taskId, activeIdentity)
   }
 
-  // Ryan, 9 Dec: in a live lesson a code task left this run (or edited) opens the newest code, the
-  // save of the task of its module last edited (`last`), then its own save; a task not reached yet
-  // opens as before. Code from another task is `borrowed` until edited: leaving it saves,
-  // auto-checks and moves nothing. In memory per lesson and student; not Code Arrange.
-  const codeTrailRef = useRef({ key: null })
-  function codeTrailFor(task, anonymousId) {
-    if (phase !== 'lesson' || teacherPresentation || isModuleHostedActivityTask(task)) return null
-    const key = `${lessonId}|${anonymousId}`
-    if (codeTrailRef.current.key !== key) codeTrailRef.current = { key, left: new Set(), last: {} }
-    return codeTrailRef.current
+  // Ryan, 9 Dec: in a live lesson a code task left this class (or edited) opens the newest code,
+  // then its own save; a first visit opens as before. Another task's code is borrowed until edited:
+  // leaving it saves, auto-checks and moves nothing. Ryan, 18 Dec: a reload keeps all that for the
+  // same class, and opening a task saves nothing (liveCodeTrail.js). Not Code Arrange.
+  const isBorrowed = (taskId) => !!liveTrail()?.isBorrowed(taskId)
+  // False while the slot holds what the task opened with, or another task's code.
+  function hasChangesToSave(taskId, moduleType) {
+    const trail = inPersonalSandboxRef.current ? null : liveTrail()
+    return !trail?.isBorrowed(taskId) && !trail?.isAsOpened(taskId, storedWork(moduleType))
   }
-  const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
-  // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
-  const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
+  // A module's last-edited task this live class (lesson end carry).
+  const newestCodeTaskId = useRef((type) => codeTrailRef.current?.newest(type) ?? null).current
   // The child's own edit in a live lesson: this task's save now holds the newest code.
   function noteCodeEdit(moduleType) {
-    const trail = codeTrailRef.current
     const taskId = currentTaskIdRef.current
-    if (!trail.last || phaseRef.current !== 'lesson' || inPersonalSandboxRef.current) return
+    if (phaseRef.current !== 'lesson' || inPersonalSandboxRef.current) return
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
-    trail.last[moduleType] = taskId
-    trail.borrowed = null
+    liveTrail()?.edited(moduleType, taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
   // - workspaceOwned (scratch): the workspace loads its own save, carry or starter once the
   //   previous task's workspace has flushed its save; the slot starts empty (until the workspace
   //   reports), with no pushed stage, and check feedback is reset.
-  // - 'code' (python, turtle, arcade, html): on a live revisit the newest code, else its own save
-  //   (codeTrailFor); else the own save only in solo, else carryCodeFrom, else the starter
+  // - 'code' (python, turtle, arcade, html): on a live revisit or reload the newest code, else its
+  //   own save (liveCodeTrail.js); else the own save only in solo, else carryCodeFrom, else the starter
   //   (selectPythonTaskCode, or per file selectHtmlTaskFiles). Extras (Arcade's design): a
   //   revisit's as saved, else the own record's merged with the carry source's (selectTaskMeta);
   //   html opens its entry file. Check feedback is left alone.
@@ -1445,6 +1456,7 @@ export function useStudentCodeState({
     const { workSlot } = definition
     const readStored = (sourceTaskId, filename) =>
       persistence.readWork(moduleType, activeIdentity.anonymousId, sourceTaskId, { filename })
+    slotIsTaskWorkRef.current = phase === 'lesson'
     if (workSlot.workspaceOwned) {
       setWork(moduleType, workSlot.empty(task))
       setPushedStageIndex(null)
@@ -1453,12 +1465,9 @@ export function useStudentCodeState({
     }
     if (workSlot.kind === 'code') {
       const perFile = definition.storage.layout === 'perFile'
-      const trail = codeTrailFor(task, activeIdentity.anonymousId)
-      const from = trail?.last[moduleType] ?? null
-      const seen = !!trail && (trail.left.has(String(taskId)) || String(from) === String(taskId))
-      const revisitFrom = seen ? [from ?? taskId, taskId] : []
-      const borrowed = seen && from != null && String(from) !== String(taskId)
-      codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
+      const onTrail = phase === 'lesson' && !isModuleHostedActivityTask(task)
+      const revisitFrom = (onTrail && liveTrail()?.sourcesFor(taskId, moduleType)) || []
+      const borrowed = revisitFrom.length > 0 && String(revisitFrom[0]) !== String(taskId)
       const loaded = perFile
         ? selectHtmlTaskFiles({
             tasks: lesson.tasks,
@@ -1491,7 +1500,13 @@ export function useStudentCodeState({
       const metaArgs = { tasks: lesson.tasks, task, taskId, workSlot, own, readStored }
       const meta = selectTaskMeta({ ...metaArgs, revisit })
       const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
-      mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))
+      const opened = restoreWork(moduleType, restored)
+      mirrorDesignIfWatched(moduleType, opened)
+      // A task held for a cross-lesson carry has not opened yet: this starter is never shown.
+      if (onTrail && crossLessonCarryFor(taskId)?.state !== 'hold') {
+        const shown = storedWork(moduleType, opened)
+        persistence.noteOpened(moduleType, activeIdentity.anonymousId, taskId, shown, borrowed)
+      }
       return
     }
     const carryField = definition.carryThroughField
@@ -1668,11 +1683,13 @@ export function useStudentCodeState({
     // current design. A workspace-owned module's push (Scratch) is held for the workspace, which
     // owns its blocks. Pushed files replace the files and open the first one.
     onPushedWork: (pushed) => {
+      slotIsTaskWorkRef.current = false
       if (!getModuleDefinition(lesson.type).workSlot.workspaceOwned)
         restoreWork(lesson.type, withCode(lesson.type, pushed))
       else if (!scratchStore.pushApplied()) setSandboxPushedWork(pushed)
     },
     onPushedFiles: (pushed) => {
+      slotIsTaskWorkRef.current = false
       const current = workValueFor(lesson.type)
       restoreWork(lesson.type, {
         ...current,
@@ -1890,23 +1907,15 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
-  // Scratch saves a tutor's edit to the task on screen: not before that is the class's task.
-  const scratchEditReady =
-    !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
-    !!effectiveIdentity?.anonymousId &&
-    (phase === 'solo' ||
-      phase === 'sandbox' ||
-      (phase === 'lesson' &&
-        String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
-
-  // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
-  // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
-  // apply a Scratch edit's blocks to a later task of another module). Known limit: a late edit
-  // lands on whatever task/screen this device is on (no target; one would change the data model).
-  const seenEditAtRef = useRef(null)
+  // Apply teacher-committed work when teacher finishes a live edit: to the class's screen only,
+  // and once on this device, as the session keeps the edit (claimTutorEdit).
+  const tutorEditGate = useRef({})
+  const tutorEditReady =
+    !!effectiveIdentity?.anonymousId && isClassScreen({ phase, session, currentTaskId })
   useEffect(() => {
     const editAt = myStudentData?.teacherEditAppliedAt
-    if (!editAt) return
+    const claim = { editAt, ready: tutorEditReady, phase, session, store: scratchStore }
+    if (!claimTutorEdit(tutorEditGate.current, claim)) return
     const newCode = myStudentData?.teacherEditApplyCode
     const newFiles = myStudentData?.teacherEditApplyFiles
     const newArcadeDesign = myStudentData?.teacherEditApplyArcadeDesign
@@ -1914,13 +1923,7 @@ export function useStudentCodeState({
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
     const actorId = effectiveIdentity?.anonymousId
-    const fresh = seenEditAtRef.current !== editAt
-    if (slotDefinition.workSlot.workspaceOwned && newCode !== undefined) {
-      seenEditAtRef.current = editAt
-    }
     if (isFilesWork(slotDefinition)) {
-      if (!fresh) return
-      seenEditAtRef.current = editAt
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
       if (!newFiles) return
@@ -1938,12 +1941,10 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      if (actorId) persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
+      persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
-      // The teacher edited Scratch blocks: pushed to the workspace and saved, once per device
-      // (the session keeps the edit, so a reload would put it back over newer work). A tutor
-      // sandbox's workspace opens on its own record, never the task's.
-      if (!scratchEditReady || scratchStore.editApplied(editAt)) return
+      // The teacher edited Scratch blocks: pushed to the workspace and saved. A tutor sandbox's
+      // workspace opens on its own record, never the task's.
       const newState = slotDefinition.wire.fromCode(newCode)
       if (phase !== 'sandbox') restoreWork(lesson.type, newState)
       // In the sandbox the blocks on screen would later overwrite the save: hand them over once.
@@ -1956,8 +1957,6 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
-      if (!fresh) return
-      seenEditAtRef.current = editAt
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
@@ -1972,17 +1971,17 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      if (actorId) {
-        const { work: stored, meta } = storedWork(lesson.type, restored)
-        persistence.saveRunRecord(lesson.type, actorId, currentTaskId, stored, {
-          output: '',
-          runStatus: null,
-          ...meta,
-        })
-      }
+      const { work: stored, meta } = storedWork(lesson.type, restored)
+      persistence.saveRunRecord(lesson.type, actorId, currentTaskId, stored, {
+        output: '',
+        runStatus: null,
+        ...meta,
+      })
     }
+    // Not from a sandbox, where a code edit may be unsaved: a reload there needs it again.
+    if (phase !== 'sandbox') scratchStore.markEditApplied(editAt)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady])
+  }, [myStudentData?.teacherEditAppliedAt, tutorEditReady])
 
   // ─── Personal sandbox ──────────────────────────────────────────────────────
 
@@ -2751,7 +2750,7 @@ export function useStudentCodeState({
     // rule (request 131, commitLivePass).
     if (origin !== 'editor') lastRedrawRef.current = null
     else restoredCodeRef.current = null
-    if (newCode !== codeRef.current) noteCodeEdit(moduleType) // not an echo of loaded code
+    if (!sameContent(newCode, codeRef.current)) noteCodeEdit(moduleType) // not an echo of loaded code
     handleWorkChange(withCode(moduleType, newCode), { moduleType })
     // A scrub task redraws a moment after typing pauses, as a scrub does (useScrubPreview); a
     // typed edit, with the Runs started so far, is what a live pass must still match.
@@ -3337,7 +3336,7 @@ export function useStudentCodeState({
       // actor reports nothing further.
       if (!actorId) return
       scratchStore.save(moduleType, stored)
-    } else if (actorId && !isBorrowed(currentTaskId)) {
+    } else if (actorId && hasChangesToSave(currentTaskId, moduleType)) {
       persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, {
         output,
         runStatus,
@@ -3378,7 +3377,7 @@ export function useStudentCodeState({
     if (canPublishTeacherLive()) {
       publishTeacherLive({ files: wire.toFilesMap(next.files), activeFile: editedFile })
     }
-    if (effectiveIdentity && !isBorrowed(currentTaskId)) {
+    if (effectiveIdentity && hasChangesToSave(currentTaskId, moduleType)) {
       persistence.saveWork(moduleType, effectiveIdentity.anonymousId, currentTaskId, changed)
     }
     if (identity && session?.activeStudentView === identity.anonymousId) {

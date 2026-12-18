@@ -19,6 +19,7 @@ import {
   ephemeralStorage,
 } from '../studentStorage'
 import { getModuleDefinition } from '../../modules/definitions.js'
+import { forgetOpened, sameContent } from '../liveCodeTrail'
 
 /**
  * Handles the conditional "sandbox vs. normal task" branching for all
@@ -35,6 +36,10 @@ import { getModuleDefinition } from '../../modules/definitions.js'
  * a module type and the module's work, and map it onto today's record shapes through that
  * module's `storage` adapter (src/modules/moduleContract.js). The per-type named functions
  * below remain for existing callers; both share the same routing.
+ *
+ * In a live class (src/app/liveCodeTrail.js) `codeTrail()` is told of every save of a task's work,
+ * and a task still as it opened reads as that. `holdTaskSaves()`: the screen shows a tutor's
+ * sandbox, whose work is never saved as the task's.
  */
 export function createStudentPersistence({
   lessonId,
@@ -42,6 +47,8 @@ export function createStudentPersistence({
   previewMode,
   inPersonalSandboxRef,
   sandboxModuleId = null,
+  codeTrail = () => null,
+  holdTaskSaves = () => false,
 }) {
   const saveSandboxCode = (actorId, data) =>
     sandboxModuleId
@@ -71,15 +78,23 @@ export function createStudentPersistence({
 
   // The one routing rule for every save: personal sandbox (skipped while presenting or
   // previewing), else the in-memory store while presenting or previewing, else localStorage.
-  function routeSave({ toSandbox, toEphemeral, toLocalStorage }) {
+  // `workOf`: [taskId, actorId] when this is the task's own work (not its other files, an answer).
+  function routeSave({ toSandbox, toEphemeral, toLocalStorage, workOf = null }) {
     if (inPersonalSandboxRef.current) {
       if (ephemeral) return
       toSandbox()
-    } else if (ephemeral) {
+      return
+    }
+    if (ephemeral) {
       toEphemeral()
     } else {
+      if (workOf != null && holdTaskSaves()) return
       toLocalStorage()
     }
+    if (workOf == null) return
+    const trail = codeTrail()
+    if (trail) trail.saved(workOf[0])
+    else if (!ephemeral) forgetOpened(lessonId, ...workOf)
   }
 
   function savePythonCode(actorId, taskId, data) {
@@ -87,6 +102,7 @@ export function createStudentPersistence({
       toSandbox: () => saveSandboxCode(actorId, { code: data.code }),
       toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
       toLocalStorage: () => saveCode(lessonId, taskId, actorId, data),
+      workOf: [taskId, actorId],
     })
   }
 
@@ -130,12 +146,16 @@ export function createStudentPersistence({
   // Task-save readers matching the write routing above, so carry-through and
   // own-saved restore see what was written in the current mode.
   function readSavedCode(actorId, taskId) {
+    const asOpened = codeTrail()?.openedRecord(taskId)
+    if (asOpened) return asOpened
     return ephemeral
       ? ephemeralStorage.loadSavedCode(lessonId, taskId, actorId)
       : loadSavedCode(lessonId, taskId, actorId)
   }
 
   function readSavedFile(actorId, taskId, filename) {
+    const asOpened = codeTrail()?.openedRecord(taskId, filename)
+    if (asOpened) return asOpened.content
     return ephemeral
       ? ephemeralStorage.loadSavedFile(lessonId, taskId, filename, actorId)
       : loadSavedFile(lessonId, taskId, filename, actorId)
@@ -169,7 +189,10 @@ export function createStudentPersistence({
   function saveWork(type, actorId, taskId, work, meta = {}) {
     const storage = storageFor(type)
     if (storage.layout === 'perFile') {
-      for (const file of work ?? []) {
+      const files = work ?? []
+      // The first change to one file saves the others too, as the task showed them.
+      const others = inPersonalSandboxRef.current ? [] : codeTrail()?.otherFiles(taskId, files)
+      for (const file of [...(others ?? []), ...files]) {
         const taskRecord = storage.toTaskRecord(file.content, meta)
         routeSave({
           toSandbox: () =>
@@ -177,6 +200,7 @@ export function createStudentPersistence({
           toEphemeral: () =>
             ephemeralStorage.saveFileRecord(lessonId, taskId, file.name, actorId, taskRecord),
           toLocalStorage: () => saveFileRecord(lessonId, taskId, file.name, actorId, taskRecord),
+          workOf: [taskId, actorId],
         })
       }
       return
@@ -186,6 +210,7 @@ export function createStudentPersistence({
       toSandbox: () => saveSandboxRecord(actorId, storage.toSandboxRecord(work, meta)),
       toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, taskRecord),
       toLocalStorage: () => saveCode(lessonId, taskId, actorId, taskRecord),
+      workOf: [taskId, actorId],
     })
   }
 
@@ -201,6 +226,7 @@ export function createStudentPersistence({
       toSandbox: () => saveSandboxRecord(actorId, { [workKey]: work }),
       toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
       toLocalStorage: () => saveCode(lessonId, taskId, actorId, data),
+      workOf: [taskId, actorId],
     })
   }
 
@@ -210,12 +236,35 @@ export function createStudentPersistence({
     const storage = storageFor(type)
     if (storage.layout === 'perFile') {
       if (filename == null) return null
+      const asOpened = codeTrail()?.openedRecord(taskId, filename)
+      if (asOpened) return storage.fromTaskRecord(asOpened)
       const record = ephemeral
         ? ephemeralStorage.loadSavedFileRecord(lessonId, taskId, filename, actorId)
         : loadSavedFileRecord(lessonId, taskId, filename, actorId)
       return storage.fromTaskRecord(record)
     }
     return storage.fromTaskRecord(readSavedCode(actorId, taskId))
+  }
+
+  // A code task now shows `work`, untouched: nothing is saved, and when its save holds something
+  // else (or nothing) the trail keeps what it opened with. `borrowed`: another task's code.
+  function noteOpened(type, actorId, taskId, { work, meta }, borrowed) {
+    const trail = codeTrail()
+    if (!trail) return
+    const { layout, toTaskRecord } = storageFor(type)
+    const isSaved = (content, filename) => {
+      const saved = readWork(type, actorId, taskId, { filename })
+      const savedMeta = Object.keys(meta).map((key) => saved?.meta[key])
+      return saved != null && sameContent([saved.work, savedMeta], [content, Object.values(meta)])
+    }
+    let record = null
+    if (layout !== 'perFile') {
+      if (!isSaved(work)) record = toTaskRecord(work, meta)
+    } else if (!work.every((file) => isSaved(file.content, file.name))) {
+      const files = work.map((file) => [file.name, toTaskRecord(file.content, meta)])
+      record = { files: Object.fromEntries(files) }
+    }
+    trail.opened(taskId, { work, meta, record: borrowed ? null : record, borrowed })
   }
 
   // Personal-sandbox save regardless of inPersonalSandboxRef; skipped while presenting or
@@ -249,6 +298,7 @@ export function createStudentPersistence({
     saveWork,
     saveRunRecord,
     readWork,
+    noteOpened,
     saveSandboxWork,
     readSandboxWork,
     savePythonCode,

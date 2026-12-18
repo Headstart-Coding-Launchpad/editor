@@ -1,8 +1,8 @@
 /**
  * The "Python fell asleep" Reload (deep review 2026-11-10, R3). A reload is the only cure after a
  * mid-class deploy (only the new page knows the new worker file), but in a live lesson a reload
- * normally starts the task from its starter (selectPythonTaskCode restores the own save in solo
- * only). So the Reload button leaves a short-lived note: "this lesson's task <id> was reloaded
+ * gives the own code back only while the class's code trail is stored (src/app/liveCodeTrail.js),
+ * which full or blocked storage may prevent. So the Reload button leaves a short-lived note: "this lesson's task <id> was reloaded
  * from the prompt", and loading that task again restores the student's own save.
  *
  * localStorage `headstart_reload_resume`: { lessonId, taskId, at, usedAt? }. Good for
@@ -32,7 +32,7 @@ export function markReloadResume(lessonId, taskId, now = Date.now()) {
       JSON.stringify({ lessonId: String(lessonId), taskId: String(taskId), at: now })
     )
   } catch {
-    // Storage full or blocked: the reload still happens, the task starts as a live reload does.
+    // Storage full or blocked: the reload still happens, and the code trail may still give the work back.
   }
 }
 

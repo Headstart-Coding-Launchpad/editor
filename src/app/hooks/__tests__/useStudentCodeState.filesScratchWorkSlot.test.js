@@ -242,6 +242,9 @@ describe('handleWorkChange — files module', () => {
       currentTaskId: 't1',
       session: makeSession({ teacherLive: studentSourcedTeacherLive() }),
     })
+    // The task's first change saves it whole, as it opened (src/app/liveCodeTrail.js).
+    actSync(() => h.result.current.handleFileChange('style.css', 'h1'))
+    localStorage.clear()
     actSync(() =>
       h.result.current.handleWorkChange({
         files: [htmlFile('<p>start</p>'), htmlFile('h1 {}', 'style.css', 'css')],
