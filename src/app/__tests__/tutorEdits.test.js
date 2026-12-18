@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { claimTutorEdit, isClassScreen } from '../tutorEdits'
+
+const never = { editApplied: () => false }
+const had = { editApplied: () => true }
+
+describe('isClassScreen', () => {
+  const at = (phase, session, currentTaskId = 2) => isClassScreen({ phase, session, currentTaskId })
+
+  it("is the class's task or the tutor's sandbox, once the page has caught up", () => {
+    expect(at('lesson', { state: 'active', currentTaskId: 2 })).toBe(true)
+    expect(at('lesson', { state: 'active', currentTaskId: 1 })).toBe(false)
+    expect(at('lesson', { state: 'sandbox', currentTaskId: 2 })).toBe(false)
+    expect(at('sandbox', { state: 'sandbox', currentTaskId: 1 })).toBe(true)
+    expect(at('sandbox', { state: 'active', currentTaskId: 2 })).toBe(false)
+  })
+
+  it('is never a page still loading, or a solo one', () => {
+    expect(at('loading', { state: 'active', currentTaskId: 2 })).toBe(false)
+    expect(at('solo', { state: 'active', currentTaskId: 2 })).toBe(false)
+  })
+})
+
+describe('claimTutorEdit', () => {
+  it('an edit that comes while the page is open applies once, in every open tab', () => {
+    const gate = {}
+    claimTutorEdit(gate, { editAt: undefined, ready: true, store: had })
+    const edit = { editAt: 10, ready: true, store: had }
+    expect(claimTutorEdit(gate, edit)).toBe(true)
+    expect(claimTutorEdit(gate, edit)).toBe(false)
+    claimTutorEdit(gate, { ...edit, ready: false })
+    expect(claimTutorEdit(gate, edit)).toBe(false)
+    expect(claimTutorEdit(gate, { ...edit, editAt: 11 })).toBe(true)
+  })
+
+  it("a fresh page waits for the class's screen, then applies only what it has not had", () => {
+    for (const [store, applies] of [
+      [never, true],
+      [had, false],
+    ]) {
+      const gate = {}
+      expect(claimTutorEdit(gate, { editAt: 10, ready: false, store })).toBe(false)
+      expect(claimTutorEdit(gate, { editAt: 10, ready: true, store })).toBe(applies)
+      expect(claimTutorEdit(gate, { editAt: 10, ready: true, store })).toBe(false)
+    }
+  })
+
+  it('an edit made before the class came to this screen was for another one', () => {
+    const late = { editAt: 10, ready: true, store: never }
+    const since = (currentTaskStartedAt) => ({ phase: 'lesson', session: { currentTaskStartedAt } })
+    expect(claimTutorEdit({}, { ...late, ...since(20) })).toBe(false)
+    expect(claimTutorEdit({}, { ...late, ...since(5) })).toBe(true)
+    const sandbox = { phase: 'sandbox', session: { currentTaskStartedAt: 5, sandboxEnteredAt: 20 } }
+    expect(claimTutorEdit({}, { ...late, ...sandbox })).toBe(false)
+    const pushed = { phase: 'sandbox', session: { sandboxEnteredAt: 5, sandboxCodePushedAt: 20 } }
+    expect(claimTutorEdit({}, { ...late, ...pushed })).toBe(false)
+  })
+
+  it("a page that was here already applies it, even by another tutor's slow clock", () => {
+    const gate = { ready: true, editAt: null }
+    const session = { currentTaskStartedAt: 20 }
+    const edit = { editAt: 10, ready: true, phase: 'lesson', session, store: never }
+    expect(claimTutorEdit(gate, edit)).toBe(true)
+  })
+})
