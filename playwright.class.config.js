@@ -23,8 +23,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${PORT}/editor/`,
+    // Pictures of a failure, one per person, come from the classroom fixture.
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
     launchOptions: {
       // The browser itself can look up no other host, so even a request the flows' own guard
       // missed (classTest.js) could not reach the live project.

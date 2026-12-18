@@ -194,7 +194,7 @@ run it with `npm run test:rules`: they use the same ports. The CLI may print "Yo
 longer valid"; a `demo-` project needs no login, so ignore it. Not in CI yet.
 
 One file or one test: `npm run test:class -- safety`, `npm run test:class -- -g "reload"`. On a
-failure, `test-results/` has a picture of every person's screen and a trace.
+failure, `test-results/` has a picture of each person's screen and a trace.
 
 | File | What it checks |
 |---|---|
@@ -206,7 +206,8 @@ the emulators only when `VITE_FIREBASE_EMULATORS` is set on a dev server with a 
 set anywhere else, `src/shared/firebase.js` throws before Firebase starts, and a production build
 without the flag has none of that code. Chromium is told it can look up no host but this machine and
 Pyodide's CDN, and every other request is refused, listed in `classroom.outside`, and fails the test.
-(The app's Google Fonts stylesheet is answered locally with an empty one.) Cloud Functions are not
+(Two known extras are stopped without failing it: the
+app's Google Fonts stylesheet, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
 emulated, so Admin > Accounts cannot be tested here.
 
 **Add a scenario:** write a test in a `*.class.js` file in `e2e/class/` (that ending keeps it out of

@@ -17,6 +17,8 @@ const TUTOR = {
 const LOCAL = /^(https?|wss?):\/\/(localhost|127\.0\.0\.1)(:\d+)?\//
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/'
 const FONTS = 'https://fonts.googleapis.com/'
+// Firestore's own "is there any internet?" picture, asked for when a person is taken offline.
+const FIRESTORE_PING = 'https://www.google.com/images/cleardot.gif'
 
 // Pyodide's files, fetched from its CDN once per run: every person's browser starts empty.
 const pyodideFiles = new Map()
@@ -36,8 +38,9 @@ async function servePyodide(route) {
 }
 
 // Lets a browser talk to this machine and get Pyodide, and nothing else. Anything else is refused
-// and written to `outside`, which must be empty when the test ends. The one known extra, the app's
-// Google Fonts stylesheet, is answered here with an empty one, so it never leaves either.
+// and written to `outside`, which must be empty when the test ends. Two known extras never leave
+// either, and are not written down: the app's Google Fonts stylesheet (answered here with an empty
+// one) and FIRESTORE_PING (refused).
 async function keepLocal(context, outside) {
   await context.route(
     (url) => !LOCAL.test(url.href) && /^https?:$/.test(url.protocol),
@@ -45,6 +48,7 @@ async function keepLocal(context, outside) {
       const url = route.request().url()
       if (url.startsWith(PYODIDE)) return servePyodide(route)
       if (url.startsWith(FONTS)) return route.fulfill({ contentType: 'text/css', body: '' })
+      if (url.startsWith(FIRESTORE_PING)) return route.abort()
       outside.push(url)
       return route.abort()
     }
@@ -98,13 +102,18 @@ class Tutor extends Person {
       .filter({ has: this.page.getByTestId('student-modal-header') })
   }
 
+  /** Opens the Student View, which then follows the student live. */
   async openStudent(name) {
     const row = this.studentRow(name)
-    await row.hover()
-    await row
-      .getByRole('button', { name: `Open ${name}`, exact: true })
-      .first()
-      .click()
+    // The 👁 button shows while the pointer is on the row, and a row moves when its status changes
+    // (a pass goes to the bottom), so aim again if it slips away.
+    await expect(async () => {
+      await row.hover({ timeout: 1_000 })
+      await row
+        .getByRole('button', { name: `Open ${name}`, exact: true })
+        .first()
+        .click({ timeout: 1_000 })
+    }).toPass()
     await expect(this.studentModal.getByTestId('student-modal-status')).toContainText(name)
   }
 
@@ -251,8 +260,10 @@ export const test = base.extend({
 
     // Three browsers: say whose screen each failure picture is.
     if (testInfo.status !== testInfo.expectedStatus) {
-      for (const { name, page } of people) {
-        await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+      for (const { name, page } of people.filter((person) => !person.page.isClosed())) {
+        const path = testInfo.outputPath(`${name}.png`)
+        await page.screenshot({ path })
+        await testInfo.attach(name, { path, contentType: 'image/png' })
       }
     }
     for (const { context } of people) await context.close()
