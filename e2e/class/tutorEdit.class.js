@@ -1,7 +1,8 @@
 import { test, expect } from './classTest.js'
 
 // A tutor's finished "Edit their code" stays on the student's class record until the class moves
-// on (teacherEditApplyCode, teacherEditAppliedAt), and a fresh page applies it again.
+// on (teacherEditApplyCode, teacherEditAppliedAt). A fresh page must not apply it again, nor to
+// the lesson's first task, which it opens before it knows the class's (src/app/tutorEdits.js).
 
 test("a reload after a tutor's edit leaves the student's other tasks alone", async ({
   classroom,
@@ -18,7 +19,6 @@ test("a reload after a tutor's edit leaves the student's other tasks alone", asy
   await one.expectTask('Say goodbye')
   await one.lookBackAt('Say hello')
 
-  test.fail(true, "The old edit is saved as the lesson's first task, before the class's task opens")
   await expect(one.code).toContainText('my_first_task = 1', { timeout: 5_000 })
 })
 
@@ -30,8 +30,8 @@ test("a tutor's old edit does not replace what the student typed after it", asyn
   await tutor.editCodeOf(one, ' # tutor helped')
   await one.typeCode('\nnewer = 2')
 
-  // The one live reload that gives the own work back today: the "Python fell asleep" button, which
-  // leaves this note (src/app/pythonReload.js). Without the note the starter would hide the fault.
+  // As the "Python fell asleep" button reloads: it leaves this note (src/app/pythonReload.js).
+  // ownCode.class.js has the plain reload.
   await one.page.evaluate(
     (lessonId) =>
       localStorage.setItem(
@@ -44,6 +44,5 @@ test("a tutor's old edit does not replace what the student typed after it", asyn
   await one.expectTask('Say hello')
   await expect(one.code).toContainText('mine = 1 # tutor helped')
 
-  test.fail(true, 'The old edit is applied and saved again before the own work is read back')
   await expect(one.code).toContainText('newer = 2', { timeout: 5_000 })
 })

@@ -1,0 +1,173 @@
+import { test, expect } from './classTest.js'
+import { readDatabase } from './emulators.js'
+import { STARTER_CODE } from './lesson.js'
+
+// Whose code is on the screen, and whose is kept (src/app/liveCodeTrail.js): in one class a child
+// always gets their own code back; a new class opens the starter; opening a task saves nothing.
+
+const LESSON = 'pretend-class'
+const saved = async (student, taskId) =>
+  JSON.parse((await student.savedWork(LESSON, taskId)) ?? 'null')?.code ?? null
+
+/** The editor holds this and nothing else (its lines, without the line breaks). */
+const expectCode = (student, text) => expect(student.code).toHaveText(text)
+
+test('a new class opens the starter, and the code of the last class is still stored', async ({
+  classroom,
+}) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('last_week = 1')
+  await tutor.moveClassTo('Say goodbye')
+  await one.expectTask('Say goodbye')
+  await tutor.endSession()
+  await expect(one.page.getByText('Session ended')).toBeVisible()
+  await tutor.restartSession()
+  await one.reload()
+  await one.enterName()
+
+  await one.expectTask('Say hello')
+  await expectCode(one, STARTER_CODE)
+  // Opened, left and looked back at, with nothing typed: the starter each time.
+  await tutor.moveClassTo('Say goodbye')
+  await one.expectTask('Say goodbye')
+  await one.lookBackAt('Say hello')
+  await expectCode(one, STARTER_CODE)
+  await one.reload()
+  await one.expectTask('Say goodbye')
+  await tutor.moveClassTo('Say hello')
+  await one.expectTask('Say hello')
+  await expectCode(one, STARTER_CODE)
+  expect(await saved(one, 1)).toContain('last_week = 1')
+
+  // Their first change in this class is what a reload brings back from now on.
+  await one.typeCode('this_week = 2')
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('this_week = 2')
+  await expect(one.code).not.toContainText('last_week')
+})
+
+test('the newest code still follows the child after a reload', async ({ classroom }) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('first = 1')
+  await tutor.moveClassTo('Say goodbye')
+  await one.expectTask('Say goodbye')
+  await one.typeCode('newest = 2')
+
+  await one.reload()
+  await one.expectTask('Say goodbye')
+  await expect(one.code).toContainText('newest = 2')
+  await tutor.moveClassTo('Say hello')
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('newest = 2')
+  // Only looked at, so the first task keeps its own code, and a reload shows the same again.
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('newest = 2')
+  expect(await saved(one, 1)).toContain('first = 1')
+  expect(await saved(one, 1)).not.toContain('newest')
+})
+
+test('a tutor edit made while the student is away arrives once', async ({ classroom }) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('mine = 1')
+  await tutor.openStudent(one.name)
+  await tutor.studentModal.getByRole('button', { name: 'Tools' }).click()
+  await tutor.page.getByRole('button', { name: 'Edit their code' }).click()
+  await one.page.getByRole('button', { name: 'Allow' }).click()
+  await expect(tutor.studentModal.getByText('You are editing')).toBeVisible()
+  const context = one.page.context()
+  await one.page.close()
+
+  await tutor.studentModal.locator('.cm-content[contenteditable="true"]').click()
+  await tutor.page.keyboard.press('Control+End')
+  await tutor.page.keyboard.type(' # while away')
+  await tutor.studentModal.getByRole('button', { name: 'Done Editing' }).click()
+  await tutor.closeStudent()
+
+  one.page = await context.newPage()
+  await one.page.goto('#/room/pretend')
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('mine = 1 # while away')
+  await one.typeCode('\nnewer = 2')
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('# while away')
+  await expect(one.code).toContainText('newer = 2')
+})
+
+test('the tutor reloading or losing the connection is still the same class', async ({
+  classroom,
+}) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('mine = 1')
+  await tutor.page.reload()
+  await expect(tutor.page.getByRole('button', { name: 'End Session' })).toBeVisible()
+  const tutorsHere = async () =>
+    Object.keys((await readDatabase(`${classroom.sessionPath}/teacherPresence`)) ?? {}).length
+  await expect.poll(tutorsHere).toBe(1)
+  await tutor.page.context().setOffline(true)
+  await expect.poll(tutorsHere, { timeout: 60_000 }).toBe(0)
+  await tutor.page.context().setOffline(false)
+  await expect.poll(tutorsHere, { timeout: 60_000 }).toBe(1)
+
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('mine = 1')
+})
+
+test('Reset code and Send to all are kept by a reload', async ({ classroom }) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('mine = 1')
+  one.page.once('dialog', (dialog) => dialog.accept())
+  await one.page.getByRole('button', { name: /reset/i }).first().click()
+  await expectCode(one, STARTER_CODE)
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expectCode(one, STARTER_CODE)
+
+  await one.typeCode('mine = 2')
+  tutor.page.once('dialog', (dialog) => dialog.accept())
+  await tutor.page.getByRole('button', { name: 'Send to all' }).click()
+  await expectCode(one, STARTER_CODE)
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expectCode(one, STARTER_CODE)
+  expect(await saved(one, 1)).not.toContain('mine')
+})
+
+test("the tutor's sandbox leaves the student's own code alone", async ({ classroom }) => {
+  const { tutor, one, two } = await classroom.start()
+  await one.typeCode('mine = 1')
+  await two.typeCode('mine = 2')
+  await tutor.page.getByRole('button', { name: 'Sandbox', exact: true }).click()
+  await tutor.page.locator('.cm-content[contenteditable="true"]').last().click()
+  await tutor.page.keyboard.type('ours = 0')
+  await tutor.page.getByRole('button', { name: 'Go Live & Send to Students' }).click()
+  for (const student of [one, two]) {
+    await expect(student.page.getByText('SANDBOX', { exact: true })).toBeVisible()
+    await expect(student.code).toHaveCount(1)
+    await expect(student.code).toContainText('ours = 0')
+    await student.typeCode('\nplay = 1')
+  }
+  // The tutor edits what is on the student's screen: the sandbox, not their task.
+  await tutor.editCodeOf(one, ' # tutor helped')
+  await two.reload()
+  await expect(two.page.getByText('SANDBOX', { exact: true })).toBeVisible()
+  await two.typeCode('\nplay = 2')
+
+  await tutor.page.getByRole('button', { name: 'Deactivate Sandbox' }).click()
+  for (const [student, code] of [
+    [one, 'mine = 1'],
+    [two, 'mine = 2'],
+  ]) {
+    await student.expectTask('Say hello')
+    await expect(student.code).toHaveCount(1) // the sandbox has slid out
+    await expect(student.code).toContainText(code)
+    await expect(student.code).not.toContainText('play')
+    await student.reload()
+    await student.expectTask('Say hello')
+    await expect(student.code).toContainText(code)
+    await expect(student.code).not.toContainText('tutor helped')
+  }
+})
