@@ -199,6 +199,13 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | File | What it checks |
 |---|---|
 | `e2e/class/flows.class.js` | Both students join by the class link and the tutor sees them. Code shows in the Student View as it is typed, with nothing run, and only for the student being watched. A pass changes that student's status and nobody else's. The class moves on together and the first task keeps its code. A reload gives the student their own code back (**a known bug**: marked `test.fail`, see the comment there). |
+| `e2e/class/reload.class.js` | What a reload gives back by kind of task. Safe: quiz answers, Scratch blocks. **Known bugs:** Turtle, Arcade and carried Python code go back to the starter (or the carried code), which is saved over the student's own; an unsent short answer is not kept in the browser. |
+| `e2e/class/comeback.class.js` | The same loss (**known bugs**) by closing the tab and opening the class link, by Back then Forward, and when the class returns to a task worked on before the reload. |
+| `e2e/class/rejoin.class.js` | The class link after the tutor reloads (works). **Known bugs:** it stops working after the tutor's connection drops for a moment, after one of two dashboard tabs closes, and during the tutor's sandbox. |
+| `e2e/class/removed.class.js` | The same name on a second device (works). **Known bugs:** a removed student comes back with no name on the tutor's list; students stay on the end screen when an ended class is restarted. |
+| `e2e/class/tutorEdit.class.js` | **Known bugs:** after a reload a tutor's finished edit is applied again, over newer work, and over the lesson's first task. |
+| `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
+| `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
 
 **Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
@@ -206,8 +213,8 @@ the emulators only when `VITE_FIREBASE_EMULATORS` is set on a dev server with a 
 set anywhere else, `src/shared/firebase.js` throws before Firebase starts, and a production build
 without the flag has none of that code. Chromium is told it can look up no host but this machine and
 Pyodide's CDN, and every other request is refused, listed in `classroom.outside`, and fails the test.
-(Two known extras are stopped without failing it: the
-app's Google Fonts stylesheet, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
+(Three known extras are stopped without failing it: the app's Google Fonts stylesheet, Blockly's
+default sounds and pictures, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
 emulated, so Admin > Accounts cannot be tested here.
 
 **Add a scenario:** write a test in a `*.class.js` file in `e2e/class/` (that ending keeps it out of
@@ -229,14 +236,17 @@ test('a run still shows when the tutor opens the student later', async ({ classr
   For another lesson, pass it: `classroom.start(myLesson)`. For another order of arrival, use
   `classroom.tutor()` and `classroom.student('Student One')` yourself.
 - `tutor`, `one` and `two` have what a person does (`typeCode`, `run`, `lookBackAt`, `moveClassTo`,
-  `openStudent`, `closeStudent`) and `page` for the rest. A lost connection is
+  `openStudent`, `closeStudent`, `editCodeOf`, `removeStudent`, `endSession`, `restartSession`,
+  `reload`, `reopenLink`) and `page` for the rest. A lost connection is
   `one.page.context().setOffline(true)`; a closed tab is `one.page.close()`.
+- To tell hidden work from lost work, compare the screen with `one.savedWork(lessonId, taskId)`,
+  what that browser has stored for the task.
 - Assert what is on a screen. Use `readDatabase(classroom.sessionPath + '/students')`
   (`e2e/class/emulators.js`) only for what no screen shows. Wait on something visible, never a
   fixed time. After a task change, call `expectTask(title)` first: the old task stays on the page
   while the new one slides in.
 - A flow that shows a product bug keeps its real assertion, with `test.fail(true, 'why')` on the line
-  before it, until the bug is fixed.
+  before it, until the bug is fixed. Its pictures are kept in `test-results/` like a failure's.
 
 ---
 

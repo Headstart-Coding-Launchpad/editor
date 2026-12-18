@@ -19,6 +19,13 @@ const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/'
 const FONTS = 'https://fonts.googleapis.com/'
 // Firestore's own "is there any internet?" picture, asked for when a person is taken offline.
 const FIRESTORE_PING = 'https://www.google.com/images/cleardot.gif'
+// Blockly's default sounds, sprites and cursor, asked for on any Scratch task.
+const BLOCKLY_MEDIA = 'https://blockly-demo.appspot.com/static/media/'
+// One silent sample (8 kHz, 8-bit mono WAV): Blockly decodes its sounds, so empty ones would throw.
+const SILENCE = Buffer.from(
+  'UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==',
+  'base64'
+)
 
 // Pyodide's files, fetched from its CDN once per run: every person's browser starts empty.
 const pyodideFiles = new Map()
@@ -38,9 +45,9 @@ async function servePyodide(route) {
 }
 
 // Lets a browser talk to this machine and get Pyodide, and nothing else. Anything else is refused
-// and written to `outside`, which must be empty when the test ends. Two known extras never leave
-// either, and are not written down: the app's Google Fonts stylesheet (answered here with an empty
-// one) and FIRESTORE_PING (refused).
+// and written to `outside`, which must be empty when the test ends. Three known extras never leave
+// either, and are not written down: the app's Google Fonts stylesheet and BLOCKLY_MEDIA (answered
+// here with an empty file and silence) and FIRESTORE_PING (refused).
 async function keepLocal(context, outside) {
   await context.route(
     (url) => !LOCAL.test(url.href) && /^https?:$/.test(url.protocol),
@@ -49,6 +56,7 @@ async function keepLocal(context, outside) {
       if (url.startsWith(PYODIDE)) return servePyodide(route)
       if (url.startsWith(FONTS)) return route.fulfill({ contentType: 'text/css', body: '' })
       if (url.startsWith(FIRESTORE_PING)) return route.abort()
+      if (url.startsWith(BLOCKLY_MEDIA)) return route.fulfill({ body: SILENCE })
       outside.push(url)
       return route.abort()
     }
@@ -122,6 +130,52 @@ class Tutor extends Person {
     return this.studentModal.locator('.cm-content')
   }
 
+  /** Changes a student's code from the Student View, once the student has pressed Allow. */
+  async editCodeOf(student, text) {
+    await this.openStudent(student.name)
+    await this.studentModal.getByRole('button', { name: 'Tools' }).click()
+    await this.page.getByRole('button', { name: 'Edit their code' }).click()
+    await student.page.getByRole('button', { name: 'Allow' }).click()
+    await expect(this.studentModal.getByText('You are editing')).toBeVisible()
+    await this.studentModal.locator('.cm-content[contenteditable="true"]').click()
+    await this.page.keyboard.press('Control+End')
+    await this.page.keyboard.type(text)
+    await this.studentModal.getByRole('button', { name: 'Done Editing' }).click()
+    await expect(student.code).toContainText(text)
+    await this.closeStudent()
+  }
+
+  async removeStudent(name) {
+    this.page.once('dialog', (dialog) => dialog.accept())
+    await this.studentRow(name).hover()
+    await this.studentRow(name)
+      .getByRole('button', { name: `Actions for ${name}` })
+      .first()
+      .click()
+    await this.page.getByText('Remove student').click()
+    await expect(this.studentRow(name)).toHaveCount(0)
+  }
+
+  /** Ends the session and closes the report, leaving Restart Session ready. */
+  async endSession() {
+    await this.page.getByRole('button', { name: 'End Session' }).click()
+    await this.page
+      .getByRole('dialog', { name: 'End session' })
+      .getByRole('button', { name: 'End Session', exact: true })
+      .click()
+    await expect(this.page.getByText('Session Report')).toBeVisible()
+    await this.page
+      .getByRole('dialog')
+      .getByRole('button', { name: /close|✕|×/i })
+      .first()
+      .click()
+  }
+
+  async restartSession() {
+    await this.page.getByRole('button', { name: 'Restart Session' }).click()
+    await this.startSession()
+  }
+
   async closeStudent() {
     await this.studentModal.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(this.studentModal).toHaveCount(0)
@@ -149,11 +203,7 @@ class Student extends Person {
   /** Opens the tutor's class link and types a name. The tutor's lesson must be open. */
   async join() {
     await this.page.goto(`#/room/${TUTOR.handle}`)
-    const box = this.page.getByLabel("What's your name?")
-    await box.click({ timeout: 30_000 })
-    await this.page.keyboard.type(this.name)
-    await this.page.keyboard.press('Enter')
-    await expect(box).toHaveCount(0)
+    await this.enterName()
   }
 
   /** On this task and no other: the last task's panels leave once the slide-in has finished. */
@@ -172,7 +222,46 @@ class Student extends Person {
     await this.code.click()
     await this.page.keyboard.press('Control+End')
     await this.page.keyboard.type(text)
-    await expect(this.code).toContainText(text)
+    // Line by line: the editor's text has no line breaks between its lines.
+    for (const line of text.split('\n')) await expect(this.code).toContainText(line)
+  }
+
+  /** Reloads the page, as F5 does. */
+  async reload() {
+    await this.page.reload()
+  }
+
+  /** Closes the tab, then opens the class link again in the same browser (same storage). */
+  async reopenLink() {
+    const context = this.page.context()
+    await this.page.close()
+    this.page = await context.newPage()
+    await this.page.goto(`#/room/${TUTOR.handle}`)
+  }
+
+  /** Types a name on the "What's your name?" screen and joins. */
+  async enterName(name = this.name) {
+    const box = this.page.getByLabel("What's your name?")
+    await box.click({ timeout: 30_000 })
+    await this.page.keyboard.type(name)
+    await this.page.keyboard.press('Enter')
+    await expect(box).toHaveCount(0)
+  }
+
+  /**
+   * What this browser has stored for a task (src/app/studentStorage.js), as one string, or null.
+   * Tells "hidden" from "gone"; assert the screen for what the student sees.
+   */
+  savedWork(lessonId, taskId) {
+    return this.page.evaluate(
+      ([prefix]) => {
+        const key = Object.keys(localStorage).find(
+          (name) => name.startsWith(prefix) && !name.includes('sidequest')
+        )
+        return key ? localStorage.getItem(key) : null
+      },
+      [`headstart_${lessonId}_${taskId}_`]
+    )
   }
 
   async run() {
@@ -192,11 +281,18 @@ class Student extends Person {
 }
 
 class Classroom {
-  constructor(arrive, outside) {
+  constructor(arrive, outside, errors) {
     this.arrive = arrive
+    // Uncaught page errors so far, treated the same way as `outside`.
+    this.errors = errors
     // Requests refused so far (keepLocal). The test fails if any are left here at the end.
     this.outside = outside
     this.lesson = CLASS_LESSON
+  }
+
+  /** Where the class link finds the live lesson (src/shared/tutorRoom.js). */
+  get roomPath() {
+    return `rooms/${TUTOR.handle}`
   }
 
   /** The live class's Realtime Database path (src/shared/sessionKey.js). */
@@ -249,21 +345,27 @@ export const test = base.extend({
     const errors = []
     const arrive = async (name) => {
       const context = await browser.newContext({ viewport: { width: 1366, height: 768 } })
+      // A control that never shows fails the test soon, not after its whole two minutes.
+      context.setDefaultTimeout(20_000)
       await keepLocal(context, outside)
       const page = await context.newPage()
-      page.on('pageerror', (err) => errors.push(`${name}: ${err.message}`))
-      people.push({ name, context, page })
+      // The context's, so a tab opened later by the same person counts too.
+      context.on('weberror', (err) => errors.push(`${name}: ${err.error().message}`))
+      people.push({ name, context })
       return page
     }
 
-    await use(new Classroom(arrive, outside))
+    await use(new Classroom(arrive, outside, errors))
 
-    // Three browsers: say whose screen each failure picture is.
-    if (testInfo.status !== testInfo.expectedStatus) {
-      for (const { name, page } of people.filter((person) => !person.page.isClosed())) {
-        const path = testInfo.outputPath(`${name}.png`)
-        await page.screenshot({ path })
-        await testInfo.attach(name, { path, contentType: 'image/png' })
+    // Three browsers: say whose screen each failure picture is. Known bugs (`test.fail`) get theirs
+    // too, as the picture is what shows the bug.
+    if (testInfo.status !== 'passed') {
+      for (const { name, context } of people) {
+        for (const [index, page] of context.pages().entries()) {
+          const path = testInfo.outputPath(`${name}${index ? ` ${index + 1}` : ''}.png`)
+          await page.screenshot({ path })
+          await testInfo.attach(name, { path, contentType: 'image/png' })
+        }
       }
     }
     for (const { context } of people) await context.close()

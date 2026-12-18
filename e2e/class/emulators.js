@@ -48,6 +48,15 @@ export async function resetEmulators() {
   })
 }
 
+/** Refuses every student's writes to their own class record, or puts the real rules back. */
+export async function refuseStudentWrites(refuse) {
+  const real = repoFile('database.rules.json')
+  const own = /("students": \{\s*"\$anonymousId": \{\s*"\.write": )"[^"]*"/
+  if (!own.test(real)) throw new Error('database.rules.json: the students write rule has moved')
+  const rules = real.replace(own, `$1"auth.token.role === 'teacher'"`)
+  await admin('PUT', databaseUrl('.settings/rules'), refuse ? rules : real)
+}
+
 /** A tutor as Admin > Accounts makes one (functions/index.js): custom claims plus a users doc. */
 export async function createTutor({ email, password, displayName, handle }) {
   const accounts = `${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`
