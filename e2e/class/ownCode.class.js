@@ -12,6 +12,15 @@ const saved = async (student, taskId) =>
 /** The editor holds this and nothing else (its lines, without the line breaks). */
 const expectCode = (student, text) => expect(student.code).toHaveText(text)
 
+/** Sends the class to a sandbox that starts with some code. */
+async function openSandbox(tutor) {
+  await tutor.page.getByRole('button', { name: 'Sandbox', exact: true }).click()
+  await tutor.page.locator('.cm-content[contenteditable="true"]').last().click()
+  await tutor.page.keyboard.type('ours = 0')
+  await tutor.page.getByRole('button', { name: 'Go Live & Send to Students' }).click()
+  await expect(tutor.page.getByRole('button', { name: 'Deactivate Sandbox' })).toBeVisible()
+}
+
 test('a new class opens the starter, and the code of the last class is still stored', async ({
   classroom,
 }) => {
@@ -84,6 +93,10 @@ test('a tutor edit made while the student is away arrives once', async ({ classr
   await tutor.page.keyboard.type(' # while away')
   await tutor.studentModal.getByRole('button', { name: 'Done Editing' }).click()
   await tutor.closeStudent()
+  // A whole sandbox visit, also while away, changes nothing: it is the same task afterwards.
+  await openSandbox(tutor)
+  await tutor.page.getByRole('button', { name: 'Deactivate Sandbox' }).click()
+  await expect(tutor.page.getByRole('button', { name: 'Deactivate Sandbox' })).toHaveCount(0)
 
   one.page = await context.newPage()
   await one.page.goto('#/room/pretend')
@@ -136,14 +149,41 @@ test('Reset code and Send to all are kept by a reload', async ({ classroom }) =>
   expect(await saved(one, 1)).not.toContain('mine')
 })
 
+test('Reset code and Send to all are kept on an older task that shows the newest code', async ({
+  classroom,
+}) => {
+  const { tutor, one, two } = await classroom.start()
+  for (const student of [one, two]) await student.typeCode('first = 1')
+  await tutor.moveClassTo('Say goodbye')
+  for (const student of [one, two]) {
+    await student.expectTask('Say goodbye')
+    await student.typeCode('newest = 2')
+  }
+  await tutor.moveClassTo('Say hello')
+  for (const student of [one, two]) {
+    await student.expectTask('Say hello')
+    await expect(student.code).toContainText('newest = 2')
+  }
+  one.page.once('dialog', (dialog) => dialog.accept())
+  await one.page.getByRole('button', { name: /reset/i }).first().click()
+  await expectCode(one, STARTER_CODE)
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expectCode(one, STARTER_CODE)
+
+  tutor.page.once('dialog', (dialog) => dialog.accept())
+  await tutor.page.getByRole('button', { name: 'Send to all' }).click()
+  await expectCode(two, STARTER_CODE)
+  await two.reload()
+  await two.expectTask('Say hello')
+  await expectCode(two, STARTER_CODE)
+})
+
 test("the tutor's sandbox leaves the student's own code alone", async ({ classroom }) => {
   const { tutor, one, two } = await classroom.start()
   await one.typeCode('mine = 1')
   await two.typeCode('mine = 2')
-  await tutor.page.getByRole('button', { name: 'Sandbox', exact: true }).click()
-  await tutor.page.locator('.cm-content[contenteditable="true"]').last().click()
-  await tutor.page.keyboard.type('ours = 0')
-  await tutor.page.getByRole('button', { name: 'Go Live & Send to Students' }).click()
+  await openSandbox(tutor)
   for (const student of [one, two]) {
     await expect(student.page.getByText('SANDBOX', { exact: true })).toBeVisible()
     await expect(student.code).toHaveCount(1)
