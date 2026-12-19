@@ -212,6 +212,54 @@ test("the tutor's sandbox leaves the student's own code alone", async ({ classro
   }
 })
 
+test('a run that ends after the sandbox has closed is not the code of the task', async ({
+  classroom,
+}) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('mine = 1')
+  await openSandbox(tutor)
+  await expect(one.page.getByText('SANDBOX', { exact: true })).toBeVisible()
+  await expect(one.code).toHaveCount(1)
+  await one.typeCode('\nname = input("Who? ")')
+  await one.run()
+  await expect(one.output).toContainText('Who?')
+  await tutor.page.getByRole('button', { name: 'Deactivate Sandbox' }).click()
+  await one.expectTask('Say hello')
+  await expect(one.code).toHaveCount(1)
+  await expect(one.code).toContainText('mine = 1')
+
+  // The question is still there to answer, and the run ends on the task.
+  await one.page.getByRole('button', { name: 'Show Output' }).click()
+  await one.output.getByRole('textbox').fill('Sam')
+  await one.page.keyboard.press('Enter')
+  await expect(one.page.locator('[data-highlight-target~="run"]').first()).toHaveText(/^Run$/)
+  expect(await saved(one, 1)).toContain('mine = 1')
+  await one.reload()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('mine = 1')
+  await expect(one.code).not.toContainText('input')
+})
+
+test('the class ending in the sandbox, then Download, leaves the code of the task alone', async ({
+  classroom,
+}) => {
+  const { tutor, one } = await classroom.start()
+  await one.typeCode('mine = 1')
+  await openSandbox(tutor)
+  await expect(one.page.getByText('SANDBOX', { exact: true })).toBeVisible()
+  await expect(one.code).toHaveCount(1) // the task has slid out
+  await expect(one.code).toContainText('ours = 0')
+  await tutor.endSession()
+  const download = one.page.waitForEvent('download')
+  await one.page.getByRole('button', { name: 'Download all my code' }).click()
+  await download
+  expect(await saved(one, 1)).toContain('mine = 1')
+  await one.page.getByRole('button', { name: 'Go Through the Lesson Again' }).click()
+  await one.expectTask('Say hello')
+  await expect(one.code).toContainText('mine = 1')
+  await expect(one.code).not.toContainText('ours')
+})
+
 const oneTask = (id, task) => ({
   id,
   type: 'composed',

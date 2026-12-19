@@ -271,7 +271,9 @@ describe('handleResetCode', () => {
     const h = renderStudentCodeState({ lesson: arcadeLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleCodeChange('player = 42'))
     actSync(() => h.result.current.handleArcadeDesignChange({ sprites: [], maps: [] }))
+    const reportUserEdit = vi.spyOn(h.result.current.badgeSignals, 'reportUserEdit')
     actSync(() => h.result.current.handleResetCode())
+    expect(reportUserEdit).toHaveBeenCalledWith('arcade_design')
     expect(h.result.current.code).toBe('player = 1')
     expect(h.result.current.arcadeDesign).toEqual(normalisedArcadeDesign('starter'))
     expect(JSON.parse(localStorage.getItem(taskKey('t1')))).toEqual({
