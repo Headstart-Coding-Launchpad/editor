@@ -186,7 +186,7 @@ derived) or hook form (`starter`, `stage`, `complete`, `sandbox`, `fromResetTarg
 `kind` (`'code'`: own save restored in solo and on a live reload in the same class, a task
 revisited in a live lesson opens the newest code (docs/agents/classroom-behaviours.md), carry via `carryCodeFrom`, restoring clears
 the run output; `'state'`: own save always restored, carry via `carryThroughField`), the flags
-`taskReset`, `teacherSandboxReset`, `remoteResetPersists`, `teacherEdit`, `workspaceOwned`
+`taskReset`, `teacherSandboxReset`, `teacherEdit`, `workspaceOwned`
 (scratch; the workspace loads its own work and receives restored work as pushed state), and
 optional `teacherStarter(task)` (TeacherView's Starter-tab work; defaults to `starter`,
 electronics shows `starterCircuit`) and `carryMeta({ chain, carried, own })` (a `'code'` slot's
