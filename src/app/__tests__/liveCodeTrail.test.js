@@ -114,6 +114,27 @@ describe('what a task opened with', () => {
   })
 })
 
+describe('work carried from an earlier lesson', () => {
+  it('is what a reload opens, untouched; the starter in its place is not', () => {
+    const t = trail()
+    t.visit(1)
+    t.opened(1, starter('# start'))
+    expect(trail().sourcesFor(1, 'python')).toEqual([])
+    t.opened(1, { ...starter('carried'), carried: true })
+    expect(trail().sourcesFor(1, 'python')).toEqual([1])
+    expect(trail().openedRecord(1)).toEqual({ code: 'carried' })
+    expect(trail(6).sourcesFor(1, 'python')).toEqual([])
+  })
+
+  it('a trail stored without the list still reads', () => {
+    const t = trail()
+    t.visit(1)
+    t.opened(1, starter('# start'))
+    expect(stored()).not.toHaveProperty('carried')
+    expect(trail().openedRecord(1)).toEqual({ code: '# start' })
+  })
+})
+
 describe('one class, one child', () => {
   it('ignores and then replaces the trail of another class', () => {
     const old = trail(5)

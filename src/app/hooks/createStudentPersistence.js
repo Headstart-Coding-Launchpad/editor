@@ -255,8 +255,9 @@ export function createStudentPersistence({
   }
 
   // A code task now shows `work`, untouched: nothing is saved, and when its save holds something
-  // else (or nothing) the trail keeps what it opened with. `borrowed`: another task's code.
-  function noteOpened(type, actorId, taskId, { work, meta }, borrowed) {
+  // else (or nothing) the trail keeps what it opened with. `borrowed`: another task's code;
+  // `carried`: brought from an earlier lesson.
+  function noteOpened(type, actorId, taskId, { work, meta }, { borrowed, carried }) {
     const trail = codeTrail()
     if (!trail) return
     const { layout, toTaskRecord } = storageFor(type)
@@ -272,7 +273,7 @@ export function createStudentPersistence({
       const files = work.map((file) => [file.name, toTaskRecord(file.content, meta)])
       record = { files: Object.fromEntries(files) }
     }
-    trail.opened(taskId, { work, meta, record: borrowed ? null : record, borrowed })
+    trail.opened(taskId, { work, meta, record: borrowed ? null : record, borrowed, carried })
   }
 
   // Personal-sandbox save regardless of inPersonalSandboxRef; skipped while presenting or

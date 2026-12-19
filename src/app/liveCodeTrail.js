@@ -13,6 +13,8 @@ import { loadSavedCode, studentTaskStorageKey } from './studentStorage'
  *   opened   { taskId: record | { files } }, what a task opened with when that is not what its save
  *            holds (none yet, or an earlier class's). Read in place of the save until the task is
  *            really saved, so the save is left alone and an earlier class's code is never shown.
+ *   carried  the `opened` tasks whose record is work brought from an earlier lesson: a reload shows
+ *            it again, also when it can't be fetched. A starter opened in its place is not listed.
  * Best-effort: without storage it lasts for the page, and a reload opens the starter.
  */
 const CODE_TRAIL_TASK = 'codetrail'
@@ -85,21 +87,29 @@ export function createLiveCodeTrail({ lessonId, anonymousId, session = null, per
         next.open = null
       })
     },
-    /** The tasks whose saves to open a task from, best first; none for a first visit. */
-    sourcesFor(taskId, moduleType) {
+    /**
+     * The tasks whose saves to open a task from, best first; none for a first visit. An untouched
+     * starter gives way to work from an earlier lesson that has come since (`crossState` 'found').
+     */
+    sourcesFor(taskId, moduleType, crossState = null) {
       const id = String(taskId)
       const newest = trail.last[moduleType] ?? null
       if (trail.open === id) return [taskId]
-      if (!trail.left.includes(id) && String(newest) !== id) return []
+      if (!trail.left.includes(id) && String(newest) !== id) {
+        return trail.opened[id] && trail.carried?.includes(id) ? [taskId] : []
+      }
+      if (crossState === 'found' && trail.opened[id]) return newest == null ? [] : [newest]
       return [newest ?? taskId, taskId]
     },
     /** The task now shows `work`. `record`: what reading it should give, when its save differs. */
-    opened(taskId, { work, meta, record = null, borrowed = false }) {
+    opened(taskId, { work, meta, record = null, borrowed = false, carried = false }) {
       const id = String(taskId)
       shown = { id, work, meta, borrowed }
       if (record == null) return
       change((next) => {
-        if (next.open !== id) next.opened[id] = record
+        if (next.open === id) return
+        next.opened[id] = record
+        if (carried) next.carried = [...(next.carried ?? []), id]
       })
     },
     isBorrowed: (taskId) => isShown(taskId) && shown.borrowed,

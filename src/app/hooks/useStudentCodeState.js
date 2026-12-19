@@ -556,27 +556,31 @@ export function useStudentCodeState({
     setIframeSrc(null)
   }
 
-  // Saves restored work (Reset, show stage or complete, a remote reset, a tutor's edit), as the
-  // editor hands back only the file it shows, and may take the new code for another task's.
-  // Code-string modules (with `withRun`, any record) save the cleared run with it; others (html's
-  // files, one record per file) save the work through their storage adapter. Nothing is saved for
-  // missing work (a Scratch stage without blocks).
-  function persistRestoredWork(moduleType, value, { withRun = false } = {}) {
-    const definition = getModuleDefinition(moduleType)
-    const { workSlot } = definition
+  // Saves restored work (Reset, stage, complete, remote reset, a tutor's edit): the editor hands back
+  // only the file it shows. Code strings (an edit: any record) save the cleared run too. Never saved
+  // as the task's: missing work (a Scratch stage without blocks), a task held for a cross-lesson
+  // carry, and what a reset puts in a tutor's sandbox, with what is typed after it.
+  function persistRestoredWork(moduleType, value, { tutorEdit = false } = {}) {
+    const { workSlot, storage } = getModuleDefinition(moduleType)
     const { work: stored, meta } = workSlot.stored(value)
     const actorId = effectiveIdentity?.anonymousId
-    if (stored == null || !actorId) return
-    if ((withRun || workSlot.kind === 'code') && definition.storage.layout === 'record') {
-      persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, {
-        output: '',
-        runStatus: null,
-        ...meta,
-      })
-    } else {
-      persistence.saveWork(moduleType, actorId, currentTaskId, stored, meta)
+    const isCode = workSlot.kind === 'code'
+    const isSandboxReset = isCode && !tutorEdit && phaseRef.current === 'sandbox'
+    if (isSandboxReset) slotIsTaskWorkRef.current = false
+    if (stored == null || !actorId || isSandboxReset) return
+    if (crossLessonCarryFor(currentTaskId)?.state === 'hold') return
+    const trail = inPersonalSandboxRef.current ? null : liveTrail()
+    try {
+      if ((tutorEdit || isCode) && storage.layout === 'record') {
+        const record = { output: '', runStatus: null, ...meta }
+        persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, record)
+      } else persistence.saveWork(moduleType, actorId, currentTaskId, stored, meta)
+      trail?.replaced(currentTaskId)
+    } catch (err) {
+      console.warn('Failed to save the restored work:', err)
+      // As if opened with it: the editor handing it back saves nothing, and reaches the tutor.
+      trail?.opened(currentTaskId, { work: stored, meta })
     }
-    if (!inPersonalSandboxRef.current) liveTrail()?.replaced(currentTaskId)
   }
 
   function interactionFor(moduleType) {
@@ -1458,7 +1462,8 @@ export function useStudentCodeState({
     const { workSlot } = definition
     const readStored = (sourceTaskId, filename) =>
       persistence.readWork(moduleType, activeIdentity.anonymousId, sourceTaskId, { filename })
-    slotIsTaskWorkRef.current = phase === 'lesson'
+    const crossState = crossLessonCarryFor(taskId)?.state
+    slotIsTaskWorkRef.current = phase === 'lesson' && crossState !== 'hold'
     if (workSlot.workspaceOwned) {
       setWork(moduleType, workSlot.empty(task))
       setPushedStageIndex(null)
@@ -1468,7 +1473,7 @@ export function useStudentCodeState({
     if (workSlot.kind === 'code') {
       const perFile = definition.storage.layout === 'perFile'
       const onTrail = phase === 'lesson' && !isModuleHostedActivityTask(task)
-      const revisitFrom = (onTrail && liveTrail()?.sourcesFor(taskId, moduleType)) || []
+      const revisitFrom = (onTrail && liveTrail()?.sourcesFor(taskId, moduleType, crossState)) || []
       const borrowed = revisitFrom.length > 0 && String(revisitFrom[0]) !== String(taskId)
       const loaded = perFile
         ? selectHtmlTaskFiles({
@@ -1505,9 +1510,10 @@ export function useStudentCodeState({
       const opened = restoreWork(moduleType, restored)
       mirrorDesignIfWatched(moduleType, opened)
       // A task held for a cross-lesson carry has not opened yet: this starter is never shown.
-      if (onTrail && crossLessonCarryFor(taskId)?.state !== 'hold') {
+      if (onTrail && crossState !== 'hold') {
         const shown = storedWork(moduleType, opened)
-        persistence.noteOpened(moduleType, activeIdentity.anonymousId, taskId, shown, borrowed)
+        const from = { borrowed, carried: crossState === 'found' }
+        persistence.noteOpened(moduleType, activeIdentity.anonymousId, taskId, shown, from)
       }
       return
     }
@@ -1941,7 +1947,7 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      persistRestoredWork(lesson.type, { files: nextFiles })
+      persistRestoredWork(lesson.type, { files: nextFiles }, { tutorEdit: true })
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
       // The teacher edited Scratch blocks: pushed to the workspace and saved. A tutor sandbox's
       // workspace opens on its own record, never the task's.
@@ -1971,7 +1977,7 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      persistRestoredWork(lesson.type, restored, { withRun: true })
+      persistRestoredWork(lesson.type, restored, { tutorEdit: true })
     }
     // Not from a sandbox, where a code edit may be unsaved: a reload there needs it again.
     if (phase !== 'sandbox') scratchStore.markEditApplied(editAt)
@@ -3449,9 +3455,8 @@ export function useStudentCodeState({
   // The Reset button for a work-slot module outside the personal sandbox.
   // - A workspace-owned module (scratch) has the starter pushed to its workspace, with no
   //   active stage; the workspace reports (and so saves) the change itself.
-  // - 'code' modules restore the starter (in a teacher sandbox, a teacherSandboxReset module
-  //   restores the teacher's pushed code instead, which is never the task's own work), save it,
-  //   republish, and drop the run (html: and the preview).
+  // - 'code' modules restore the starter, save it (persistRestoredWork), republish, and drop the
+  //   run (html: and the preview).
   // - 'state' modules (electronics) restore and save the starter.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
@@ -3468,7 +3473,6 @@ export function useStudentCodeState({
     // In a teacher-started sandbox the session still points at a lesson task, but the
     // student's starting point is what the teacher sent, not that task's starter code.
     const toSandbox = workSlot.teacherSandboxReset && phaseRef.current === 'sandbox'
-    if (toSandbox) slotIsTaskWorkRef.current = false
     const starter = toSandbox
       ? workSlot.fromStored({ work: session?.sandboxCode, meta: {} }, workSlot.sandbox(lesson))
       : workSlot.starter(task)
