@@ -2400,8 +2400,19 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
    task has more than one image, so each stays paired with the text after it. */
 .markdown-img--float {
   float: right;
-  max-width: min(45%, 320px);
+  max-width: 100%;
   margin: 4px 0 14px 18px;
+}
+
+/* With code on the slide the picture leaves it room, and a code box with a line too long for
+   that room drops below the picture instead of being cut off. :where keeps the specificity of
+   the class alone, so the narrow-screen rules below still win. */
+:where(.md-float-layout:has(pre)) .markdown-img--float {
+  max-width: 45%;
+}
+
+.md-float-layout pre {
+  min-width: fit-content;
 }
 
 @media (max-width: 640px) {

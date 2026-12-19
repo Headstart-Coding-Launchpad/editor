@@ -37,6 +37,15 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-19
+
+- **Information slides: code beside a picture is no longer cut off.** On an information task with
+  an image and a fenced code block, the image now takes at most 45% of the width (a wide one could
+  take nearly all of it). A code line over about 55 characters moves the code box below the image
+  instead of scrolling sideways. Slides with no code block look the same. See
+  [markdown-renderer.md](markdown-renderer.md#images).
+- Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-16
 
 - **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a

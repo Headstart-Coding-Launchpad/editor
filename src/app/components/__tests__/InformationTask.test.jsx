@@ -1,6 +1,8 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import InformationTask from '../InformationTask'
 import { resetFirstViews } from '../../../shared/motion'
 
@@ -39,6 +41,33 @@ describe('InformationTask', () => {
       const task = { informationType: 'standard', title: 'Read this', explainer: 'Hello world' }
       render(<InformationTask task={task} lesson={lesson} disableCopy />)
       expect(findUserSelectNoneAncestor(screen.getByText('Hello world'))).not.toBeNull()
+    })
+  })
+
+  // A wide picture used to take most of the row and cut off the code beside it: an inline
+  // max-width on the image beat the cap in index.css.
+  describe('a picture beside code', () => {
+    const explainer = '![A diagram](pic.png)\n\n```python\nprint("hi")\n```'
+
+    it.each([
+      ['standard', { informationType: 'standard', title: 'Read this', explainer }],
+      ['recap', { informationType: 'recap', title: 'Recap', leftContent: 'Recap', explainer }],
+    ])('leaves the picture width to the stylesheet on a %s task', (_type, task) => {
+      const { container } = render(<InformationTask task={task} lesson={lesson} />)
+      const img = screen.getByAltText('A diagram')
+      expect(img).toHaveClass('markdown-img--float')
+      expect(img.style.maxWidth).toBe('')
+      const root = img.closest('.md-float-layout')
+      expect(root).not.toBeNull()
+      expect(root).toContainElement(container.querySelector('pre'))
+    })
+
+    it('caps the picture on slides with code and never squeezes the code box', () => {
+      const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+      expect(css).toMatch(
+        /:where\(\.md-float-layout:has\(pre\)\) \.markdown-img--float \{\s*max-width: 45%;/
+      )
+      expect(css).toMatch(/\.md-float-layout pre \{\s*min-width: fit-content;/)
     })
   })
 
