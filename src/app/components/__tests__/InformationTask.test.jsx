@@ -62,12 +62,23 @@ describe('InformationTask', () => {
       expect(root).toContainElement(container.querySelector('pre'))
     })
 
-    it('caps the picture on slides with code and never squeezes the code box', () => {
+    it('tells the stylesheet how many columns the longest code line needs', () => {
+      const code = '```python\nx = 1\nprint("hi 🎤")\n```'
+      const task = { informationType: 'standard', title: 'Read this', explainer: code }
+      const { container } = render(<InformationTask task={task} lesson={lesson} />)
+      const box = container.querySelector('pre')
+      expect(box).toHaveClass('md-code-box')
+      // 12 characters plus the emoji, which is two columns wide.
+      expect(box.style.getPropertyValue('--md-code-cols')).toBe('14')
+    })
+
+    it('caps the picture beside real code only, and keeps a long line inside the slide', () => {
       const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+      // Not `:has(pre)`: a Scratch fence shows a <pre> only while its blocks load.
       expect(css).toMatch(
-        /:where\(\.md-float-layout:has\(pre\)\) \.markdown-img--float \{\s*max-width: 45%;/
+        /:where\(\.md-float-layout:has\(\.md-code-box\)\) \.markdown-img--float \{\s*clear: right;\s*max-width: 45%;/
       )
-      expect(css).toMatch(/\.md-float-layout pre \{\s*min-width: fit-content;/)
+      expect(css).toMatch(/\.md-float-layout \.md-code-box \{\s*min-width: min\(100%,/)
     })
   })
 

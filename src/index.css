@@ -2404,15 +2404,23 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   margin: 4px 0 14px 18px;
 }
 
-/* With code on the slide the picture leaves it room, and a code box with a line too long for
-   that room drops below the picture instead of being cut off. :where keeps the specificity of
-   the class alone, so the narrow-screen rules below still win. */
-:where(.md-float-layout:has(pre)) .markdown-img--float {
+/* With code on the slide the picture leaves it room (and a second picture starts below the
+   first). :where keeps the specificity of the class alone, so the narrow-screen rules below
+   still win. Not :has(pre): a Scratch fence shows a <pre> only while its blocks load. */
+:where(.md-float-layout:has(.md-code-box)) .markdown-img--float {
+  clear: right;
   max-width: 45%;
 }
 
-.md-float-layout pre {
-  min-width: fit-content;
+/* A code box asks for the width of its longest line (--md-code-cols, MarkdownPre) plus its
+   padding and border: too wide for the room beside the picture, it drops below it. Never wider
+   than the slide, where it scrolls inside itself. */
+.md-float-layout .md-code-box {
+  min-width: min(100%, calc(var(--md-code-cols) * 1ch + 32px));
+}
+
+.md-float-layout .md-code-box.md-code-lines {
+  min-width: min(100%, calc(var(--md-code-cols) * 1ch + 3.4em + 32px));
 }
 
 @media (max-width: 640px) {

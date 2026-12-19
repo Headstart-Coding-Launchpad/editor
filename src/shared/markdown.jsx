@@ -423,6 +423,17 @@ function MarkdownCode({ node: _node, className, children, ...props }) {
     </code>
   )
 }
+// How many monospace columns the longest line takes: an emoji is two wide, a tab up to eight.
+const codeColumns = (code) =>
+  Math.max(
+    ...code
+      .split('\n')
+      .map(
+        (line) =>
+          line.replace(/\t/g, ' '.repeat(8)).replace(/\p{Emoji_Presentation}/gu, 'xx').length
+      )
+  )
+
 function MarkdownPre({ children, ...props }) {
   const scale = React.useContext(MarkdownScaleContext)
   const inheritColor = React.useContext(MarkdownInheritColorContext)
@@ -446,9 +457,10 @@ function MarkdownPre({ children, ...props }) {
     <BlockCodeContext.Provider value={true}>
       <pre
         {...anchorProps(props)}
-        className={lines ? 'md-code-lines' : undefined}
+        className={lines ? 'md-code-box md-code-lines' : 'md-code-box'}
         aria-describedby={marks.length ? descriptionId : undefined}
         style={{
+          '--md-code-cols': codeColumns(code), // index.css, .md-float-layout
           background: '#fafafa',
           // On a dark card (inheritColor) the text would be inherited white on this light fence.
           ...(inheritColor ? { color: '#1f2937' } : {}),
