@@ -45,6 +45,7 @@
 // Ryan OK 14 Dec 2026 (quiz fit mock-ups, at most +150): feature/quiz-fit-layout, 218989 -> 219102 (+113); feedback fix -> 219111 (+122).
 // Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', at most +870 across two branches): feature/tutor-ui-fixes, 219114 -> 219658 (+544)
 // Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', second branch of +870 in all): feature/tutor-view-falling-words-clicked-in, 219658 -> 219976 (+318 lines)
+// Ryan OK 19 Dec 2026 ('yes slide code size'): fix/info-slide-code-width, 219976 -> 219988 (+12).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
