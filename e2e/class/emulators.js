@@ -78,6 +78,11 @@ export function readDatabase(path) {
   return admin('GET', databaseUrl(path))
 }
 
+/** Writes a Realtime Database path, past the rules: what another lesson or tutor tab would write. */
+export function writeDatabase(path, value) {
+  return admin('PUT', databaseUrl(path), JSON.stringify(value))
+}
+
 /** A login-less student's sign-in, made outside any browser: `{ localId, idToken }`. */
 export function signInAnonymously() {
   const signUp = `${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`

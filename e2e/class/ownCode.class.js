@@ -1,5 +1,5 @@
 import { test, expect } from './classTest.js'
-import { readDatabase } from './emulators.js'
+import { readDatabase, writeDatabase } from './emulators.js'
 import { STARTER_CODE } from './lesson.js'
 
 // Whose code is on the screen, and whose is kept (src/app/liveCodeTrail.js): in one class a child
@@ -210,4 +210,109 @@ test("the tutor's sandbox leaves the student's own code alone", async ({ classro
     await expect(student.code).toContainText(code)
     await expect(student.code).not.toContainText('tutor helped')
   }
+})
+
+const oneTask = (id, task) => ({
+  id,
+  type: 'composed',
+  title: 'One task',
+  description: 'Made-up lesson for whose code is kept.',
+  tasks: [{ id: 1, title: 'Make it yours', explainer: 'Have a go.', ...task }],
+})
+
+test('work from an earlier lesson arrives after Send to all, and stays when it cannot be read again', async ({
+  classroom,
+}) => {
+  const lesson = oneTask('carry-in', {
+    moduleType: 'python',
+    codeStages: [{ label: 'Starter', role: 'starter', code: '# Start here\n' }],
+    carryCodeFromLesson: { lesson: 'lesson-before', task: 1 },
+  })
+  const { tutor, one } = await classroom.start(lesson)
+  const waiting = one.page.getByText(/Waiting for your tutor/)
+  await expect(waiting).toBeVisible()
+  tutor.page.once('dialog', (dialog) => dialog.accept())
+  await tutor.page.getByRole('button', { name: 'Send to all' }).click()
+  const students = () => readDatabase(`${classroom.sessionPath}/students`)
+  const [id] = Object.entries(await students()).find(([, s]) => s.displayName === one.name)
+  await expect.poll(async () => (await students())[id].remoteResetPushedAt ?? 0).toBeGreaterThan(0)
+  await expect(waiting).toBeVisible()
+
+  // The tutor's page finds their work and sends it (crossLessonCarryService.js).
+  const inbox = `${classroom.sessionPath.replace('sessions/', 'carryInbox/')}/${id}/1`
+  await writeDatabase(inbox, { kind: 'code', payload: JSON.stringify({ code: 'carried = 1' }) })
+  await writeDatabase(`${classroom.sessionPath}/carryStatus/${id}/1`, { status: 'found', at: 1 })
+  await expectCode(one, 'carried = 1')
+  await one.reload()
+  await one.expectTask('Make it yours')
+  await expectCode(one, 'carried = 1')
+
+  await writeDatabase(inbox, null)
+  await one.reload()
+  await one.expectTask('Make it yours')
+  await expectCode(one, 'carried = 1')
+  await one.typeCode(' # mine')
+  await one.reload()
+  await one.expectTask('Make it yours')
+  await expectCode(one, 'carried = 1 # mine')
+})
+
+test('Reset in a sandbox the tutor opened with nothing in it leaves the Arcade task alone', async ({
+  classroom,
+}) => {
+  const lesson = oneTask('empty-sandbox', {
+    moduleType: 'arcade',
+    codeStages: [{ label: 'Starter', role: 'starter', code: '# Start here\n' }],
+  })
+  const { tutor, one } = await classroom.start(lesson)
+  await one.typeCode('mine = 1')
+  await tutor.page.getByRole('button', { name: 'Sandbox', exact: true }).click()
+  await tutor.page.getByRole('button', { name: 'Go Live & Send to Students' }).click()
+  await expect(one.page.getByText('SANDBOX', { exact: true })).toBeVisible()
+  await expect(one.code).toHaveCount(1)
+  await expect(one.code).toContainText('mine = 1')
+  one.page.once('dialog', (dialog) => dialog.accept())
+  await one.page.getByRole('button', { name: 'More' }).click()
+  await one.page.getByRole('menuitem', { name: 'Reset code' }).click()
+  await expectCode(one, '# Start here')
+  await one.typeCode('play = 1')
+
+  await tutor.page.getByRole('button', { name: 'Deactivate Sandbox' }).click()
+  await expect(one.page.getByText('SANDBOX', { exact: true })).toHaveCount(0)
+  for (const reload of [false, true]) {
+    if (reload) await one.reload()
+    await one.expectTask('Make it yours')
+    await expect(one.code).toHaveCount(1)
+    await expect(one.code).toContainText('mine = 1')
+    await expect(one.code).not.toContainText('play')
+  }
+})
+
+test('a reset finishes, and reaches the tutor, when the browser storage is blocked', async ({
+  classroom,
+}) => {
+  const { tutor, one, two } = await classroom.start()
+  for (const student of [one, two]) {
+    await student.typeCode('mine = 1')
+    await student.page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('blocked', 'QuotaExceededError')
+      }
+    })
+  }
+  await tutor.openStudent(one.name)
+  await expect(tutor.studentCode).toContainText('mine = 1')
+  one.page.once('dialog', (dialog) => dialog.accept())
+  await one.page.getByRole('button', { name: /reset/i }).first().click()
+  await expectCode(one, STARTER_CODE)
+  await expect(tutor.studentCode).toHaveText(STARTER_CODE)
+  await tutor.closeStudent()
+
+  tutor.page.once('dialog', (dialog) => dialog.accept())
+  await tutor.page.getByRole('button', { name: 'Send to all' }).click()
+  await expectCode(two, STARTER_CODE)
+  // Nothing was lost either: the code they had is still stored.
+  await two.reload()
+  await two.expectTask('Say hello')
+  await expect(two.code).toContainText('mine = 1')
 })
