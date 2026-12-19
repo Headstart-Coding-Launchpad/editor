@@ -59,6 +59,7 @@ import { normalizePollDraft, pollChoiceIndex } from '../../shared/classPolls.js'
 import { createLiveInkWriter as createLessonLiveInkWriter } from '../liveInk/liveInkWriter'
 import { buildClassCountdown, extendClassCountdown } from '../../shared/classCountdown'
 import { clipRunError, HINT_TEXT_MAX } from '../studentHints.js'
+import { sandboxEditClears } from '../tutorEdits.js'
 import { bumpSideQuestCount } from '../../shared/sideQuests.js'
 import { bumpExampleOpenCount, exampleOpenPath } from '../../shared/exampleOpens.js'
 import { draftLogUpdates } from '../../shared/answerDrafts.js'
@@ -799,17 +800,16 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       sandboxExplainer: null,
       sandboxPreviousTaskId: null,
       sandboxEnteredAt: null,
+      ...sandboxEditClears(session),
     }
     // Going live can silently move the class onto the sandbox module's first
     // task (see TeacherView.handleGoLiveSandbox) so the right editor/module
     // renders; restore whatever task was actually active before that jump.
-    if (
-      session?.sandboxPreviousTaskId != null &&
-      session.sandboxPreviousTaskId !== session?.currentTaskId
-    ) {
-      updates.currentTaskId = session.sandboxPreviousTaskId
+    const leftTaskId = session?.sandboxPreviousTaskId
+    if (leftTaskId != null && leftTaskId !== session?.currentTaskId) {
+      updates.currentTaskId = leftTaskId
       // Back on the task the class left (usually already last on the timeline, so no entry).
-      Object.assign(updates, taskTimelineUpdate(session.sandboxPreviousTaskId, now))
+      Object.assign(updates, taskTimelineUpdate(leftTaskId, now))
     }
     await update(ref(db, `sessions/${lessonId}`), updates)
     if (session?.sandboxEnteredAt != null) {

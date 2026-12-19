@@ -52,6 +52,9 @@ describe('claimTutorEdit', () => {
     expect(claimTutorEdit({}, { ...late, ...since(5) })).toBe(true)
     const sandbox = { phase: 'sandbox', session: { currentTaskStartedAt: 5, sandboxEnteredAt: 20 } }
     expect(claimTutorEdit({}, { ...late, ...sandbox })).toBe(false)
+    // Back from a sandbox visit: currentTaskStartedAt is later, the task's own start is not.
+    const back = { currentTaskId: 3, taskStartTimes: { 3: 5 }, currentTaskStartedAt: 20 }
+    expect(claimTutorEdit({}, { ...late, phase: 'lesson', session: back })).toBe(true)
     const pushed = { phase: 'sandbox', session: { sandboxEnteredAt: 5, sandboxCodePushedAt: 20 } }
     expect(claimTutorEdit({}, { ...late, ...pushed })).toBe(false)
   })

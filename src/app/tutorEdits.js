@@ -29,8 +29,26 @@ export function claimTutorEdit(gate, { editAt, ready, phase, session, store }) {
   if (!editAt || !ready || gate.claimed === editAt) return false
   // A tutor's push replaces the sandbox, so an edit made before it was for another one too.
   const sandboxSince = session?.sandboxCodePushedAt ?? session?.sandboxEnteredAt
-  const here = phase === 'sandbox' ? sandboxSince : session?.currentTaskStartedAt
+  // Closing the sandbox restarts currentTaskStartedAt on the same task, not its taskStartTimes
+  // entry, and clears the edits made inside (sandboxEditClears).
+  const taskSince =
+    session?.taskStartTimes?.[session.currentTaskId] ?? session?.currentTaskStartedAt
+  const here = phase === 'sandbox' ? sandboxSince : taskSince
   if (!cameWhileHere && (editAt < here || store.editApplied(editAt))) return false
   gate.claimed = editAt
   return true
+}
+
+/**
+ * The session updates that drop the edits made in the tutor's sandbox as it closes: they were for
+ * the sandbox, so a student away until then must not get one on the lesson task.
+ */
+export function sandboxEditClears(session) {
+  const updates = {}
+  for (const [anonymousId, student] of Object.entries(session?.students ?? {})) {
+    if (!(student?.teacherEditAppliedAt >= session.sandboxEnteredAt)) continue
+    for (const field of ['ApplyCode', 'ApplyFiles', 'ApplyArcadeDesign', 'AppliedAt'])
+      updates[`students/${anonymousId}/teacherEdit${field}`] = null
+  }
+  return updates
 }

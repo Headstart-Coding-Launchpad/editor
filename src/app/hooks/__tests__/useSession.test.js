@@ -688,6 +688,46 @@ describe('useSession', () => {
       )
     })
 
+    it('clears an edit made in the sandbox as it closes, and keeps one made on the task', async () => {
+      const { result } = renderHook(() => useSession('lesson-1'))
+      fireSession({
+        state: 'sandbox',
+        currentTaskId: 4,
+        sandboxEnteredAt: 100,
+        students: {
+          inside: { teacherEditAppliedAt: 150, teacherEditApplyCode: 'play = 1' },
+          before: { teacherEditAppliedAt: 50, teacherEditApplyCode: 'mine = 1' },
+          none: {},
+        },
+      })
+      await act(async () => {
+        await result.current.exitSandbox()
+      })
+      const [, updates] = firebaseMocks.update.mock.calls.find(([, u]) => u.state === 'active')
+      expect(updates).toMatchObject({
+        'students/inside/teacherEditApplyCode': null,
+        'students/inside/teacherEditApplyFiles': null,
+        'students/inside/teacherEditApplyArcadeDesign': null,
+        'students/inside/teacherEditAppliedAt': null,
+      })
+      expect(Object.keys(updates).filter((key) => /students\/(before|none)/.test(key))).toEqual([])
+    })
+
+    it('clears no edit when the time the sandbox opened is not known', async () => {
+      const { result } = renderHook(() => useSession('lesson-1'))
+      fireSession({
+        state: 'sandbox',
+        currentTaskId: 4,
+        students: { s1: { teacherEditAppliedAt: 150, teacherEditApplyCode: 'mine = 1' } },
+      })
+      await act(async () => {
+        await result.current.exitSandbox()
+      })
+      const [, updates] = firebaseMocks.update.mock.calls.find(([, u]) => u.state === 'active')
+      expect(updates).not.toHaveProperty('students/s1/teacherEditAppliedAt')
+      expect(Object.keys(updates).filter((key) => key.startsWith('students/'))).toEqual([])
+    })
+
     it('leaves currentTaskId untouched when no sandboxPreviousTaskId was recorded', async () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       fireSession({ state: 'sandbox', currentTaskId: 9, sandboxPreviousTaskId: null })
