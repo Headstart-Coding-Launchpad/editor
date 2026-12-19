@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { auth } from '../../shared/firebase'
+import { IDENTITY_KEY as STORAGE_KEY, rekeySavedWork } from '../../shared/carryOver'
 
-const STORAGE_KEY = 'headstart_identity'
 const MAX_SIGN_IN_ATTEMPTS = 3
 const RETRY_DELAY_MS = 800
 
@@ -74,8 +74,9 @@ export function useIdentity() {
   }, [])
 
   // Load identity from localStorage once the Firebase UID is known.
-  // If the stored anonymousId differs from the Firebase UID (legacy UUID), migrate it
-  // so database writes pass the new per-student auth rules.
+  // If the stored anonymousId differs from the Firebase UID (legacy UUID, or work carried over
+  // from the old web address), migrate it so database writes pass the per-student auth rules,
+  // and file the saved work under the new id so it is still found.
   useEffect(() => {
     if (authUid == null) return
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -83,6 +84,7 @@ export function useIdentity() {
       try {
         const parsed = JSON.parse(raw)
         if (parsed.anonymousId !== authUid) {
+          rekeySavedWork(localStorage, parsed.anonymousId, authUid)
           const migrated = { ...parsed, anonymousId: authUid }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated))
           setIdentity(migrated)

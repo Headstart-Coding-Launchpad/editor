@@ -27,7 +27,7 @@ export default defineConfig({
   // Never serve the report and wait after a failure: jobs would hang.
   reporter: [['html', { open: 'never' }]],
   use: {
-    baseURL: `http://localhost:${PORT}/editor/`,
+    baseURL: `http://localhost:${PORT}/`,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
@@ -39,7 +39,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/editor/`,
+    url: `http://localhost:${PORT}/`,
     reuseExistingServer: false,
     timeout: 120000,
     env: DEMO_FIREBASE_ENV,

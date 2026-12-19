@@ -13,7 +13,7 @@ const buildInfo = getBuildInfo({ packageVersion: pkg.version })
 
 export default defineConfig({
   plugins: [react(), versionJsonPlugin(buildInfo)],
-  base: '/editor/',
+  base: '/',
   // Version shown in the Admin Portal footer (src/shared/appVersion.js).
   define: {
     __APP_BUILD_INFO__: JSON.stringify(buildInfo),
@@ -29,6 +29,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        carry: resolve(__dirname, 'carry/index.html'),
       },
     },
   },

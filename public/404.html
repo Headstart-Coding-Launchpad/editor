@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Head Start Coding - LaunchPad</title>
+    <script>
+      // GitHub Pages serves this for any address with no file. A bare name is a short lesson link
+      // (launchpadcoding.com/clicker-game opens that lesson solo); an app address typed without
+      // its # goes to that page; anything else goes home.
+      ;(function () {
+        var APP = /^(lesson|go|room|code|playground|share|login|account|admin|builder|shot)$/
+        var parts = location.pathname.split('/').filter(Boolean)
+        var route = ''
+        if (parts.length && APP.test(parts[0])) route = '#/' + parts.join('/') + location.search
+        else if (parts.length === 1 && /^[\w-]+$/.test(parts[0])) route = '#/go/' + parts[0]
+        location.replace('/' + route)
+      })()
+    </script>
+  </head>
+  <body></body>
+</html>

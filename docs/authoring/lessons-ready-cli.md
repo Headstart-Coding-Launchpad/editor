@@ -59,7 +59,7 @@ Never looked at: Topic Library links (use `lessons preflight`), tutor views and 
 | `--inputs <file>` | Answers to `input()` questions, JSON or YAML: `{ "8": ["Ava", "7"] }` for every run of task 8, or `{ "8": { starter: [...], complete: [...], support: [...] } }` (`support`: every Support stage's run). A run that asks more questions than were given is not checked; nothing is made up. |
 | `--task <id>` | Only this task. |
 | `--out <file>` | Also write the JSON report to this file. |
-| `--base <url>` | The LaunchPad site to run on. The default is the live site; `--base http://localhost:5173/editor/` uses a local `npm run dev`. |
+| `--base <url>` | The LaunchPad site to run on. The default is the live site; `--base http://localhost:5173/` uses a local `npm run dev`. |
 | `--no-run` | Run nothing: every run is reported as not checked. |
 | `--no-assets` | Fetch nothing: every asset is reported as not checked. |
 

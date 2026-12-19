@@ -57,7 +57,7 @@ jobs:
       - name: Carry earlier assets forward
         continue-on-error: true
         timeout-minutes: 5
-        run: node scripts/carry-assets.mjs https://headstart-coding-launchpad.github.io/editor/ dist
+        run: node scripts/carry-assets.mjs https://launchpadcoding.com/ dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

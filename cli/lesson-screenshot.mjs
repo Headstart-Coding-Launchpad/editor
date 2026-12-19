@@ -22,7 +22,7 @@ import {
   shotTaskId,
 } from './lesson-screenshot-input.mjs'
 
-export const DEFAULT_BASE = 'https://headstart-coding-launchpad.github.io/editor/'
+export const DEFAULT_BASE = 'https://launchpadcoding.com/'
 const SHOT_GLOBAL = '__HSC_SHOT__'
 
 async function loadChromium() {

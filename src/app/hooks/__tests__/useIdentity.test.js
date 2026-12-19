@@ -78,6 +78,16 @@ describe('useIdentity', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).anonymousId).toBe(MOCK_UID)
   })
 
+  it('files saved work under the new id when the id changes', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ anonymousId: 'old-id', displayName: 'A' }))
+    localStorage.setItem('headstart_lesson1_task1_old-id', '{"code":"print(1)"}')
+
+    const { result } = renderHook(() => useIdentity())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+
+    expect(localStorage.getItem(`headstart_lesson1_task1_${MOCK_UID}`)).toBe('{"code":"print(1)"}')
+  })
+
   it('signs in anonymously when no user is currently signed in', async () => {
     authMocks.onAuthStateChanged.mockImplementation((_auth, callback) => {
       callback(null)

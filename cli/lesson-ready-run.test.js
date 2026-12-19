@@ -216,6 +216,6 @@ describe('guardDecision', () => {
       'allow'
     )
     expect(guardDecision('https://cdn.jsdelivr.net/pyodide/v0.26.0/full/pyodide.js')).toBe('allow')
-    expect(guardDecision('https://headstart-coding-launchpad.github.io/editor/')).toBe('allow')
+    expect(guardDecision('https://launchpadcoding.com/')).toBe('allow')
   })
 })

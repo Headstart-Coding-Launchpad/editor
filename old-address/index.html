@@ -1,0 +1,123 @@
+<!doctype html>
+<!--
+  The page left at LaunchPad's old address (headstart-coding-launchpad.github.io/editor/).
+  It sends a visitor to the same page on the new address with the work saved on this device.
+  The work also stays here, untouched. The other half is src/carry/receive.js.
+  Not part of the app build: published by hand to the small `editor` repo, also as its 404.html.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Head Start Coding - LaunchPad</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f4f7fb;
+        color: #16325c;
+        font-family: system-ui, sans-serif;
+        text-align: center;
+      }
+      main {
+        padding: 24px;
+      }
+      h1 {
+        font-size: 32px;
+        margin: 12px 0 8px;
+      }
+      p {
+        font-size: 20px;
+        margin: 0 0 28px;
+      }
+      button {
+        font:
+          700 24px system-ui,
+          sans-serif;
+        padding: 18px 40px;
+        border: 0;
+        border-radius: 14px;
+        background: #1d5fd1;
+        color: #fff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main hidden>
+      <div style="font-size: 72px" aria-hidden="true">🚀</div>
+      <h1>LaunchPad has moved!</h1>
+      <p>Your saved work is coming with you.</p>
+      <button type="button">Open LaunchPad</button>
+    </main>
+    <script>
+      ;(function () {
+        var NEW_ADDRESS = 'https://launchpadcoding.com/'
+        // Longer links are not safe in every browser, so bigger work goes by tap and message.
+        var MAX_LINK = 60000
+        var params = new URLSearchParams(location.search)
+        var mustTap = params.get('tap') === '1'
+        var route = mustTap ? params.get('route') || '' : location.search + location.hash
+
+        var items = {}
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i)
+            if (key.indexOf('headstart_') === 0) items[key] = localStorage.getItem(key)
+          }
+        } catch (err) {
+          items = {} // Storage is blocked, so there is nothing saved to bring.
+        }
+
+        function leave() {
+          location.replace(NEW_ADDRESS + route)
+        }
+
+        function askForTap() {
+          document.querySelector('main').hidden = false
+          document.querySelector('button').onclick = function () {
+            var url = NEW_ADDRESS + 'carry/?tap=1&route=' + encodeURIComponent(route)
+            var tab = window.open(url, '_blank')
+            if (!tab) return leave()
+            window.addEventListener('message', function (event) {
+              if (event.source !== tab || event.origin !== new URL(NEW_ADDRESS).origin) return
+              if (!event.data || event.data.type !== 'launchpad-carry-ready') return
+              tab.postMessage({ type: 'launchpad-carry-work', items: items }, event.origin)
+            })
+          }
+        }
+
+        function toText(bytes) {
+          var text = ''
+          for (var i = 0; i < bytes.length; i += 8192) {
+            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192))
+          }
+          return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        }
+
+        async function pack() {
+          var bytes = new TextEncoder().encode(JSON.stringify({ route: route, items: items }))
+          if (!window.CompressionStream) return 'j.' + toText(bytes)
+          var zipped = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+          return 'z.' + toText(new Uint8Array(await new Response(zipped).arrayBuffer()))
+        }
+
+        // A second old link opened in this tab only changes the part after the #.
+        window.addEventListener('hashchange', function () {
+          location.replace(location.pathname + location.hash)
+          location.reload()
+        })
+
+        if (!Object.keys(items).length) return leave()
+        if (mustTap) return askForTap()
+        pack().then(function (text) {
+          if (text.length > MAX_LINK) return askForTap()
+          location.replace(NEW_ADDRESS + 'carry/#' + text)
+        }, askForTap)
+      })()
+    </script>
+  </body>
+</html>
