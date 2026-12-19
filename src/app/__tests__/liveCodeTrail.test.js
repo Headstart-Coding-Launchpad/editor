@@ -180,6 +180,25 @@ describe('one class, one child', () => {
   })
 })
 
+describe('the lesson open in two tabs', () => {
+  it('typing again in the first one makes its task the newest again', () => {
+    const [one, two] = [trail(), trail()]
+    one.edited('python', 1)
+    two.edited('python', 3)
+    one.edited('python', 1)
+    expect(stored().last.python).toBe(1)
+    expect(trail().newest('python')).toBe(1)
+  })
+
+  it('typing on writes the trail once, not for every key', () => {
+    const t = trail()
+    t.edited('python', 1)
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    for (let key = 0; key < 5; key += 1) t.edited('python', 1)
+    expect(write).not.toHaveBeenCalled()
+  })
+})
+
 describe('storage that cannot be used', () => {
   it('is never written for a preview or a session with no createdAt', () => {
     trail(5, { persist: false }).visit(1)

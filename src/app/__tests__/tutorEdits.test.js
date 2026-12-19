@@ -15,9 +15,14 @@ describe('isClassScreen', () => {
     expect(at('sandbox', { state: 'active', currentTaskId: 2 })).toBe(false)
   })
 
-  it('is never a page still loading, or a solo one', () => {
+  it('is never a page still loading, or one whose class has ended', () => {
     expect(at('loading', { state: 'active', currentTaskId: 2 })).toBe(false)
-    expect(at('solo', { state: 'active', currentTaskId: 2 })).toBe(false)
+    expect(at('ended', { state: 'ended', currentTaskId: 2 })).toBe(false)
+  })
+
+  it("is the child's own page in solo, whatever the class is on", () => {
+    expect(at('solo', { state: 'active', currentTaskId: 1 })).toBe(true)
+    expect(at('solo', { state: 'sandbox', currentTaskId: 2 })).toBe(true)
   })
 })
 
@@ -57,6 +62,11 @@ describe('claimTutorEdit', () => {
     expect(claimTutorEdit({}, { ...late, phase: 'lesson', session: back })).toBe(true)
     const pushed = { phase: 'sandbox', session: { sandboxEnteredAt: 5, sandboxCodePushedAt: 20 } }
     expect(claimTutorEdit({}, { ...late, ...pushed })).toBe(false)
+    // The latest of them: HTML files have a time of their own, next to an older code push.
+    const files = { sandboxEnteredAt: 5, sandboxCodePushedAt: 6, sandboxFilesUpdatedAt: 20 }
+    expect(claimTutorEdit({}, { ...late, phase: 'sandbox', session: files })).toBe(false)
+    const older = { ...files, sandboxFilesUpdatedAt: 7 }
+    expect(claimTutorEdit({}, { ...late, phase: 'sandbox', session: older })).toBe(true)
   })
 
   it("a page that was here already applies it, even by another tutor's slow clock", () => {

@@ -259,6 +259,25 @@ it('html: the first change saves the files as the task showed them, over an olde
   ])
 })
 
+it('html: looking at a file with Windows line ends is no edit, so the newest code stays', () => {
+  const lesson = htmlLesson()
+  lesson.tasks[1].starterFiles = [
+    htmlFile('<p>t2</p>'),
+    htmlFile('t2 {}\r\nb {}', 'style.css', 'css'),
+  ]
+  delete lesson.tasks[1].carryCodeFrom
+  const h = open(lesson)
+  actSync(() => h.result.current.handleFileChange('index.html', '<h1>mine</h1>'))
+  moveTo(h, 't2')
+  // The editor opens the file and hands it back with its own line ends.
+  actSync(() => h.result.current.handleFileTabChange('style.css'))
+  actSync(() => h.result.current.handleFileChange('style.css', 't2 {}\nb {}'))
+  expect(h.result.current.newestCodeTaskId('html')).toBe('t1')
+  moveTo(h, 't1')
+  moveTo(h, 't2')
+  expect(h.result.current.files[0].content).toBe('<h1>mine</h1>')
+})
+
 // Every way of replacing the work is saved, all of it, and is what a reload brings back.
 describe('a reset, stage or solution', () => {
   const push = (h, action, at = 1) =>

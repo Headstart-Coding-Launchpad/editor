@@ -4,8 +4,12 @@
  * task: the tutor edits what the class is on, so it belongs to the class's screen of that moment.
  */
 
-/** This page shows what the class is on: its task, or the tutor's sandbox. */
+/**
+ * This page shows what the class is on: its task, or the tutor's sandbox. In solo, the child's own
+ * page, which the tutor may edit too, once its session has loaded with the edits already made.
+ */
 export function isClassScreen({ phase, session, currentTaskId }) {
+  if (phase === 'solo') return !!session
   const inSandbox = session?.state === 'sandbox'
   if (phase === 'sandbox') return inSandbox || session?.state == null
   return (
@@ -19,8 +23,8 @@ export function isClassScreen({ phase, session, currentTaskId }) {
  * Whether to apply the edit `editAt` now; true once at most per page. One that comes while the
  * class's screen is already showing (`ready`) is new. One found on arriving there (a reload, a
  * return, a missed task change) is applied unless this device has had it (`store.editApplied`) or it
- * was made before the class came to this screen, so for another one. `gate` is the caller's own
- * object, kept for the life of the page.
+ * was made before the class came to this screen, so for another one; never in solo, where the task
+ * it was made for is not known. `gate` is the caller's own object, kept for the life of the page.
  */
 export function claimTutorEdit(gate, { editAt, ready, phase, session, store }) {
   const cameWhileHere = gate.ready === true && gate.editAt !== editAt
@@ -28,13 +32,17 @@ export function claimTutorEdit(gate, { editAt, ready, phase, session, store }) {
   gate.editAt = editAt
   if (!editAt || !ready || gate.claimed === editAt) return false
   // A tutor's push replaces the sandbox, so an edit made before it was for another one too.
-  const sandboxSince = session?.sandboxCodePushedAt ?? session?.sandboxEnteredAt
+  const { sandboxEnteredAt, sandboxCodePushedAt, sandboxFilesUpdatedAt } = session ?? {}
+  const sandboxSince = Math.max(
+    ...[sandboxEnteredAt, sandboxCodePushedAt, sandboxFilesUpdatedAt].map((at) => at ?? 0)
+  )
   // Closing the sandbox restarts currentTaskStartedAt on the same task, not its taskStartTimes
   // entry, and clears the edits made inside (sandboxEditClears).
   const taskSince =
     session?.taskStartTimes?.[session.currentTaskId] ?? session?.currentTaskStartedAt
   const here = phase === 'sandbox' ? sandboxSince : taskSince
-  if (!cameWhileHere && (editAt < here || store.editApplied(editAt))) return false
+  const isOld = phase === 'solo' || editAt < here || store.editApplied(editAt)
+  if (!cameWhileHere && isOld) return false
   gate.claimed = editAt
   return true
 }

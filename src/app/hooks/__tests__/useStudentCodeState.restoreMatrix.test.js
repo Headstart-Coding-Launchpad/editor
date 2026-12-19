@@ -9,6 +9,8 @@ import {
   actSync,
   fileKey,
   makeSession,
+  mockHtmlPreview,
+  mockModuleRun,
   personalSandboxFileKey,
   personalSandboxKey,
   readStored,
@@ -268,14 +270,18 @@ const SITUATIONS = {
       return h
     },
     // No workspace is on screen, so no editor hands anything back. Then the tutor matches them.
-    after: async (h, mod) => {
+    after: async (h, mod, { by }) => {
       actSync(() => h.result.current.saveCurrentWork())
       expect(mod.saved('t1')).toBeNull()
       h.updateSession(FOUND)
       await act(async () => {})
-      expect(mod.screen(h)).toBe(mod.works.carried)
+      expect(mod.screen(h)).toBe(mod.works[by === 'edit' ? 'tutor' : 'carried'])
     },
-    expected: ({ shows }) => ({ screen: shows, saved: null, reload: 'carried' }),
+    // The tutor's edit waits for the task to open: it would go with the starter held there.
+    expected: ({ by, shows }) =>
+      by === 'edit'
+        ? { screen: 'starter', saved: 'tutor', reload: 'tutor' }
+        : { screen: shows, saved: null, reload: 'carried' },
     reload: (mod) => open(lessonFor(mod, { carry: true }), FOUND),
   },
   'a task showing carried work, untouched': {
@@ -348,8 +354,8 @@ const SITUATIONS = {
   },
   solo: {
     start: (mod) => typed(mod, lessonFor(mod), { phase: 'solo' }),
-    // A tutor's edit is for the live class's screen only.
-    expected: ({ by, shows }) => all(by === 'edit' ? 'mine' : shows),
+    // The tutor's edit too: the child was asked (Allow), and the tutor sees them type.
+    expected: ({ shows }) => all(shows),
     reload: (mod) => open(lessonFor(mod), { phase: 'solo' }),
   },
   'browser storage full or blocked': {
@@ -393,7 +399,7 @@ describe.each(cases)('%s: %s', (situation, moduleName) => {
       expect(h.result.current.runStatus).toBeNull()
     }
 
-    if (setting.after) await setting.after(h, mod)
+    if (setting.after) await setting.after(h, mod, path)
     else {
       // The editor hands the new work back, and the class moves on.
       actSync(() => mod.echo(h))
@@ -520,4 +526,189 @@ describe.each(['python', 'turtle', 'html'])('%s: work carried from an earlier le
     h.unmount()
     expect(mod.screen(await open(lesson(), FOUND))).toBe(mod.works.carried)
   })
+})
+
+// The class ends: the page saves, then shows "Session ended", whose Download saves once more.
+describe.each(Object.keys(MODULES))('%s: after the class has ended', (name) => {
+  const mod = MODULES[name]
+  const end = (h) => {
+    actSync(() => h.result.current.saveCurrentWork())
+    h.updateSession({ state: 'ended' })
+    h.update({ phase: 'ended' })
+    actSync(() => h.result.current.saveCurrentWork())
+  }
+  const solo = () => open(lessonFor(mod), { phase: 'solo' })
+
+  it('the own code stays saved, and solo carries on with it', async () => {
+    const h = await typed(mod, lessonFor(mod))
+    end(h)
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+    h.unmount()
+    expect(mod.screen(await solo())).toBe(mod.works.mine)
+  })
+
+  it('an older task showing the newest code keeps its own', async () => {
+    const h = await SITUATIONS['an older task showing the newest code'].start(mod)
+    end(h)
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+    expect(mod.saved('t2')).toBe(mod.works.newest)
+  })
+
+  it('a task only opened keeps the save of an earlier class', async () => {
+    ;(await typed(mod, lessonFor(mod), { createdAt: 4 })).unmount()
+    const h = await open(lessonFor(mod))
+    // The starter code. (Arcade shows the drawings last saved, whatever the class, as before.)
+    if (name !== 'arcade') expect(mod.screen(h)).toBe(mod.works.starter)
+    else expect(h.result.current.code).toBe('player = 1')
+    end(h)
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+  })
+
+  it("the tutor's sandbox is not saved over the task", async () => {
+    const h = await SITUATIONS["the tutor's sandbox, with work sent"].start(mod)
+    end(h)
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+  })
+})
+
+describe.each(Object.keys(MODULES))("%s: a tutor's edit in solo", (name) => {
+  it('is not put back over newer work by a reload', async () => {
+    const mod = MODULES[name]
+    const edit = { teacherEditAppliedAt: 30, ...mod.edit }
+    const h = await typed(mod, lessonFor(mod), { phase: 'solo' })
+    h.updateStudent(edit)
+    expect(mod.screen(h)).toBe(mod.works.tutor)
+    actSync(() => mod.type(h, 'newest'))
+    h.unmount()
+    const again = await open(lessonFor(mod), { phase: 'solo', student: edit })
+    expect(mod.screen(again)).toBe(mod.works.newest)
+    expect(mod.saved('t1')).toBe(mod.works.newest)
+  })
+
+  it('found as the page opens is not put on the task that happens to be there', async () => {
+    const mod = MODULES[name]
+    ;(await typed(mod, lessonFor(mod), { phase: 'solo' })).unmount()
+    // Solo does not wait for the session, which then comes with the edit already in it.
+    const h = renderStudentCodeState({
+      lesson: lessonFor(mod),
+      currentTaskId: 't1',
+      phase: 'solo',
+      session: null,
+    })
+    const student = { teacherEditAppliedAt: 30, ...mod.edit }
+    h.update({ session: makeSession({ state: 'active', createdAt: 5, student }) })
+    expect(mod.screen(h)).toBe(mod.works.mine)
+    // One made from now on is.
+    h.updateStudent({ teacherEditAppliedAt: 31 })
+    expect(mod.screen(h)).toBe(mod.works.tutor)
+  })
+})
+
+describe.each(['python', 'turtle', 'html'])('%s: a tutor’s edit on a carried task', (name) => {
+  it('made while the child was away arrives once the carried work has loaded', async () => {
+    const mod = MODULES[name]
+    inbox.read = async () => mod.inbox
+    const lesson = () => lessonFor(mod, { carry: true })
+    ;(await open(lesson(), FOUND)).unmount()
+    const away = { ...FOUND, student: { teacherEditAppliedAt: 30, ...mod.edit } }
+    const back = await open(lesson(), away)
+    expect(mod.screen(back)).toBe(mod.works.tutor)
+    expect(mod.saved('t1')).toBe(mod.works.tutor)
+    back.unmount()
+    const again = await open(lesson(), away)
+    expect(mod.screen(again)).toBe(mod.works.tutor)
+    actSync(() => mod.type(again, 'mine'))
+    again.unmount()
+    expect(mod.screen(await open(lesson(), away))).toBe(mod.works.mine)
+  })
+})
+
+// A run that waits (an input() prompt, a page still drawing) ends on another screen than the one it
+// started on. Arcade reports a run as it starts, so it can't.
+describe.each(['python', 'turtle', 'html'])('%s: a run that ends late', (name) => {
+  const mod = MODULES[name]
+  /** Presses Run; the returned function lets the run end. */
+  async function startRun(h, press = (cs) => cs.handleRun()) {
+    let finish
+    const running = new Promise((resolve) => (finish = resolve))
+    if (name === 'html') mockHtmlPreview().wait.mockReturnValue(running.then(() => ''))
+    else mockModuleRun(name, () => running.then(() => ({ status: 'success' })))
+    await act(async () => {
+      press(h.result.current)
+    })
+    return () => act(async () => finish())
+  }
+  const reopened = async () => mod.screen(await open(lessonFor(mod)))
+
+  it("from the tutor's sandbox, once it has closed, leaves the task alone", async () => {
+    const h = await SITUATIONS["the tutor's sandbox, with work sent"].start(mod)
+    const finish = await startRun(h)
+    leaveSandbox(h)
+    expect(mod.screen(h)).toBe(mod.works.mine)
+    await finish()
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+    h.unmount()
+    expect(await reopened()).toBe(mod.works.mine)
+  })
+
+  it("from the tutor's sandbox, once the class has ended, leaves the task alone", async () => {
+    const h = await SITUATIONS["the tutor's sandbox, with work sent"].start(mod)
+    const finish = await startRun(h)
+    h.updateSession({ state: 'ended' })
+    h.update({ phase: 'ended' })
+    await finish()
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+  })
+
+  it('from the own sandbox, once it has closed, leaves the task alone', async () => {
+    const h = await SITUATIONS["the child's own sandbox"].start(mod)
+    const finish = await startRun(h)
+    actSync(() => h.result.current.handleLeavePersonalSandbox())
+    await finish()
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+    expect(mod.savedSandbox()).toBe(mod.works.sandbox)
+    h.unmount()
+    expect(await reopened()).toBe(mod.works.mine)
+  })
+
+  it('from the task, once the own sandbox has opened, leaves that alone', async () => {
+    const h = await typed(mod, lessonFor(mod))
+    const finish = await startRun(h)
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    actSync(() => mod.type(h, 'newest'))
+    const sandbox = mod.savedSandbox()
+    await finish()
+    expect(mod.savedSandbox()).toBe(sandbox)
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+  })
+
+  it('on the task it started on is saved with it', async () => {
+    const h = await typed(mod, lessonFor(mod))
+    const finish = await startRun(h)
+    await finish()
+    expect(mod.saved('t1')).toBe(mod.works.mine)
+    if (name !== 'html') expect(readStored(taskKey('t1')).runStatus).toBe('success')
+  })
+
+  it('from a task the class has left is still saved to that task', async () => {
+    const h = await open(lessonFor(mod)) // untouched: the run is what saves it
+    const finish = await startRun(h)
+    moveTo(h, 't2')
+    await finish()
+    expect(mod.saved('t1')).toBe(mod.works.starter)
+    expect(mod.saved('t2')).toBeNull()
+  })
+  if (name !== 'html')
+    it("the tests of the tutor's sandbox code leave the task alone", async () => {
+      const lesson = lessonFor(mod)
+      lesson.tasks[0].tests = [
+        { id: 'a', inputs: [], check: { type: 'output_contains', value: '' } },
+      ]
+      const h = await typed(mod, lesson)
+      enterSandbox(h, mod.push)
+      const finish = await startRun(h, (cs) => cs.handleRunTests())
+      leaveSandbox(h)
+      await finish()
+      expect(mod.saved('t1')).toBe(mod.works.mine)
+    })
 })

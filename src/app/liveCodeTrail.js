@@ -135,7 +135,9 @@ export function createLiveCodeTrail({ lessonId, anonymousId, session = null, per
     /** The child's own edit: this task's save now holds the module's newest code. */
     edited(moduleType, taskId) {
       if (isShown(taskId)) shown.borrowed = false
-      if (trail.last[moduleType] !== taskId) change((next) => (next.last[moduleType] = taskId))
+      // By the stored trail: typing in a second tab may have moved it on since.
+      const { last } = read() ?? trail
+      if (last[moduleType] !== taskId) change((next) => (next.last[moduleType] = taskId))
     },
     /** The task's work was replaced and saved (a reset, stage, solution or tutor's edit). */
     replaced(taskId) {
