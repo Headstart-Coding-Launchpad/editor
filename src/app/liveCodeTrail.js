@@ -127,6 +127,10 @@ export function createLiveCodeTrail({ lessonId, anonymousId, session = null, per
       if (isShown(taskId)) shown.borrowed = false
       if (trail.last[moduleType] !== taskId) change((next) => (next.last[moduleType] = taskId))
     },
+    /** The task's work was replaced and saved (a reset, stage, solution or tutor's edit). */
+    replaced(taskId) {
+      if (isShown(taskId)) shown = null
+    },
     newest: (moduleType) => trail.last[moduleType] ?? null,
     /** A copy of the record the task opened with, if that stands in for its save. */
     openedRecord(taskId, filename = null) {
@@ -139,11 +143,12 @@ export function createLiveCodeTrail({ lessonId, anonymousId, session = null, per
 
 /**
  * A code task's record for lesson end and the code download: as the child's last class showed it
- * when they left it untouched (their save may be from an earlier class), else their save.
+ * when they left it untouched (their save may be from an earlier class), else their save. A files
+ * task (HTML) has no task record, touched or not.
  */
 export function loadShownCode(lessonId, taskId, anonymousId) {
   const opened = readTrail(codeTrailKey(lessonId, anonymousId))?.opened[String(taskId)]
-  return opened ?? loadSavedCode(lessonId, taskId, anonymousId)
+  return opened && !opened.files ? opened : loadSavedCode(lessonId, taskId, anonymousId)
 }
 
 /** The task was saved outside a class (solo): its save is what counts again. */

@@ -250,8 +250,6 @@ export const CHECKING_HOOKS = Object.freeze(['buildContext'])
 //   modules and electronics; filesystem and desktop only reset inside the sandbox).
 // - teacherSandboxReset: in a teacher sandbox the Reset button restores the teacher's pushed
 //   code rather than the task starter (python, turtle).
-// - remoteResetPersists: a teacher remote reset saves the restored work and mirrors its extras
-//   while watched (arcade, whose design has no other save on reset).
 // - teacherEdit: a teacher's live edit (teacherEditApplyCode, or teacherEditApplyFiles on the
 //   'files' channel) replaces the work (every module except filesystem and desktop).
 // - workspaceOwned: the workspace loads its own work (own save, carry, starter) and receives
@@ -282,7 +280,6 @@ export const WORK_SLOT_KINDS = Object.freeze(['code', 'state'])
 export const WORK_SLOT_FLAGS = Object.freeze([
   'taskReset',
   'teacherSandboxReset',
-  'remoteResetPersists',
   'teacherEdit',
   'workspaceOwned',
 ])

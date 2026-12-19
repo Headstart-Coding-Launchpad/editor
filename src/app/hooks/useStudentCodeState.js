@@ -556,17 +556,18 @@ export function useStudentCodeState({
     setIframeSrc(null)
   }
 
-  // Saves restored work (show stage, show complete, a persisting remote reset, the Reset button of
-  // a state module): code-string modules save the cleared run with the code, the shape
-  // savePythonCode wrote; others (html's files, one record per file) save the work through their
-  // storage adapter. Nothing is saved for missing work (a Scratch stage without blocks).
-  function persistRestoredWork(moduleType, value) {
+  // Saves restored work (Reset, show stage or complete, a remote reset, a tutor's edit), as the
+  // editor hands back only the file it shows, and may take the new code for another task's.
+  // Code-string modules (with `withRun`, any record) save the cleared run with it; others (html's
+  // files, one record per file) save the work through their storage adapter. Nothing is saved for
+  // missing work (a Scratch stage without blocks).
+  function persistRestoredWork(moduleType, value, { withRun = false } = {}) {
     const definition = getModuleDefinition(moduleType)
     const { workSlot } = definition
     const { work: stored, meta } = workSlot.stored(value)
-    if (stored == null) return
     const actorId = effectiveIdentity?.anonymousId
-    if (workSlot.kind === 'code' && definition.storage.layout === 'record') {
+    if (stored == null || !actorId) return
+    if ((withRun || workSlot.kind === 'code') && definition.storage.layout === 'record') {
       persistence.saveRunRecord(moduleType, actorId, currentTaskId, stored, {
         output: '',
         runStatus: null,
@@ -575,6 +576,7 @@ export function useStudentCodeState({
     } else {
       persistence.saveWork(moduleType, actorId, currentTaskId, stored, meta)
     }
+    if (!inPersonalSandboxRef.current) liveTrail()?.replaced(currentTaskId)
   }
 
   function interactionFor(moduleType) {
@@ -1008,9 +1010,9 @@ export function useStudentCodeState({
     if (definition.storage.layout === 'perFile') {
       const task = findTaskById(lesson.tasks, taskId)
       const files = getStarterStage(task)?.stage?.files ?? task?.starterFiles ?? []
-      return files.some((file) => persistence.readSavedFile(anonymousId, taskId, file.name) != null)
+      return files.some(({ name }) => persistence.hasSave(anonymousId, taskId, name))
     }
-    return persistence.readSavedCode(anonymousId, taskId) != null
+    return persistence.hasSave(anonymousId, taskId)
   }
   const crossLessonCarry = useCrossLessonCarry({
     lessonId: sessionKey,
@@ -1809,10 +1811,9 @@ export function useStudentCodeState({
         slotDefinition.workSlot.fromResetTarget(target, task, action),
         { stageIndex: target.stageIndex }
       )
-      // Only a module whose extras have no other save on reset (Arcade's design) persists the
-      // reset and, while watched, mirrors the extras; everyone else's record is left until the
-      // next edit or snapshot.
-      if (slotDefinition.workSlot.remoteResetPersists) {
+      // Code is saved (Arcade's design also mirrored while watched); a state module's record is
+      // left until the next edit or snapshot.
+      if (slotDefinition.workSlot.kind === 'code') {
         persistRestoredWork(lesson.type, restored)
         mirrorDesignIfWatched(lesson.type, restored)
       }
@@ -1922,7 +1923,6 @@ export function useStudentCodeState({
     // Modules without workSlot.teacherEdit (filesystem, desktop) never apply teacher edits.
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
-    const actorId = effectiveIdentity?.anonymousId
     if (isFilesWork(slotDefinition)) {
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
@@ -1941,7 +1941,7 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
+      persistRestoredWork(lesson.type, { files: nextFiles })
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
       // The teacher edited Scratch blocks: pushed to the workspace and saved. A tutor sandbox's
       // workspace opens on its own record, never the task's.
@@ -1971,12 +1971,7 @@ export function useStudentCodeState({
       setStageResult(null)
       setRunStatus(null)
       resetCheckFeedback()
-      const { work: stored, meta } = storedWork(lesson.type, restored)
-      persistence.saveRunRecord(lesson.type, actorId, currentTaskId, stored, {
-        output: '',
-        runStatus: null,
-        ...meta,
-      })
+      persistRestoredWork(lesson.type, restored, { withRun: true })
     }
     // Not from a sandbox, where a code edit may be unsaved: a reload there needs it again.
     if (phase !== 'sandbox') scratchStore.markEditApplied(editAt)
@@ -3455,9 +3450,8 @@ export function useStudentCodeState({
   // - A workspace-owned module (scratch) has the starter pushed to its workspace, with no
   //   active stage; the workspace reports (and so saves) the change itself.
   // - 'code' modules restore the starter (in a teacher sandbox, a teacherSandboxReset module
-  //   restores the teacher's pushed code instead) without saving it, republish, and drop the
-  //   run (html: and the preview). Extras reset through their own pipeline first: Arcade's design
-  //   goes through handleArcadeDesignChange, which saves it with the code as it was before reset.
+  //   restores the teacher's pushed code instead, which is never the task's own work), save it,
+  //   republish, and drop the run (html: and the preview).
   // - 'state' modules (electronics) restore and save the starter.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
@@ -3473,16 +3467,19 @@ export function useStudentCodeState({
     }
     // In a teacher-started sandbox the session still points at a lesson task, but the
     // student's starting point is what the teacher sent, not that task's starter code.
-    const starter =
-      workSlot.teacherSandboxReset && phaseRef.current === 'sandbox'
-        ? workSlot.fromStored({ work: session?.sandboxCode, meta: {} }, workSlot.sandbox(lesson))
-        : workSlot.starter(task)
-    const { work: starterWork, meta } = workSlot.stored(starter)
-    if (Object.hasOwn(meta, 'arcadeDesign')) handleArcadeDesignChange(meta.arcadeDesign)
-    restoreWork(moduleType, starter)
+    const toSandbox = workSlot.teacherSandboxReset && phaseRef.current === 'sandbox'
+    if (toSandbox) slotIsTaskWorkRef.current = false
+    const starter = toSandbox
+      ? workSlot.fromStored({ work: session?.sandboxCode, meta: {} }, workSlot.sandbox(lesson))
+      : workSlot.starter(task)
+    const restored = restoreWork(moduleType, starter)
+    persistRestoredWork(moduleType, restored)
+    mirrorDesignIfWatched(moduleType, restored)
+    const { work: starterWork, meta } = workSlot.stored(restored)
     if (canPublishTeacherLive())
       publishTeacherLive({
         ...liveWorkFields(definition, starterWork),
+        ...meta,
         output: '',
         runStatus: null,
         checkPassed: false,

@@ -65,15 +65,18 @@ describe.each([
     ['stage_0', '# stage 0'],
     ['stage_1', 'print("hi")  # complete stage'],
     ['stage_9', 'print("start")'],
-  ])('%s → code %j, not persisted', (action, expected) => {
+  ])('%s → code %j, persisted with the run cleared', (action, expected) => {
     const h = renderStudentCodeState({ lesson: lesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleCodeChange('edited'))
     remoteReset(h, action)
     expect(h.result.current.code).toBe(expected)
     expect(h.result.current.output).toBe('')
     expect(h.result.current.runStatus).toBe(null)
-    // The saved record is left as it was until the next edit / snapshot.
-    expect(JSON.parse(localStorage.getItem(taskKey('t1'))).code).toBe('edited')
+    expect(JSON.parse(localStorage.getItem(taskKey('t1')))).toEqual({
+      code: expected,
+      output: '',
+      runStatus: null,
+    })
   })
 
   it('reveal_stage_N on a support stage records a teacher reveal without touching code', () => {
@@ -162,14 +165,15 @@ describe('remote reset — html', () => {
     ['starter', ['<p>start</p>', 'p {}']],
     ['complete', ['<h1>done</h1>', 'h1 {}']],
     ['stage_0', ['<p>stage 0</p>', '/* stage 0 */']],
-  ])('%s → files, not persisted', (action, contents) => {
+  ])('%s → files, every one persisted', (action, contents) => {
     const h = renderStudentCodeState({ lesson: htmlLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleFileTabChange('style.css'))
     remoteReset(h, action)
     expect(h.result.current.files.map((f) => f.content)).toEqual(contents)
     expect(h.result.current.activeFile).toBe('index.html')
     expect(h.result.current.iframeSrc).toBe(null)
-    expect(storedKeys()).toEqual([])
+    for (const { name, content } of h.result.current.files)
+      expect(JSON.parse(localStorage.getItem(fileKey('t1', name)))).toEqual({ content })
   })
 })
 
@@ -243,12 +247,12 @@ describe('handleResetCode', () => {
   it.each([
     ['python', pythonLesson],
     ['turtle', turtleLesson],
-  ])('%s: restores starter code without persisting', (type, lesson) => {
+  ])('%s: restores and persists the starter code', (type, lesson) => {
     const h = renderStudentCodeState({ lesson: lesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleCodeChange('edited'))
     actSync(() => h.result.current.handleResetCode())
     expect(h.result.current.code).toBe('print("start")')
-    expect(JSON.parse(localStorage.getItem(taskKey('t1'))).code).toBe('edited')
+    expect(JSON.parse(localStorage.getItem(taskKey('t1'))).code).toBe('print("start")')
   })
 
   it('python in a teacher sandbox resets to the session sandbox code', () => {
@@ -263,7 +267,7 @@ describe('handleResetCode', () => {
     expect(h.result.current.code).toBe('print("sent")')
   })
 
-  it('arcade: resets the design through handleArcadeDesignChange, saving the PRE-reset code', () => {
+  it('arcade: resets the code and the design, and persists both', () => {
     const h = renderStudentCodeState({ lesson: arcadeLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleCodeChange('player = 42'))
     actSync(() => h.result.current.handleArcadeDesignChange({ sprites: [], maps: [] }))
@@ -271,14 +275,14 @@ describe('handleResetCode', () => {
     expect(h.result.current.code).toBe('player = 1')
     expect(h.result.current.arcadeDesign).toEqual(normalisedArcadeDesign('starter'))
     expect(JSON.parse(localStorage.getItem(taskKey('t1')))).toEqual({
-      code: 'player = 42',
+      code: 'player = 1',
       output: '',
       runStatus: null,
       arcadeDesign: normalisedArcadeDesign('starter'),
     })
   })
 
-  it('html: restores starter files and entry file without persisting', () => {
+  it('html: restores starter files and entry file, and persists them', () => {
     const h = renderStudentCodeState({ lesson: htmlLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleFileChange('index.html', '<p>edited</p>'))
     actSync(() => h.result.current.handleFileTabChange('style.css'))
@@ -289,7 +293,7 @@ describe('handleResetCode', () => {
     ])
     expect(h.result.current.activeFile).toBe('index.html')
     expect(JSON.parse(localStorage.getItem(fileKey('t1', 'index.html')))).toEqual({
-      content: '<p>edited</p>',
+      content: '<p>start</p>',
     })
   })
 

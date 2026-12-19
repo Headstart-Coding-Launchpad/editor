@@ -161,6 +161,14 @@ export function createStudentPersistence({
       : loadSavedFile(lessonId, taskId, filename, actorId)
   }
 
+  // The child's own save, leaving out what an untouched task only opened with.
+  function hasSave(actorId, taskId, filename = null) {
+    const store = ephemeral ? ephemeralStorage : { loadSavedCode, loadSavedFile }
+    return filename == null
+      ? store.loadSavedCode(lessonId, taskId, actorId) != null
+      : store.loadSavedFile(lessonId, taskId, filename, actorId) != null
+  }
+
   function readSavedFs(actorId, taskId) {
     return ephemeral
       ? ephemeralStorage.loadSavedFs(lessonId, taskId, actorId)
@@ -307,6 +315,7 @@ export function createStudentPersistence({
     saveScratch,
     saveFs,
     saveDesktop,
+    hasSave,
     readSavedCode,
     readSavedFile,
     readSavedFs,

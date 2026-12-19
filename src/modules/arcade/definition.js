@@ -305,7 +305,6 @@ export default defineModule({
         : fallback.arcadeDesign,
     }),
     // The design has no other save on a teacher reset.
-    remoteResetPersists: true,
     // A task with carryCodeFrom brings the child's drawn sprites and tilemaps (selectTaskMeta).
     carryMeta: ({ chain, carried, own }) => ({
       arcadeDesign: mergeCarriedArcadeDesign({

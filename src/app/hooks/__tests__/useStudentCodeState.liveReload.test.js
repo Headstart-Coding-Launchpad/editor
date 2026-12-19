@@ -16,7 +16,7 @@ import {
   taskKey,
   writeStored,
 } from '../../../test/studentCodeStateHarness'
-import { getSavedPythonTasks } from '../../studentCodeExports'
+import { getSavedNonPythonTaskCount, getSavedPythonTasks } from '../../studentCodeExports'
 import { applyPlaygroundCarry, arrivalState } from '../../playgroundCarry'
 import {
   arcadeLesson,
@@ -155,6 +155,20 @@ describe('python, across a reload', () => {
     expect(code(open(lesson))).toBe('lesson_one = 1\nmore = 2')
   })
 
+  it('a fallback starter left untouched is not their own work: a later carry still arrives', async () => {
+    const lesson = pythonLesson()
+    lesson.tasks[0].carryCodeFromLesson = { lesson: 'lesson-0', task: 't9' }
+    const session = (status) => ({
+      session: { carryStatus: { [ANON]: { t1: { status, at: 1 } } } },
+    })
+    const first = open(lesson, 't1', session('none'))
+    expect(code(first)).toBe('print("start")')
+    first.unmount()
+    const again = open(lesson, 't1', session('found'))
+    await act(async () => {})
+    expect(code(again)).toBe('lesson_one = 1')
+  })
+
   it('a reset pushed by the tutor stays', () => {
     const first = open(pythonLesson())
     type(first, 'mine = 1')
@@ -183,6 +197,7 @@ describe('python, across a reload', () => {
     applyPlaygroundCarry(carry, ANON, 'lesson')
     expect(arrivalState(carry, ANON)).toBe('carried')
     expect(readStored(`headstart___playground__python_1_${ANON}`).code).toBe('print("start")')
+    expect(getSavedNonPythonTaskCount({ lesson, anonymousId: ANON })).toBe(0)
     // Work done on it in solo later counts again.
     const solo = open(lesson, 't1', { phase: 'solo' })
     type(solo, 'solo = 1')
@@ -242,6 +257,74 @@ it('html: the first change saves the files as the task showed them, over an olde
     htmlFile('<h1>mine</h1>'),
     htmlFile('p {}', 'style.css', 'css'),
   ])
+})
+
+// Every way of replacing the work is saved, all of it, and is what a reload brings back.
+describe('a reset, stage or solution', () => {
+  const push = (h, action, at = 1) =>
+    h.updateStudent({ remoteResetPushedAt: at, remoteResetAction: action })
+  const ways = [
+    ['Reset', 'starter', (h) => h.result.current.handleResetCode()],
+    ['Send to all', 'starter', (h) => push(h, 'starter')],
+    ['Show stage', 'stage', (h) => h.result.current.handleShowCodeStage(0)],
+    ['a pushed stage', 'stage', (h) => push(h, 'stage_0')],
+    ['Show solution', 'complete', (h) => h.result.current.handleShowCompleteCode()],
+    ['a pushed solution', 'complete', (h) => push(h, 'complete')],
+  ]
+  const run = (act_, h, remote) => (remote ? act_(h) : actSync(() => act_(h)))
+  const isPush = (name) => name === 'Send to all' || name.startsWith('a pushed')
+
+  describe.each([
+    ['python', pythonLesson],
+    ['turtle', turtleLesson],
+    ['arcade', arcadeLesson],
+  ])('%s, on an older task showing the newest code', (_type, makeLesson) => {
+    it.each(ways)('%s: a reload shows it, and the newest code is kept', (name, _kind, apply) => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      const lesson = makeLesson()
+      delete lesson.tasks[1].carryCodeFrom
+      const first = open(lesson)
+      type(first, 'one = 1')
+      moveTo(first, 't2')
+      type(first, 'newest = 2')
+      moveTo(first, 't1')
+      expect(code(first)).toBe('newest = 2')
+      run(apply, first, isPush(name))
+      const shown = code(first)
+      expect(shown).not.toBe('newest = 2')
+      echo(first)
+      first.unmount()
+      const again = open(lesson)
+      expect(code(again)).toBe(shown)
+      // Not the child's own typing: the next task still has their newest code.
+      moveTo(again, 't2')
+      expect(code(again)).toBe('newest = 2')
+      expect(readStored(taskKey('t1')).code).toBe(shown)
+    })
+  })
+
+  it.each(ways)('html, %s: every file is saved, not only the open tab', (name, _kind, apply) => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const first = open(htmlLesson())
+    actSync(() => first.result.current.handleFileChange('style.css', 'mine {}'))
+    run(apply, first, isPush(name))
+    const shown = first.result.current.files.map((f) => f.content)
+    expect(shown).not.toContain('mine {}')
+    first.unmount()
+    expect(open(htmlLesson()).result.current.files.map((f) => f.content)).toEqual(shown)
+  })
+
+  it('in a tutor sandbox with nothing sent, Reset leaves the task’s own code alone', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const h = open(pythonLesson({ sandboxStarter: 'free = 1' }))
+    type(h, 'mine = 1')
+    h.updateSession({ state: 'sandbox', sandboxEnteredAt: 8 })
+    h.update({ phase: 'sandbox' })
+    actSync(() => h.result.current.handleResetCode())
+    echo(h)
+    type(h, 'play = 1')
+    expect(readStored(taskKey('t1')).code).toBe('mine = 1')
+  })
 })
 
 describe("a tutor's edit", () => {
@@ -327,6 +410,35 @@ describe("a tutor's edit", () => {
     expect(code(open(pythonLesson(), 't1', late))).toBe('mine = 1')
   })
 
+  // Away for the edit and for a whole sandbox visit: exitSandbox restarts currentTaskStartedAt.
+  it('made on the task before a sandbox visit still arrives once', () => {
+    const first = open(pythonLesson())
+    type(first, 'mine = 1')
+    first.unmount()
+    const times = { taskStartTimes: { t1: 5 }, currentTaskStartedAt: 20 }
+    const back = open(pythonLesson(), 't1', withEdit(10, 'mine = 1 # tutor', times))
+    expect(code(back)).toBe('mine = 1 # tutor')
+    type(back, 'newer = 2')
+    back.unmount()
+    expect(code(open(pythonLesson(), 't1', withEdit(10, 'mine = 1 # tutor', times)))).toBe(
+      'newer = 2'
+    )
+  })
+
+  it('on an older task showing the newest code is kept by a reload', () => {
+    const first = open(pythonLesson())
+    type(first, 'one = 1')
+    moveTo(first, 't3')
+    type(first, 'newest = 3')
+    moveTo(first, 't1')
+    first.updateStudent(edit(10, 'newest = 3 # tutor'))
+    echo(first)
+    first.unmount()
+    expect(code(open(pythonLesson(), 't1', withEdit(10, 'newest = 3 # tutor')))).toBe(
+      'newest = 3 # tutor'
+    )
+  })
+
   it('html: files are applied once too', () => {
     const files = (at, text) => ({
       teacherEditAppliedAt: at,
@@ -340,6 +452,15 @@ describe("a tutor's edit", () => {
     const again = open(htmlLesson(), 't1', { session })
     expect(again.result.current.files[0].content).toBe('<p>newer</p>')
   })
+})
+
+it('html: the session ended screen never counts a task, touched or not', () => {
+  const lesson = { ...htmlLesson(), id: LESSON_ID }
+  const h = open(lesson)
+  const count = () => getSavedNonPythonTaskCount({ lesson, anonymousId: ANON })
+  expect(count()).toBe(0)
+  actSync(() => h.result.current.handleFileChange('index.html', '<h1>mine</h1>'))
+  expect(count()).toBe(0)
 })
 
 describe("the tutor's sandbox", () => {

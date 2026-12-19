@@ -197,7 +197,6 @@ describe('code-module work slots (plan step 4.4)', () => {
     expect(workSlot).toMatchObject({
       taskReset: true,
       teacherSandboxReset: true,
-      remoteResetPersists: false,
     })
   })
 
@@ -223,7 +222,6 @@ describe('code-module work slots (plan step 4.4)', () => {
     expect(workSlot).toMatchObject({
       kind: 'code',
       teacherSandboxReset: false,
-      remoteResetPersists: true,
     })
   })
 
@@ -283,7 +281,6 @@ describe('html and scratch work slots (plan step 4.5)', () => {
       teacherEdit: true,
       workspaceOwned: false,
       teacherSandboxReset: false,
-      remoteResetPersists: false,
     })
     const starterFiles = [file('index.html', '<p>a</p>'), file('style.css', 'p {}')]
     const task = {

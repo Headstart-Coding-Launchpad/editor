@@ -228,7 +228,6 @@ export function codeWorkSlot(overrides = {}) {
     fromStored: identityFromStored,
     taskReset: true,
     teacherSandboxReset: false,
-    remoteResetPersists: false,
     teacherEdit: true,
     ...overrides,
   }
@@ -281,7 +280,6 @@ export function filesWorkSlot(overrides = {}) {
       stored?.work != null ? { files: stored.work, activeFile: fallback.activeFile } : fallback,
     taskReset: true,
     teacherSandboxReset: false,
-    remoteResetPersists: false,
     teacherEdit: true,
     ...overrides,
   }
