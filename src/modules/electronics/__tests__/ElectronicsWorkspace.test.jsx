@@ -1,3 +1,4 @@
+import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ElectronicsWorkspace, {
@@ -786,5 +787,73 @@ describe('ElectronicsWorkspace part labels', () => {
     expect(label.tagName).toBe('STRONG')
     expect(label.style.textOverflow).toBe('ellipsis')
     cleanup()
+  })
+})
+
+describe('ElectronicsWorkspace — part panel opening rules (review fixes, 21 Dec 2026)', () => {
+  const partPanel = () => screen.queryByRole('complementary', { name: 'Part details' })
+  function twoPartCircuit() {
+    const led = makeComponent('led', 1, { row: 2, col: 4 })
+    const resistor = makeComponent('resistor', 1, { row: 8, col: 10 })
+    return { ...DEFAULT_CIRCUIT, components: [led, resistor], wires: [] }
+  }
+
+  it('a cancelled press (pointercancel) never opens the panel', () => {
+    render(<ElectronicsWorkspace circuit={twoPartCircuit()} onChange={vi.fn()} />)
+    const board = document.querySelector('[tabindex="0"]')
+    const part = document.querySelector('[data-component]')
+    fireEvent.pointerDown(part, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerCancel(board, { pointerId: 1, clientX: 100, clientY: 100 })
+    expect(partPanel()).toBeNull()
+    // The drag is over: a later lift does not count as a tap either.
+    fireEvent.pointerUp(board, { pointerId: 1, clientX: 100, clientY: 100 })
+    expect(partPanel()).toBeNull()
+  })
+
+  it('only the lift of the same pointer counts as a tap', () => {
+    render(<ElectronicsWorkspace circuit={twoPartCircuit()} onChange={vi.fn()} />)
+    const board = document.querySelector('[tabindex="0"]')
+    const part = document.querySelector('[data-component]')
+    fireEvent.pointerDown(part, { button: 0, pointerId: 1, clientX: 100, clientY: 100 })
+    fireEvent.pointerUp(board, { pointerId: 2, clientX: 101, clientY: 100 })
+    expect(partPanel()).toBeNull()
+
+    fireEvent.pointerDown(part, { button: 0, pointerId: 3, clientX: 100, clientY: 100 })
+    fireEvent.pointerUp(board, { pointerId: 3, clientX: 101, clientY: 100 })
+    expect(partPanel()).not.toBeNull()
+  })
+
+  it('in setup mode (Builder) the first part starts selected, as before', () => {
+    const circuit = twoPartCircuit()
+    render(<ElectronicsWorkspace circuit={circuit} onChange={vi.fn()} setupMode />)
+    expect(partPanel()).not.toBeNull()
+  })
+
+  it('in setup mode, deleting a part selects the next first part', () => {
+    function Board() {
+      const [circuit, setCircuit] = React.useState(twoPartCircuit)
+      return <ElectronicsWorkspace circuit={circuit} onChange={setCircuit} setupMode />
+    }
+    render(<Board />)
+    fireEvent.click(screen.getByText('Delete part'))
+    expect(document.querySelectorAll('[data-component]')).toHaveLength(1)
+    expect(partPanel()).not.toBeNull()
+    expect(screen.getByText('Delete part')).toBeInTheDocument()
+  })
+
+  it('a student still starts with nothing selected', () => {
+    render(<ElectronicsWorkspace circuit={twoPartCircuit()} onChange={vi.fn()} />)
+    expect(partPanel()).toBeNull()
+  })
+
+  it('Escape inside a dropdown in the panel leaves the panel open', () => {
+    render(<ElectronicsWorkspace circuit={twoPartCircuit()} onChange={vi.fn()} />)
+    fireEvent.click(document.querySelector('[data-component]'))
+    const select = partPanel().querySelector('select')
+    expect(select).toBeTruthy()
+    fireEvent.keyDown(select, { key: 'Escape' })
+    expect(partPanel()).not.toBeNull()
+    fireEvent.keyDown(partPanel(), { key: 'Escape' })
+    expect(partPanel()).toBeNull()
   })
 })

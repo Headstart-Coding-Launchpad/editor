@@ -139,9 +139,12 @@ export default function ElectronicsWorkspace({
   // Auto-fit follows the board until the student takes control of the zoom themselves.
   const userSetZoomRef = useRef(false)
   const [tab, setTab] = useState('breadboard')
-  // Nothing selected at first: the inspector is a 230px column, and opening it on the first part
-  // by itself hid the lamps and motor at laptop sizes (Mini Electronics trial, 21 Dec 2026).
-  const [selectedId, setSelectedId] = useState(null)
+  // Nothing selected at first for a student: the inspector is a 230px column, and opening it on
+  // the first part by itself hid the lamps and motor at laptop sizes (Mini Electronics trial,
+  // 21 Dec 2026). Setup (the Builder and the sandbox-starter modal) still opens on the first part.
+  const [selectedId, setSelectedId] = useState(() =>
+    setupMode ? (circuit.components[0]?.id ?? null) : null
+  )
   const [selectedWireId, setSelectedWireId] = useState(null)
   const [drag, setDrag] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
@@ -495,7 +498,8 @@ export default function ElectronicsWorkspace({
         (w) => !w.from.startsWith(`${selected.id}.`) && !w.to.startsWith(`${selected.id}.`)
       )
       delete next.controls[selected.id]
-      setSelectedId(null)
+      // Setup moves on to the next part, for its label and settings; a student gets the board back.
+      setSelectedId(setupMode ? (next.components[0]?.id ?? null) : null)
     }
     update(next)
   }
@@ -737,6 +741,8 @@ export default function ElectronicsWorkspace({
       offset: { x: point.x - part.x, y: point.y - part.y },
       // Where the finger or mouse went down: lifted near it, the press was a tap (it selects).
       start: { x: event.clientX, y: event.clientY },
+      // Only this pointer's lift can be the tap (another finger lifting is not).
+      pointerId: event.pointerId,
     })
     boardRef.current?.setPointerCapture?.(event.pointerId)
   }
@@ -793,6 +799,7 @@ export default function ElectronicsWorkspace({
     if (
       drag?.type === 'component' &&
       drag.start &&
+      drag.pointerId === event.pointerId &&
       Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < TAP_SLOP_PX
     ) {
       selectComponent(drag.id)
@@ -802,6 +809,13 @@ export default function ElectronicsWorkspace({
       const snap = nearestPin(point, drag.from)
       connectPins(drag.from, snap?.ref ?? drag.to)
     }
+    boardRef.current?.releasePointerCapture?.(event.pointerId)
+    setDrag(null)
+  }
+
+  // The browser took the pointer (a scroll, a palm, a system gesture): the drag ends where it is,
+  // nothing is selected and no wire is joined.
+  function handleBoardPointerCancel(event) {
     boardRef.current?.releasePointerCapture?.(event.pointerId)
     setDrag(null)
   }
@@ -1013,7 +1027,7 @@ export default function ElectronicsWorkspace({
       </div>
       {selectedTab === 'code' && hasCodeTab ? (
         <div style={s.codePane}>
-          {codeTop}
+          {codeTop && <div style={s.codeTop}>{codeTop}</div>}
           <PythonEditor
             calmKeys
             keyCode={keyCode}
@@ -1109,7 +1123,7 @@ export default function ElectronicsWorkspace({
                 tabIndex={readOnly ? undefined : 0}
                 onPointerMove={handleBoardPointerMove}
                 onPointerUp={handleBoardPointerUp}
-                onPointerCancel={handleBoardPointerUp}
+                onPointerCancel={handleBoardPointerCancel}
                 onKeyDown={handleWorkspaceKeyDown}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={handleBoardDrop}

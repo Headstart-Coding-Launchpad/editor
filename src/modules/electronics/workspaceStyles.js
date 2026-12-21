@@ -428,8 +428,17 @@ export const s = {
     minHeight: 0,
     display: 'flex',
     flexDirection: 'column',
+    gap: 8,
     padding: 12,
     background: 'var(--ui-surface-soft)',
+  },
+  // The "What to change" box above the editor: capped, and it scrolls inside itself, so a tall
+  // box never pushes the MicroPython editor out of view at 1366x768.
+  codeTop: {
+    flexShrink: 0,
+    minHeight: 0,
+    maxHeight: '45%',
+    overflowY: 'auto',
   },
   codeEditor: {
     minHeight: 0,

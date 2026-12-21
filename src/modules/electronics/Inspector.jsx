@@ -42,6 +42,8 @@ export default function Inspector({
       aria-label="Part details"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || !onClose) return
+        // Escape in a dropdown or a box closes that control, not the panel.
+        if (event.target.closest?.('select, input, textarea')) return
         event.preventDefault()
         onClose()
       }}
