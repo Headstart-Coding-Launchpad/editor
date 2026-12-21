@@ -79,6 +79,15 @@ describe('LessonRoute', () => {
     studentViewMounts.length = 0
   })
 
+  // AuthContext holds `loading` with the user still set while it waits out a cross-tab
+  // sign-in blip; swapping to the loading screen then would unmount the dashboard.
+  it('keeps the tutor dashboard mounted while a signed-in session is rechecked', () => {
+    useAuth.mockReturnValue({ user: { uid: 't' }, role: 'teacher', loading: true })
+    renderRoute('?teacher=true')
+
+    expect(screen.getByText(/TeacherView scratch-1-1/)).toBeInTheDocument()
+  })
+
   it('remounts StudentView (resetting its local state) when navigating to a different lesson id', async () => {
     useAuth.mockReturnValue({ user: null, role: null, loading: false })
     renderRouteWithNavigation('/lesson/parent-1', '/lesson/companion-1')

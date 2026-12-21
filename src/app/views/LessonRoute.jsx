@@ -29,7 +29,7 @@ export default function LessonRoute() {
   const tutorSessionKey = sessionKeyOf(lessonId, handle)
 
   if (isTeacher || isPreview) {
-    if (loading) return <LoadingScreen message="Checking sign-in…" />
+    if (loading && !user) return <LoadingScreen message="Checking sign-in…" />
     const isAuthorised = user && (role === 'teacher' || role === 'admin')
     if (!isAuthorised) {
       const redirect = encodeURIComponent(location.pathname + location.search)
