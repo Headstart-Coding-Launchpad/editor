@@ -45,13 +45,15 @@ Entries written before 2026-09-29 are not tagged.
   markers were stripped and ignored. `copyCode` with `copyAfter` / `copyBefore` shows the "What
   to change" box above the MicroPython editor, and the tutor can change its text as on Python. A
   crashed run is explained in plain words under the Output, and that help holds back the check's
-  hint, as on Python. `puzzle` rules and the complete-board lock warning are still Python and
-  Turtle only. The breadboard also opens with no part selected (the part panel has a Close). See
-  [electronics.md](electronics.md#locked-lines). Docs note: a `circuit_path_includes` check needs
-  a closed path, so an open switch between the battery and the LED fails a correct board until
-  the switch is on.
-- Affects: electronics · Existing lessons: no changes needed (a lesson that put `#@lock` in its
-  MicroPython now gets those lines locked) · Resolves: none
+  hint, as on Python. `puzzle.noNewLines` now applies on the MicroPython tab too (`onlyEdit` does
+  not lock anything there yet); the complete-board lock warning is still Python and Turtle only. The breadboard also opens
+  with no part selected for a student (the part panel has a Close; the Builder still opens on the
+  first part). See [electronics.md](electronics.md#locked-lines). Docs note: a
+  `circuit_path_includes` check needs a closed path, so an open switch between the battery and the
+  LED fails a correct board until the switch is on.
+- Affects: electronics · Existing lessons: no changes needed, but a lesson that put `#@lock` in
+  its MicroPython now gets those lines locked, and a lesson with `puzzle: { noNewLines: true }`
+  on an Electronics task will now enforce it on the MicroPython tab · Resolves: none
 
 ## 2026-12-19
 
