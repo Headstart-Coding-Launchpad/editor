@@ -311,11 +311,14 @@ export const s = {
     gap: 8,
     marginBottom: 10,
   },
-  inspectorHeaderTitle: { margin: 0, paddingTop: 10, minWidth: 0, overflowWrap: 'anywhere' },
   // 44px tall: a finger on a tablet closes it first time.
   inspectorClose: { flexShrink: 0, minHeight: 44, padding: '0 12px', fontSize: 13 },
-  inspectorTitle: {
-    margin: '0 0 10px',
+  // The panel's title, in the header row beside Close.
+  inspectorHeaderTitle: {
+    margin: 0,
+    paddingTop: 10,
+    minWidth: 0,
+    overflowWrap: 'anywhere',
     fontSize: 15,
     fontFamily: 'var(--font-title)',
     color: 'var(--colour-primary)',
@@ -419,10 +422,12 @@ export const s = {
   rotateBtn: { width: '100%', padding: '7px 10px', fontSize: 13, marginBottom: 10 },
   removeBtn: { width: '100%', padding: '7px 10px', fontSize: 13 },
   emptySelection: { margin: 0, color: MUTED, fontSize: 13 },
+  // A column: the "What to change" box (when the task has one) above the editor.
   codePane: {
     flex: 1,
     minHeight: 0,
     display: 'flex',
+    flexDirection: 'column',
     padding: 12,
     background: 'var(--ui-surface-soft)',
   },

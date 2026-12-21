@@ -394,7 +394,7 @@ export default function Inspector({
 function TitleRow({ title, onClose }) {
   return (
     <div style={s.inspectorHeader}>
-      <h3 style={{ ...s.inspectorTitle, ...s.inspectorHeaderTitle }}>{title}</h3>
+      <h3 style={s.inspectorHeaderTitle}>{title}</h3>
       {onClose && (
         <button
           type="button"

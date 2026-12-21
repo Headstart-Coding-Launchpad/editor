@@ -32,6 +32,7 @@ import {
   personalSandboxWhenLessonHas,
 } from '../moduleContract.js'
 import { printElectronicsTask } from './print.js'
+import { MARKUP_COPY_CODE_PLACEHOLDER } from '../moduleAuthoring.js'
 
 // Wires join by exact `componentId.pin` string (Micro Controller pins as the app normalises them).
 const mcPins = (c) => c?.type === 'microcontroller' && normalizeMicrocontrollerPins(c.pins)
@@ -112,6 +113,9 @@ export default defineModule({
     teacherFillHeight: true,
     run: 'runtime',
     lineHints: 'python', // `#> …` markers in every board's Micro Controller code (lineHints.js)
+    // MicroPython errors in plain words under the output (ErrorHelp, src/shared/pythonErrors.js);
+    // the run's lines are the student's own (MICROPYTHON_LINE_OFFSET), as on Turtle.
+    errorHelp: true,
   },
   // The code the tutor's mirror shows: the Micro Controller's, else an enabled task's starter.
   mirrorCode: (displayState, task) => {
@@ -165,6 +169,28 @@ export default defineModule({
       description: 'Coloured block brackets in the Python editor (default true; false hides them).',
     },
     { name: 'carryCircuitFrom', type: 'string' },
+    // The MicroPython tab's "What to change" box, as on Python and Turtle.
+    {
+      name: 'copyCode',
+      type: 'string',
+      authored: true,
+      description:
+        'Read-only MicroPython to copy, in the What to change box on the MicroPython tab.',
+    },
+    {
+      name: 'copyAfter',
+      type: 'string',
+      authored: true,
+      description:
+        "The text of the line in the Micro Controller's code the copyCode lines go after: the box shows it dimmed above them.",
+    },
+    {
+      name: 'copyBefore',
+      type: 'string',
+      authored: true,
+      description:
+        'For a change at the top: the text of the line the copyCode lines go before. Not with copyAfter.',
+    },
   ],
   carryThroughField: 'carryCircuitFrom',
   completeField: 'completeCircuit',
@@ -186,6 +212,7 @@ export default defineModule({
   supportsTests: false,
   supportsVariableChecks: false,
   supportsDomChecks: false,
+  supportsCopyCode: true,
 
   stageLabels: { starterLabel: 'Starter board', completeLabel: 'Complete board' },
   explainerInlineCodeLanguages: ['python'],
@@ -212,6 +239,7 @@ export default defineModule({
     sandboxStarterEditor: 'circuit',
     // The Builder's Run takes the preview path; the workspace runs the MicroPython itself.
     builderRun: 'preview',
+    copyCodePlaceholder: MARKUP_COPY_CODE_PLACEHOLDER, // as Turtle's (moduleAuthoring.test.js)
   },
 
   lifecycle: {

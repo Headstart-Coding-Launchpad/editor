@@ -125,6 +125,11 @@ export default function ElectronicsWorkspace({
   editorHighlights = null,
   // onCodeShownChange(shown): the MicroPython tab is on screen (the tutor's highlight bar shows).
   onCodeShownChange,
+  // Locked lines on the MicroPython tab (the task's lock sets, getTaskLockSets), or null.
+  lockedLines = null,
+  // Above the MicroPython editor: the student's "What to change" box (the task's copyCode, a
+  // CopyCodePanel from StudentWorkspace), or null.
+  codeTop = null,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -989,6 +994,7 @@ export default function ElectronicsWorkspace({
       </div>
       {selectedTab === 'code' && hasCodeTab ? (
         <div style={s.codePane}>
+          {codeTop}
           <PythonEditor
             calmKeys
             keyCode={keyCode}
@@ -1006,6 +1012,7 @@ export default function ElectronicsWorkspace({
             }
             showBlocks={showBlocks}
             lineHints={lineHints}
+            lockedLines={lockedLines}
             {...editorHighlights}
             editorStyle={{ ...s.codeEditor, ...editorHighlights?.editorStyle }}
           />
