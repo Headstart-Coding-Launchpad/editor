@@ -86,27 +86,27 @@ export default function StudentWorkspace({
     }
   }, [freePlay, task])
   // The box opens with the task and folds to one line on a tap, or once by itself when the check
-  // first passes here (as the calm Python screen does); a tap reopens it. Kept per copy text, so
-  // another task's box opens again.
-  const copyText = whatToChange?.code ?? null
+  // first passes here (as the calm Python screen does); a tap reopens it. Kept per task and copy
+  // text, so the next task's box opens again even when its lines are the same.
+  const copyKey = whatToChange ? JSON.stringify([task?.id ?? null, whatToChange.code]) : null
   const passed = !readOnly && !!cs.checkPassed
   const [copyFoldedFor, setCopyFoldedFor] = useState(null)
-  const copyFolded = copyText != null && copyFoldedFor === copyText
-  const passedBeforeRef = useRef({ text: copyText, passed })
+  const copyFolded = copyKey != null && copyFoldedFor === copyKey
+  const passedBeforeRef = useRef({ key: copyKey, passed })
   useEffect(() => {
     const before = passedBeforeRef.current
-    passedBeforeRef.current = { text: copyText, passed }
-    if (copyText != null && before.text === copyText && !before.passed && passed) {
-      setCopyFoldedFor(copyText)
+    passedBeforeRef.current = { key: copyKey, passed }
+    if (copyKey != null && before.key === copyKey && !before.passed && passed) {
+      setCopyFoldedFor(copyKey)
     }
-  }, [copyText, passed])
+  }, [copyKey, passed])
   const copyBox = whatToChange && (
     <CopyCodePanel
       calm
       language="python"
       {...whatToChange}
       folded={copyFolded}
-      onToggleFolded={() => setCopyFoldedFor(copyFolded ? null : copyText)}
+      onToggleFolded={() => setCopyFoldedFor(copyFolded ? null : copyKey)}
     />
   )
 

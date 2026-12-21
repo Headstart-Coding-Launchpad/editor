@@ -169,6 +169,43 @@ describe('Electronics MicroPython: locked lines, the What to change box and erro
     expect(screen.getByRole('button', { name: /Show what to change/ })).toBeInTheDocument()
   })
 
+  it('keeps a tall box from pushing the editor out of view (it scrolls inside a cap)', () => {
+    const lesson = safetyKeyLesson()
+    renderChild(lesson, makeCs(starterBoard(lesson)))
+    openMicroPython()
+    const box = screen.getByRole('region', { name: 'What to change' })
+    const cap = box.parentElement
+    expect(cap.style.maxHeight).toBe('45%')
+    expect(cap.style.overflowY).toBe('auto')
+    expect(cap.style.flexShrink).toBe('0')
+    expect(cap.parentElement.style.gap).toBe('8px')
+    expect(cap.parentElement).toContainElement(screen.getByTestId('code-editor'))
+  })
+
+  it('opens the box again on the next task, even when its lines are the same', () => {
+    const lesson = safetyKeyLesson()
+    const cs = makeCs(starterBoard(lesson))
+    const { rerender } = renderChild(lesson, cs)
+    openMicroPython()
+    const box = screen.getByRole('region', { name: 'What to change' })
+    fireEvent.click(within(box).getByRole('button', { name: /What to change/ }))
+    expect(screen.getByRole('button', { name: /Show what to change/ })).toBeInTheDocument()
+    const nextTask = { ...lesson.tasks[0], id: 2, title: 'The Safety Key again' }
+    rerender(
+      <StudentWorkspace
+        lesson={{ ...lesson, tasks: [lesson.tasks[0], nextTask] }}
+        task={nextTask}
+        cs={cs}
+        viewingTaskId={null}
+        isViewingPrev={false}
+        isForcedTeacherLive={false}
+        isTeacherEditing={false}
+      />
+    )
+    expect(screen.queryByRole('button', { name: /Show what to change/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'What to change' })).toHaveTextContent('engine.on()')
+  })
+
   it('asks "Want some help with this?" after a crash, and explains the NameError in plain words', async () => {
     const lesson = safetyKeyLesson()
     const crashed = makeCs(starterBoard(lesson), {
