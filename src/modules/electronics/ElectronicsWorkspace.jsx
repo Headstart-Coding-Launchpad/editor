@@ -48,6 +48,8 @@ import { PART_BORDER, PART_LIVE, SELECTION_COLOUR, SHORT_COLOUR, s } from './wor
 const PALETTE = COMPONENT_TYPES.map((type) => [type, COMPONENT_LABELS[type] ?? type])
 
 const PIN_SNAP_RADIUS = 34
+// How far (screen px) a press may move and still count as a tap on a part.
+const TAP_SLOP_PX = 8
 const CONTROL_SLIDE_RANGE_PX = 64
 // Semantic colours from docs/UI_STYLE_GUIDE.md. Everything else in this file's chrome
 
@@ -448,7 +450,7 @@ export default function ElectronicsWorkspace({
     const component = makeComponent(type, count, position ?? fallback)
     component.position = clampComponentPosition(component.position, component)
     next.components.push(component)
-    selectComponent(component.id)
+    if (setupMode) selectComponent(component.id)
     update(next)
   }
 
@@ -462,6 +464,10 @@ export default function ElectronicsWorkspace({
     update(next)
   }
 
+  // Only a tap on a part or wire opens the inspector for a student: adding a part, drawing a
+  // wire or dragging used to open it too, and on a tablet its column then covered the pin the
+  // next wire was going to (touch check, 21 Dec 2026). The Builder (setupMode) still selects
+  // what it just made, for its label and settings.
   function selectComponent(id) {
     setSelectedId(id)
     setSelectedWireId(null)
@@ -648,8 +654,10 @@ export default function ElectronicsWorkspace({
         to,
         color: getWireColorForPins(from, to, wireColor),
       })
-      setSelectedWireId(next.wires.at(-1)?.id ?? null)
-      setSelectedId(null)
+      if (setupMode) {
+        setSelectedWireId(next.wires.at(-1)?.id ?? null)
+        setSelectedId(null)
+      }
       update(next)
     }
   }
@@ -720,13 +728,15 @@ export default function ElectronicsWorkspace({
     )
       return
     event.preventDefault()
-    selectComponent(component.id)
+    if (setupMode) selectComponent(component.id)
     const point = boardPoint(event)
     const part = componentPoint(component)
     setDrag({
       type: 'component',
       id: component.id,
       offset: { x: point.x - part.x, y: point.y - part.y },
+      // Where the finger or mouse went down: lifted near it, the press was a tap (it selects).
+      start: { x: event.clientX, y: event.clientY },
     })
     boardRef.current?.setPointerCapture?.(event.pointerId)
   }
@@ -735,7 +745,7 @@ export default function ElectronicsWorkspace({
     if (readOnly || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
-    selectComponent(String(ref).split('.')[0])
+    if (setupMode) selectComponent(String(ref).split('.')[0])
     setDrag({ type: 'wire', from: ref, current: pinPoint(ref) ?? boardPoint(event), to: null })
     boardRef.current?.setPointerCapture?.(event.pointerId)
   }
@@ -749,7 +759,7 @@ export default function ElectronicsWorkspace({
     if (readOnly || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
-    selectComponent(component.id)
+    if (setupMode) selectComponent(component.id)
     const startValue = Number(circuit.controls[component.id]?.value ?? component.props?.value ?? 50)
     setDrag({ type: 'control', id: component.id, startPoint: boardPoint(event), startValue })
     boardRef.current?.setPointerCapture?.(event.pointerId)
@@ -778,6 +788,15 @@ export default function ElectronicsWorkspace({
   }
 
   function handleBoardPointerUp(event) {
+    // The board holds the pointer while a part is pressed, so the part's own click never comes:
+    // a press that hardly moved is a tap, and opens the part's panel.
+    if (
+      drag?.type === 'component' &&
+      drag.start &&
+      Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < TAP_SLOP_PX
+    ) {
+      selectComponent(drag.id)
+    }
     if (drag?.type === 'wire') {
       const point = boardPoint(event)
       const snap = nearestPin(point, drag.from)

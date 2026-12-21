@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace.jsx'
 import TeacherLiveView from '../TeacherLiveView.jsx'
+import ElectronicsWorkspace from '../ElectronicsWorkspace.jsx'
 import { DEFAULT_CIRCUIT, makeComponent, serializeCircuit } from '../circuit.js'
 
 // Fun moment (Electronics parity for the Mini Electronics trial, row 1688, Ryan's yes 21 Dec
@@ -94,6 +95,48 @@ describe('Electronics: the board is the child’s until they open a part', () =>
     fireEvent.click(within(partPanel()).getByRole('button', { name: 'Delete wire' }))
     expect(cs.handleCodeChange).toHaveBeenCalled()
     expect(partPanel()).toBeNull()
+  })
+
+  it('drawing a wire or adding a part leaves the panel shut, so the next pin stays in view', () => {
+    // On a 1024x768 tablet the panel's column covered the lamp the next wire went to.
+    function Board() {
+      const [circuit, setCircuit] = useState(safetyKeyBoard)
+      return (
+        <ElectronicsWorkspace
+          circuit={circuit}
+          onChange={setCircuit}
+          availableComponents={['led']}
+        />
+      )
+    }
+    render(<Board />)
+    const board = document.querySelector('[tabindex="0"]')
+    // A pin's place on the board (jsdom: no layout, so the board is at 0,0 at 100%).
+    const pinPoint = (ref) => {
+      const pin = document.querySelector(`[data-pin-ref="${ref}"]`)
+      const host = pin.closest('[data-component]')
+      return {
+        clientX: parseFloat(host.style.left) + parseFloat(pin.style.left),
+        clientY: parseFloat(host.style.top) + parseFloat(pin.style.top),
+      }
+    }
+    const to = pinPoint('engine.positive')
+    fireEvent.pointerDown(document.querySelector('[data-pin-ref="microcontroller1.GP3"]'), {
+      button: 0,
+    })
+    fireEvent.pointerMove(board, to)
+    fireEvent.pointerUp(board, to)
+    expect(document.querySelectorAll('[data-wire-hit]')).toHaveLength(3)
+    expect(partPanel()).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'LED' }))
+    expect(document.querySelectorAll('[data-component]')).toHaveLength(4)
+    expect(partPanel()).toBeNull()
+
+    // A press and lift on a part, without moving, is a tap: it opens the panel.
+    fireEvent.pointerDown(part('Engine'), { button: 0, clientX: 300, clientY: 300 })
+    fireEvent.pointerUp(board, { clientX: 302, clientY: 301 })
+    expect(within(partPanel()).getByRole('heading', { name: 'Engine' })).toBeInTheDocument()
   })
 
   it('the tutor watching sees the same open board, nothing selected', () => {
