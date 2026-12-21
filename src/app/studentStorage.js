@@ -49,6 +49,8 @@ function write(key, value) {
   }
 }
 
+export const forgetUnsaved = (key) => unsaved.delete(key)
+
 export function removeStored(key) {
   unsaved.delete(key)
   try {

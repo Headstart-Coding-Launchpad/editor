@@ -103,6 +103,10 @@ describe('full or blocked storage', () => {
     const link = { from: 'lesson', task: 1, type: 'python' }
     expect(applyPlaygroundCarry(link, 'a')).toBe('blocked')
     expect(store.loadSavedCode(...slot)).toEqual({ code: 'print("mine")' })
+    // The copy that was never stored is not an existing backup once there is room again.
+    full = () => false
+    store.saveCode(...slot, { code: 'print("newer")' })
+    expect(applyPlaygroundCarry(link, 'a')).toBe('kept')
   })
 
   it('emptying the playground also drops an unsaved copy of it', () => {

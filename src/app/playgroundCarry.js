@@ -117,7 +117,10 @@ export function applyPlaygroundCarry({ from, task, type }, anonymousId, choice) 
   const slot = slotFor(type, anonymousId)
   const own = ownWork(slot, lesson)
   if (!backupFree(slot, own)) return 'blocked'
-  if (own && !store.savePersonalSandboxCode(slot.args[0], anonymousId, own, type)) return 'blocked'
+  if (own && !store.savePersonalSandboxCode(slot.args[0], anonymousId, own, type)) {
+    store.forgetUnsaved(store.personalSandboxStorageKey(slot.args[0], anonymousId, type))
+    return 'blocked'
+  }
   if (choice === 'empty') store.removeStored(store.studentTaskStorageKey(...slot.args))
   else store.saveCode(...slot.args, lesson)
   return own ? 'kept' : 'applied'
