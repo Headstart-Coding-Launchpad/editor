@@ -47,9 +47,9 @@ Entries written before 2026-09-29 are not tagged.
   crashed run is explained in plain words under the Output, and that help holds back the check's
   hint, as on Python. `puzzle` rules and the complete-board lock warning are still Python and
   Turtle only. The breadboard also opens with no part selected (the part panel has a Close). See
-  [electronics.md](electronics.md#locked-lines).
-- **Electronics docs:** a `circuit_path_includes` check needs a closed path, so an open switch
-  between the battery and the LED fails a correct board until the switch is on.
+  [electronics.md](electronics.md#locked-lines). Docs note: a `circuit_path_includes` check needs
+  a closed path, so an open switch between the battery and the LED fails a correct board until
+  the switch is on.
 - Affects: electronics · Existing lessons: no changes needed (a lesson that put `#@lock` in its
   MicroPython now gets those lines locked) · Resolves: none
 
