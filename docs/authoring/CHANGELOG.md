@@ -37,6 +37,22 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-21
+
+- **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`
+  (and `#@lock-values`, `#@lock-first`, `#@lock-last`, `#@slot`) in a Micro Controller's code now
+  locks the line on the MicroPython tab, for the student and in the tutor's views; before, the
+  markers were stripped and ignored. `copyCode` with `copyAfter` / `copyBefore` shows the "What
+  to change" box above the MicroPython editor, and the tutor can change its text as on Python. A
+  crashed run is explained in plain words under the Output, and that help holds back the check's
+  hint, as on Python. `puzzle` rules and the complete-board lock warning are still Python and
+  Turtle only. The breadboard also opens with no part selected (the part panel has a Close). See
+  [electronics.md](electronics.md#locked-lines).
+- **Electronics docs:** a `circuit_path_includes` check needs a closed path, so an open switch
+  between the battery and the LED fails a correct board until the switch is on.
+- Affects: electronics · Existing lessons: no changes needed (a lesson that put `#@lock` in its
+  MicroPython now gets those lines locked) · Resolves: none
+
 ## 2026-12-19
 
 - **Information slides: code beside a picture is no longer cut off.** On an information task with
