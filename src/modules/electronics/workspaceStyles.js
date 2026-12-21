@@ -304,6 +304,16 @@ export const s = {
     overflowY: 'auto',
     fontFamily: 'var(--font-body)',
   },
+  inspectorHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
+  inspectorHeaderTitle: { margin: 0, paddingTop: 10, minWidth: 0, overflowWrap: 'anywhere' },
+  // 44px tall: a finger on a tablet closes it first time.
+  inspectorClose: { flexShrink: 0, minHeight: 44, padding: '0 12px', fontSize: 13 },
   inspectorTitle: {
     margin: '0 0 10px',
     fontSize: 15,

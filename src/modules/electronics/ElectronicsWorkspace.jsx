@@ -132,7 +132,9 @@ export default function ElectronicsWorkspace({
   // Auto-fit follows the board until the student takes control of the zoom themselves.
   const userSetZoomRef = useRef(false)
   const [tab, setTab] = useState('breadboard')
-  const [selectedId, setSelectedId] = useState(circuit.components[0]?.id ?? null)
+  // Nothing selected at first: the inspector is a 230px column, and opening it on the first part
+  // by itself hid the lamps and motor at laptop sizes (Mini Electronics trial, 21 Dec 2026).
+  const [selectedId, setSelectedId] = useState(null)
   const [selectedWireId, setSelectedWireId] = useState(null)
   const [drag, setDrag] = useState(null)
   const [isPanning, setIsPanning] = useState(false)
@@ -474,7 +476,7 @@ export default function ElectronicsWorkspace({
       if (selectedWire.locked && !setupMode) return
       next.wires = next.wires.filter((wire) => wire.id !== selectedWire.id)
       setSelectedWireId(null)
-      setSelectedId(next.components[0]?.id ?? null)
+      setSelectedId(null)
     } else if (selected) {
       if (selected.locked && !setupMode) return
       next.components = next.components.filter((c) => c.id !== selected.id)
@@ -482,9 +484,15 @@ export default function ElectronicsWorkspace({
         (w) => !w.from.startsWith(`${selected.id}.`) && !w.to.startsWith(`${selected.id}.`)
       )
       delete next.controls[selected.id]
-      setSelectedId(next.components[0]?.id ?? null)
+      setSelectedId(null)
     }
     update(next)
+  }
+
+  // The inspector's Close (and Escape): the board gets its full width back.
+  function clearSelection() {
+    setSelectedId(null)
+    setSelectedWireId(null)
   }
 
   function updateSelectedWireColor(color) {
@@ -682,6 +690,11 @@ export default function ElectronicsWorkspace({
   }
 
   function handleWorkspaceKeyDown(event) {
+    if (event.key === 'Escape' && (selected || selectedWire)) {
+      event.preventDefault()
+      clearSelection()
+      return
+    }
     if (readOnly || (event.key !== 'Delete' && event.key !== 'Backspace')) return
     const target = event.target
     const tag = target?.tagName?.toLowerCase()
@@ -1321,6 +1334,7 @@ export default function ElectronicsWorkspace({
               setupMode={setupMode}
               readOnly={readOnly}
               actions={inspectorActions}
+              onClose={clearSelection}
             />
           )}
         </div>

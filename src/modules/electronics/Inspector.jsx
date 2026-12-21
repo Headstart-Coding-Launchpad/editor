@@ -28,6 +28,8 @@ export default function Inspector({
   setupMode,
   readOnly,
   actions,
+  // Clears the selection, so the board gets its full width back (the panel's Close, Escape).
+  onClose,
 }) {
   const microcontrollerPins =
     selected?.type === 'microcontroller' ? normalizeMicrocontrollerPins(selected.pins) : []
@@ -35,10 +37,18 @@ export default function Inspector({
   const selectedGpioPins = microcontrollerPins.filter(isMicrocontrollerSignalPin)
 
   return (
-    <div style={s.inspector}>
+    <aside
+      style={s.inspector}
+      aria-label="Part details"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !onClose) return
+        event.preventDefault()
+        onClose()
+      }}
+    >
       {selectedWire ? (
         <>
-          <h3 style={s.inspectorTitle}>Wire</h3>
+          <TitleRow title="Wire" onClose={onClose} />
           <div style={s.wireDetails}>
             <span>{selectedWire.from}</span>
             <span>{selectedWire.to}</span>
@@ -94,7 +104,7 @@ export default function Inspector({
         </>
       ) : selected ? (
         <>
-          <h3 style={s.inspectorTitle}>{selected.label}</h3>
+          <TitleRow title={selected.label} onClose={onClose} />
           {COMPONENT_DESCRIPTIONS[selected.type] && (
             <p style={s.componentDescription}>{COMPONENT_DESCRIPTIONS[selected.type]}</p>
           )}
@@ -374,6 +384,26 @@ export default function Inspector({
         </>
       ) : (
         <p style={s.emptySelection}>No selection</p>
+      )}
+    </aside>
+  )
+}
+
+// The panel's title, with a Close that is always there (a tutor's read-only view too): the panel
+// only opens on a tap, and one tap shuts it.
+function TitleRow({ title, onClose }) {
+  return (
+    <div style={s.inspectorHeader}>
+      <h3 style={{ ...s.inspectorTitle, ...s.inspectorHeaderTitle }}>{title}</h3>
+      {onClose && (
+        <button
+          type="button"
+          className="btn-ghost-outline"
+          style={s.inspectorClose}
+          onClick={onClose}
+        >
+          Close
+        </button>
       )}
     </div>
   )
