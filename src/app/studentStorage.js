@@ -24,15 +24,49 @@ const personalSandboxFileStorageKey = (lessonId, filename, anonymousId, moduleId
     anonymousId
   )
 
+// Full or blocked storage never throws: a failed write is kept in `unsaved` for the rest of this
+// visit, so reads still give the latest work, until a later write of that key succeeds.
+const unsaved = new Map()
+
+function read(key) {
+  if (unsaved.has(key)) return unsaved.get(key)
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+// False when the value is only in memory.
+function write(key, value) {
+  try {
+    localStorage.setItem(key, value)
+    unsaved.delete(key)
+    return true
+  } catch {
+    unsaved.set(key, value)
+    return false
+  }
+}
+
+export function removeStored(key) {
+  unsaved.delete(key)
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // blocked: nothing stored to remove
+  }
+}
+
 // Corrupted localStorage (partial write, manual edit) shouldn't crash the reader -
 // self-heal by dropping the bad key, matching useIdentity.js's pattern.
 function safeParse(key) {
-  const raw = localStorage.getItem(key)
+  const raw = read(key)
   if (!raw) return null
   try {
     return JSON.parse(raw)
   } catch {
-    localStorage.removeItem(key)
+    removeStored(key)
     return null
   }
 }
@@ -42,7 +76,7 @@ export function loadSavedCode(lessonId, taskId, anonymousId) {
 }
 
 export function saveCode(lessonId, taskId, anonymousId, data) {
-  localStorage.setItem(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify(data))
+  write(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify(data))
 }
 
 export function loadSavedFile(lessonId, taskId, filename, anonymousId) {
@@ -61,10 +95,7 @@ export function loadSavedFileRecord(lessonId, taskId, filename, anonymousId) {
 }
 
 export function saveFileRecord(lessonId, taskId, filename, anonymousId, record) {
-  localStorage.setItem(
-    studentFileStorageKey(lessonId, taskId, filename, anonymousId),
-    JSON.stringify(record)
-  )
+  write(studentFileStorageKey(lessonId, taskId, filename, anonymousId), JSON.stringify(record))
 }
 
 export function loadPersonalSandboxCode(lessonId, anonymousId, moduleId = null) {
@@ -72,10 +103,7 @@ export function loadPersonalSandboxCode(lessonId, anonymousId, moduleId = null) 
 }
 
 export function savePersonalSandboxCode(lessonId, anonymousId, data, moduleId = null) {
-  localStorage.setItem(
-    personalSandboxStorageKey(lessonId, anonymousId, moduleId),
-    JSON.stringify(data)
-  )
+  return write(personalSandboxStorageKey(lessonId, anonymousId, moduleId), JSON.stringify(data))
 }
 
 export function savePersonalSandboxFile(lessonId, filename, anonymousId, content, moduleId = null) {
@@ -94,17 +122,14 @@ export function savePersonalSandboxFileRecord(
   record,
   moduleId = null
 ) {
-  localStorage.setItem(
+  write(
     personalSandboxFileStorageKey(lessonId, filename, anonymousId, moduleId),
     JSON.stringify(record)
   )
 }
 
 export function savePersonalSandboxFs(lessonId, anonymousId, fs, moduleId = null) {
-  localStorage.setItem(
-    personalSandboxStorageKey(lessonId, anonymousId, moduleId),
-    JSON.stringify({ fs })
-  )
+  write(personalSandboxStorageKey(lessonId, anonymousId, moduleId), JSON.stringify({ fs }))
 }
 
 export function loadSavedFs(lessonId, taskId, anonymousId) {
@@ -112,7 +137,7 @@ export function loadSavedFs(lessonId, taskId, anonymousId) {
 }
 
 export function saveFsState(lessonId, taskId, anonymousId, fs) {
-  localStorage.setItem(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ fs }))
+  write(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ fs }))
 }
 
 export function loadPersonalSandboxDesktop(lessonId, anonymousId, moduleId = null) {
@@ -120,10 +145,7 @@ export function loadPersonalSandboxDesktop(lessonId, anonymousId, moduleId = nul
 }
 
 export function savePersonalSandboxDesktop(lessonId, anonymousId, desktop, moduleId = null) {
-  localStorage.setItem(
-    personalSandboxStorageKey(lessonId, anonymousId, moduleId),
-    JSON.stringify({ desktop })
-  )
+  write(personalSandboxStorageKey(lessonId, anonymousId, moduleId), JSON.stringify({ desktop }))
 }
 
 export function loadSavedDesktop(lessonId, taskId, anonymousId) {
@@ -131,10 +153,7 @@ export function loadSavedDesktop(lessonId, taskId, anonymousId) {
 }
 
 export function saveDesktopState(lessonId, taskId, anonymousId, desktop) {
-  localStorage.setItem(
-    studentTaskStorageKey(lessonId, taskId, anonymousId),
-    JSON.stringify({ desktop })
-  )
+  write(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ desktop }))
 }
 
 // ── Side-quests ───────────────────────────────────────────────────────────────
@@ -146,22 +165,11 @@ export const sideQuestStorageKey = (lessonId, taskId, index, anonymousId) =>
   studentTaskStorageKey(lessonId, sideQuestStorageTaskId(taskId, index), anonymousId)
 
 export function loadSideQuestWork(lessonId, taskId, index, anonymousId) {
-  try {
-    return safeParse(sideQuestStorageKey(lessonId, taskId, index, anonymousId))
-  } catch {
-    return null
-  }
+  return safeParse(sideQuestStorageKey(lessonId, taskId, index, anonymousId))
 }
 
 export function saveSideQuestWork(lessonId, taskId, index, anonymousId, record) {
-  try {
-    localStorage.setItem(
-      sideQuestStorageKey(lessonId, taskId, index, anonymousId),
-      JSON.stringify(record)
-    )
-  } catch {
-    // Storage full or blocked: the side-quest still works for this visit.
-  }
+  write(sideQuestStorageKey(lessonId, taskId, index, anonymousId), JSON.stringify(record))
 }
 
 // The bonus quest card (SideQuestOfferCard) was offered on this task: `{ at }`, written once
@@ -171,22 +179,11 @@ export const sideQuestOfferStorageKey = (lessonId, taskId, anonymousId) =>
   studentTaskStorageKey(lessonId, `${taskId}_sidequest_offered`, anonymousId)
 
 export function loadSideQuestOffered(lessonId, taskId, anonymousId) {
-  try {
-    return safeParse(sideQuestOfferStorageKey(lessonId, taskId, anonymousId)) != null
-  } catch {
-    return false
-  }
+  return safeParse(sideQuestOfferStorageKey(lessonId, taskId, anonymousId)) != null
 }
 
 export function saveSideQuestOffered(lessonId, taskId, anonymousId) {
-  try {
-    localStorage.setItem(
-      sideQuestOfferStorageKey(lessonId, taskId, anonymousId),
-      JSON.stringify({ at: Date.now() })
-    )
-  } catch {
-    // Storage full or blocked: remembered in memory for this visit.
-  }
+  write(sideQuestOfferStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ at: Date.now() }))
 }
 
 // ── Layout tab preference ──────────────────────────────────────────────────────
@@ -195,11 +192,11 @@ export function saveSideQuestOffered(lessonId, taskId, anonymousId) {
 export const layoutTabStorageKey = (surface) => `headstart_layout_${surface}`
 
 export function loadLayoutTab(surface) {
-  return localStorage.getItem(layoutTabStorageKey(surface))
+  return read(layoutTabStorageKey(surface))
 }
 
 export function saveLayoutTab(surface, tabId) {
-  localStorage.setItem(layoutTabStorageKey(surface), tabId)
+  write(layoutTabStorageKey(surface), tabId)
 }
 
 // ── Ephemeral (in-memory) storage ─────────────────────────────────────────────
@@ -252,25 +249,13 @@ export const timingRunStorageKey = (lessonId, tutorUid) =>
   `headstart_timingrun_${lessonId}_${tutorUid}`
 
 export function loadTimingRun(lessonId, tutorUid) {
-  try {
-    return safeParse(timingRunStorageKey(lessonId, tutorUid))
-  } catch {
-    return null
-  }
+  return safeParse(timingRunStorageKey(lessonId, tutorUid))
 }
 
 export function saveTimingRun(lessonId, tutorUid, state) {
-  try {
-    localStorage.setItem(timingRunStorageKey(lessonId, tutorUid), JSON.stringify(state))
-  } catch {
-    // storage full or blocked: the run just will not survive a reload
-  }
+  write(timingRunStorageKey(lessonId, tutorUid), JSON.stringify(state))
 }
 
 export function clearTimingRun(lessonId, tutorUid) {
-  try {
-    localStorage.removeItem(timingRunStorageKey(lessonId, tutorUid))
-  } catch {
-    // ignore
-  }
+  removeStored(timingRunStorageKey(lessonId, tutorUid))
 }

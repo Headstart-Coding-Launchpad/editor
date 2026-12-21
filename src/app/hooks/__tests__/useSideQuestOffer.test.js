@@ -161,7 +161,7 @@ describe('useSideQuestOffer', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked')
     })
-    const { result, update } = setup()
+    const { result, update } = setup({ anonymousId: 'blocked-kid' })
     passNow(update)
     advance(afterPassMs + idleMs)
     expect(result.current.visible).toBe(true)
