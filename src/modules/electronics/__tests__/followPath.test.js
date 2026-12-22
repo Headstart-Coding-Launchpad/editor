@@ -122,6 +122,22 @@ describe('followPart: not one path', () => {
     expect(follow(board(PARTS, wires), 'res').line).toBe('bat + → res → bat −')
   })
 
+  it('an LED or diode the wrong way round says so instead of reading out a path', () => {
+    const back = ['bat.positive-res.a', 'res.b-led.cathode', 'led.anode-bat.negative']
+    for (const id of ['led', 'res', 'bat']) {
+      const seen = follow(board(PARTS, back), id)
+      expect(seen.line).toBe('led is the wrong way round. Swap the wires on its two pins.')
+      expect(seen.wires).toEqual([...back].sort())
+    }
+    const diode = ['bat.positive-d.cathode', 'd.anode-horn.positive', 'horn.negative-bat.negative']
+    expect(follow(board([...PARTS, 'd:diode'], diode), 'horn').line).toMatch(/^d is the wrong way/)
+    // Beside a branch that works, the working one still reads.
+    const both = [...LOOP, 'bat.positive-l2.cathode', 'l2.anode-bat.negative']
+    const parts = [...PARTS, 'l2:led']
+    expect(follow(board(parts, both), 'led').line).toBe('bat + → res → led → bat −')
+    expect(follow(board(parts, both), 'l2').line).toMatch(/^l2 is the wrong way/)
+  })
+
   it('a short circuit is never read out as a path', () => {
     const wires = [...LOOP, 'bat.positive-btn.a', 'btn.b-bat.negative']
     expect(follow(board(PARTS, wires), 'led').line).toBe('bat + → res → led → bat −')

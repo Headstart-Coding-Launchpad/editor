@@ -235,7 +235,7 @@ export default function ElectronicsWorkspace({
     () => (setupMode ? null : followPart(circuit, followId)),
     [setupMode, circuit, followId]
   )
-  const followAtPressRef = useRef(null)
+  const pressRef = useRef(null) // the last press on the board: what was lit, and if on a control
 
   function selectTab(nextTab) {
     if (activeTab == null) setTab(nextTab)
@@ -403,10 +403,13 @@ export default function ElectronicsWorkspace({
       row: 2 + (count % Math.max(1, boardRows - 2)),
       col: 3 + (count % Math.max(1, boardCols - 4)),
     }
-    const component = makeComponent(type, count, position ?? fallback)
+    let number = count // the first unused id: after a delete the count can be one still there
+    while (circuit.components.some((c) => c.id === `${type}${number}`)) number += 1
+    const component = makeComponent(type, number, position ?? fallback)
     component.position = clampComponentPosition(component.position, component)
     next.components.push(component)
     if (setupMode) selectComponent(component.id)
+    else setFollowId(null) // a new part is never faded
     update(next)
   }
 
@@ -434,9 +437,12 @@ export default function ElectronicsWorkspace({
   // A tap on a part; the same part again clears it. Judged on what was lit at the press: some
   // browsers send both our lift and a click for one tap. A press on a control only works it.
   function tapPart(event, id) {
-    if (!readOnly && !setupMode && event.target.closest('[data-control-action]')) return
     const pressed = event.type === 'pointerup' || event.detail > 0
-    const before = pressed ? followAtPressRef.current : followId
+    // Where the press began: a push button's cap moves down from under the pointer.
+    const onControl =
+      event.target.closest('[data-control-action]') || (pressed && pressRef.current?.onControl)
+    if (onControl && !readOnly && !setupMode) return
+    const before = pressed ? pressRef.current?.followId : followId
     if (before === id && !setupMode) clearSelection()
     else selectComponent(id)
   }
@@ -465,14 +471,16 @@ export default function ElectronicsWorkspace({
       delete next.controls[selected.id]
       // Setup moves on to the next part, for its label and settings; a student gets the board back.
       setSelectedId(setupMode ? (next.components[0]?.id ?? null) : null)
+      setFollowId(null)
     }
     update(next)
   }
 
-  // The inspector's Close: the board gets its full width back.
+  // The inspector's Close: the board gets its full width back, and the keys (Escape) with it.
   function closePanel() {
     setSelectedId(null)
     setSelectedWireId(null)
+    boardRef.current?.focus?.({ preventScroll: true })
   }
 
   function clearSelection() {
@@ -666,6 +674,7 @@ export default function ElectronicsWorkspace({
   function handleWorkspaceKeyDown(event) {
     if (event.key === 'Escape' && (selected || selectedWire || follow)) {
       event.preventDefault()
+      event.stopPropagation() // the tutor's card stays open
       clearSelection()
       return
     }
@@ -709,6 +718,7 @@ export default function ElectronicsWorkspace({
     event.preventDefault()
     event.stopPropagation()
     if (setupMode) selectComponent(String(ref).split('.')[0])
+    else setFollowId(null) // nor a new wire
     setDrag({ type: 'wire', from: ref, current: pinPoint(ref) ?? boardPoint(event), to: null })
     boardRef.current?.setPointerCapture?.(event.pointerId)
   }
@@ -951,7 +961,14 @@ export default function ElectronicsWorkspace({
             </button>
           )}
           {onReset && (
-            <button className="btn-ghost-outline" style={s.actionBtn} onClick={onReset}>
+            <button
+              className="btn-ghost-outline"
+              style={s.actionBtn}
+              onClick={() => {
+                setFollowId(null)
+                onReset()
+              }}
+            >
               Reset
             </button>
           )}
@@ -1052,8 +1069,11 @@ export default function ElectronicsWorkspace({
                   minHeight: boardHeight,
                   transform: `scale(${boardScale})`,
                 }}
-                tabIndex={readOnly ? undefined : 0}
-                onPointerDownCapture={() => (followAtPressRef.current = followId)}
+                tabIndex={readOnly ? -1 : 0}
+                onPointerDownCapture={({ target }) => {
+                  const onControl = !!target.closest('[data-control-action]')
+                  pressRef.current = { followId, onControl }
+                }}
                 onPointerMove={handleBoardPointerMove}
                 onPointerUp={handleBoardPointerUp}
                 onPointerCancel={handleBoardPointerCancel}

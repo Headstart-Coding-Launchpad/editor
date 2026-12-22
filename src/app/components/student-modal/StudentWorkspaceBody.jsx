@@ -550,6 +550,7 @@ export default function StudentWorkspaceBody({
       <>
         {viewCodeShown !== false && highlightComposer}
         <ModuleTeacherLiveView
+          key={`student-view-${student.anonymousId}-${session?.currentTaskId}`}
           task={task}
           lesson={lesson}
           student={student}

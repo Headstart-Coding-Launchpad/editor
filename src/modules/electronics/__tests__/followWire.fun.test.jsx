@@ -187,6 +187,75 @@ describe('Electronics: tap a part to follow its wires', () => {
     expect(lit()).toEqual(['w5', 'w6', 'w7'])
   })
 
+  it('Escape clears the path after the panel is closed, from wherever the focus went', () => {
+    render(<Child />)
+    tap(part('Launch horn'))
+    const close = screen.getByRole('button', { name: 'Close' })
+    close.focus() // as a real press does; the button then goes with its panel
+    fireEvent.click(close)
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    expectWholeBoard()
+  })
+
+  it('deleting the followed part or pressing Reset gives the whole board back', () => {
+    const onReset = vi.fn()
+    const { rerender } = render(<Child key="a" />)
+    tap(part('Launch horn'))
+    fireEvent.keyDown(board(), { key: 'Delete' })
+    expect(part('Launch horn')).toBeUndefined()
+    expectWholeBoard()
+    // The same board again, as after a reset: the horn is back, but not followed.
+    rerender(<Child key="b" onReset={onReset} />)
+    tap(part('Launch horn'))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(onReset).toHaveBeenCalled()
+    expectWholeBoard()
+  })
+
+  it('a deleted part that comes back under the same name is not followed', () => {
+    const { rerender } = render(<ElectronicsWorkspace circuit={launchPanel()} />)
+    tap(part('Launch horn'))
+    fireEvent.keyDown(board(), { key: 'Delete' })
+    rerender(<ElectronicsWorkspace circuit={{ ...launchPanel(), components: [] }} />)
+    rerender(<ElectronicsWorkspace circuit={launchPanel()} />)
+    expectWholeBoard()
+  })
+
+  it('adding a part or starting a wire gives the whole board back: new things are never faded', () => {
+    render(<Child availableComponents={['push_button']} />)
+    tap(part('Launch horn'))
+    fireEvent.click(document.querySelector('button[draggable]'))
+    expectWholeBoard()
+    tap(part('Launch horn'))
+    fireEvent.pointerDown(document.querySelector('[data-pin-ref="led.anode"]'), { button: 0 })
+    expectWholeBoard()
+  })
+
+  it('a press that began on the button’s cap works it, even when the cap moves from under it', () => {
+    render(<Child />)
+    const at = { button: 0, pointerId: 1, clientX: 100, clientY: 100 }
+    fireEvent.pointerDown(part('Horn button').querySelector('[data-control-action]'), at)
+    fireEvent.pointerUp(part('Horn button'), at)
+    fireEvent.click(part('Horn button'), { ...at, detail: 1 })
+    expectWholeBoard()
+  })
+
+  it('a new part never takes the id of one already there', () => {
+    const onChange = vi.fn()
+    render(<Child onChange={onChange} availableComponents={['push_button']} />)
+    const add = document.querySelector('button[draggable]')
+    fireEvent.click(add) // push_button2: Horn button is already one
+    fireEvent.click(add) // push_button3
+    const [first] = [...document.querySelectorAll('[data-component]')].filter((el) =>
+      /Button/.test(el.textContent)
+    )
+    tap(first)
+    fireEvent.keyDown(board(), { key: 'Delete' })
+    fireEvent.click(add)
+    const ids = onChange.mock.calls.at(-1)[0].components.map((item) => item.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
   it('the tutor taps a part on the student’s board and sees the same, with nothing written', () => {
     const onChange = vi.fn()
     render(
