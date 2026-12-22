@@ -33,18 +33,21 @@ import {
   GRID_Y,
   PART_H,
   PART_W,
-  clamp,
+  boardMetrics,
+  clampPartPosition,
   componentAnchorOffset,
   componentDimensions,
   normalizeRotation,
+  partPoint,
   pinHandleStyle,
   pinOffset,
-  rotatedComponentRect,
+  pinPointOn,
 } from './boardGeometry'
 import { FollowLine, FollowedWire } from './FollowOverlay.jsx'
 import { followPart, followPartStyle, followWireStyle } from './followPath'
 import Inspector from './Inspector.jsx'
-import { pathFromPoints, directWirePath, segmentsFromPoints, wireRoutePoints } from './wireRouting'
+import { addWireHops } from './wireHops'
+import { directWirePath, routeBoardWires } from './wireRouting'
 import { PART_BORDER, PART_LIVE, SELECTION_COLOUR, SHORT_COLOUR, s } from './workspaceStyles'
 
 const PALETTE = COMPONENT_TYPES.map((type) => [type, COMPONENT_LABELS[type] ?? type])
@@ -202,22 +205,12 @@ export default function ElectronicsWorkspace({
   // The inspector is the palette column's opposite number: it was holding 230px open on
   // every board to display the words "No selection".
   const hasInspector = !!(selected || selectedWire)
-  const boardRows = Number(circuit.board?.rows ?? 14)
-  const boardCols = Number(circuit.board?.cols ?? 20)
-  const boardGridWidth = BOARD_PAD * 2 + (boardCols - 1) * GRID_X
-  const boardGridHeight = BOARD_PAD * 2 + (boardRows - 1) * GRID_Y
-  const largestPart = circuit.components.reduce(
-    (largest, component) => {
-      const size = componentDimensions(component)
-      return {
-        width: Math.max(largest.width, size.width),
-        height: Math.max(largest.height, size.height),
-      }
-    },
-    { width: PART_W, height: PART_H }
-  )
-  const boardWidth = boardGridWidth + largestPart.width + 24
-  const boardHeight = boardGridHeight + largestPart.height + 24
+  const board = boardMetrics(circuit)
+  const { rows: boardRows, cols: boardCols, width: boardWidth, height: boardHeight } = board
+  const { gridWidth: boardGridWidth, gridHeight: boardGridHeight } = board
+  const clampComponentPosition = (position, part) => clampPartPosition(position, part, board)
+  const componentPoint = (part) => partPoint(part, board)
+  const pinPoint = (ref) => pinPointOn(circuit, ref, board)
   // The other device counts existed only for the status strip; the buzzer tone is the one
   // thing still driven by a live count.
   const buzzersOn = useMemo(
@@ -373,57 +366,6 @@ export default function ElectronicsWorkspace({
     return {
       row: Math.min(boardRows, Math.max(1, position.row)),
       col: Math.min(boardCols, Math.max(1, position.col)),
-    }
-  }
-
-  function clampComponentPosition(position, component) {
-    const { width, height } = componentDimensions(component)
-    const anchor = componentAnchorOffset(component)
-    const offsets = (component.pins?.length ? component.pins : ['a']).map((pin, index) =>
-      pinOffset(component, pin, index)
-    )
-    const lastHoleX = BOARD_PAD + (boardCols - 1) * GRID_X
-    const lastHoleY = BOARD_PAD + (boardRows - 1) * GRID_Y
-    let minCol = Math.ceil((anchor.x - BOARD_PAD) / GRID_X) + 1
-    let maxCol = Math.floor((boardGridWidth - width + anchor.x - BOARD_PAD) / GRID_X) + 1
-    let minRow = Math.ceil((anchor.y - BOARD_PAD) / GRID_Y) + 1
-    let maxRow = Math.floor((boardGridHeight - height + anchor.y - BOARD_PAD) / GRID_Y) + 1
-
-    offsets.forEach((offset) => {
-      minCol = Math.max(minCol, Math.ceil((anchor.x - offset.x) / GRID_X) + 1)
-      maxCol = Math.min(
-        maxCol,
-        Math.floor((lastHoleX + anchor.x - offset.x - BOARD_PAD) / GRID_X) + 1
-      )
-      minRow = Math.max(minRow, Math.ceil((anchor.y - offset.y) / GRID_Y) + 1)
-      maxRow = Math.min(
-        maxRow,
-        Math.floor((lastHoleY + anchor.y - offset.y - BOARD_PAD) / GRID_Y) + 1
-      )
-    })
-
-    const row = Number(position.row)
-    const col = Number(position.col)
-    return {
-      row: clamp(
-        Math.round(Number.isFinite(row) ? row : 1),
-        Math.min(minRow, maxRow),
-        Math.max(minRow, maxRow)
-      ),
-      col: clamp(
-        Math.round(Number.isFinite(col) ? col : 1),
-        Math.min(minCol, maxCol),
-        Math.max(minCol, maxCol)
-      ),
-    }
-  }
-
-  function componentPoint(component) {
-    const position = clampComponentPosition(component.position ?? { row: 1, col: 1 }, component)
-    const anchor = componentAnchorOffset(component)
-    return {
-      x: BOARD_PAD + (position.col - 1) * GRID_X - anchor.x,
-      y: BOARD_PAD + (position.row - 1) * GRID_Y - anchor.y,
     }
   }
 
@@ -700,19 +642,6 @@ export default function ElectronicsWorkspace({
     update(next)
   }
 
-  function pinPoint(ref) {
-    const [componentId, pin] = String(ref ?? '').split('.')
-    const component = circuit.components.find((c) => c.id === componentId)
-    if (!component) return null
-    const pinIndex = Math.max(0, component.pins.indexOf(pin))
-    const part = componentPoint(component)
-    const offset = pinOffset(component, pin, pinIndex)
-    return {
-      x: part.x + offset.x,
-      y: part.y + offset.y,
-    }
-  }
-
   function nearestPin(point, excludeRef = null, radius = PIN_SNAP_RADIUS) {
     let nearest = null
     circuit.components.forEach((component) => {
@@ -904,35 +833,7 @@ export default function ElectronicsWorkspace({
     setIsPanning(false)
   }
 
-  const componentRects = circuit.components.map((component) => {
-    const point = componentPoint(component)
-    return {
-      id: component.id,
-      type: component.type,
-      ...rotatedComponentRect(point, component),
-    }
-  })
-  const wireRoutes = []
-  const usedWireSegments = []
-  circuit.wires.forEach((wire) => {
-    const from = pinPoint(wire.from)
-    const to = pinPoint(wire.to)
-    if (!from || !to) {
-      wireRoutes.push({ wire, from, to, points: [], path: null })
-      return
-    }
-    const points = wireRoutePoints(
-      from,
-      to,
-      componentRects,
-      wire.from,
-      wire.to,
-      { width: boardWidth, height: boardHeight },
-      usedWireSegments
-    )
-    wireRoutes.push({ wire, from, to, points, path: pathFromPoints(points) })
-    usedWireSegments.push(...segmentsFromPoints(points))
-  })
+  const wireRoutes = addWireHops(circuit, routeBoardWires(circuit))
 
   // Bundled so the inspector takes one handler prop instead of ten.
   const inspectorActions = {
@@ -1185,20 +1086,18 @@ export default function ElectronicsWorkspace({
                   preserveAspectRatio="none"
                   aria-hidden="true"
                 >
-                  {wireRoutes.map(({ wire, points, path }) => {
+                  {wireRoutes.map(({ wire, path, drawn, drawnBack }) => {
                     if (!path) return null
                     const energized = isWireEnergized(wire)
                     const isSelected = selectedWireId === wire.id
                     const isShorted = shortedWireIds.has(wire.id)
                     const currentPath =
-                      getWireCurrentDirection(circuit, wire) === 'reverse'
-                        ? pathFromPoints([...points].reverse())
-                        : path
+                      getWireCurrentDirection(circuit, wire) === 'reverse' ? drawnBack : drawn
                     return (
                       <g key={wire.id} style={isShorted ? null : followWireStyle(follow, wire.id)}>
                         {isShorted && (
                           <path
-                            d={path}
+                            d={drawn}
                             stroke={SHORT_COLOUR}
                             strokeWidth="14"
                             strokeLinecap="round"
@@ -1215,6 +1114,7 @@ export default function ElectronicsWorkspace({
                             />
                           </path>
                         )}
+                        {/* Pressed along its plain route: a hop is only drawn. */}
                         <path
                           data-wire-hit
                           d={path}
@@ -1235,7 +1135,7 @@ export default function ElectronicsWorkspace({
                           }}
                         />
                         <path
-                          d={path}
+                          d={drawn}
                           stroke={isSelected ? SELECTION_COLOUR : '#1f2937'}
                           strokeWidth={isSelected ? '9' : '7'}
                           strokeLinecap="round"
@@ -1245,7 +1145,7 @@ export default function ElectronicsWorkspace({
                           style={{ pointerEvents: 'none' }}
                         />
                         <path
-                          d={path}
+                          d={drawn}
                           stroke={wire.color ?? '#ef4444'}
                           strokeWidth="4"
                           strokeLinecap="round"
@@ -1254,7 +1154,7 @@ export default function ElectronicsWorkspace({
                           style={{ pointerEvents: 'none' }}
                         />
                         {!isShorted && (
-                          <FollowedWire follow={follow} wireId={wire.id} path={path} />
+                          <FollowedWire follow={follow} wireId={wire.id} path={drawn} />
                         )}
                         {energized && (
                           <path

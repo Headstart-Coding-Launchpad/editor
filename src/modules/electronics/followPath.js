@@ -43,7 +43,7 @@ function pinRank(part, pin) {
 }
 
 // Every pin with its wires, its links through the part, and its net (pins joined by wire alone).
-function mapPins(circuit) {
+export function mapPins(circuit) {
   const pins = new Map()
   circuit.components.forEach((part) => {
     ;(part.pins ?? []).forEach((name) => {
@@ -81,7 +81,7 @@ function mapPins(circuit) {
 }
 
 // Every path from a higher source pin to a lower one that passes each net and part once.
-function findPaths({ pins, rails }) {
+export function findPaths({ pins, rails }) {
   const netsOf = (part) => pins.filter((pin) => pin.part === part).map((pin) => pin.net)
   // Two sources make one circuit only when they are also joined to each other.
   const joined = (a, b) => a === b || netsOf(a).some((net) => netsOf(b).includes(net))
