@@ -80,6 +80,14 @@ Entries written before 2026-09-29 are not tagged.
   [markdown-renderer.md](markdown-renderer.md#images).
 - Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
 
+
+## 2026-12-18
+
+- **Short solo link: `/#/go/<lessonId>`.** Opens the lesson straight in solo mode (the same as
+  `/#/lesson/<lessonId>?solo=true`), with no account or class. Use it for video descriptions.
+  Publish the lesson first.
+- Affects: all · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-16
 
 - **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a
