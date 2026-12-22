@@ -247,4 +247,49 @@ describe('solo: each task plays its own part of the lesson', { timeout: 20000 },
     await user.click(screen.getByRole('button', { name: '▶ Watch this part · 0:42' }))
     expect(card).toBeVisible()
   })
+
+  it('puts nothing over the YouTube player: its own controls, and the end card in its place', async () => {
+    openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    const player = onlyPlayer()
+    expect(player.options.playerVars).not.toHaveProperty('controls')
+    expect(player.options.playerVars).not.toHaveProperty('disablekb')
+    const video = card.querySelector('.recording-part-video')
+    const frame = card.querySelector('.recording-part-frame')
+    for (const state of [null, 1, 2]) {
+      if (state) act(() => player.send(state))
+      expect([...video.children]).toEqual([frame])
+    }
+    act(() => player.send(0))
+    expect(frame).not.toBeVisible()
+    expect(within(card).getByRole('button', { name: /Watch again/ })).toBeVisible()
+  })
+
+  it('keeps the part limits when the child seeks with the video paused', async () => {
+    openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    const player = onlyPlayer()
+    act(() => player.send(1))
+    act(() => player.send(2))
+    player.time = 10
+    await waitFor(() => expect(player.seekTo).toHaveBeenLastCalledWith(60, true))
+    player.time = 500
+    expect(await within(card).findByRole('button', { name: /Watch again/ })).toBeInTheDocument()
+  })
+
+  it('keeps the place when the player comes and goes twice without being played', async () => {
+    const user = openSolo()
+    await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    onlyPlayer().time = 75.4
+    await tick(300)
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole('button', { name: 'Collapse Explainer' }))
+      await user.click(screen.getByRole('button', { name: 'Show Explainer' }))
+      await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(75))
+    }
+  })
 })

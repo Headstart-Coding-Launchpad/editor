@@ -12399,8 +12399,13 @@ input.act-lt-binname {
   overflow-y: auto;
 }
 
-.recording-dock--column > [data-testid='task-instructions'] {
+.recording-dock--column > :not(.recording-part, .recording-part-pill) {
   flex: 0 1 auto !important;
+}
+
+/* An open card keeps a few lines; a folded one is its title strip, with no gap under it. */
+.recording-dock--column
+  > :not(.recording-part, .recording-part-pill, :has([aria-expanded='false'])) {
   min-height: 120px !important;
 }
 
@@ -12411,7 +12416,7 @@ input.act-lt-binname {
   align-items: flex-start;
 }
 
-.recording-dock--beside > * {
+.recording-dock--beside > :not(.recording-part-pill) {
   flex: 1 1 0 !important;
   min-width: 0;
   max-height: 100%;
@@ -12460,6 +12465,13 @@ input.act-lt-binname {
     width: min(100%, 420px);
     align-self: center;
   }
+}
+
+/* Hidden to its small tab: the card or the editor takes the space back. */
+.recording-dock:has(> .recording-part-pill),
+.recording-no-card:has(> .recording-part-pill) {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .recording-part {
@@ -12513,14 +12525,27 @@ input.act-lt-binname {
   font-size: 1.1rem;
 }
 
+/* The YouTube player: at least 200px each way (its terms), letterboxed where that is taller than
+   16:9, and nothing of ours over it: the end and error cards take its place. */
 .recording-part-video {
   position: relative;
   width: 100%;
+  min-width: 200px;
+  min-height: 200px;
   aspect-ratio: 16 / 9;
   background: #000;
 }
 
 .recording-part-frame,
+.recording-part-card {
+  position: absolute;
+  inset: 0;
+}
+
+.recording-part-frame[hidden] {
+  display: none;
+}
+
 .recording-part-frame > * {
   display: block;
   width: 100%;
@@ -12528,9 +12553,7 @@ input.act-lt-binname {
   border: 0;
 }
 
-.recording-part-cover {
-  position: absolute;
-  inset: 0;
+.recording-part-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -12538,68 +12561,20 @@ input.act-lt-binname {
   gap: 6px;
   padding: 6px;
   text-align: center;
-  cursor: pointer;
-}
-
-/* The big ▶. Never takes the tap itself. */
-.recording-part-cover > b {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 72px;
-  height: 72px;
-  padding-left: 4px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: var(--colour-primary);
-  color: #fff;
-  font-size: 26px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-  pointer-events: none;
-}
-
-.recording-part-cover--ready {
-  justify-content: space-between;
-  gap: 0;
-  padding: 0;
-  background: rgba(20, 10, 50, 0.35);
-  pointer-events: none;
-}
-
-.recording-part-cover--ready > span {
-  position: relative;
-  align-self: stretch;
-  flex: 0 1 28%;
-  pointer-events: auto;
-}
-
-.recording-part-cover--ready i {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.75);
-  color: #fff;
-  font: 700 0.8rem/1.4 var(--font-body);
-}
-
-.recording-part-cover--solid {
   background: #2b1a5e;
   color: #fff;
-  cursor: default;
 }
 
-.recording-part-cover--solid strong {
+.recording-part-card strong {
   font: 700 0.9rem/1.2 var(--font-title);
 }
 
-.recording-part-cover--solid span {
+.recording-part-card span {
   font-size: 0.85rem;
   font-weight: 600;
 }
 
-.recording-part-cover--solid button {
+.recording-part-card button {
   min-height: 44px;
   padding: 6px 20px;
   border: 0;
@@ -12609,7 +12584,7 @@ input.act-lt-binname {
   font-size: 1rem;
 }
 
-.recording-part-cover--solid .recording-part-back {
+.recording-part-card .recording-part-back {
   border: 2px solid #fff;
   background: transparent;
   color: #fff;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../shared/timeAgo'
 import { loadYouTubeIframeApi } from './youTubeIframeApi'
+import { getTaskRecording } from '../../shared/recordingPart'
 
 // The YouTube player states used here (YT.PlayerState).
 const ENDED = 0
@@ -20,12 +21,11 @@ function ask(playerRef, method, ...args) {
 
 /**
  * One task's part of the lesson recording (`recordingPart`, src/shared/recordingPart.js), docked
- * in the task column in solo mode. It plays `part.start` to `part.end`, stops there and covers the
- * video (so YouTube's suggestions never show) with Watch again. Key it by task.
+ * in the task column in solo mode. It plays `part.start` to `part.end`, stops there and shows
+ * Watch again in the player's place (so YouTube's suggestions never show). Key it by task.
  *
- * Nothing plays by itself. The first tap has to land on YouTube's own frame (iPads refuse a play
- * asked for by the page), so the big ▶ lets taps through; once it has played, a shield over the
- * frame takes them (tap to pause), so a child never lands on YouTube.
+ * Nothing of ours ever sits over the YouTube player, and it keeps its own controls (YouTube's
+ * terms: no overlays, at least 200px each way). Nothing plays by itself.
  *
  * `placeRef` keeps the place for a remount (the task column folded and reopened, a tablet turned
  * round): `{ key, time }`. `turnText` is the line under Watch again.
@@ -52,8 +52,9 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
   const finish = useCallback(() => {
     setPhase('ended')
     setTime(end)
+    if (placeRef) placeRef.current = null
     ask(playerRef, 'pauseVideo')
-  }, [end, setPhase])
+  }, [end, placeRef, setPhase])
 
   useEffect(() => {
     let cancelled = false
@@ -76,8 +77,6 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
         playerVars: {
           start: Math.floor(from),
           end: Math.ceil(end),
-          controls: 0,
-          disablekb: 1,
           fs: 0,
           iv_load_policy: 3,
           playsinline: 1,
@@ -111,26 +110,31 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
     return () => {
       cancelled = true
       const now = ask(playerRef, 'getCurrentTime')
-      const midway = ['playing', 'paused'].includes(phaseRef.current) && now > start && now < end
-      if (placeRef) placeRef.current = midway ? { key: placeKey, time: now } : null
+      // A player never played has no place of its own: keep the one it was given.
+      if (placeRef && ['playing', 'paused'].includes(phaseRef.current)) {
+        placeRef.current = now > start && now < end ? { key: placeKey, time: now } : null
+      }
       ask(playerRef, 'destroy')
       playerRef.current = null
     }
     // One player per part, and a new one for Try again (`attempt`).
   }, [videoId, start, end, placeKey, placeRef, attempt, setPhase, finish])
 
-  // YouTube has no "reached this time" event, so the part's clock is read while it plays.
+  // YouTube has no "reached this time" event, so the part's clock is read once it has played,
+  // paused too: its own seek bar can leave the part.
+  const started = phase === 'playing' || phase === 'paused'
   useEffect(() => {
-    if (phase !== 'playing') return undefined
+    if (!started) return undefined
     const timer = setInterval(() => {
       const now = ask(playerRef, 'getCurrentTime')
       if (typeof now !== 'number') return
       if (now < end) rewindingRef.current = false
       else if (!rewindingRef.current) return finish()
+      if (now < start - 1) ask(playerRef, 'seekTo', start, true)
       setTime(rewindingRef.current ? start : Math.min(end, Math.max(start, now)))
     }, CLOCK_MS)
     return () => clearInterval(timer)
-  }, [phase, start, end, finish])
+  }, [started, start, end, finish])
 
   const hide = useCallback(() => {
     ask(playerRef, 'pauseVideo')
@@ -148,6 +152,7 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
 
   function watchAgain() {
     rewindingRef.current = true
+    if (placeRef) placeRef.current = null
     setPhase('playing')
     setTime(start)
     ask(playerRef, 'seekTo', start, true)
@@ -158,7 +163,7 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
 
   const length = formatClock(Math.round(end - start))
   const title = '▶ Watch this part of the lesson'
-  const started = phase === 'playing' || phase === 'paused'
+  const carded = phase === 'ended' || phase === 'error'
 
   return (
     <>
@@ -192,26 +197,11 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
         </header>
         <div className="recording-part-video">
           {/* YT.Player() swaps the inner div for its iframe, so React only owns the outer one. */}
-          <div key={attempt} className="recording-part-frame">
+          <div key={attempt} className="recording-part-frame" hidden={carded}>
             <div ref={hostRef} />
           </div>
-          {phase === 'ready' && (
-            // Taps on the middle reach YouTube's frame; its links at the top and foot are covered.
-            <div className="recording-part-cover recording-part-cover--ready">
-              <span onClick={playOrPause} />
-              <b aria-hidden="true">▶</b>
-              <span onClick={playOrPause}>
-                <i>{length}</i>
-              </span>
-            </div>
-          )}
-          {started && (
-            <div className="recording-part-cover" onClick={playOrPause}>
-              {phase === 'paused' && <b aria-hidden="true">▶</b>}
-            </div>
-          )}
           {phase === 'ended' && (
-            <div className="recording-part-cover recording-part-cover--solid" role="status">
+            <div className="recording-part-card" role="status">
               <strong>That&apos;s the end of this part 👍</strong>
               <button type="button" onClick={watchAgain}>
                 ↺ Watch again
@@ -226,7 +216,7 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
             </div>
           )}
           {phase === 'error' && (
-            <div className="recording-part-cover recording-part-cover--solid" role="status">
+            <div className="recording-part-card" role="status">
               <strong>The video can&apos;t load right now.</strong>
               <button type="button" onClick={() => setAttempt((count) => count + 1)}>
                 Try again
@@ -269,11 +259,28 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
   )
 }
 
+/** Solo: this task's player, or null. Folding its column away and back keeps its place. */
+// eslint-disable-next-line react-refresh/only-export-components -- a hook beside its component
+export function useTaskRecording({ task, recordingUrl, off, turnText }) {
+  const placeRef = useRef(null)
+  const recording = off ? null : getTaskRecording(task, recordingUrl)
+  return (
+    recording && (
+      <RecordingPartPlayer
+        key={`recording-${task.id}`}
+        {...recording}
+        placeRef={placeRef}
+        turnText={turnText}
+      />
+    )
+  )
+}
+
 /** The task card with its video: 'column' (under the card), 'beside' or 'flow' (index.css). */
-export function RecordingDock({ children, player, layout }) {
+export function RecordingDock({ children, player, layout, style }) {
   if (!player) return children
   return (
-    <div className={`recording-dock recording-dock--${layout}`}>
+    <div className={`recording-dock recording-dock--${layout}`} style={style}>
       {children}
       {player}
     </div>

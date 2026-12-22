@@ -1,7 +1,7 @@
 // `recordingPart` on a task: the part of the lesson's recordingUrl video that belongs to it,
 // `{ start, end }`, each seconds (754) or a clock time as YouTube shows it ("12:34", "1:02:05").
 // Solo only: the task's own player (RecordingPartPlayer.jsx) plays just that part. Pure, Node-safe.
-import { flattenTasks } from './taskUtils.js'
+import { filterTasksByMode, flattenTasks } from './taskUtils.js'
 import { isPlainObject } from './textUtils.js'
 import { extractYouTubeId } from './youtube.js'
 
@@ -30,9 +30,10 @@ export function getTaskRecording(task, recordingUrl) {
   return videoId ? { videoId, part } : null
 }
 
-/** The video for the floating whole-class player: none once any task has its own part. */
+/** The video for the floating whole-class player: none once a task a solo child sees has a part. */
 export function wholeRecording(lesson) {
-  const hasParts = flattenTasks(lesson?.tasks ?? []).some(getRecordingPart)
+  const soloTasks = filterTasksByMode(lesson?.tasks ?? [], 'solo')
+  const hasParts = flattenTasks(soloTasks).some(getRecordingPart)
   return hasParts ? null : (lesson?.recordingUrl ?? null)
 }
 

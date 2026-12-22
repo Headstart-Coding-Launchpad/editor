@@ -23,7 +23,7 @@ import SupportStagePanel from './SupportStagePanel'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import TaskHintBox from './TaskHintBox'
 import TeacherAnswerNotice from './TeacherAnswerNotice'
-import RecordingPartPlayer, { RecordingDock } from './RecordingPartPlayer'
+import { RecordingDock, useTaskRecording } from './RecordingPartPlayer'
 import { CalmAsideSlot, useCalmAside } from './calmAside'
 import {
   getCompleteStage,
@@ -34,7 +34,6 @@ import {
 import { lessonStageChange, stageChangeBases } from '../../shared/stageChange'
 import { getStageLineHints } from '../../shared/lineHints'
 import { getTaskLockSets } from '../../shared/lockedLines'
-import { getTaskRecording } from '../../shared/recordingPart'
 import {
   TEACHER_LIVE_REFERENCE_TYPES,
   teacherLiveReferenceDisplayState,
@@ -646,26 +645,22 @@ export default function LessonTaskContent({
     : { ...taskContentStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
 
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
-  // Solo: this task's part of the video. Folding the column away and back keeps its place.
-  const recordingPlaceRef = useRef(null)
-  const recording =
-    cs.inPersonalSandbox || isViewingCompletionScreen ? null : getTaskRecording(task, recordingUrl)
-  const recordingPlayer = recording && (
-    <RecordingPartPlayer
-      key={`recording-${task.id}`}
-      {...recording}
-      placeRef={recordingPlaceRef}
-      turnText={`Now it's your turn${useSideExplainer ? `. Press ${task.interactionMode === 'submit' ? 'Submit' : runWord}` : ''}!`}
-    />
-  )
+  const recordingPlayer = useTaskRecording({
+    task,
+    recordingUrl,
+    off: cs.inPersonalSandbox || isViewingCompletionScreen,
+    turnText: `Now it's your turn${useSideExplainer ? `. Press ${task.interactionMode === 'submit' ? 'Submit' : runWord}` : ''}!`,
+  })
   const recordingLayout = calmStacked ? 'beside' : useSideExplainer ? 'column' : 'flow'
+  const dock = { player: recordingPlayer, layout: recordingLayout }
+  const asideWidth = { width: calmExplainerWidth(taskPanelSize.width) }
 
   // The explainer is copy-blocked alongside the workspace while watching a
   // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
   // goes inside the card under the text (the calm Scratch hint).
   const renderTaskExplainer = (footer = null) =>
     hasTaskExplainer ? (
-      <RecordingDock player={recordingPlayer} layout={recordingLayout}>
+      <RecordingDock {...dock} player={calmScratch ? null : recordingPlayer}>
         <div
           data-testid="task-instructions"
           style={
@@ -969,7 +964,7 @@ export default function LessonTaskContent({
   // stage (stacked). Only with the blocks on screen (the presenter's explainer-only layout shows
   // the card on its own below). It renders into one DOM node (calmAsideHost) that moves between
   // the two slots, so crossing SCRATCH_CALM_STACK_BREAKPOINT (a tablet turned round) never remounts
-  // the card or the hint: a folded card stays folded and a scrolled one keeps its place.
+  // the card or the hint (folded stays folded). The video (RecordingDock) is outside that node.
   // The full-screen stage's bar (Enlarge) repeats the hint in one line: the tutor's hint, a failed
   // check's hint, a pass, or the nudge.
   const calmFullscreenHint = !calmHintShown
@@ -1192,7 +1187,9 @@ export default function LessonTaskContent({
                   layout: calmStackedRows,
                   aside:
                     calmStacked && calmAside ? (
-                      <CalmAsideSlot aside={calmAsideHost.aside} style={s.calmStackedSlot} />
+                      <RecordingDock {...dock}>
+                        <CalmAsideSlot aside={calmAsideHost.aside} style={s.calmStackedSlot} />
+                      </RecordingDock>
                     ) : null,
                   categoryMemory: paletteCategoryMemory,
                   paletteStartsOpen: paletteStartsOpen(lesson),
@@ -1365,11 +1362,13 @@ export default function LessonTaskContent({
         <div ref={taskPanelSizeRef} style={s.scratchTaskPanelWrap}>
           <div style={s.scratchFixedSplit}>
             {calmAside && !calmStacked ? (
-              <CalmAsideSlot
-                aside={calmAsideHost.aside}
-                testId="scratch-calm-aside"
-                style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
-              />
+              <RecordingDock {...dock} style={asideWidth}>
+                <CalmAsideSlot
+                  aside={calmAsideHost.aside}
+                  testId="scratch-calm-aside"
+                  style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
+                />
+              </RecordingDock>
             ) : calmAside && calmAsideHost.orphaned ? (
               // The stacked slot is not on screen (the workspace is still loading): the card shows
               // here instead, never in a detached node.
@@ -1377,7 +1376,7 @@ export default function LessonTaskContent({
                 data-testid="scratch-calm-aside-inline"
                 style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
               >
-                {calmAside}
+                <RecordingDock {...dock}>{calmAside}</RecordingDock>
               </div>
             ) : null}
             <div style={s.scratchCodeFlex}>{editorArea}</div>
@@ -1404,6 +1403,7 @@ export default function LessonTaskContent({
               highlighted={instructionsHighlighted}
             />
           }
+          leftMinWidth={recordingPlayer ? 216 : 0}
           left={leftPane}
           right={editorPane}
         />

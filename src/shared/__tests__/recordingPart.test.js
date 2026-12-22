@@ -48,6 +48,8 @@ describe('recordingPart', () => {
     const group = (task) => ({ recordingUrl: REC, tasks: [{ type: 'group', subtasks: [task] }] })
     expect(wholeRecording(group({ id: 1 }))).toBe(REC)
     expect(wholeRecording(group({ id: 1, ...part }))).toBeNull()
+    // A part no child working alone can reach doesn't take the video away.
+    expect(wholeRecording(group({ id: 1, taskMode: 'live', ...part }))).toBe(REC)
   })
 
   it.each([
