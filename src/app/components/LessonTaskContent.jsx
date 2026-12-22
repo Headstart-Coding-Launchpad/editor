@@ -49,6 +49,7 @@ import {
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
+import { scratchHintNudge } from '../../modules/scratch/hintNudge.js'
 
 // Brief "your teacher changed your answer" note, shown when a teacher edits
 // this student's quiz answer, activity or Code Arrange tiles from StudentModal.
@@ -950,7 +951,7 @@ export default function LessonTaskContent({
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
-    ? 'Have a go, then tap Run to see what happens.'
+    ? scratchHintNudge(task)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
