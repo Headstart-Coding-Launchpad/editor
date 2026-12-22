@@ -5,6 +5,7 @@ import { auth } from '../../shared/firebase'
 import { useAuth } from '../../auth/useAuth'
 import TeacherView from './TeacherView'
 import StudentView from './StudentView'
+import RecordingPreview from '../recording/RecordingPreview'
 import LoadingScreen from '../components/LoadingScreen'
 import { normaliseHandle, sessionKeyOf } from '../../shared/sessionKey'
 
@@ -37,16 +38,7 @@ export default function LessonRoute() {
       const redirect = encodeURIComponent(location.pathname + location.search)
       return <Navigate to={`/login?redirect=${redirect}`} replace />
     }
-    if (isPreview)
-      return (
-        <StudentView
-          key={lessonId}
-          lessonId={lessonId}
-          forceSolo
-          previewMode
-          allowUnrestrictedTaskNavigation
-        />
-      )
+    if (isPreview) return <RecordingPreview key={lessonId} lessonId={lessonId} />
     // Tutor privacy (Ryan, 4 Dec 2026): every tutor runs their own `lessonId~handle` class. One
     // with no link name (handle) gets none: the plain lesson-id key is Ryan's (database.rules.json).
     // Sign out lands on /login and back here; the new sign-in's token carries the new handle.

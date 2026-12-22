@@ -22,6 +22,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
+    "test:class": "playwright test --config playwright.class.config.js",
     "test:rules": "firebase emulators:exec --only database,firestore,storage --project demo-hsc-rules \"vitest run --config vitest.rules.config.js\""
   },
   "dependencies": {

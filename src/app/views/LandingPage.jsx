@@ -54,6 +54,7 @@ export default function LandingPage() {
           <div style={s.row}>
             <input
               id="lesson-code"
+              className="touch-44"
               style={s.input}
               type="text"
               value={lessonCode}
@@ -63,7 +64,7 @@ export default function LandingPage() {
               autoComplete="off"
               spellCheck={false}
             />
-            <button className="btn-primary" style={s.goBtn} type="submit">
+            <button className="btn-primary touch-44" style={s.goBtn} type="submit">
               Go
             </button>
           </div>

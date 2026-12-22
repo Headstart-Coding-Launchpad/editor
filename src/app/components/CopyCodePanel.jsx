@@ -1,7 +1,8 @@
 import React, { useId, useMemo, useReducer } from 'react'
 import { getCodeLanguageLabel } from '../../shared/codeLanguages'
+import { withoutYours } from '../../shared/copyYours'
 import { copyAnchorRows } from '../../shared/stageChange'
-import { ChangeHunk } from './ChangeLines'
+import { ChangeHunk, CopyText } from './ChangeLines'
 import PanelTabs from './PanelTabs'
 import WhatToChangeBox from './WhatToChangeBox'
 import { firstAddedLine } from './whatToChange'
@@ -11,6 +12,7 @@ import { firstAddedLine } from './whatToChange'
 // dimmed and the typed lines in green with Add, like a Complete stage's change view. `starter`:
 // the task's starter code (starterCodeOf); a typed line that only extends one of its lines shows
 // only the extension (request 135), and its line on the other side shows too (copyAnchorRows).
+// `complete` (completeCodeOf): which starter lines a typed block line wraps (the Indent note).
 // `calm` (the Python calm code screen): the lines show in the one "What to change" box
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
 // `ideas` (copyIdeasOf, in place of `code`): a tab per idea. The open tab is never stored; it is
@@ -23,6 +25,7 @@ export default function CopyCodePanel({
   after,
   before,
   starter,
+  complete,
   calm = false,
   folded = false,
   onToggleFolded,
@@ -40,8 +43,8 @@ export default function CopyCodePanel({
   const text = typeof shown === 'string' ? shown : ''
   const swaps = !!ideas
   const anchored = useMemo(
-    () => copyAnchorRows({ code: text, after: at, before: until, starter, swaps }),
-    [text, at, until, starter, swaps]
+    () => copyAnchorRows({ code: text, after: at, before: until, starter, complete, swaps }),
+    [text, at, until, starter, complete, swaps]
   )
 
   if (!text.trim()) return null
@@ -51,7 +54,7 @@ export default function CopyCodePanel({
   if (calm || ideas) {
     const preview = anchored
       ? firstAddedLine(anchored.rows, swaps)
-      : `+ ${text.trim().split('\n')[0]}`
+      : `+ ${withoutYours(text).trim().split('\n')[0]}`
     const panel = ideas && {
       role: 'tabpanel',
       id: `${tabsId}-tabpanel-${index}`,
@@ -84,7 +87,9 @@ export default function CopyCodePanel({
             <ChangeHunk {...anchored} />
           ) : (
             <pre style={s.calmPre}>
-              <code style={s.code}>{text}</code>
+              <code style={s.code}>
+                <CopyText text={text} />
+              </code>
             </pre>
           )}
         </div>
@@ -112,7 +117,9 @@ export default function CopyCodePanel({
         </div>
       ) : (
         <pre style={s.pre}>
-          <code style={s.code}>{text}</code>
+          <code style={s.code}>
+            <CopyText text={text} />
+          </code>
         </pre>
       )}
     </section>

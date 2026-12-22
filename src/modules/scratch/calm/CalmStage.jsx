@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CALM_FULLSCREEN_BAR_H } from './calmPalette.js'
+import DropdownMenu from '../../../app/components/student-modal/DropdownMenu'
 
 /**
  * The calm Scratch stage column (ScratchWorkspace, capabilities.calmScratch): a big labelled green
@@ -83,6 +84,54 @@ export function CalmEnlargeButton({ onEnlarge }) {
       <EnlargeIcon />
       Enlarge
     </button>
+  )
+}
+
+/**
+ * The stage column's controls above the stage: Run (the biggest) and Stop, then Enlarge and
+ * `resetStage` (ScratchWorkspace's small Reset Stage) in a row of their own. `short` (a landscape
+ * phone, sketch 2): one row only, with Enlarge, Reset Stage and `moreItems` behind a ⋯ More.
+ */
+export function CalmStageControls({
+  short = false,
+  onRun,
+  onStop,
+  onEnlarge,
+  resetStage,
+  moreItems,
+}) {
+  return (
+    <>
+      <div style={s.runRow}>
+        <CalmRunButton onRun={onRun} big />
+        <CalmStopButton onStop={onStop} big />
+        {short && (
+          <DropdownMenu
+            label="⋯"
+            caret={false}
+            ariaLabel="More"
+            title="More"
+            buttonClassName="btn-ghost-outline"
+            buttonStyle={s.more}
+            panelStyle={s.morePanel}
+          >
+            {(close) => (
+              <div style={s.moreItems} onClick={(e) => e.target.closest('button') && close()}>
+                <CalmEnlargeButton onEnlarge={onEnlarge} />
+                {resetStage}
+                {moreItems}
+              </div>
+            )}
+          </DropdownMenu>
+        )}
+      </div>
+      {!short && (
+        <div style={s.stageRow}>
+          <CalmEnlargeButton onEnlarge={onEnlarge} />
+          {resetStage}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -246,6 +295,27 @@ const s = {
     borderRadius: 2,
   },
   enlarge: { ...OUTLINE_BUTTON, display: 'inline-flex', gap: 8, whiteSpace: 'nowrap' },
+  runRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
+  stageRow: {
+    display: 'flex',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
+  // The landscape phone's More: as tall as Stop, never as big as Run.
+  more: {
+    width: 48,
+    height: '100%',
+    minHeight: 56,
+    padding: 0,
+    fontSize: 22,
+    lineHeight: 1,
+    color: '#5b21b6',
+    borderColor: '#c4b5fd',
+  },
+  morePanel: { minWidth: 0, padding: 8 },
+  moreItems: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6 },
   settingsWrap: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 },
   settings: {
     ...OUTLINE_BUTTON,

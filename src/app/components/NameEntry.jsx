@@ -81,7 +81,11 @@ export default function NameEntry({
             <strong>{confirmed}</strong>.
           </p>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn-primary" disabled={submitting} onClick={() => submit(confirmed)}>
+            <button
+              className="btn-primary touch-44"
+              disabled={submitting}
+              onClick={() => submit(confirmed)}
+            >
               {submitting ? 'Joining…' : `Join as ${confirmed}`}
             </button>
             <button
@@ -117,7 +121,11 @@ export default function NameEntry({
               autoComplete="new-password"
             />
           </label>
-          <button className="btn-primary" type="submit" disabled={!value.trim() || submitting}>
+          <button
+            className="btn-primary touch-44"
+            type="submit"
+            disabled={!value.trim() || submitting}
+          >
             {submitting ? 'Joining…' : waitingForSession ? 'Join Waiting Room' : 'Join'}
           </button>
           {onGoSolo && (

@@ -2,8 +2,9 @@ import React from 'react'
 import ExplainerPanel from '../ExplainerPanel'
 import StudentHintPanel from './StudentHintPanel'
 import CopyCodePanel from '../CopyCodePanel'
+import { CopyText } from '../ChangeLines'
 import { copyIdeasOf } from '../../../shared/copyIdeasOf'
-import { starterCodeOf } from '../../../modules/moduleContract'
+import { completeCodeOf, starterCodeOf } from '../../../modules/moduleContract'
 
 // The StudentModal's left column, laid out like the student's own screen: the task's
 // instructions card, then what this student is being shown (the hint on their banner, tagged
@@ -77,11 +78,18 @@ export default function StudentModalLeftColumn({
           <span style={{ ...s.tag, background: '#166534' }}>student can open this</span>
           {ideas ? (
             // The child's own box; which tab the child has open is never synced.
-            <CopyCodePanel ideas={ideas} starter={starterCodeOf(task)} rememberAs={ideasKey} />
+            <CopyCodePanel
+              ideas={ideas}
+              starter={starterCodeOf(task)}
+              complete={completeCodeOf(task)}
+              rememberAs={ideasKey}
+            />
           ) : (
             <>
               <div style={s.copyTitle}>⌨️ Type this out</div>
-              <pre style={s.copyCode}>{copyCode}</pre>
+              <pre style={s.copyCode}>
+                <CopyText text={copyCode} />
+              </pre>
             </>
           )}
         </div>

@@ -15,6 +15,7 @@ import {
   isLegacyQuizTask,
   isModuleHostedActivityTask,
 } from '../src/activities/registry.pure.js'
+import { UNKNOWN_ACTIVITY_ID } from '../src/activities/resolve.js'
 import { assembleCodeArrangement, buildSolutionSlotState } from '../src/shared/codeArrange.js'
 import { isIndentArrangeTask } from '../src/shared/codeArrangeIndent.js'
 import { formatStageLabel, getStageRole } from '../src/shared/taskStages.js'
@@ -63,8 +64,8 @@ export const NOT_COVERED = Object.freeze([
   'how the lesson reads or looks (use lessons screenshot)',
   'Starter stages after the first, and Python or Turtle Complete stages after the first',
   'Scratch run-time checks, and Scratch starters carried from another task (the authored starter is judged)',
-  'activities, Arcade and Electronics tasks',
-  'quiz feedback and hints, and code_arrange tile hints and arrangements other than the model one',
+  'Arcade and Electronics tasks, and playing an activity on its own screen (its marking is checked)',
+  'quiz and activity feedback and hints, and code_arrange tile hints and arrangements other than the model one',
 ])
 
 // ── 1. Validate as published ─────────────────────────────────────────────────
@@ -357,6 +358,7 @@ export function planTask(lesson, task, { inputs = null } = {}) {
 
   if (format === 'information') return stop(NOTHING_TO_RUN, 'information task')
   if (isLegacyQuizTask(task)) return planQuizTask(task, base, stop)
+  if (format === 'activity') return planActivityTask(task, base, stop)
   // code_arrange: an activity hosted by a workspace module, run as that module's code.
   const arrange = isModuleHostedActivityTask(task)
   if (format !== 'code' && !arrange)
@@ -520,30 +522,46 @@ function planArrangeTask(task, base, ctx) {
 // The classroom marks a quiz with its definition's grade(task, answer) (useActivityState), so
 // that is what judges here: the model answer (solutionState, read back the way a stored answer
 // is, so an option the quiz no longer offers is no answer) must pass, and a blank one must not.
-function gradeQuiz(def, task, state) {
+// `stored`: read back as a stored answer is (quizzes); else as the activity's Check marks it.
+// `state` may be a function making it, so an error making it is a grading error too.
+function gradeQuiz(def, task, state, stored = true) {
   try {
-    const answer = def.deserialize(def.serialize(state), task)
+    if (typeof state === 'function') state = state()
+    const answer = stored ? def.deserialize(def.serialize(state), task) : state
     return { passed: !!def.grade(task, answer)?.passed }
   } catch (e) {
     return { error: e.message }
   }
 }
 
-function planQuizTask(task, base, stop) {
-  const def = getTaskActivity(task)
-  if (def.completion === 'none' || !def.isGraded(task)) {
-    return stop(NOTHING_TO_RUN, 'an ungraded quiz: any answer completes it')
-  }
-  if (!def.solutionState) {
-    return stop(NOT_CHECKED, 'no model answer to grade (a typed answer is not guessed)')
-  }
-  const graded = (name, state, expectPass, failDetail) => {
-    const result = gradeQuiz(def, task, state)
+const grader =
+  (def, task, stored = true) =>
+  (name, state, expectPass, failDetail) => {
+    const result = gradeQuiz(def, task, state, stored)
     if (result.error) return { name, status: FAIL, detail: `grading stopped: ${result.error}` }
     return result.passed === expectPass
       ? { name, status: PASS }
       : { name, status: FAIL, detail: failDetail }
   }
+
+function planQuizTask(task, base, stop) {
+  const def = getTaskActivity(task)
+  let graded0 = false
+  try {
+    graded0 = def.completion !== 'none' && Boolean(def.isGraded(task))
+  } catch {
+    return stop(
+      NOT_CHECKED,
+      'the activity could not be read (its marking threw): check the task fields'
+    )
+  }
+  if (!graded0) {
+    return stop(NOTHING_TO_RUN, 'an ungraded quiz: any answer completes it')
+  }
+  if (!def.solutionState) {
+    return stop(NOT_CHECKED, 'no model answer to grade (a typed answer is not guessed)')
+  }
+  const graded = grader(def, task)
   // A numeric answer (`value: 1` for option id "1") is what a child's pick stores as text.
   const model = def.solutionState(task)
   const checks = [
@@ -561,6 +579,52 @@ function planQuizTask(task, base, stop) {
     ),
   ]
   if (task.quizType === 'fill_blank') checks.push(gapsCheck(task))
+  return { ...base, method: 'grade', gradeChecks: checks }
+}
+
+// ── Activities: marked by their own grader, never played ───────────────────────
+//
+// The classroom marks an activity with grade(task, state) on its current state
+// (useActivityState), so the model answer (solutionState) must pass and the untouched state must
+// not. Its own screen (keys, drags, a game) is not played, so the task is never called passed:
+// it stays to be tried by hand, while a grader failure is a real failure.
+const NOT_PLAYED =
+  "the activity's own screen is not played (its marking is checked): try it by hand"
+
+function planActivityTask(task, base, stop) {
+  const def = getTaskActivity(task)
+  if (def.id === UNKNOWN_ACTIVITY_ID) {
+    return stop(NOT_CHECKED, `activity "${task.activityType}" is not one this app knows`)
+  }
+  let graded0 = false
+  try {
+    graded0 = def.completion !== 'none' && Boolean(def.isGraded(task))
+  } catch {
+    return stop(
+      NOT_CHECKED,
+      'the activity could not be read (its marking threw): check the task fields'
+    )
+  }
+  if (!graded0) {
+    return stop(NOTHING_TO_RUN, 'an ungraded activity: nothing marks it')
+  }
+  if (!def.solutionState) return stop(NOT_CHECKED, 'no model answer to grade')
+  const graded = grader(def, task, false)
+  const checks = [
+    graded(
+      'untouched activity does not pass',
+      () => def.initialState(task),
+      false,
+      'the activity already passes before the child does anything'
+    ),
+    graded(
+      'model answer passes',
+      () => def.solutionState(task),
+      true,
+      "the activity's own answer is marked wrong: no child can pass it"
+    ),
+    { name: 'played on its own screen', status: NOT_CHECKED, reason: NOT_PLAYED },
+  ]
   return { ...base, method: 'grade', gradeChecks: checks }
 }
 

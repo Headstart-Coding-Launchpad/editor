@@ -17,7 +17,7 @@ import {
 import CopyCodePanel from '../../app/components/CopyCodePanel'
 import { hasCopyText } from '../../shared/copyIdeas'
 import { copyIdeasOf } from '../../shared/copyIdeasOf'
-import { starterCodeOf } from '../moduleContract'
+import { completeCodeOf, starterCodeOf } from '../moduleContract'
 import TaskVariablesPanel from '../../shared/variablesPanel/TaskVariablesPanel.jsx'
 import { useVariableLinks } from '../../shared/variablesPanel/useVariableLinks.js'
 import { codeCallsInput, getTaskRunOnOpen } from '../../shared/scrub/runOnOpen.js'
@@ -103,6 +103,9 @@ export default function StudentWorkspace({
   // workspace keeps the editor's own toolbar and the Type this out panel.
   whatToChange = null,
   onOpenTopicLibrary,
+  // The calm host's docked hint slot: on a phone in portrait it goes between the code and the
+  // Output, so a failed Run's hint is on screen (LessonTaskContent places it elsewhere).
+  hintSlot = null,
 }) {
   // A task with a name-tag panel (showVariables) opens with the output side showing, so the
   // student can predict before the first Run; so does one with a Stage target to draw over, and
@@ -441,6 +444,7 @@ export default function StudentWorkspace({
           after={task.copyAfter}
           before={task.copyBefore}
           starter={starterCodeOf(task)}
+          complete={completeCodeOf(task)}
           calm={calm}
           folded={calm && !!whatToChange.folded}
           onToggleFolded={calm ? whatToChange.onToggle : undefined}
@@ -673,6 +677,7 @@ export default function StudentWorkspace({
   const outputPanel = (
     <OutputPanel
       {...shownOutputProps}
+      shown={!tabbed || result.active === 'console'}
       errorHelp={!isForcedTeacherLive && !isTeacherEditing && !isViewingPrev && !slowMoView}
       code={cs.code}
       drew={stageCommands.length > 0}
@@ -798,6 +803,7 @@ export default function StudentWorkspace({
     body = (
       <div style={s.belowStack}>
         <div style={s.belowEditor}>{editor}</div>
+        {hintSlot}
         {outputCollapsed ? (
           collapsedRail('horizontal')
         ) : (

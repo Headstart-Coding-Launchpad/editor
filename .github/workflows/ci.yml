@@ -1,12 +1,12 @@
 name: CI
 
-# Runs on every branch push (sessions push branches so the full suite runs here,
-# not on a low-memory PC; Ryan 2026-10-28, #250). Pushing a branch never deploys:
-# only a green run on main triggers the Pages deploy (deploy.yml). Pull requests
-# come from branches in this repo, so their push run is the check.
+# Runs on pushes to main and by hand (Ryan OK 2026-12-17, 'Yes ci main only': branch pushes
+# failed by design, tests first and the size ratchet, and each one emailed him). Branches are
+# checked by the laptop suite; run this on one with `gh workflow run ci.yml --ref <branch>`.
+# Only a green run on main triggers the Pages deploy (deploy.yml).
 on:
   push:
-    branches: ['**']
+    branches: [main]
   workflow_dispatch:
 
 permissions:

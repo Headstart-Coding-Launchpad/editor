@@ -43,10 +43,13 @@ import { resolveAssetsPath } from '../../shared/assetPaths'
 import {
   SCRATCH_CALM_STACK_BREAKPOINT,
   calmExplainerWidth,
+  calmShortLayout,
   calmStackedLayout,
+  isCalmShortPanel,
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
+import { scratchHintNudge } from '../../modules/scratch/hintNudge.js'
 
 // Brief "your teacher changed your answer" note, shown when a teacher edits
 // this student's quiz answer, activity or Code Arrange tiles from StudentModal.
@@ -132,6 +135,8 @@ const MODULE_PANES_TYPES = getModuleTypesWithCapability('modulePanes')
 // The side explainer's collapse arrow (s.sideExplainerCollapse: 28px wide, 4px from the right)
 // plus a gap, kept clear at the end of the title bar so the title never runs into it.
 const SIDE_COLLAPSE_INSET = 4 + 28 + 6
+// The phone hint's host in the workspace (the hint box sets its own height).
+const HINT_HOST = { hostStyle: { flex: '0 0 auto', gap: '0' }, startOrphaned: true }
 
 export default function LessonTaskContent({
   lesson,
@@ -223,6 +228,9 @@ export default function LessonTaskContent({
   closePassBanner = false,
   // Told whether a pass banner is on screen, so the bonus quest card waits for it to go.
   onPassBannerChange,
+  // The header's Next, where the child may move on (StudentView, solo): on a landscape phone the
+  // calm Scratch pass strip under the stage repeats it beside Correct!.
+  onNextTask,
 }) {
   const badgeSignals = useBadgeSignals()
   // Cross-lesson carry (src/shared/roster/crossLessonCarry.js): the student's own task is held
@@ -331,9 +339,13 @@ export default function LessonTaskContent({
   }
   // The stacked rows, worked out once from the task panel's size: the workspace caps the card's
   // column with the same number the card folds against (`calm.layout`).
-  const calmStackedRows = calmStacked
-    ? calmStackedLayout(taskPanelSize.height, { width: taskPanelSize.width })
-    : null
+  // A landscape phone (sketch 2): the stage takes a full-height column of its own instead.
+  const calmShort = calmStacked && isCalmShortPanel(taskPanelSize.width, taskPanelSize.height)
+  const calmStackedRows = calmShort
+    ? calmShortLayout(taskPanelSize.height)
+    : calmStacked
+      ? calmStackedLayout(taskPanelSize.height, { width: taskPanelSize.width })
+      : null
   const calmFoldIfTallerThan =
     calmStacked && calmFoldBase.task === task?.id && calmFoldBase.openings === calmExplainerOpenings
       ? calmStackedRows.asideMaxHeight
@@ -657,7 +669,7 @@ export default function LessonTaskContent({
   // flex-allotted space or stay visible while doing so.
   const transitionStyle = useFluidWorkspace
     ? { ...taskContentStyle, ...s.fluidTaskContent }
-    : taskContentStyle
+    : { ...taskContentStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
 
   // The explainer is copy-blocked alongside the workspace while watching a
   // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
@@ -791,6 +803,10 @@ export default function LessonTaskContent({
             ? 'left'
             : null
   const calmHintDocked = calmHintSlot != null
+  // Under the editor on a phone in portrait, the hint goes between the code and the Output, in
+  // the workspace's own slot (Python's `hintSlot`); with no slot, under the editor area.
+  const hintHost = useCalmAside(calmHintSlot === 'editor', HINT_HOST)
+  const hintInWorkspace = calmHintSlot === 'editor' && !hintHost.orphaned
   // A tutor's hint put away with "Got it" stays away only on the task it was put away on, and only
   // in the dock: where the layout has no dock, the popup still shows it.
   const tutorHintPutAway =
@@ -837,6 +853,22 @@ export default function LessonTaskContent({
   const failSettled =
     calmFailKey != null &&
     (calmRunning || (failSeen?.key === calmFailKey && failSeen.code !== codeFingerprint(cs.code)))
+  // Landscape phone (sketch 2): a pass leaves the card for the strip under the stage, beside Next,
+  // so it never sits on the task text. It clears on the next Run as it did in the card. A failed
+  // check's hint stays in the card, where its actions have room.
+  const passInStrip =
+    calmShort &&
+    !calmStageFullscreen &&
+    calmHintSlot === 'aside' &&
+    shouldShowFeedbackBanner &&
+    bannerPassed
+  // A new failed check with the hint under the code: scroll it into view (the page scrolls there).
+  const hintHostNode = hintHost.aside.host
+  useEffect(() => {
+    if (calmFailKey != null && hintInWorkspace) {
+      hintHostNode?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [calmFailKey, hintInWorkspace, hintHostNode])
   const feedbackBanner = shouldShowFeedbackBanner ? (
     <CheckFeedbackBanner
       // Remounts (resetting the popup's own auto-dismiss timer and any manual dismissal)
@@ -905,18 +937,21 @@ export default function LessonTaskContent({
           ? 'Replace my code with this'
           : undefined
       }
-      onGoPersonalSandbox={canOfferPersonalSandbox ? cs.handleEnterPersonalSandbox : undefined}
+      onGoPersonalSandbox={
+        canOfferPersonalSandbox && !passInStrip ? cs.handleEnterPersonalSandbox : undefined
+      }
       closeIfPassed={closePassBanner}
       onPassShownChange={onPassBannerChange}
     />
   ) : null
 
   const hintTone = failSettled ? 'nudge' : hintToneNow
+  const quizStrip = isQuizTask && !isSandbox
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
-    ? 'Have a go, then tap Run to see what happens.'
+    ? scratchHintNudge(task)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
@@ -953,8 +988,30 @@ export default function LessonTaskContent({
       hintNudge
   // The hint sits inside the card, straight under the steps (and stays when the card folds).
   const calmAside = calmAsideWanted
-    ? renderTaskExplainer(calmHintSlot === 'aside' ? hintBox : null)
+    ? renderTaskExplainer(calmHintSlot === 'aside' && !passInStrip ? hintBox : null)
     : null
+  const calmResultStrip = passInStrip ? (
+    <div data-testid="scratch-calm-result" style={s.calmResultStrip}>
+      <div style={s.calmResultBanner}>{feedbackBanner}</div>
+      {onNextTask && (
+        <button type="button" className="btn-primary" style={s.calmResultNext} onClick={onNextTask}>
+          Next ›
+        </button>
+      )}
+    </div>
+  ) : null
+  // Personal Sandbox's link would make the strip two lines: it waits behind the stage's More.
+  const calmMoreItems =
+    passInStrip && canOfferPersonalSandbox ? (
+      <button
+        type="button"
+        className="btn-ghost-outline"
+        style={s.calmMoreItem}
+        onClick={cs.handleEnterPersonalSandbox}
+      >
+        Test further in Personal Sandbox
+      </button>
+    ) : null
 
   const workspaceContent = (
     <>
@@ -1150,6 +1207,8 @@ export default function LessonTaskContent({
                   bigStage: !!(isForcedTeacherLive || teacherPresentation),
                   onFullscreenChange: setCalmStageFullscreen,
                   fullscreenHint: calmFullscreenHint,
+                  result: calmResultStrip,
+                  moreItems: calmMoreItems,
                 }
               : undefined
           }
@@ -1163,6 +1222,9 @@ export default function LessonTaskContent({
               : undefined
           }
           onOpenTopicLibrary={libraryInCodeRow ? openTopicLibrary : undefined}
+          hintSlot={
+            calmHintSlot === 'editor' ? <CalmAsideSlot aside={hintHost.aside} /> : undefined
+          }
         />
       ) : (
         <Banner accent="#dc2626" color="#991b1b" style={{ borderRadius: 8 }}>
@@ -1205,7 +1267,7 @@ export default function LessonTaskContent({
               ...s.fluidWorkspace,
               ...(isCodeArrangeTask && !activityUsesHostWorkspace ? { overflow: 'auto' } : {}),
             }
-          : editorAreaStyle
+          : { ...editorAreaStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
       }
       className={
         [
@@ -1223,6 +1285,11 @@ export default function LessonTaskContent({
       onCut={isLiveCopyBlocked ? undefined : handleOwnCopy}
       onPaste={isLiveCopyBlocked ? undefined : handleWorkspacePaste}
     >
+      {/* A quiz's feedback sits above the answers: a strip in the page on a phone, never over a
+          card; on a wider screen the same corner popup as before (index.css). */}
+      {quizStrip && !calmHintDocked && feedbackBanner && (
+        <div className="quiz-feedback-slot">{feedbackBanner}</div>
+      )}
       {/* One render error replaces only this pane (R2); the task card beside it stays. */}
       <RenderErrorBoundary
         label="The code pane"
@@ -1250,9 +1317,9 @@ export default function LessonTaskContent({
     taskExplainer
   )
   const editorPane = calmScreen ? (
-    <div style={s.calmColumn}>
+    <div style={isCodeArrangeTask ? { ...s.calmColumn, overflow: 'clip' } : s.calmColumn}>
       {editorArea}
-      {calmHintSlot === 'editor' && hintBox}
+      {calmHintSlot === 'editor' && !hintInWorkspace && hintBox}
     </div>
   ) : (
     editorArea
@@ -1289,7 +1356,7 @@ export default function LessonTaskContent({
         </Banner>
       )}
 
-      {!calmHintDocked && feedbackBanner}
+      {!calmHintDocked && !quizStrip && feedbackBanner}
 
       {calmScratch && showCodePane ? (
         // The calm Scratch screen. The code pane stays the second child in both layouts, so the
@@ -1350,6 +1417,7 @@ export default function LessonTaskContent({
 
       {/* After the layout, so the slot has taken the host before the card's own effects run. */}
       {calmAsideHost.portal(calmAside)}
+      {calmHintSlot === 'editor' && hintHost.portal(hintBox)}
     </TaskSlideTransition>
   )
 }
@@ -1461,6 +1529,17 @@ const s = {
     overflow: 'hidden',
   },
   calmHint: { maxHeight: '100%' },
+  // Landscape phone: Correct! and Next in one strip under the stage (ScratchWorkspace calm.result).
+  calmResultStrip: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
+  calmResultBanner: { flex: 1, minWidth: 0 },
+  calmResultNext: {
+    flexShrink: 0,
+    minHeight: 44,
+    padding: '6px 14px',
+    fontSize: 16,
+    whiteSpace: 'nowrap',
+  },
+  calmMoreItem: { minHeight: 44, padding: '6px 12px', fontSize: 14, whiteSpace: 'nowrap' },
   // The stacked layout's slot beside the pinned stage (ScratchWorkspace's aside cell).
   calmStackedSlot: {
     flex: 1,

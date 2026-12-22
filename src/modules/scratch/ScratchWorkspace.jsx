@@ -59,7 +59,15 @@ import {
 } from './graphicEffects.js'
 import { FEEDBACK_TIMING, evaluateCheckWithCustomFeedback } from '../checks'
 import {
+  forgetAddedTo,
+  isChildActionCheck,
+  logChildAction,
+  readChildActions,
+} from './childActions.js'
+import {
   evaluateScratchCheckForSprites,
+  isScratchAfterRunCheck,
+  isScratchAsYouGoCheck,
   isScratchRunAttemptedOnly,
   isScratchRunJudgedCheck,
   partialEvaluateScratchCheckForSprites,
@@ -99,7 +107,8 @@ import {
   createCalmArrival,
   createCalmDragEndStep,
   calmStackedStageScale,
-  calmStackedStageMaxHeight,
+  calmStackedStageCell,
+  calmShortStageScale,
   calmStageScale,
   calmFullscreenStageScale,
   calmStageResolution,
@@ -119,6 +128,7 @@ import {
   CalmEnlargeButton,
   CalmRunButton,
   CalmSpriteSettings,
+  CalmStageControls,
   CalmStageShell,
   CalmStopButton,
 } from './calm/CalmStage.jsx'
@@ -731,14 +741,10 @@ function PropField({ label, value, onChange, readOnly, min, max }) {
 
 // ── Check helpers ─────────────────────────────────────────────────────────────
 
-function evalSingleCheck(check, spriteWorkspaces, signal, preRunSpriteStates = {}) {
-  return evaluateScratchCheckForSprites(check, spriteWorkspaces, signal, preRunSpriteStates)
-}
-
 // Returns 'pass', 'pending', or 'fail' — used for after_block_placed evaluation (see
 // checkDispatch.js for the any-sprite aggregation rule).
-export function evalSingleCheckPartial(check, spriteWorkspaces) {
-  return partialEvaluateScratchCheckForSprites(check, spriteWorkspaces)
+export function evalSingleCheckPartial(check, spriteWorkspaces, childActions) {
+  return partialEvaluateScratchCheckForSprites(check, spriteWorkspaces, childActions)
 }
 
 function normalizeScratchChecks(check) {
@@ -980,6 +986,10 @@ export default function ScratchWorkspace({
   // Whether the green flag has been pressed on this task (run_attempted checks). Stamped onto
   // every run signal; reset when the task changes.
   const greenFlagPressedRef = useRef(false)
+  // What the child has done on this task (childActions.js), when a check asks.
+  const childActionsRef = useRef([])
+  const evalSingleCheck = (check, sws, signal, preRun) =>
+    evaluateScratchCheckForSprites(check, sws, signal, preRun, childActionsRef.current)
   const syncTimerRef = useRef(null)
   const pendingSyncRef = useRef(false)
   const suppressChangeRef = useRef(false)
@@ -1194,6 +1204,8 @@ export default function ScratchWorkspace({
   // a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
+  // A landscape phone (sketch 2): the stage a full-height column, `calm.result` under it.
+  const calmShort = calmStacked && !!calmStackedLayoutNow?.short
   const setRootNode = useCallback(
     (node) => {
       rootRef.current = node
@@ -1518,6 +1530,14 @@ export default function ScratchWorkspace({
         }
       }
       if (stage) states.__meta__ = { ...states.__meta__, stage }
+      // The child's own log; a tutor's edit keeps theirs, less removed sprites; the Builder none.
+      const did = runtimeKeyRef.current
+        ? { taskId: taskRef.current?.id ?? null, actions: childActionsRef.current }
+        : normInitStatesRef.current?.__meta__?.did && {
+            ...normInitStatesRef.current.__meta__.did,
+            actions: childActionsRef.current,
+          }
+      if (did?.actions?.length) states.__meta__ = { ...states.__meta__, did }
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
       onStateChangeRef.current?.(states)
@@ -1546,6 +1566,32 @@ export default function ScratchWorkspace({
     if (statusRef.current !== 'ready' || pendingSyncRef.current) return
     pendingSyncRef.current = true
     syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+  }
+
+  // Notes something the child did (childActions.js): saved on the usual debounce, or at once by
+  // the add that made it, then judged. Each different action once, so never a write per click.
+  function noteChildAction(type, id, value, spriteName = sprites.find((sp) => sp.id === id)?.name) {
+    if (readOnly || !onCheckResultRef.current || !scratchChecks.some(isChildActionCheck)) return
+    const next = logChildAction(childActionsRef.current, { type, id, spriteName, value })
+    if (next === childActionsRef.current || statusRef.current !== 'ready') return
+    childActionsRef.current = next
+    pendingSyncRef.current = true
+    clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+    scheduleAsYouGoChecks()
+  }
+
+  function scheduleAsYouGoChecks() {
+    clearTimeout(blockPlacedTimerRef.current)
+    blockPlacedTimerRef.current = setTimeout(
+      () => evaluateBlockPlacedChecksRef.current?.(),
+      BLOCK_PLACED_CHECK_DEBOUNCE
+    )
+  }
+
+  function pickSprite(id) {
+    setSelectedSpriteId(id)
+    noteChildAction('sprite_selected', id)
   }
 
   // Persists a student sprite/backdrop addition or variable creation immediately, rather than
@@ -1614,6 +1660,14 @@ export default function ScratchWorkspace({
   useEffect(() => {
     requestAnimationFrame(resizeBlocklyWorkspaces)
   }, [stagePanelCollapsed, resizeBlocklyWorkspaces])
+
+  // Landscape phone: Correct! leaving the card (and back) resizes the Blocks pane; Blockly follows.
+  const calmResultShown = calmShort && !!calm?.result
+  useEffect(() => {
+    if (!calmShort) return undefined
+    const frame = requestAnimationFrame(resizeBlocklyWorkspaces)
+    return () => cancelAnimationFrame(frame)
+  }, [calmShort, calmResultShown, resizeBlocklyWorkspaces])
 
   const buildSpriteWorkspaces = useCallback(() => {
     const result = sprites
@@ -1791,6 +1845,7 @@ export default function ScratchWorkspace({
       ...spriteStatesRef.current,
       [newSprite.id]: defaultSpriteState(newSprite),
     })
+    noteChildAction('sprite_added', newSprite.id, undefined, preset.name)
     setSpritePickerOpen(false)
     requestAnimationFrame(persistMetaNow)
   }
@@ -1800,6 +1855,7 @@ export default function ScratchWorkspace({
     setBackdrops((prev) => [...prev, newBackdrop])
     backdropNameRef.current = newBackdrop.name
     setBackdropName(newBackdrop.name)
+    noteChildAction('backdrop_added', undefined, preset.name)
     setBackdropPickerOpen(false)
     requestAnimationFrame(persistMetaNow)
   }
@@ -1813,11 +1869,13 @@ export default function ScratchWorkspace({
     const { sprite: updated, costume: added } = addCostumeToSprite(sprite, costume)
     setSprites((prev) => prev.map((sp) => (sp.id === spriteId ? updated : sp)))
     updateSpriteStateOverride(spriteId, { costume: added.name })
+    noteChildAction('costume_added', spriteId, costume.name)
     requestAnimationFrame(persistMetaNow)
   }
 
   function handleAddSound(spriteId, sound) {
     setSprites((prev) => prev.map((sp) => (sp.id === spriteId ? addSoundToSprite(sp, sound) : sp)))
+    noteChildAction('sound_added', spriteId, sound.name)
     requestAnimationFrame(persistMetaNow)
   }
 
@@ -1829,6 +1887,7 @@ export default function ScratchWorkspace({
     workspaceRefs.current[spriteId]?.dispose?.()
     delete workspaceRefs.current[spriteId]
     delete blocksDivRefs.current[spriteId]
+    childActionsRef.current = forgetAddedTo(childActionsRef.current, spriteId)
     setSprites((prev) => prev.filter((sp) => sp.id !== spriteId))
     const nextStates = { ...spriteStatesRef.current }
     delete nextStates[spriteId]
@@ -1897,11 +1956,7 @@ export default function ScratchWorkspace({
           syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
         },
         scheduleChecks: () => {
-          clearTimeout(blockPlacedTimerRef.current)
-          blockPlacedTimerRef.current = setTimeout(
-            () => evaluateBlockPlacedChecksRef.current?.(),
-            BLOCK_PLACED_CHECK_DEBOUNCE
-          )
+          scheduleAsYouGoChecks()
           clearTimeout(idleFeedbackTimerRef.current)
           idleFeedbackTimerRef.current = setTimeout(
             () => evaluateIdleFeedbackRef.current?.(),
@@ -2062,6 +2117,7 @@ export default function ScratchWorkspace({
         // Restore the student's added sprites, backdrops, variables and costumes (`__meta__`)
         // BEFORE loading blocks: a dropdown swaps a value it cannot find for its first option.
         const meta = normInitStates?.__meta__ ?? null
+        childActionsRef.current = readChildActions(meta, task?.id)
         const own = !mirroredRef.current && runtimeKeyRef.current
         const seen = own ? recallRuntime(own, task) : null
         // The stage as saved with this task's work (a round trip's memory, fresher, wins).
@@ -2561,6 +2617,7 @@ export default function ScratchWorkspace({
     forceCompact,
     calmOn,
     calmStacked,
+    calmShort,
     calmBigStage,
     resizeBlocklyWorkspaces,
   ])
@@ -2569,7 +2626,9 @@ export default function ScratchWorkspace({
   // when the palette opens or closes (the palette overlays the script area), and in the stacked
   // (portrait) layout it is pinned at about 300px wide above the blocks.
   function stageScaleFor(w, h, isCompact) {
-    if (calmRef.current?.stacked) return calmStackedStageScale(w)
+    if (calmRef.current?.stacked) {
+      return calmRef.current.layout?.short ? calmShortStageScale(h, w) : calmStackedStageScale(w)
+    }
     if (calmRef.current && !calmRef.current.bigStage) {
       return calmStageScale(w, h, typeof window === 'undefined' ? Infinity : window.innerWidth)
     }
@@ -2711,9 +2770,7 @@ export default function ScratchWorkspace({
   const check = task?.check
   const scratchChecks = normalizeScratchChecks(check)
   // after_block_placed is handled via workspace change listener, not the run cycle.
-  const hasAfterRunCheck = scratchChecks.some(
-    (c) => c.evaluation !== 'manual' && c.evaluation !== 'after_block_placed'
-  )
+  const hasAfterRunCheck = scratchChecks.some(isScratchAfterRunCheck)
   const hasAfterBlockPlacedCheck = scratchChecks.some((c) => c.evaluation === 'after_block_placed')
   // Every run-judged check is a run_attempted: the task is decided the moment the green flag is
   // pressed, so it is judged then rather than when the scripts finish (a forever loop never
@@ -2732,6 +2789,10 @@ export default function ScratchWorkspace({
     try {
       if (BlocklyRef.current) {
         workspaceStates = {}
+        // What the child added is the work here, so the tutor's copy keeps it.
+        if (childActionsRef.current.length && pendingSyncRef.current) emitWorkspaceState()
+        const meta = lastEmittedStateRef.current?.__meta__
+        if (childActionsRef.current.length && meta) workspaceStates.__meta__ = meta
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
           workspaceStates[id] = saveWorkspace(BlocklyRef.current, ws)
         }
@@ -2773,10 +2834,12 @@ export default function ScratchWorkspace({
   // Called on every debounced workspace change when after_block_placed checks are present.
   function evaluateBlockPlacedChecks() {
     if (!BlocklyRef.current) return
-    const afterBlockChecks = scratchChecks.filter((c) => c.evaluation === 'after_block_placed')
+    const afterBlockChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     if (afterBlockChecks.length === 0) return
     const sws = filterCheckableSpriteWorkspaces(buildSpriteWorkspaces())
-    const results = afterBlockChecks.map((c) => evalSingleCheckPartial(c, sws))
+    const results = afterBlockChecks.map((c) =>
+      evalSingleCheckPartial(c, sws, childActionsRef.current)
+    )
     const completionPassed = results.every((r) => r === 'pass')
     if (completionPassed && hasAfterRunCheck) {
       // All block-placement checks pass, but there are also after_run checks (e.g. block_run)
@@ -2825,9 +2888,10 @@ export default function ScratchWorkspace({
     // Idle evaluation happens purely from editing, without a run — only after_block_placed
     // checks can be assessed here. after_run checks (e.g. block_run) need a real run and must
     // not be judged against a stale signalRef from a previous run.
-    const idleChecks = scratchChecks.filter((c) => c.evaluation === 'after_block_placed')
+    const idleChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     const completionPassed =
       idleChecks.length > 0 &&
+      !hasAfterRunCheck &&
       idleChecks.every((c) =>
         evalSingleCheck(c, sws, signalRef.current, preRunSpriteStatesRef.current)
       )
@@ -3189,6 +3253,7 @@ export default function ScratchWorkspace({
     setStageCursor('default')
 
     if (wasDragging && !wasMoved && draggedId) {
+      noteChildAction('sprite_clicked', draggedId)
       // Click on sprite — fire event only for that sprite
       if (statusRef.current === 'ready' && !runningRef.current) {
         if (signalRef.current) signalRef.current.stopped = true
@@ -3594,8 +3659,8 @@ export default function ScratchWorkspace({
           role="button"
           tabIndex={0}
           style={{ ...tileStyle, ...(sp.id === selectedSpriteId ? s.spriteTileActive : {}) }}
-          onClick={() => setSelectedSpriteId(sp.id)}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSelectedSpriteId(sp.id)}
+          onClick={() => pickSprite(sp.id)}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pickSprite(sp.id)}
         >
           <div style={tileThumbStyle}>
             <SpriteThumb
@@ -3728,7 +3793,7 @@ export default function ScratchWorkspace({
               position: 'relative',
               ...(sp.id === selectedSpriteId ? s.spriteTileCompactActive : {}),
             }}
-            onClick={() => setSelectedSpriteId(sp.id)}
+            onClick={() => pickSprite(sp.id)}
           >
             <div style={s.spriteTileCompactThumb}>
               <SpriteThumb
@@ -4074,15 +4139,7 @@ export default function ScratchWorkspace({
                     // than widening the pane and squeezing the blocks.
                     width: STAGE_W * stageScale + 4,
                     ...(calmStacked
-                      ? {
-                          gridArea: 'stage',
-                          overflowX: 'visible',
-                          overflowY: 'auto',
-                          maxHeight: calmStackedStageMaxHeight(
-                            rootSize.height,
-                            calmStackedLayoutNow
-                          ),
-                        }
+                      ? calmStackedStageCell(rootSize.height, calmStackedLayoutNow)
                       : null),
                   }
                 : s.stagePane
@@ -4122,16 +4179,14 @@ export default function ScratchWorkspace({
                 />
               )}
               {calmOn ? (
-                <>
-                  <div style={s.calmRunRow}>
-                    <CalmRunButton onRun={handleRun} big />
-                    <CalmStopButton onStop={handleStop} big />
-                  </div>
-                  <div style={s.calmStageRow}>
-                    <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
-                    {calmResetStage}
-                  </div>
-                </>
+                <CalmStageControls
+                  short={calmShort}
+                  onRun={handleRun}
+                  onStop={handleStop}
+                  onEnlarge={() => setStageFullscreen(true)}
+                  resetStage={calmResetStage}
+                  moreItems={calm.moreItems}
+                />
               ) : (
                 <>
                   <button
@@ -4289,6 +4344,9 @@ export default function ScratchWorkspace({
             </div>
           </CalmStageShell>
 
+          {/* Landscape phone: Correct! and Next straight under the stage (LessonTaskContent). */}
+          {calmShort && !showFullscreen && calm.result}
+
           {slowMoConfig && !readOnly && (
             <>
               <SlowMoControls
@@ -4379,14 +4437,6 @@ const s = {
     display: 'flex',
     flexDirection: 'column',
     gap: 8,
-  },
-  calmRunRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
-  calmStageRow: {
-    display: 'flex',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
   },
   calmResetStage: {
     display: 'inline-flex',

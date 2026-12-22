@@ -1,14 +1,15 @@
 import { initializeApp } from 'firebase/app'
-import { getDatabase } from 'firebase/database'
+import { connectDatabaseEmulator, getDatabase } from 'firebase/database'
 import {
   initializeAuth,
   browserLocalPersistence,
   browserSessionPersistence,
   indexedDBLocalPersistence,
+  connectAuthEmulator,
 } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { getFunctions } from 'firebase/functions'
-import { getStorage } from 'firebase/storage'
+import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -18,6 +19,14 @@ const firebaseConfig = {
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
+}
+
+// Local emulators, for the pretend-class browser test only (`npm run test:class`, docs/TESTING.md).
+// Only a dev server with a made-up `demo-` project may use them. Anything else that sets the flag
+// stops here: it must never go on to the live project thinking it is on the emulators.
+const emulatorsOn = !!import.meta.env.VITE_FIREBASE_EMULATORS
+if (emulatorsOn && !(import.meta.env.DEV && firebaseConfig.projectId?.startsWith('demo-'))) {
+  throw new Error('VITE_FIREBASE_EMULATORS needs a dev server and a demo- project id.')
 }
 
 const app = initializeApp(firebaseConfig)
@@ -43,3 +52,11 @@ export const functions = getFunctions(
   import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION || 'europe-west1'
 )
 export const storage = getStorage(app)
+
+// Before anything uses them. Ports: firebase.json. Cloud Functions are not emulated.
+if (import.meta.env.DEV && emulatorsOn) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectDatabaseEmulator(db, '127.0.0.1', 9000)
+  connectFirestoreEmulator(firestore, '127.0.0.1', 8080)
+  connectStorageEmulator(storage, '127.0.0.1', 9199)
+}

@@ -861,6 +861,33 @@ describe('useSession', () => {
       expect(firebaseMocks.runTransaction.mock.calls[0][1](null).ownerUid).toBeNull()
     })
 
+    // The Restart button: the class has ended and the admin's window passes no owner.
+    it('keeps the tutor as owner when an admin restarts their ended class', async () => {
+      const { result } = renderHook(() => useSession('lesson-1~sam', { ownerUid: null }))
+      fireSession({ state: 'ended', ownerUid: 'tutor-a' })
+      await act(async () => {
+        await result.current.restartSession()
+      })
+      expect(firebaseMocks.set).toHaveBeenCalledWith(
+        { path: 'sessions/lesson-1~sam' },
+        expect.objectContaining({ state: 'waiting', ownerUid: 'tutor-a' })
+      )
+    })
+
+    it.each([null, 'admin-b'])(
+      'keeps the owner of a node with no state when it is replaced (opener %s)',
+      async (opener) => {
+        const { result } = renderHook(() => useSession('lesson-1', { ownerUid: opener }))
+        firebaseMocks.runTransaction.mockImplementation(async () => ({ committed: true }))
+        await act(async () => {
+          await result.current.createSessionIfAbsent()
+        })
+        const updater = firebaseMocks.runTransaction.mock.calls[0][1]
+        expect(updater({ ownerUid: 'tutor-a' }).ownerUid).toBe('tutor-a')
+        expect(updater({ students: {} }).ownerUid).toBe(opener)
+      }
+    )
+
     it('lets the key’s tutor claim a blank owner, never replacing one', async () => {
       firebaseMocks.runTransaction.mockImplementation(async () => ({ committed: true }))
       renderHook(() => useSession('lesson-1~sam', { ownerUid: 'tutor-a' }))

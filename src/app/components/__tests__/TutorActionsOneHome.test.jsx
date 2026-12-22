@@ -47,6 +47,13 @@ import StudentGrid from '../StudentGrid'
 import StudentModal from '../StudentModal'
 import ClassHealthChip from '../ClassHealthChip'
 
+// Tools opens on six plain actions; More tools unfolds the rest (sketch OK'd 17 Dec 2026).
+async function openTools(user, scope = screen) {
+  await user.click(scope.getByRole('button', { name: /^Tools/ }))
+  const more = screen.queryByRole('button', { name: 'More tools' })
+  if (more) await user.click(more)
+}
+
 vi.mock('../../../shared/CodeEditor', () => ({
   CodeEditor: ({ value }) => <textarea data-testid="code-editor" value={value ?? ''} readOnly />,
 }))
@@ -260,7 +267,7 @@ describe('Tutor actions, one home each: the student pop-up', () => {
     expect(within(header).getByRole('button', { name: 'Send Bea a thumbs up' })).toBeVisible()
     expect(within(header).getByRole('button', { name: /Show to class/ })).toBeInTheDocument()
 
-    await user.click(within(header).getByRole('button', { name: /^Tools/ }))
+    await openTools(user, within(header))
     const tools = screen.getByTestId('student-modal-tools')
     expect(within(tools).queryByText('Encourage')).toBeNull()
     expect(within(tools).queryByRole('button', { name: /Nudge/ })).toBeNull()

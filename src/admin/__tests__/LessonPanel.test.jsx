@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import LessonPanel from '../LessonPanel'
@@ -1035,5 +1035,38 @@ describe('LessonPanel', () => {
       expect.objectContaining({ __collection: 'lessons', __id: 'python-upload' }),
       expect.objectContaining({ id: 'python-upload', type: 'python', title: 'Uploaded Python' })
     )
+  })
+
+  // Admin Lessons (sketch OK'd 17 Dec 2026): Edit on every row, and a search by the heading.
+  it('has an always-visible Edit button on each lesson row that opens the Builder', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    render(<LessonPanel />)
+    fireAll({ lessons: [PYTHON_LESSON, HTML_LESSON] })
+    await openFirstLevel(user)
+    const row = screen.getByText('Intro to Python').closest('tr')
+    await user.click(within(row).getByRole('button', { name: 'Edit' }))
+    expect(window.open).toHaveBeenCalledWith(
+      expect.stringContaining('#/builder?load=py-intro'),
+      '_blank',
+      'noopener,noreferrer'
+    )
+  })
+
+  it('searches lessons by title or ID across every level, opening the levels it finds them in', async () => {
+    const user = userEvent.setup()
+    render(<LessonPanel />)
+    fireAll({ lessons: [PYTHON_LESSON, HTML_LESSON, SCRATCH_LESSON] })
+    const search = screen.getByRole('searchbox', { name: 'Search lessons' })
+    await user.type(search, 'scratch')
+    expect(screen.getByText('Scratch Starter')).toBeInTheDocument()
+    expect(screen.queryByText('Intro to Python')).toBeNull()
+    await user.clear(search)
+    await user.type(search, 'HTML-BAS')
+    expect(screen.getByText('HTML Basics')).toBeInTheDocument()
+    expect(screen.queryByText('Scratch Starter')).toBeNull()
+    await user.clear(search)
+    await user.type(search, 'nothing like this')
+    expect(screen.getByText('No lessons match “nothing like this”.')).toBeInTheDocument()
   })
 })

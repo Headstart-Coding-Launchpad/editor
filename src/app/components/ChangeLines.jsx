@@ -5,8 +5,10 @@
 // wrap, so the word stays in view. A line that only gains text, or has a small swap (request 135,
 // pairInlineRows), is one Add or Change row with only the changed part marked: added text green,
 // bold and underlined; removed text red and struck through; the rest of the line dimmed.
+// A `#@yours` line (copyYours.js) is a dashed "some code goes here" row at its indent, no word.
 
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
+import { isYoursLine, YOURS_WORDS } from '../../shared/copyYours'
 import { pairInlineRows } from '../../shared/stageChange'
 
 const ROW_KINDS = {
@@ -17,6 +19,19 @@ const ROW_KINDS = {
   indent: { tag: 'Indent', label: 'indent changed' },
   same: { tag: null, label: 'unchanged' },
   anchor: { tag: null, label: 'unchanged anchor' },
+  yours: { tag: null, label: YOURS_WORDS },
+}
+
+const Yours = () => <span style={s.yours}>{YOURS_WORDS}</span>
+
+/** Copy code text as written, each `#@yours` line its placeholder (a box with no place line). */
+export function CopyText({ text }) {
+  return text.split('\n').map((line, at) => (
+    <Fragment key={at}>
+      {at > 0 && '\n'}
+      {isYoursLine(line) ? [/^\s*/.exec(line)[0], <Yours key="y" />] : line}
+    </Fragment>
+  ))
 }
 
 // One label per row; the pieces themselves are hidden from screen readers. Each changed piece is
@@ -45,13 +60,16 @@ function InlinePieces({ pieces }) {
 // `inline`: the line's own change (inlineLineChange), shown in place of the plain text.
 function ChangeRow({ type, text, tag, locked = false, hint = null, inline = null }) {
   const kind = ROW_KINDS[type] ?? ROW_KINDS.same
-  const base = inline ? inlineLabel(inline, text) : `${kind.label}: ${text.trim()}`
+  const base = inline
+    ? inlineLabel(inline, text)
+    : `${kind.label}${type === 'yours' ? '' : `: ${text.trim()}`}`
   const label = `${base}${locked ? ', locked' : ''}${hint ? `, hint: ${hint}` : ''}`
   const shownTag = tag ?? kind.tag
   return (
     <div role="listitem" aria-label={label} style={s.row(type)}>
       <span aria-hidden="true" style={s.text(type, !!inline)}>
         {inline ? <InlinePieces pieces={inline.pieces} /> : text === '' ? ' ' : text}
+        {type === 'yours' && <Yours />}
         {locked && (
           <span style={s.lockedTag} title="Locked line">
             🔒 Locked
@@ -91,6 +109,7 @@ function AnchorRows({ anchor }) {
 function indentNoteTitle(indent) {
   const count = indent.lines.length
   const these = count === 1 ? 'this line' : `these ${count} lines`
+  if (indent.direction === 'tab') return `Select ${these} and press Tab`
   if (indent.direction === 'in') {
     return `Indent ${these}${indent.spaces ? ` (${indent.spaces} spaces in)` : ''}`
   }
@@ -101,7 +120,7 @@ function indentNoteTitle(indent) {
 }
 
 function IndentNote({ indent }) {
-  const tag = { in: 'Indent', out: 'Move back' }[indent.direction] ?? 'Fix'
+  const tag = { in: 'Indent', tab: 'Indent', out: 'Move back' }[indent.direction] ?? 'Fix'
   return (
     <div style={s.indentNote} role="group" aria-label={indentNoteTitle(indent)}>
       <div style={s.indentTitle}>{indentNoteTitle(indent)}</div>
@@ -164,6 +183,7 @@ const ROW_COLOURS = {
   indent: { bg: '#f3e8ff', bar: '#7c3aed', tag: '#6d28d9' },
   same: { bg: 'transparent', bar: 'transparent', tag: '#475569' },
   anchor: { bg: 'transparent', bar: 'transparent', tag: '#1d4ed8' },
+  yours: { bg: 'transparent', bar: 'transparent' },
 }
 
 const s = {
@@ -250,6 +270,17 @@ const s = {
     fontStyle: 'italic',
     fontFamily: 'var(--font-body)',
     fontSize: '0.92em',
+  },
+  // The child's own lines go here (sketch OK'd 14 Dec 2026).
+  yours: {
+    display: 'inline-block',
+    padding: '0 14px',
+    border: '2px dashed #94a3b8',
+    borderRadius: 6,
+    color: '#475569',
+    fontFamily: 'var(--font-body)',
+    fontStyle: 'italic',
+    fontWeight: 600,
   },
   indentNote: {
     margin: '0 10px',

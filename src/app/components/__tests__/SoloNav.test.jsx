@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import SoloNav from '../SoloNav'
+import SoloNav, { soloNavTasks } from '../SoloNav'
 
 const flatTasks = [{ id: 't1' }, { id: 't2' }, { id: 't3' }]
 
@@ -119,5 +119,32 @@ describe('SoloNav on a tablet', () => {
     } finally {
       window.innerWidth = width
     }
+  })
+})
+
+describe('soloNavTasks', () => {
+  const at = (currentIndex, extra = {}) =>
+    soloNavTasks({ flatTasks, currentIndex, isSolo: true, onCompletionScreen: false, ...extra })
+
+  it('Next steps to the next task; no completion entry before the last task', () => {
+    expect(at(0)).toEqual({ tasks: flatTasks, index: 0, displayTotal: 3, nextId: 't2' })
+  })
+
+  it('on the last task Next steps to the completion screen, the count still the real one', () => {
+    const nav = at(2)
+    expect(nav.tasks).toHaveLength(4)
+    expect(nav.displayTotal).toBe(3)
+    expect(nav.nextId).toBe(nav.tasks[3].id)
+  })
+
+  it('on the completion screen points at it, with nowhere further to go', () => {
+    const nav = at(2, { onCompletionScreen: true })
+    expect(nav.index).toBe(3)
+    expect(nav.displayTotal).toBe(4)
+    expect(nav.nextId).toBeUndefined()
+  })
+
+  it('a live session never gets the completion entry', () => {
+    expect(at(2, { isSolo: false })).toMatchObject({ displayTotal: 3, nextId: undefined })
   })
 })

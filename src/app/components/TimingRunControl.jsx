@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
 import { downloadFile } from '../../shared/exportWork/pictures'
 import { formatAppVersion, getAppBuildInfo } from '../../shared/appVersion'
 import { useTimingRun } from '../timingRun/useTimingRun'
 import { displayTimes, formatClock, isTicking } from '../timingRun/timingRun'
 import { saveTimingRunDoc } from '../timingRun/saveTimingRun'
+import RecordLessonButton from '../recording/RecordLessonButton'
+import { RecorderContext } from '../recording/recorderContext'
 
 // Tutor timing run (admin preview only): times each task while it is on screen, then saves
 // the run on Finish. See docs/authoring/timing-runs.md.
@@ -44,6 +46,9 @@ export default function TimingRunControl({ lessonId, lesson, taskId }) {
     )
   }
 
+  // Recording mode: nothing but the child's screen (the controls are in the pop-out).
+  if (useContext(RecorderContext)?.recording) return null
+
   if (result) {
     return (
       <div style={s.bar} role="status" data-testid="timing-run-result">
@@ -68,6 +73,7 @@ export default function TimingRunControl({ lessonId, lesson, taskId }) {
   if (!running) {
     return (
       <div style={s.bar}>
+        <RecordLessonButton lesson={lesson} style={s.btn} />
         <button type="button" style={s.btn} onClick={run.start} data-testid="timing-run-start">
           ⏱ Start timing run
         </button>
