@@ -416,6 +416,19 @@ describe('validateLesson', () => {
       'Task 1 has a circuit connection feedback check but no source or destination part/pin'
     )
 
+    const sameLoopErrors = (check) =>
+      validateLesson(
+        lesson('electronics', [
+          { id: 1, title: 'Loop', starterCircuit: { components: [], wires: [] }, check },
+        ])
+      ).errors
+    const sameLoopError = 'Task 1 has a same-loop check but needs two parts'
+    const sameLoop = { type: 'circuit_same_loop', component: { type: 'led' } }
+    expect(sameLoopErrors(sameLoop)).toContain(sameLoopError)
+    expect(sameLoopErrors({ ...sameLoop, with: { type: 'slide_switch' } })).not.toContain(
+      sameLoopError
+    )
+
     const stageStarterResult = validateLesson(
       lesson('electronics', [
         {
