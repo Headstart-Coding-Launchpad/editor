@@ -41,6 +41,7 @@ import WaitingRoom from '../components/WaitingRoom'
 import ChoiceScreen from '../components/ChoiceScreen'
 import VideoCallPrompt from '../components/VideoCallPrompt'
 import RecordingWidget from '../components/RecordingWidget'
+import { wholeRecording } from '../../shared/recordingPart'
 import TaskProgressDots from '../components/TaskProgressDots'
 import TeacherMessageToast from '../components/TeacherMessageToast'
 import { NudgeBanner, NudgePermissionPrompt } from '../components/NudgeBanner'
@@ -1192,9 +1193,9 @@ export default function StudentView({
   const isViewingPrev = viewingTaskId !== null && viewingTaskId !== currentTaskId
   const isSandbox = phase === 'sandbox'
   const isSolo = phase === 'solo'
-  // Need Help is a persistent, always-accessible control in the top bar whenever a teacher
-  // is on the other end — a live lesson or the sandbox they started. Solo and presentation
-  // have no teacher to help.
+  const soloRecordingUrl = isSolo && !teacherPresentation ? lesson?.recordingUrl : null
+  // Need Help is always in the top bar whenever a teacher is on the other end: a live lesson or
+  // the sandbox they started. Solo and presentation have no teacher to help.
   const canRequestHelp =
     (phase === 'lesson' || phase === 'sandbox') && !teacherPresentation && !!identity?.anonymousId
   const myNeedsHelp = !!session?.students?.[identity?.anonymousId]?.needsHelp
@@ -1939,9 +1940,7 @@ export default function StudentView({
         </div>
       )}
       {videoCallPrompt}
-      {isSolo && !teacherPresentation && lesson.recordingUrl && (
-        <RecordingWidget recordingUrl={lesson.recordingUrl} />
-      )}
+      {soloRecordingUrl && <RecordingWidget recordingUrl={wholeRecording(lesson)} />}
       {fullscreenPromptVisible && (
         <div style={s.consentOverlay}>
           <div style={s.consentModal}>
@@ -2285,6 +2284,7 @@ export default function StudentView({
                   closePassBanner={sideQuestOfferUp}
                   onPassBannerChange={setPassBannerUp}
                   onNextTask={handleNextTask}
+                  recordingUrl={soloRecordingUrl}
                 />
               </RenderErrorBoundary>
             </HelpRequestProvider>

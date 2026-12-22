@@ -1,0 +1,250 @@
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import StudentView from '../StudentView'
+
+// The Fun moment for solo recording parts (sketch OK'd by Ryan 21 Dec 2026): a child working
+// alone opens a task and "▶ Watch this part of the lesson" is docked under the task card. They
+// play it, it stops at the end of the part with "Watch again", and the next task shows its own
+// part. Real StudentView (solo) → LessonTaskContent; only Firebase hooks, Pyodide and YouTube's
+// player are mocked.
+
+const mocks = vi.hoisted(() => ({ session: null, identity: null }))
+
+vi.mock('../../../modules/python/pyodide', () => ({
+  initPyodide: () => Promise.resolve(),
+  isPyodideReady: () => true,
+  runPython: vi.fn(() => Promise.resolve({ status: 'success' })),
+  stopPython: vi.fn(),
+  provideInput: vi.fn(),
+  updateGpioInputs: vi.fn(),
+  getStopCount: () => 0,
+  isPythonRunning: () => false,
+}))
+vi.mock('../../../shared/lessonService', () => ({
+  fetchLessonById: vi.fn(() => Promise.resolve(null)),
+  findSoloCompanion: vi.fn(() => Promise.resolve(null)),
+  applyLessonOverride: (lesson, overrideTasks) =>
+    overrideTasks ? { ...lesson, tasks: overrideTasks } : lesson,
+}))
+vi.mock('../../../shared/useLessonStorageAssets', () => ({
+  useLessonStorageAssets: () => ({
+    storageAssets: [],
+    folderAssets: [],
+    loading: false,
+    error: null,
+    refresh: () => Promise.resolve(),
+  }),
+}))
+vi.mock('../../../shared/useTypeAssets', () => ({
+  useTypeAssets: () => ({
+    typeStorageAssets: [],
+    defaultSprites: [],
+    defaultBackdrops: [],
+    loading: false,
+    error: null,
+  }),
+}))
+vi.mock('../../hooks/usePeerHelp', async () => {
+  const { peerHelpModuleMock } = await import('../../hooks/__tests__/peerHelpMock.js')
+  return peerHelpModuleMock
+})
+vi.mock('../../hooks/useSession', () => ({ useSession: () => mocks.session }))
+vi.mock('../../hooks/useIdentity', () => ({ useIdentity: () => mocks.identity }))
+
+// YouTube's IFrame player: a clock the test moves, and the state events the real one sends.
+class FakePlayer {
+  static all = []
+  constructor(host, options) {
+    this.options = options
+    this.time = options.playerVars.start ?? 0
+    this.destroyed = false
+    this.frame = document.createElement('iframe')
+    host.replaceWith(this.frame)
+    FakePlayer.all.push(this)
+  }
+  getCurrentTime = () => this.time
+  seekTo = vi.fn((time) => {
+    this.time = time
+  })
+  playVideo = vi.fn(() => this.send(1))
+  pauseVideo = vi.fn(() => this.send(2))
+  destroy = vi.fn(() => {
+    this.destroyed = true
+    this.frame.remove()
+  })
+  send(state) {
+    this.options.events.onStateChange({ data: state })
+  }
+}
+const onlyPlayer = () => {
+  const alive = FakePlayer.all.filter((player) => !player.destroyed)
+  expect(alive).toHaveLength(1)
+  return alive[0]
+}
+
+const task = (id, title, extra) => ({
+  id,
+  title,
+  explainer: `Do task ${id}.`,
+  starterCode: 'print("hi")',
+  ...extra,
+})
+const LESSON = {
+  id: 'loops-solo',
+  title: 'Loops',
+  type: 'python',
+  recordingUrl: 'https://youtu.be/aaaaaaaaaaa',
+  tasks: [
+    task(1, 'Count to five', { recordingPart: { start: '1:00', end: '1:42' } }),
+    task(2, 'Times table', { recordingPart: { start: 200, end: 260 } }),
+    task(3, 'Free build'),
+  ],
+}
+
+function openSolo(lesson = LESSON) {
+  mocks.identity = {
+    identity: { anonymousId: 'student-1', displayName: 'Sam' },
+    loaded: true,
+    createIdentity: vi.fn(),
+    updateTimestamp: vi.fn(),
+    updateDisplayName: vi.fn(),
+  }
+  mocks.session = { session: null, loading: false, connected: true }
+  render(
+    <StudentView
+      lessonId={lesson.id}
+      lesson={lesson}
+      forceSolo
+      previewMode
+      allowUnrestrictedTaskNavigation
+    />
+  )
+  return userEvent.setup()
+}
+
+const HEADER = '▶ Watch this part of the lesson'
+const tick = (ms) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
+
+describe('solo: each task plays its own part of the lesson', { timeout: 20000 }, () => {
+  beforeEach(() => {
+    localStorage.clear()
+    FakePlayer.all = []
+    window.YT = { Player: FakePlayer }
+  })
+  afterEach(() => {
+    cleanup()
+    delete window.YT
+  })
+
+  it('plays the part, stops at its end with Watch again, and the next task has its own', async () => {
+    const user = openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    expect(within(card).getByText(HEADER)).toBeInTheDocument()
+    expect(card).toHaveTextContent('This part is 0:42')
+    expect(screen.queryByText('Class recording')).toBeNull()
+    // Docked in the task column, after the task card.
+    const taskCard = screen.getByTestId('task-instructions')
+    expect(taskCard.compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    await waitFor(() => onlyPlayer())
+    const first = onlyPlayer()
+    expect(first.options.playerVars).toMatchObject({ start: 60, end: 102 })
+    expect(first.options.playerVars.autoplay).toBeFalsy()
+    expect(first.playVideo).not.toHaveBeenCalled()
+
+    // The child taps the video itself (YouTube's own frame).
+    act(() => first.send(1))
+    first.time = 80
+    await waitFor(() => expect(card).toHaveTextContent('0:20 / 0:42'))
+    expect(within(card).queryByRole('button', { name: /Watch again/ })).toBeNull()
+
+    first.time = 102.1
+    const again = await within(card).findByRole('button', { name: /Watch again/ })
+    expect(first.pauseVideo).toHaveBeenCalled()
+    expect(card).toHaveTextContent("That's the end of this part")
+
+    await user.click(again)
+    expect(first.seekTo).toHaveBeenLastCalledWith(60, true)
+    expect(within(card).queryByRole('button', { name: /Watch again/ })).toBeNull()
+
+    // Next task: the old video is gone and this task's part is ready, not playing.
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(first.destroyed).toBe(true))
+    const nextCard = await screen.findByRole('region', { name: HEADER })
+    expect(nextCard).toHaveTextContent('This part is 1:00')
+    await waitFor(() =>
+      expect(onlyPlayer().options.playerVars).toMatchObject({ start: 200, end: 260 })
+    )
+    expect(onlyPlayer().playVideo).not.toHaveBeenCalled()
+  })
+
+  it('shows no player on a task with no part, in a lesson that has parts', async () => {
+    const user = openSolo()
+    await screen.findByRole('region', { name: HEADER })
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: HEADER })).toBeNull())
+    expect(screen.queryByText('Class recording')).toBeNull()
+    expect(FakePlayer.all.every((player) => player.destroyed)).toBe(true)
+  })
+
+  it('keeps the floating Class recording player for a lesson with no parts', async () => {
+    openSolo({ ...LESSON, tasks: [task(1, 'Count to five'), task(2, 'Times table')] })
+    expect(await screen.findByText('Class recording')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: HEADER })).toBeNull()
+  })
+
+  it('carries on from the same place when the task column is folded and opened again', async () => {
+    const user = openSolo()
+    await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    const first = onlyPlayer()
+    act(() => first.send(1))
+    first.time = 75.4
+    await tick(300)
+    await user.click(screen.getByRole('button', { name: 'Collapse Explainer' }))
+    expect(first.destroyed).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Show Explainer' }))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(75))
+  })
+
+  it('says so when YouTube cannot load, and Try again brings the video', async () => {
+    delete window.YT
+    const user = openSolo()
+    await screen.findByRole('region', { name: HEADER })
+    const script = await waitFor(() => {
+      const found = document.querySelector('script[src*="youtube.com/iframe_api"]')
+      expect(found).not.toBeNull()
+      return found
+    })
+    act(() => script.onerror())
+    expect(await screen.findByText("The video can't load right now.")).toBeInTheDocument()
+    window.YT = { Player: FakePlayer }
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => onlyPlayer())
+    expect(screen.queryByText("The video can't load right now.")).toBeNull()
+  })
+
+  it('goes back to a tap on the video when the first play is refused (iPad)', async () => {
+    openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(3))
+    expect(card).toHaveTextContent('0:00 / 0:42')
+    act(() => onlyPlayer().send(-1))
+    expect(card).toHaveTextContent('This part is 0:42')
+  })
+
+  it('hides to a small tab, pausing the video, and comes back', async () => {
+    const user = openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    await user.click(screen.getByRole('button', { name: 'Hide video' }))
+    expect(onlyPlayer().pauseVideo).toHaveBeenCalled()
+    expect(card).not.toBeVisible()
+    await user.click(screen.getByRole('button', { name: '▶ Watch this part · 0:42' }))
+    expect(card).toBeVisible()
+  })
+})

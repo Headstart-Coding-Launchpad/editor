@@ -22,6 +22,8 @@ import { CollapsedPanelRail, CollapseTabButton } from './CollapsiblePanelControl
 import SupportStagePanel from './SupportStagePanel'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import TaskHintBox from './TaskHintBox'
+import TeacherAnswerNotice from './TeacherAnswerNotice'
+import RecordingPartPlayer, { RecordingDock } from './RecordingPartPlayer'
 import { CalmAsideSlot, useCalmAside } from './calmAside'
 import {
   getCompleteStage,
@@ -32,6 +34,7 @@ import {
 import { lessonStageChange, stageChangeBases } from '../../shared/stageChange'
 import { getStageLineHints } from '../../shared/lineHints'
 import { getTaskLockSets } from '../../shared/lockedLines'
+import { getTaskRecording } from '../../shared/recordingPart'
 import {
   TEACHER_LIVE_REFERENCE_TYPES,
   teacherLiveReferenceDisplayState,
@@ -49,35 +52,6 @@ import {
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
-
-// Brief "your teacher changed your answer" note, shown when a teacher edits
-// this student's quiz answer, activity or Code Arrange tiles from StudentModal.
-function TeacherAnswerNotice({ at }) {
-  const [visibleAt, setVisibleAt] = React.useState(null)
-  React.useEffect(() => {
-    if (!at) return undefined
-    setVisibleAt(at)
-    const timer = setTimeout(() => setVisibleAt(null), 5000)
-    return () => clearTimeout(timer)
-  }, [at])
-  if (!visibleAt) return null
-  return (
-    <div role="status" data-testid="teacher-answer-notice" style={teacherAnswerNoticeStyle}>
-      ✏️ Your teacher updated your answer
-    </div>
-  )
-}
-
-const teacherAnswerNoticeStyle = {
-  margin: '0 0 8px',
-  padding: '6px 12px',
-  borderRadius: 8,
-  background: '#ede9fe',
-  color: '#4c1d95',
-  fontFamily: 'var(--font-body)',
-  fontSize: '0.85rem',
-  fontWeight: 600,
-}
 
 // What a failed check is compared against to tell whether the student has changed their code since:
 // a string as is, anything else (Scratch's serialised state, a files object) by its JSON, so an
@@ -230,6 +204,7 @@ export default function LessonTaskContent({
   // The header's Next, where the child may move on (StudentView, solo): on a landscape phone the
   // calm Scratch pass strip under the stage repeats it beside Correct!.
   onNextTask,
+  recordingUrl = null, // solo only: the lesson's video, for a task's own part of it
 }) {
   const badgeSignals = useBadgeSignals()
   // Cross-lesson carry (src/shared/roster/crossLessonCarry.js): the student's own task is held
@@ -670,83 +645,104 @@ export default function LessonTaskContent({
     ? { ...taskContentStyle, ...s.fluidTaskContent }
     : { ...taskContentStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
 
+  const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
+  // Solo: this task's part of the video. Folding the column away and back keeps its place.
+  const recordingPlaceRef = useRef(null)
+  const recording =
+    cs.inPersonalSandbox || isViewingCompletionScreen ? null : getTaskRecording(task, recordingUrl)
+  const recordingPlayer = recording && (
+    <RecordingPartPlayer
+      key={`recording-${task.id}`}
+      {...recording}
+      placeRef={recordingPlaceRef}
+      turnText={`Now it's your turn${useSideExplainer ? `. Press ${task.interactionMode === 'submit' ? 'Submit' : runWord}` : ''}!`}
+    />
+  )
+  const recordingLayout = calmStacked ? 'beside' : useSideExplainer ? 'column' : 'flow'
+
   // The explainer is copy-blocked alongside the workspace while watching a
   // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
   // goes inside the card under the text (the calm Scratch hint).
   const renderTaskExplainer = (footer = null) =>
     hasTaskExplainer ? (
-      <div
-        data-testid="task-instructions"
-        style={
-          calmScratch ? s.calmExplainerShell : useSideExplainer ? s.sideExplainerShell : undefined
-        }
-        className={isLiveCopyBlocked ? 'live-copy-blocked' : undefined}
-        onCopyCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-        onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-        onDragStartCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-      >
-        {useSideExplainer && !calmScratch && (
-          <CollapseTabButton
-            onClick={() => setExplainerCollapsed(true)}
-            direction="left"
-            title="Collapse Explainer"
-            ariaLabel="Collapse Explainer"
-            style={s.sideExplainerCollapse}
-            highlighted={instructionsHighlighted}
+      <RecordingDock player={recordingPlayer} layout={recordingLayout}>
+        <div
+          data-testid="task-instructions"
+          style={
+            calmScratch ? s.calmExplainerShell : useSideExplainer ? s.sideExplainerShell : undefined
+          }
+          className={isLiveCopyBlocked ? 'live-copy-blocked' : undefined}
+          onCopyCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+          onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+          onDragStartCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+        >
+          {useSideExplainer && !calmScratch && (
+            <CollapseTabButton
+              onClick={() => setExplainerCollapsed(true)}
+              direction="left"
+              title="Collapse Explainer"
+              ariaLabel="Collapse Explainer"
+              style={s.sideExplainerCollapse}
+              highlighted={instructionsHighlighted}
+            />
+          )}
+          <ExplainerPanel
+            // Calm: each task opens its card fresh, and a tutor's force reopens a folded one.
+            key={calmScratch ? `calm-${task?.id ?? ''}` : undefined}
+            openRequest={calmScratch ? calmExplainerOpenings : null}
+            title={
+              hasSandboxExplainer
+                ? 'Instructions'
+                : showsCompleteCode
+                  ? 'Complete Code'
+                  : task.title
+            }
+            content={
+              hasSandboxExplainer
+                ? sandboxExplainer
+                : showsCompleteCode
+                  ? '```python\n' + task.completeCode + '\n```'
+                  : task.explainer
+            }
+            topicType={lesson.type}
+            showLibrary={moduleCaps?.topicLibrary ?? true}
+            libraryButton={!libraryInCodeRow}
+            libraryRequest={libraryInCodeRow ? libraryRequest : 0}
+            onLibraryRequestHandled={() => setLibraryRequest(0)}
+            onTopicOpen={onTopicOpen}
+            onTopicClose={onTopicClose}
+            openTopicId={openTopicId}
+            disableCopy
+            fill={useSideExplainer}
+            // Clear of the collapse arrow laid over the title bar's right end (s.sideExplainerCollapse).
+            titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
+            // The calm card collapses to its one-line title strip (never a rail or a tab).
+            collapsible={!useSideExplainer || calmScratch}
+            foldIfTallerThan={calmScratch ? calmFoldIfTallerThan : null}
+            markdownTextScale={useSideExplainer ? 1.08 : 1}
+            onCollapsedChange={
+              !useSideExplainer || calmScratch ? setAccordionExplainerCollapsed : undefined
+            }
+            highlighted={(!useSideExplainer || calmScratch) && instructionsHighlighted}
+            entranceKey={hasSandboxExplainer ? null : taskEntranceKey}
+            // Presentation annotations cover the task's own explainer only (not a pushed sandbox
+            // explainer or the complete-code reveal).
+            inkSurfaceId={
+              !hasSandboxExplainer && !showsCompleteCode && task?.id != null
+                ? surfaceId(SURFACE_KINDS.explainer, task.id)
+                : null
+            }
+            // "See example" opens are logged for the tutor from the task's own explainer only
+            // (src/shared/exampleOpens.js); the reporter is a no-op outside a live lesson.
+            onExampleOpen={
+              !hasSandboxExplainer && !showsCompleteCode && badgeSignals?.reportExampleOpen
+                ? (index) => badgeSignals.reportExampleOpen(index, task?.id)
+                : undefined
+            }
+            footer={footer}
           />
-        )}
-        <ExplainerPanel
-          // Calm: each task opens its card fresh, and a tutor's force reopens a folded one.
-          key={calmScratch ? `calm-${task?.id ?? ''}` : undefined}
-          openRequest={calmScratch ? calmExplainerOpenings : null}
-          title={
-            hasSandboxExplainer ? 'Instructions' : showsCompleteCode ? 'Complete Code' : task.title
-          }
-          content={
-            hasSandboxExplainer
-              ? sandboxExplainer
-              : showsCompleteCode
-                ? '```python\n' + task.completeCode + '\n```'
-                : task.explainer
-          }
-          topicType={lesson.type}
-          showLibrary={moduleCaps?.topicLibrary ?? true}
-          libraryButton={!libraryInCodeRow}
-          libraryRequest={libraryInCodeRow ? libraryRequest : 0}
-          onLibraryRequestHandled={() => setLibraryRequest(0)}
-          onTopicOpen={onTopicOpen}
-          onTopicClose={onTopicClose}
-          openTopicId={openTopicId}
-          disableCopy
-          fill={useSideExplainer}
-          // Clear of the collapse arrow laid over the title bar's right end (s.sideExplainerCollapse).
-          titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
-          // The calm card collapses to its one-line title strip (never a rail or a tab).
-          collapsible={!useSideExplainer || calmScratch}
-          foldIfTallerThan={calmScratch ? calmFoldIfTallerThan : null}
-          markdownTextScale={useSideExplainer ? 1.08 : 1}
-          onCollapsedChange={
-            !useSideExplainer || calmScratch ? setAccordionExplainerCollapsed : undefined
-          }
-          highlighted={(!useSideExplainer || calmScratch) && instructionsHighlighted}
-          entranceKey={hasSandboxExplainer ? null : taskEntranceKey}
-          // Presentation annotations cover the task's own explainer only (not a pushed sandbox
-          // explainer or the complete-code reveal).
-          inkSurfaceId={
-            !hasSandboxExplainer && !showsCompleteCode && task?.id != null
-              ? surfaceId(SURFACE_KINDS.explainer, task.id)
-              : null
-          }
-          // "See example" opens are logged for the tutor from the task's own explainer only
-          // (src/shared/exampleOpens.js); the reporter is a no-op outside a live lesson.
-          onExampleOpen={
-            !hasSandboxExplainer && !showsCompleteCode && badgeSignals?.reportExampleOpen
-              ? (index) => badgeSignals.reportExampleOpen(index, task?.id)
-              : undefined
-          }
-          footer={footer}
-        />
-      </div>
+        </div>
+      </RecordingDock>
     ) : null
   const taskExplainer = renderTaskExplainer()
 
@@ -948,7 +944,6 @@ export default function LessonTaskContent({
   const quizStrip = isQuizTask && !isSandbox
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
-  const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
     ? 'Have a go, then tap Run to see what happens.'
     : task?.interactionMode === 'submit'
@@ -1357,7 +1352,12 @@ export default function LessonTaskContent({
 
       {!calmHintDocked && !quizStrip && feedbackBanner}
 
-      {calmScratch && showCodePane ? (
+      {recordingPlayer && !hasTaskExplainer ? (
+        <div className="recording-no-card">
+          {recordingPlayer}
+          {editorPane}
+        </div>
+      ) : calmScratch && showCodePane ? (
         // The calm Scratch screen. The code pane stays the second child in both layouts, so the
         // workspace (and every Blockly workspace in it) is never re-injected when the panel
         // crosses SCRATCH_CALM_STACK_BREAKPOINT; stacked, the explainer column moves into the

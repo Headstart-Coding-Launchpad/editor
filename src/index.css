@@ -12382,3 +12382,311 @@ input.act-lt-binname {
   pointer-events: none;
   z-index: 30;
 }
+
+/* Solo: a task's part of the lesson video (RecordingPartPlayer.jsx, sketch OK'd 21 Dec 2026). It
+   is docked with the task card, in the page's flow, so it never covers anything. The card gives
+   way first (its text scrolls); a very short column scrolls as a whole. */
+.recording-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.recording-dock--column {
+  flex: 0 1 auto;
+  overflow-y: auto;
+}
+
+.recording-dock--column > [data-testid='task-instructions'] {
+  flex: 0 1 auto !important;
+  min-height: 120px !important;
+}
+
+/* A portrait tablet's Scratch (the card beside the stage): card and video share the row. */
+.recording-dock--beside {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.recording-dock--beside > * {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  max-height: 100%;
+}
+
+/* The card across the top (Files, Desktop, and any task on a phone). */
+.recording-dock--flow {
+  flex: 0 0 auto;
+}
+
+/* No task card (a quiz, an activity, an information slide): the video in its own column. */
+.recording-no-card {
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+}
+
+.recording-no-card > .recording-part {
+  width: clamp(208px, 26%, 360px);
+  align-self: flex-start;
+}
+
+@media (min-width: 641px) {
+  .recording-dock--flow {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .recording-dock--flow > [data-testid='task-instructions'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .recording-dock--flow > .recording-part {
+    width: 300px;
+  }
+}
+
+@media (max-width: 900px) and (orientation: portrait) {
+  .recording-no-card {
+    flex-direction: column;
+  }
+
+  .recording-no-card > .recording-part {
+    width: min(100%, 420px);
+    align-self: center;
+  }
+}
+
+.recording-part {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-soft);
+  color: var(--colour-text);
+  font-family: var(--font-body);
+}
+
+.recording-part[hidden] {
+  display: none;
+}
+
+.recording-part button {
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.recording-part-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+  background: var(--colour-primary);
+  color: #fff;
+}
+
+.recording-part-header h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 700 0.9rem/1.2 var(--font-title);
+  color: inherit;
+}
+
+.recording-part-header button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.recording-part-video {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.recording-part-frame,
+.recording-part-frame > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.recording-part-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The big ▶. Never takes the tap itself. */
+.recording-part-cover > b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  padding-left: 4px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--colour-primary);
+  color: #fff;
+  font-size: 26px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.recording-part-cover--ready {
+  justify-content: space-between;
+  gap: 0;
+  padding: 0;
+  background: rgba(20, 10, 50, 0.35);
+  pointer-events: none;
+}
+
+.recording-part-cover--ready > span {
+  position: relative;
+  align-self: stretch;
+  flex: 0 1 28%;
+  pointer-events: auto;
+}
+
+.recording-part-cover--ready i {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font: 700 0.8rem/1.4 var(--font-body);
+}
+
+.recording-part-cover--solid {
+  background: #2b1a5e;
+  color: #fff;
+  cursor: default;
+}
+
+.recording-part-cover--solid strong {
+  font: 700 0.9rem/1.2 var(--font-title);
+}
+
+.recording-part-cover--solid span {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.recording-part-cover--solid button {
+  min-height: 44px;
+  padding: 6px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--colour-primary);
+  font-size: 1rem;
+}
+
+.recording-part-cover--solid .recording-part-back {
+  border: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+}
+
+.recording-part-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px 10px 4px 4px;
+  font-size: 0.875rem;
+}
+
+.recording-part-footer button {
+  flex: none;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 6px;
+  background: var(--ui-surface-tint);
+  color: var(--colour-primary);
+}
+
+.recording-part-footer > p:first-child {
+  padding-left: 6px;
+}
+
+/* One line: "tap ▶ to start" wraps out of sight where there is no room for it. */
+.recording-part-footer p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  height: 1.4em;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-part-footer progress {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--colour-primary);
+}
+
+.recording-part-pill {
+  flex: none;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--colour-primary);
+  color: #fff;
+  cursor: pointer;
+  font: 700 0.9rem/1.2 var(--font-body);
+}
+
+/* The bigger view the child asks for (⤢): over the page, the same frame (moving it in the DOM
+   would reload the video). */
+.recording-part-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(20, 10, 50, 0.6);
+}
+
+.recording-part.recording-part--big {
+  position: fixed;
+  z-index: 1101;
+  top: 50%;
+  left: 50%;
+  width: min(94vw, calc((100vh - 120px) * 16 / 9));
+  max-height: none;
+  transform: translate(-50%, -50%);
+}
