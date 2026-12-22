@@ -39,6 +39,20 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-22
 
+- **Scratch: checks for selecting, clicking and adding.** Six new completion checks tick as the
+  child does it, with no Run: `sprite_selected`, `sprite_clicked` (a click on the stage),
+  `sprite_added`, `costume_added`, `sound_added` and `backdrop_added`. Name the sprite with
+  `spriteName` and the costume, sound or backdrop with `value`, or leave them out for any. Only what
+  the child does on this task counts, never the starter or carried work. Validation warns when the
+  task lacks the flag a check needs (`allowAddSprite`, `showCostumesTab` with `allowAddCostume`,
+  `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
+  [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
+  says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
+  describes the action on tasks with the checks above.
+- Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 165
+
 - **Electronics: check that two parts are in the same loop, and three new LED colours.**
   `circuit_same_loop` with `component`
   and `with` passes when both parts are in one loop from the battery and back, in any order.
