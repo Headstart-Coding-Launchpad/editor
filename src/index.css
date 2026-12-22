@@ -9606,7 +9606,7 @@ label.te-backdrop-tag,
   .entry-card__body {
     flex: 1 1 0;
     min-width: 0;
-    justify-content: center;
+    justify-content: safe center; /* overflow scrolls, never clips the top */
     padding: 16px 20px !important;
     gap: 10px !important;
     overflow-y: auto;
