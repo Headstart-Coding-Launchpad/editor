@@ -929,8 +929,10 @@ check:
   Until the child has done it nothing shows: there is no "not quite", so a `hint` here is only seen
   if a Run is judged. They are completion checks only, never `feedbackChecks`.
 - **The blue hint says what to do**, for example "Click Cat on the stage." or "Tap + Add and pick
-  Dog.", from the check's names. It also says to click the sprite, not "tap Run", on any task whose
-  complete (else starter) blocks start only from `when this sprite clicked` and never the green flag.
+  Dog.", from the check's names. With `sprite_selected` it says to tap the sprite before placing
+  blocks, while another sprite is picked. It says to click a sprite, not "tap Run", when a sprite
+  the checks name has a `when this sprite clicked` script (and no check asks for its green flag
+  script). With no sprite named, only when the blocks never use the green flag.
 - **In a list** every check must pass. Beside a check that needs a Run, the child presses Run last.
 - Half-done work is saved with the child's blocks, so a reload or coming back to the task keeps it.
 - `test-checks` reports them as skipped. Try them in the Builder's preview.
