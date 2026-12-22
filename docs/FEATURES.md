@@ -390,6 +390,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 
 ---
 
+### Recording mode
+- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson window becomes exactly a child's solo view, on a clean start with nothing saved, while a pop-out window holds the recording time, the current task, Mark "your go", Stop, and afterwards each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
+
 ## Feedback
 
 ### After-class feedback (teacher)

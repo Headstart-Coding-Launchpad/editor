@@ -108,6 +108,19 @@ Referenced from `AGENTS.md`. Use this as a navigation index: search headings or 
 
 ---
 
+### Recording mode (`src/app/recording/`)
+
+Docs: `docs/authoring/recording.md`.
+
+| File | What it does |
+|------|-------------|
+| `RecordingPreview.jsx` | What `LessonRoute` renders for `?preview=true`: `StudentView` as the preview or, while recording, as a child's solo (`previewMode='recording'`, no banner, first solo task or the one reached before a reload). Starts a recording, opens the pop-out, logs each task reached, Alt+Shift+R brings the pop-out back |
+| `RecordingControls.jsx` | `#/recording/:lessonId`, the pop-out: time, task, Mark "your go", Stop; then the start times, Download, Copy, Delete |
+| `RecordLessonButton.jsx` | Record lesson / Carry on recording / Recording times, inside `TimingRunControl`'s idle bar |
+| `recorderContext.js` | `RecorderContext`: the recorder those buttons use; `TimingRunControl` renders nothing while `recording` |
+| `recording.js` | Pure: `newRecording`, `currentTask`, `reachTask`, `markYourGo`, `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |
+| `recordingStore.js` | localStorage list per lesson shared by both windows (`useRecordings`, `readRecordings`, `writeRecordings`, `updateRecording`), and the tab's own recording in sessionStorage |
+
 ## Classroom Components (`src/app/components/`)
 
 | File | Role |
@@ -945,7 +958,7 @@ Live Student Badges (`docs/architecture/live-badges-plan.md`, authoring in `docs
 | `codeSubmission.js` | `normalizeCodeSubmission()`: parses a JSON code submission from the attempt log back to its object shape (HTML file map, Scratch state), leaving plain code strings; shared by the session report and the code_arrange activity's report |
 | `tutorRoom.js` | A tutor's permanent class link (#337): `roomPath(handle)`, `normaliseRoom`, `roomLessonHash` for `rooms/{handle}` |
 | `sessionKey.js` | Per-tutor live sessions (#337): `sessionKeyOf(lessonId, handle)` (the lesson id for a link with no tutor, `lessonId~handle` for a tutor's own), `lessonIdOfKey`, `handleOfKey`, `normaliseHandle`; the Realtime Database key of a live class (lesson content, reports and feedback stay on the real lesson id) |
-| `staffRoute.js` | `isStaffRoute(pathname, search)`: whether a URL is a staff page (admin, builder, account, login, shot, or `?teacher=true` / `?preview=true`, which covers the tutor window and presentation), so `App.jsx`'s route error card is the plain tutor card there. `/room/:handle` is the student's class link, so it stays a child page |
+| `staffRoute.js` | `isStaffRoute(pathname, search)`: whether a URL is a staff page (admin, builder, account, login, shot, recording, or `?teacher=true` / `?preview=true`, which covers the tutor window and presentation), so `App.jsx`'s route error card is the plain tutor card there. `/room/:handle` is the student's class link, so it stays a child page |
 | `lessonLinks.js` | `getLessonLinks(lessonId, handle)` — shared lesson URL builder, returns `{ join, solo, teacher, preview }` (smart-join URL, with `?t=handle` when the tutor has one, plus `?solo=true`, `?teacher=true` and `?preview=true` links); used by TeacherView, LessonPanel and SessionsPanel |
 | `lessonLevels.js` | Reusable level reference helpers: level Firestore collection name, scope derivation, legacy migration, display title resolution, and sorting |
 | `lessonCheck.js` | Pure, shared with the CLI: `LESSON_CHECKS_COLLECTION`, `lessonFingerprint(lesson)` (hash of the decoded lesson, keys sorted, timestamps as whole ms, ignoring `id`, `draft`, `level`, `levelId`, `levelRef`), `getLessonCheckState(lesson, record)` (null on a Draft; `checked`, `partly`, `byHand`, `failed`, `changed`, `never`, `unfinished`, with `flagged` and the row's reason), `formatCheckTime` ("today, 03:40") |
