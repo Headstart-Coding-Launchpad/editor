@@ -93,7 +93,7 @@ describe('what forgets the mark', () => {
   const typed = () => {
     const h = open(pythonLesson())
     type(h, 'mine = 1')
-    expect(readStored(MARKS).tasks.t1).toBeGreaterThan(0)
+    expect(readStored(MARKS).tasks.t1).toBeDefined()
     return h
   }
 
@@ -118,7 +118,7 @@ describe('what forgets the mark', () => {
     const h = typed()
     h.update({ phase: 'sandbox' })
     actSync(() => h.result.current.handleResetCode())
-    expect(readStored(MARKS).tasks.t1).toBeGreaterThan(0)
+    expect(readStored(MARKS).tasks.t1).toBeDefined()
   })
 })
 
@@ -139,6 +139,13 @@ describe("a tutor's old edit and a reload", () => {
     let h = open(pythonLesson())
     type(h, 'mine = 1')
     h = reload(h, pythonLesson(), { student: edit(Date.now() + 1) })
+    expect(h.result.current.code).toBe('tutor = 1')
+  })
+
+  it('lands when made while away, though the child’s clock is ahead of the tutor’s', () => {
+    let h = open(pythonLesson())
+    type(h, 'mine = 1')
+    h = reload(h, pythonLesson(), { student: edit(Date.now() - 60_000) })
     expect(h.result.current.code).toBe('tutor = 1')
   })
 
@@ -171,6 +178,57 @@ describe("a tutor's old edit and a reload", () => {
       session: session({ currentTaskId: 't3', student: edit(5) }),
     })
     expect(readStored(taskKey('t1')).code).toBe('first = 1')
+  })
+})
+
+describe('a tutor’s reset made while the child was reloading or away', () => {
+  const reset = (remoteResetAction) => ({ remoteResetAction, remoteResetPushedAt: 5 })
+
+  /** Close the page, then open it again as the app does: the record before the lesson. */
+  function reopen(h, student, currentTaskId) {
+    h.unmount()
+    const next = open(pythonLesson(), { student, currentTaskId, phase: 'loading' })
+    next.update({ phase: 'lesson' })
+    return next
+  }
+  function comeBack(student, currentTaskId) {
+    const h = open(pythonLesson())
+    type(h, 'mine = 1')
+    return reopen(h, student, currentTaskId)
+  }
+
+  it.each(['starter', 'stage_0', 'complete'])('%s: the old save stays away', (action) => {
+    const h = comeBack(reset(action))
+    expect(h.result.current.code).not.toBe('mine = 1')
+    expect(readStored(MARKS).tasks).toEqual({})
+  })
+
+  it.each(['reveal_live', 'reveal_stage_0'])('%s replaces nothing', (action) => {
+    expect(comeBack(reset(action)).result.current.code).toBe('mine = 1')
+  })
+
+  it('leaves another task’s mark', () => {
+    const h = comeBack(reset('starter'), 't3')
+    expect(readStored(MARKS).tasks.t1).toBeDefined()
+    h.update({ currentTaskId: 't1' })
+    expect(h.result.current.code).toBe('mine = 1')
+  })
+
+  it('does not undo what the child typed after seeing it', () => {
+    let h = open(pythonLesson())
+    h.updateStudent(reset('starter'))
+    type(h, 'mine = 1')
+    h = reopen(h, reset('starter'))
+    expect(h.result.current.code).toBe('mine = 1')
+  })
+
+  it('once seen here, keeps the marks of the other tasks', () => {
+    let h = open(pythonLesson())
+    type(h, 'mine = 1')
+    h.update({ currentTaskId: 't3' })
+    h.updateStudent(reset('starter'))
+    h = reopen(h, reset('starter'))
+    expect(h.result.current.code).toBe('mine = 1')
   })
 })
 

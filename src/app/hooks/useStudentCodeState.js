@@ -112,7 +112,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
-import { forgetTyped, noteTyped, typedAt } from '../ownTyping'
+import { forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -1419,11 +1419,13 @@ export function useStudentCodeState({
   // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
   const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
   // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back.
-  const myTyping = () => ({
-    lessonId,
-    actorId: effectiveIdentity?.anonymousId,
-    session: sessionRef.current?.createdAt,
-  })
+  const myTyping = () => {
+    const actorId = effectiveIdentity?.anonymousId
+    const { createdAt: session, students } = sessionRef.current ?? {}
+    const reset = students?.[actorId]?.remoteResetPushedAt ?? null
+    const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
+    return { lessonId, actorId, session, reset, edit }
+  }
   // For code replaced by anything else.
   const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
   // The child's own edit in a live lesson: this task's save now holds the newest code.
@@ -1434,9 +1436,7 @@ export function useStudentCodeState({
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
     trail.last[moduleType] = taskId
     trail.borrowed = null
-    // Never earlier than a tutor's edit already here, whatever this device's clock says.
-    const editAt = myStudentData?.teacherEditAppliedAt ?? 0
-    noteTyped(myTyping(), taskId, Math.max(Date.now(), editAt + 1))
+    noteTyped(myTyping(), taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
@@ -1471,6 +1471,15 @@ export function useStudentCodeState({
       const revisitFrom = seen ? [from ?? taskId, taskId] : []
       const borrowed = seen && from != null && String(from) !== String(taskId)
       codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
+      // A reset made while this page was away took the class's task (a reveal replaces nothing).
+      if (
+        phase === 'lesson' &&
+        myStudentData &&
+        String(session?.currentTaskId) === String(taskId)
+      ) {
+        const reveal = myStudentData.remoteResetAction?.startsWith('reveal_')
+        noteReset(myTyping(), reveal ? undefined : taskId)
+      }
       const loaded = perFile
         ? selectHtmlTaskFiles({
             tasks: lesson.tasks,
@@ -1496,7 +1505,7 @@ export function useStudentCodeState({
             restoreOwn:
               phase === 'lesson' &&
               (isReloadResume(lesson.id ?? lessonId, taskId) ||
-                typedAt(myTyping(), taskId) != null),
+                typedEdit(myTyping(), taskId) != null),
             revisitFrom,
           })
       // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
@@ -1755,6 +1764,8 @@ export function useStudentCodeState({
   // React to teacher remotely resetting or completing this student's code. Which content
   // the action maps to is resolveRemoteResetTarget's job; this only applies the result.
   useEffect(() => {
+    // Seen here, so no later load takes it for a missed one.
+    if (phase === 'lesson' || phase === 'sandbox') noteReset(myTyping())
     if (!myStudentData?.remoteResetPushedAt || (phase !== 'lesson' && phase !== 'solo')) return
     const action = myStudentData.remoteResetAction
     const task = findTaskById(lesson?.tasks, currentTaskId)
@@ -1906,13 +1917,6 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
-  // The edit already on the record when this page first saw it (a reload finds old ones).
-  const foundEditAtRef = useRef(undefined)
-  useEffect(() => {
-    if (foundEditAtRef.current === undefined && myStudentData)
-      foundEditAtRef.current = myStudentData.teacherEditAppliedAt ?? null
-  }, [myStudentData])
-
   // A tutor's edit is saved to the task on screen: not before that is the class's task (a
   // reloaded page is on the lesson's first task for a moment, before and as the lesson opens).
   const onClassTask =
@@ -1984,8 +1988,8 @@ export function useStudentCodeState({
       // sent, else keeps its own).
       if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
-      // An old edit found on reload, typed over since: the child's code is the newer.
-      if (editAt === foundEditAtRef.current && typedAt(myTyping(), currentTaskId) > editAt) return
+      // Typed on since seeing this edit (a reload finds it again): the child's code is newer.
+      if (typedEdit(myTyping(), currentTaskId) === editAt) return
       forgetMark()
       const { workSlot } = slotDefinition
       const restored = restoreWork(
