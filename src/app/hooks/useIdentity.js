@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { auth } from '../../shared/firebase'
-import { IDENTITY_KEY as STORAGE_KEY, rekeySavedWork } from '../../shared/carryOver'
+import { IDENTITY_KEY as STORAGE_KEY, adoptIdentity, otherIds } from '../../shared/carryOver'
 
 const MAX_SIGN_IN_ATTEMPTS = 3
 const RETRY_DELAY_MS = 800
@@ -36,6 +36,7 @@ export function useIdentity() {
   const [authUid, setAuthUid] = useState(null)
   const [authError, setAuthError] = useState(false)
   const [signInAttempt, setSignInAttempt] = useState(0)
+  const fallbackUid = useRef(null) // the made-up uid used while sign-in is blocked
 
   // Ensure an anonymous Firebase Auth session exists and capture the stable UID.
   // browserLocalPersistence (set in firebase.js) makes this UID persistent across
@@ -56,7 +57,8 @@ export function useIdentity() {
           .catch((err) => {
             if (cancelled) return
             console.warn('Anonymous sign-in failed after retries; falling back to local UUID:', err)
-            setAuthUid(crypto.randomUUID())
+            fallbackUid.current = crypto.randomUUID()
+            setAuthUid(fallbackUid.current)
             setAuthError(true)
           })
       }
@@ -76,24 +78,23 @@ export function useIdentity() {
   // Load identity from localStorage once the Firebase UID is known.
   // If the stored anonymousId differs from the Firebase UID (legacy UUID, or a new anonymous
   // session), migrate it so database writes pass the per-student auth rules, and file the saved
-  // work under the new id so it is still found.
+  // work under the new id so it is still found. A made-up fallback uid changes nothing.
   useEffect(() => {
     if (authUid == null) return
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      let parsed = null
       try {
-        const parsed = JSON.parse(raw)
-        if (parsed.anonymousId !== authUid) {
-          rekeySavedWork(localStorage, parsed.anonymousId, authUid)
-          const migrated = { ...parsed, anonymousId: authUid }
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated))
-          setIdentity(migrated)
-        } else {
-          setIdentity(parsed)
-        }
+        parsed = JSON.parse(raw)
       } catch {
         localStorage.removeItem(STORAGE_KEY)
       }
+      if (parsed) {
+        const blocked = authUid === fallbackUid.current
+        setIdentity(blocked ? parsed : adoptIdentity(localStorage, parsed, authUid))
+      }
+    } catch (err) {
+      console.warn('Could not read the saved identity:', err)
     }
     setLoaded(true)
   }, [authUid])
@@ -105,8 +106,12 @@ export function useIdentity() {
 
   /** Create a fresh identity (new session or first ever visit). */
   function createIdentity(displayName, sessionTimestamp) {
+    const kept = authUid === fallbackUid.current && identity?.anonymousId
+    const anonymousId = kept || authUid
+    const oldIds = otherIds(identity, anonymousId)
     const id = {
-      anonymousId: authUid,
+      anonymousId,
+      ...(oldIds.length && { oldIds }),
       displayName,
       lastSessionTimestamp: sessionTimestamp,
     }

@@ -60,4 +60,10 @@ describe('rekeySavedWork', () => {
     expect(rekeySavedWork(localStorage, undefined, 'new')).toBe(0)
     expect(localStorage.getItem('headstart_l_t_old')).toBe('x')
   })
+
+  it("leaves a tutor's unfinished timing run where it is", () => {
+    localStorage.setItem('headstart_timingrun_lesson_old', 'run')
+    expect(rekeySavedWork(localStorage, 'old', 'new')).toBe(0)
+    expect(localStorage.getItem('headstart_timingrun_lesson_old')).toBe('run')
+  })
 })

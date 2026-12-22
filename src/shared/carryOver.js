@@ -6,7 +6,10 @@ export const IDENTITY_KEY = 'headstart_identity'
 const PREFIX = 'headstart_'
 
 const rekey = (key, fromId, toId) =>
-  key !== IDENTITY_KEY && key.startsWith(PREFIX) && key.endsWith(`_${fromId}`)
+  key !== IDENTITY_KEY &&
+  !key.startsWith(`${PREFIX}timingrun_`) && // a tutor's run stays with that tutor
+  key.startsWith(PREFIX) &&
+  key.endsWith(`_${fromId}`)
     ? `${key.slice(0, -fromId.length)}${toId}`
     : key
 
@@ -29,4 +32,30 @@ export function rekeySavedWork(storage, fromId, toId) {
     }
   }
   return moved
+}
+
+/** The stored identity's ids other than `id`, newest first: work may still be filed under them. */
+export const otherIds = (stored, id) =>
+  [stored?.anonymousId, ...(stored?.oldIds ?? [])].filter((old) => old && old !== id)
+
+/** Moves the stored identity to `id`. Old ids stay listed until all their work has moved. */
+export function adoptIdentity(storage, stored, id) {
+  const from = otherIds(stored, id)
+  if (!from.length && stored.anonymousId === id) return stored
+  const { oldIds: _, ...rest } = stored
+  let result = stored
+  const record = (ids) => {
+    const value = { ...rest, anonymousId: id, ...(ids.length && { oldIds: ids }) }
+    storage.setItem(IDENTITY_KEY, JSON.stringify(value))
+    result = value
+  }
+  try {
+    record(from) // before anything moves
+    from.forEach((old) => rekeySavedWork(storage, old, id))
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i))
+    record(from.filter((old) => keys.some((key) => rekey(key, old, id) !== key)))
+  } catch {
+    // storage refused: keep what was last written, so the old id is not forgotten
+  }
+  return result
 }

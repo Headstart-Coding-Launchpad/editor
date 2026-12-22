@@ -268,4 +268,60 @@ describe('useIdentity', () => {
 
     await waitFor(() => expect(result.current.authError).toBe(false))
   }, 15000)
+
+  it('keeps the stored id and saved work when sign-in is blocked', async () => {
+    authMocks.onAuthStateChanged.mockImplementation((_auth, callback) => {
+      callback(null)
+      return () => {}
+    })
+    authMocks.signInAnonymously.mockRejectedValue(new Error('blocked'))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ anonymousId: 'kept', displayName: 'A' }))
+    localStorage.setItem('headstart_l_U1_kept', 'work')
+
+    const { result } = renderHook(() => useIdentity())
+    await waitFor(() => expect(result.current.loaded).toBe(true), { timeout: 10000 })
+    act(() => {
+      result.current.createIdentity('Solo', 1)
+    })
+
+    expect(result.current.identity.anonymousId).toBe('kept')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).anonymousId).toBe('kept')
+    expect(localStorage.getItem('headstart_l_U1_kept')).toBe('work')
+  }, 15000)
+
+  it('lists the old id until everything has moved, then drops it', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ anonymousId: 'old-id', displayName: 'A' }))
+    localStorage.setItem('headstart_l_t_old-id', 'older')
+    localStorage.setItem(`headstart_l_t_${MOCK_UID}`, 'newer')
+
+    const first = renderHook(() => useIdentity())
+    await waitFor(() => expect(first.result.current.loaded).toBe(true))
+    act(() => {
+      first.result.current.createIdentity('Solo', 1)
+    })
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).oldIds).toEqual(['old-id'])
+
+    localStorage.removeItem(`headstart_l_t_${MOCK_UID}`)
+    const second = renderHook(() => useIdentity())
+    await waitFor(() => expect(second.result.current.loaded).toBe(true))
+    expect(localStorage.getItem(`headstart_l_t_${MOCK_UID}`)).toBe('older')
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).not.toHaveProperty('oldIds')
+  })
+
+  it('keeps the identity and the old id when the identity write throws', async () => {
+    const stored = { anonymousId: 'old-id', displayName: 'A' }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+    localStorage.setItem('headstart_l_t_old-id', 'work')
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+
+    const { result } = renderHook(() => useIdentity())
+    await waitFor(() => expect(result.current.loaded).toBe(true))
+    spy.mockRestore()
+
+    expect(result.current.identity).toEqual(stored)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual(stored)
+    expect(localStorage.getItem('headstart_l_t_old-id')).toBe('work')
+  })
 })

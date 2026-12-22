@@ -1092,7 +1092,7 @@ Do not deviate from these key formats.
 
 | Key | Value |
 |---|---|
-| `headstart_identity` | `{ anonymousId, displayName, lastSessionTimestamp }` |
+| `headstart_identity` | `{ anonymousId, displayName, lastSessionTimestamp, oldIds? }` (`oldIds`: earlier ids that still have saved work to move) |
 | `headstart_{lessonId}_{taskId}_{anonymousId}` | `{ code, output, runStatus }` for Python/Turtle; plus `arcadeDesign` for Arcade; `{ code }` for Electronics (serialised circuit); `{ state }` for Scratch; `{ fs }` for Filesystem; `{ desktop }` for Desktop |
 | `headstart_{lessonId}_{taskId}_{filename}_{anonymousId}` | `{ content }` for HTML per-file |
 | `headstart_{lessonId}_{taskId}___code_arrange_slots___{anonymousId}` | `{ content }` Code Arrange tile placements (a per-task aux file, same shape as an HTML file); in indent mode (`arrangeMode: indent`) the same file holds `{ lineId: depth }` for the lines the student moved |
