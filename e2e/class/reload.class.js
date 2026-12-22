@@ -1,10 +1,9 @@
 import { test, expect } from './classTest.js'
 import { readDatabase } from './emulators.js'
 
-// What a reload gives back, by kind of task. Python is in flows.class.js. The cause is shared:
-// in a live lesson selectPythonTaskCode (src/app/studentTaskContent.js) opens the carried code or
-// the starter, never the student's own save, and the editor then saves what it opened over it.
-// Scratch, quizzes and activities read their own save first, so they are safe.
+// What a reload gives back, by kind of task. Python is in flows.class.js. Python, Turtle and Arcade
+// give back a task the student typed on in this class (src/app/ownTyping.js); Scratch, quizzes and
+// activities read their own save first.
 
 const lessonOf = (id, ...tasks) => ({
   id,
@@ -35,7 +34,6 @@ for (const moduleType of ['turtle', 'arcade']) {
     await one.expectTask('Make it yours')
     await expect(one.code).toContainText('# Start here')
 
-    test.fail(true, 'A live reload opens the starter and saves it over the own code')
     await expectOwnWork(one, lesson, 1, 'mine = 1')
   })
 }
@@ -64,7 +62,6 @@ test('a reload gives back work done on top of code carried from an earlier task'
   await one.expectTask('Carry it on')
   await expect(one.code).toContainText('begun = 1')
 
-  test.fail(true, 'A live reload opens the carried code and saves it over the newer own code')
   await expectOwnWork(one, lesson, 2, 'built_on = 2')
 })
 

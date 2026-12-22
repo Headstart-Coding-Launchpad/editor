@@ -112,6 +112,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
+import { forgetTyped, noteTyped, typedAt } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -1417,6 +1418,14 @@ export function useStudentCodeState({
   const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
   // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
   const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
+  // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back.
+  const myTyping = () => ({
+    lessonId,
+    actorId: effectiveIdentity?.anonymousId,
+    session: sessionRef.current?.createdAt,
+  })
+  // For code replaced by anything else.
+  const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
   // The child's own edit in a live lesson: this task's save now holds the newest code.
   function noteCodeEdit(moduleType) {
     const trail = codeTrailRef.current
@@ -1425,6 +1434,9 @@ export function useStudentCodeState({
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
     trail.last[moduleType] = taskId
     trail.borrowed = null
+    // Never earlier than a tutor's edit already here, whatever this device's clock says.
+    const editAt = myStudentData?.teacherEditAppliedAt ?? 0
+    noteTyped(myTyping(), taskId, Math.max(Date.now(), editAt + 1))
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
@@ -1480,8 +1492,11 @@ export function useStudentCodeState({
               persistence.readSavedCode(activeIdentity.anonymousId, sourceTaskId),
             onCarryFallback: recordCarryFallback,
             crossLesson: crossLessonCarryFor(taskId),
-            // Reloaded from "Python fell asleep" a moment ago: the own save comes back (R3).
-            restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
+            // Typed on in this class, or reloaded from "Python fell asleep" (R3): the own save.
+            restoreOwn:
+              phase === 'lesson' &&
+              (isReloadResume(lesson.id ?? lessonId, taskId) ||
+                typedAt(myTyping(), taskId) != null),
             revisitFrom,
           })
       // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
@@ -1800,6 +1815,7 @@ export function useStudentCodeState({
         mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
+      forgetMark()
       // A workspace-owned module's feedback stays until its workspace reports its next check.
       if (!slotDefinition.workSlot.workspaceOwned) resetCheckFeedback()
     }
@@ -1890,14 +1906,24 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
-  // Scratch saves a tutor's edit to the task on screen: not before that is the class's task.
+  // The edit already on the record when this page first saw it (a reload finds old ones).
+  const foundEditAtRef = useRef(undefined)
+  useEffect(() => {
+    if (foundEditAtRef.current === undefined && myStudentData)
+      foundEditAtRef.current = myStudentData.teacherEditAppliedAt ?? null
+  }, [myStudentData])
+
+  // A tutor's edit is saved to the task on screen: not before that is the class's task (a
+  // reloaded page is on the lesson's first task for a moment, before and as the lesson opens).
+  const onClassTask =
+    phase === 'solo' ||
+    phase === 'sandbox' ||
+    (phase === 'lesson' &&
+      String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId))
   const scratchEditReady =
     !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
     !!effectiveIdentity?.anonymousId &&
-    (phase === 'solo' ||
-      phase === 'sandbox' ||
-      (phase === 'lesson' &&
-        String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
+    onClassTask
 
   // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
   // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
@@ -1956,8 +1982,11 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
-      if (!fresh) return
+      if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
+      // An old edit found on reload, typed over since: the child's code is the newer.
+      if (editAt === foundEditAtRef.current && typedAt(myTyping(), currentTaskId) > editAt) return
+      forgetMark()
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
@@ -1982,7 +2011,7 @@ export function useStudentCodeState({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady])
+  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady, onClassTask])
 
   // ─── Personal sandbox ──────────────────────────────────────────────────────
 
@@ -3496,6 +3525,8 @@ export function useStudentCodeState({
     setRunStatus(null)
     setIframeSrc(null)
     resetCheckFeedback()
+    // A tutor sandbox's Reset leaves the task's own work, and so its mark.
+    if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
   function handleShowCodeStage(stageIndex) {
@@ -3512,6 +3543,7 @@ export function useStudentCodeState({
       })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
     setOfferedStageIndex(stageIndex)
   }
@@ -3747,6 +3779,7 @@ export function useStudentCodeState({
       clearRunFor(lesson.type)
       applyCheckFeedback(true, '', { skipLog: true })
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
   }
 

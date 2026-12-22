@@ -90,11 +90,8 @@ test('the class moves on together, and the first task keeps its code', async ({ 
   await expect(two.code).toContainText('print("from Two")')
 })
 
-// A known product bug (found 18 Dec 2026, reported, not fixed here). In a live lesson a reload opens
-// the task's starter (src/app/pythonReload.js says so; solo gives the work back), and the starter is
-// then saved over the student's own code on that device, so it is gone for good. `test.fail` sits
-// right before the line that shows it, so anything else going wrong still fails. Once the bug is
-// fixed this test reports "expected to fail, but passed": delete the `test.fail` line.
+// Found 18 Dec 2026: a live reload opened the starter and then saved it over the student's own
+// code. The class's record of who typed where (src/app/ownTyping.js) now gives it back.
 test('a reload in the middle of a task gives the student their own code back', async ({
   classroom,
 }) => {
@@ -108,6 +105,5 @@ test('a reload in the middle of a task gives the student their own code back', a
   await expect(tutor.page.getByTestId('student-row')).toHaveCount(2)
   await expect(tutor.studentRow('Student One')).toHaveAttribute('data-status', 'online')
 
-  test.fail(true, 'A live reload opens the starter and the own code is lost')
   await expect(one.code).toContainText('print("my own work")', { timeout: 5_000 })
 })
