@@ -12515,11 +12515,12 @@ input.act-lt-binname {
 
 .recording-part-header button {
   flex: none;
-  width: 36px;
+  min-width: 36px;
   height: 36px;
   padding: 0;
   border: 0;
   border-radius: 6px;
+  padding-inline: 8px;
   background: rgba(255, 255, 255, 0.2);
   color: #fff;
   font-size: 1.1rem;

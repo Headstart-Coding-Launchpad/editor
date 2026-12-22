@@ -168,6 +168,9 @@ describe('solo: each task plays its own part of the lesson', { timeout: 20000 },
     expect(first.seekTo).toHaveBeenLastCalledWith(60, true)
     expect(within(card).queryByRole('button', { name: /Watch again/ })).toBeNull()
 
+    // The first play opened the big view: back to the task before moving on.
+    await user.click(within(card).getByRole('button', { name: /Back to my task/ }))
+
     // Next task: the old video is gone and this task's part is ready, not playing.
     await user.click(screen.getByRole('button', { name: /^Next/ }))
     await waitFor(() => expect(first.destroyed).toBe(true))
@@ -177,6 +180,55 @@ describe('solo: each task plays its own part of the lesson', { timeout: 20000 },
       expect(onlyPlayer().options.playerVars).toMatchObject({ start: 200, end: 260 })
     )
     expect(onlyPlayer().playVideo).not.toHaveBeenCalled()
+  })
+
+  it('opens big on the first play of each part, once, without reloading the video', async () => {
+    const user = openSolo()
+    let card = await screen.findByRole('region', { name: HEADER })
+    const isBig = () => card.classList.contains('recording-part--big')
+    await waitFor(() => onlyPlayer())
+    const first = onlyPlayer()
+    expect(isBig()).toBe(false)
+
+    // A tap on YouTube's own play button in the docked frame.
+    act(() => first.send(3))
+    act(() => first.send(1))
+    expect(isBig()).toBe(true)
+    expect(onlyPlayer()).toBe(first)
+    expect(first.playVideo).not.toHaveBeenCalled()
+    expect(first.pauseVideo).not.toHaveBeenCalled()
+
+    await user.click(within(card).getByRole('button', { name: /Back to my task/ }))
+    expect(isBig()).toBe(false)
+    expect(onlyPlayer()).toBe(first)
+    act(() => first.send(2))
+    await user.click(within(card).getByRole('button', { name: 'Play video' }))
+    expect(isBig()).toBe(false)
+
+    // The next task's part is a first play again; going back to a watched one is not.
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(200))
+    card = screen.getByRole('region', { name: HEADER })
+    expect(isBig()).toBe(false)
+    act(() => onlyPlayer().send(1))
+    expect(isBig()).toBe(true)
+    await user.click(within(card).getByRole('button', { name: /Back to my task/ }))
+    await user.click(screen.getByRole('button', { name: /Prev/ }))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(60))
+    card = screen.getByRole('region', { name: HEADER })
+    act(() => onlyPlayer().send(1))
+    expect(isBig()).toBe(false)
+  })
+
+  it('still opens big next time when the first play was refused (iPad)', async () => {
+    const user = openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(3))
+    act(() => onlyPlayer().send(-1))
+    await user.click(within(card).getByRole('button', { name: /Back to my task/ }))
+    act(() => onlyPlayer().send(1))
+    expect(card).toHaveClass('recording-part--big')
   })
 
   it('shows no player on a task with no part, in a lesson that has parts', async () => {

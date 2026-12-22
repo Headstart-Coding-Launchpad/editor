@@ -27,10 +27,13 @@ function ask(playerRef, method, ...args) {
  * Nothing of ours ever sits over the YouTube player, and it keeps its own controls (YouTube's
  * terms: no overlays, at least 200px each way). Nothing plays by itself.
  *
+ * The first play of a part (`openedKey`, remembered in `openedRef`) opens the big view, because
+ * code in the video is unreadable docked: the same frame resized, so it goes on playing.
  * `placeRef` keeps the place for a remount (the task column folded and reopened, a tablet turned
  * round): `{ key, time }`. `turnText` is the line under Watch again.
  */
-export default function RecordingPartPlayer({ videoId, part, placeRef, turnText }) {
+export default function RecordingPartPlayer(props) {
+  const { videoId, part, placeRef, openedRef, openedKey, turnText } = props
   const { start, end } = part
   const placeKey = `${videoId}:${start}:${end}`
   // On a landscape phone there is no room to dock: a pill that opens the big view.
@@ -87,6 +90,11 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
           onStateChange: ({ data }) => {
             if (cancelled) return
             const now = phaseRef.current
+            const starting = data === PLAYING || (data === BUFFERING && now === 'ready')
+            if (starting && !openedRef.current.has(openedKey)) {
+              openedRef.current.add(openedKey)
+              setView('big')
+            }
             if (data === PLAYING) {
               played = true
               // Never on past the end by itself: only Watch again leaves 'ended'.
@@ -99,8 +107,10 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
               if (now === 'ready') setPhase('playing')
             } else if (now === 'playing') {
               // Refused before it ever played (an iPad): back to a tap on YouTube's own frame.
-              if (!played) setPhase('ready')
-              else if (data === PAUSED) setPhase('paused')
+              if (!played) {
+                openedRef.current.delete(openedKey) // It never played: still a first play.
+                setPhase('ready')
+              } else if (data === PAUSED) setPhase('paused')
             }
           },
           onError: () => !cancelled && setPhase('error'),
@@ -118,7 +128,7 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
       playerRef.current = null
     }
     // One player per part, and a new one for Try again (`attempt`).
-  }, [videoId, start, end, placeKey, placeRef, attempt, setPhase, finish])
+  }, [videoId, start, end, placeKey, placeRef, openedRef, openedKey, attempt, setPhase, finish])
 
   // YouTube has no "reached this time" event, so the part's clock is read once it has played,
   // paused too: its own seek bar can leave the part.
@@ -187,9 +197,10 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
           <button
             type="button"
             onClick={() => (big ? leaveBig() : setView('big'))}
-            aria-label={big ? 'Make video smaller' : 'Make video bigger'}
+            // The end card has its own Back to my task.
+            aria-label={big ? (carded ? 'Make video smaller' : undefined) : 'Make video bigger'}
           >
-            {big ? '⤡' : '⤢'}
+            {big ? (carded ? '⤡' : '⤡ Back to my task') : '⤢'}
           </button>
           <button type="button" onClick={hide} aria-label="Hide video">
             &ndash;
@@ -263,6 +274,7 @@ export default function RecordingPartPlayer({ videoId, part, placeRef, turnText 
 // eslint-disable-next-line react-refresh/only-export-components -- a hook beside its component
 export function useTaskRecording({ task, recordingUrl, off, turnText }) {
   const placeRef = useRef(null)
+  const openedRef = useRef(new Set()) // Tasks whose video has had its first, big, play.
   const recording = off ? null : getTaskRecording(task, recordingUrl)
   return (
     recording && (
@@ -270,6 +282,8 @@ export function useTaskRecording({ task, recordingUrl, off, turnText }) {
         key={`recording-${task.id}`}
         {...recording}
         placeRef={placeRef}
+        openedRef={openedRef}
+        openedKey={task.id}
         turnText={turnText}
       />
     )
