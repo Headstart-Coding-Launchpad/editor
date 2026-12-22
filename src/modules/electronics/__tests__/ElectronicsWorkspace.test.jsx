@@ -1,5 +1,5 @@
 import React from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ElectronicsWorkspace, {
   TOUCH_FIT_MIN_SCALE,
@@ -776,6 +776,45 @@ describe('boardFitScale (auto-fit zoom)', () => {
 
   it('returns null before the pane has any space', () => {
     expect(boardFitScale({ availableWidth: 0, availableHeight: 300, ...board })).toBeNull()
+  })
+})
+
+describe('ElectronicsWorkspace Fit on a touch screen', () => {
+  it('shows the whole board and keeps it fitted, past the touch floor of the first zoom', () => {
+    const pane = { width: 440 }
+    let resize
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          resize = () => act(() => callback([]))
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+    vi.stubGlobal('ontouchstart', null)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => pane.width)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(2000)
+    const zoom = () => parseInt(screen.getByText(/^\d+%$/).textContent, 10)
+
+    render(<ElectronicsWorkspace circuit={DEFAULT_CIRCUIT} onChange={vi.fn()} />)
+    expect(zoom()).toBe(85)
+
+    fireEvent.click(screen.getByText('Fit'))
+    const fitted = zoom()
+    expect(fitted).toBeLessThan(85)
+
+    // The scrollbars going away resizes the pane: the board stays whole.
+    resize()
+    expect(zoom()).toBe(fitted)
+    pane.width = 400
+    resize()
+    expect(zoom()).toBeLessThan(fitted)
+
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 })
 
