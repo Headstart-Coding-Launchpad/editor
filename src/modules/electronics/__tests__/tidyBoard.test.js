@@ -84,7 +84,8 @@ function expectSafe(circuit) {
   })
 }
 
-describe('tidyBoard', () => {
+// Each case lays out whole boards: slow under CI's coverage instrumentation.
+describe('tidyBoard', { timeout: 60_000 }, () => {
   it('gives each circuit its own row, in the order the current meets the parts', () => {
     const before = board(launch(), LAUNCH)
     const after = tidied(before)
