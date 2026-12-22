@@ -77,9 +77,17 @@ async function open(check, { states = {}, save = vi.fn(), over, ...props } = {})
 }
 const lastSave = (save) => JSON.parse(JSON.stringify(save.mock.calls.at(-1)?.[0] ?? null))
 const tile = (name) => screen.getAllByText(name).at(-1).closest('[role="button"]')
-const pick = (name) => fireEvent.click(screen.getByRole('option', { name: new RegExp(name) }))
+// Not getByRole: on a slow machine its search of the whole Blockly page takes tens of seconds, and a
+// test that times out blanks every test after it.
+const press = (selector, name) =>
+  fireEvent.click(
+    [...document.querySelectorAll(selector)].find((el) =>
+      name.test(el.getAttribute('aria-label') || el.textContent)
+    )
+  )
+const pick = (name) => press('[role="option"]', new RegExp(name))
 const addSprite = (name) => {
-  fireEvent.click(screen.getByLabelText('Add sprite'))
+  press('button', /^Add sprite$/)
   pick(name)
 }
 // A press and release on the stage canvas (480x360) at a Scratch position.
@@ -99,7 +107,7 @@ describe('checks on what the child does', () => {
     expect(w.onCheckResult).not.toHaveBeenCalled() // no tick, and no "not quite" either
     fireEvent.click(tile('Bat'))
     await waitFor(() => expect(w.passed()).toBe(true), { timeout: 3000 })
-  }, 60000)
+  }, 180000)
 
   it('sprite_clicked: a click on the stage, not on the tile, a drag or empty space', async () => {
     const w = await open({ type: 'sprite_clicked', spriteName: 'Cat' })
@@ -110,7 +118,7 @@ describe('checks on what the child does', () => {
     expect(w.passed()).toBe(false)
     clickStage(w.container, 0, 0)
     await waitFor(() => expect(w.passed()).toBe(true), { timeout: 3000 })
-  }, 60000)
+  }, 180000)
 
   it('sprite_added: a second Cat counts by its library name; taking it away undoes it', async () => {
     const check = [{ type: 'sprite_added', spriteName: 'cat' }, { type: 'sprite_clicked' }]
@@ -118,13 +126,13 @@ describe('checks on what the child does', () => {
     addSprite('Cat')
     await settle(100)
     fireEvent.click(tile('Cat 2').querySelector('.te-sprite-remove-circle'))
-    fireEvent.click(screen.getByRole('button', { name: /^Remove/ }))
+    press('button', /^Remove$/)
     clickStage(w.container, 150, 100)
     await settle(700)
     expect(w.passed()).toBe(false)
     addSprite('Cat')
     await waitFor(() => expect(w.passed()).toBe(true), { timeout: 3000 })
-  }, 60000)
+  }, 180000)
 
   it('costume, sound and backdrop: each needs its own thing added', async () => {
     const w = await open([
@@ -132,12 +140,12 @@ describe('checks on what the child does', () => {
       { type: 'sound_added' },
       { type: 'backdrop_added', value: 'Beach' },
     ])
-    fireEvent.click(screen.getByRole('tab', { name: /Costumes/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Add costume/ }))
+    press('[role="tab"]', /Costumes/)
+    press('button', /Add costume/)
     pick('Dog')
-    fireEvent.click(screen.getByRole('tab', { name: /Sounds/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Add sound/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add boing' }))
+    press('[role="tab"]', /Sounds/)
+    press('button', /Add sound/)
+    press('button', /^Add boing$/)
     await settle(700)
     expect(w.passed()).toBe(false)
     fireEvent.click(screen.getByTitle('Add backdrop'))
@@ -146,7 +154,7 @@ describe('checks on what the child does', () => {
     // The tutor's copy of the passing work has what the child added.
     const [, snapshot] = w.onCheckResult.mock.calls.at(-1)
     expect(snapshot.workspaceStates.__meta__.addedBackdrops).toHaveLength(1)
-  }, 60000)
+  }, 180000)
 
   it('half-done work survives a reload, on its own task only', async () => {
     const check = [{ type: 'sprite_selected', spriteName: 'Bat' }, { type: 'sprite_added' }]
@@ -168,11 +176,11 @@ describe('checks on what the child does', () => {
     fireEvent.click(tile('Bat'))
     await settle(700)
     expect(next.passed()).toBe(false)
-  }, 90000)
+  }, 180000)
 
   it('Run alone never fails the task, and a mixed list needs both', async () => {
     const w = await open({ type: 'sprite_selected', spriteName: 'Bat' })
-    fireEvent.click(screen.getAllByLabelText('Run')[0])
+    press('button', /^Run$/)
     await settle(300)
     expect(w.onCheckResult).not.toHaveBeenCalled()
     act(() => w.unmount())
@@ -184,9 +192,9 @@ describe('checks on what the child does', () => {
     fireEvent.click(tile('Bat'))
     await settle(700)
     expect(both.passed()).toBe(false)
-    fireEvent.click(screen.getAllByLabelText('Run')[0])
+    press('button', /^Run$/)
     await waitFor(() => expect(both.passed()).toBe(true), { timeout: 3000 })
-  }, 60000)
+  }, 180000)
 
   it("a tutor's edit records nothing of theirs and keeps the child's; the Builder saves nothing", async () => {
     const check = [{ type: 'sprite_selected', spriteName: 'Bat' }, { type: 'sprite_clicked' }]
@@ -211,5 +219,5 @@ describe('checks on what the child does', () => {
     await waitFor(() => expect(builder.passed()).toBe(true), { timeout: 3000 })
     act(() => builder.unmount())
     expect(lastSave(builder.save).__meta__?.did).toBeUndefined()
-  }, 90000)
+  }, 180000)
 })

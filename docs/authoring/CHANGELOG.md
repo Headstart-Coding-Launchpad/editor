@@ -47,6 +47,7 @@ Entries written before 2026-09-29 are not tagged.
   task lacks the flag a check needs (`allowAddSprite`, `showCostumesTab` with `allowAddCostume`,
   `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
   [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
 - **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
   says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
   describes the action on tasks with the checks above.
