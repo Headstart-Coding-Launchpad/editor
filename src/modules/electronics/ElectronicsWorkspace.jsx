@@ -256,7 +256,7 @@ export default function ElectronicsWorkspace({
   function fitBoardToPane() {
     const scale = computeFitScale()
     if (scale != null) setBoardScale(scale)
-    userSetZoomRef.current = false
+    userSetZoomRef.current = 'fit' // the whole board: no touch floor on refits
   }
 
   function setZoomManually(next) {
@@ -285,13 +285,13 @@ export default function ElectronicsWorkspace({
     if (!pane) return undefined
 
     function applyFit() {
-      if (userSetZoomRef.current) return
+      if (userSetZoomRef.current === true) return
       const scale = boardFitScale({
         availableWidth: pane.clientWidth - BOARD_FIT_MARGIN,
         availableHeight: pane.clientHeight - BOARD_FIT_MARGIN,
         boardWidth,
         boardHeight,
-        minScale: isTouchDevice ? TOUCH_FIT_MIN_SCALE : 0,
+        minScale: isTouchDevice && !userSetZoomRef.current ? TOUCH_FIT_MIN_SCALE : 0,
       })
       if (scale != null) setBoardScale(scale)
     }
