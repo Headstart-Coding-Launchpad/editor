@@ -234,6 +234,7 @@ export function createStudentPersistence({
 
   // Personal-sandbox read; always localStorage (see the note above createStudentPersistence).
   function readSandboxWork(type, actorId, { filename } = {}) {
+    if (previewMode === 'recording') return null // a recording starts clean
     const storage = storageFor(type)
     const moduleArgs = sandboxModuleId ? [sandboxModuleId] : []
     if (storage.layout === 'perFile') {
