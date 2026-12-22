@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { IDENTITY_KEY, importSavedWork, rekeySavedWork } from '../carryOver'
-
-const identity = (id) => JSON.stringify({ anonymousId: id, displayName: 'A' })
+import { rekeySavedWork } from '../carryOver'
 
 // A storage with room for a fixed number of characters, like a full device.
 function tinyStorage(limit, seed = {}) {
@@ -61,39 +59,5 @@ describe('rekeySavedWork', () => {
     expect(rekeySavedWork(localStorage, 'old', 'old')).toBe(0)
     expect(rekeySavedWork(localStorage, undefined, 'new')).toBe(0)
     expect(localStorage.getItem('headstart_l_t_old')).toBe('x')
-  })
-})
-
-describe('importSavedWork', () => {
-  it('brings the old identity on a fresh device, so useIdentity can re-file the work', () => {
-    const items = { headstart_l_t_old: 'code', [IDENTITY_KEY]: identity('old') }
-    expect(importSavedWork(localStorage, items)).toEqual({ saved: 2, kept: 0, failed: 0 })
-    expect(localStorage.getItem('headstart_l_t_old')).toBe('code')
-    expect(localStorage.getItem(IDENTITY_KEY)).toBe(identity('old'))
-  })
-
-  it('files work under the id already on this address', () => {
-    localStorage.setItem(IDENTITY_KEY, identity('here'))
-    importSavedWork(localStorage, { [IDENTITY_KEY]: identity('old'), headstart_l_t_old: 'code' })
-    expect(localStorage.getItem('headstart_l_t_here')).toBe('code')
-    expect(localStorage.getItem(IDENTITY_KEY)).toBe(identity('here'))
-  })
-
-  it('never overwrites newer work', () => {
-    localStorage.setItem(IDENTITY_KEY, identity('here'))
-    localStorage.setItem('headstart_l_t_here', 'newer')
-    const result = importSavedWork(localStorage, {
-      [IDENTITY_KEY]: identity('old'),
-      headstart_l_t_old: 'older',
-    })
-    expect(result).toEqual({ saved: 0, kept: 2, failed: 0 })
-    expect(localStorage.getItem('headstart_l_t_here')).toBe('newer')
-  })
-
-  it('ignores anything that is not our saved work', () => {
-    importSavedWork(localStorage, { 'firebase:authUser:x': 'token', headstart_a: { not: 'text' } })
-    expect(localStorage.length).toBe(0)
-    expect(importSavedWork(localStorage, null)).toEqual({ saved: 0, kept: 0, failed: 0 })
-    expect(importSavedWork(localStorage, ['x'])).toEqual({ saved: 0, kept: 0, failed: 0 })
   })
 })

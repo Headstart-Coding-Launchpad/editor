@@ -1,19 +1,9 @@
-// Moving a device's saved work between ids and between web addresses (launchpadcoding.com).
-// Saved work sits in localStorage under `headstart_…_{anonymousId}` keys. localStorage belongs to
-// one address and the anonymous id is a Firebase uid, so a new address means a new id as well.
-// Nothing here overwrites work that is already there.
+// Saved work follows a child when their anonymous id changes (useIdentity).
+// It sits in localStorage under `headstart_…_{anonymousId}` keys, and the id is a Firebase uid,
+// which can change on the same device. Nothing here overwrites work that is already there.
 
 export const IDENTITY_KEY = 'headstart_identity'
 const PREFIX = 'headstart_'
-
-const readId = (raw) => {
-  try {
-    const id = JSON.parse(raw)?.anonymousId
-    return typeof id === 'string' && id ? id : null
-  } catch {
-    return null
-  }
-}
 
 const rekey = (key, fromId, toId) =>
   key !== IDENTITY_KEY && key.startsWith(PREFIX) && key.endsWith(`_${fromId}`)
@@ -39,34 +29,4 @@ export function rekeySavedWork(storage, fromId, toId) {
     }
   }
   return moved
-}
-
-/**
- * Saves items handed over by the old address. With no identity here yet, the old one comes too
- * and useIdentity files the work under the new id; otherwise it goes under the id already here.
- */
-export function importSavedWork(storage, items) {
-  const result = { saved: 0, kept: 0, failed: 0 }
-  if (!items || typeof items !== 'object' || Array.isArray(items)) return result
-  const oldId = readId(items[IDENTITY_KEY])
-  const hereId = readId(storage.getItem(IDENTITY_KEY))
-  // Identity first, so a device that fills up part-way can still find what did arrive.
-  const entries = Object.entries(items).sort(
-    ([a], [b]) => Number(b === IDENTITY_KEY) - Number(a === IDENTITY_KEY)
-  )
-  for (const [key, value] of entries) {
-    if (!key.startsWith(PREFIX) || typeof value !== 'string') continue
-    const target = oldId && hereId ? rekey(key, oldId, hereId) : key
-    if (storage.getItem(target) !== null) {
-      result.kept += 1
-      continue
-    }
-    try {
-      storage.setItem(target, value)
-      result.saved += 1
-    } catch {
-      result.failed += 1
-    }
-  }
-  return result
 }

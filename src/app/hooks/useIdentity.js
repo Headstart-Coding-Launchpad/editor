@@ -74,9 +74,9 @@ export function useIdentity() {
   }, [])
 
   // Load identity from localStorage once the Firebase UID is known.
-  // If the stored anonymousId differs from the Firebase UID (legacy UUID, or work carried over
-  // from the old web address), migrate it so database writes pass the per-student auth rules,
-  // and file the saved work under the new id so it is still found.
+  // If the stored anonymousId differs from the Firebase UID (legacy UUID, or a new anonymous
+  // session), migrate it so database writes pass the per-student auth rules, and file the saved
+  // work under the new id so it is still found.
   useEffect(() => {
     if (authUid == null) return
     const raw = localStorage.getItem(STORAGE_KEY)

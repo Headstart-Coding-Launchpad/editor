@@ -29,7 +29,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        carry: resolve(__dirname, 'carry/index.html'),
       },
     },
   },
