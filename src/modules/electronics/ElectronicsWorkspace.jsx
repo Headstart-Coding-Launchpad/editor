@@ -46,6 +46,8 @@ import {
 import { FollowLine, FollowedWire } from './FollowOverlay.jsx'
 import { followPart, followPartStyle, followWireStyle } from './followPath'
 import Inspector from './Inspector.jsx'
+import TidyButton from './TidyButton.jsx'
+import { useTidyBoard } from './useTidyBoard'
 import { addWireHops } from './wireHops'
 import { directWirePath, routeBoardWires } from './wireRouting'
 import { PART_BORDER, PART_LIVE, SELECTION_COLOUR, SHORT_COLOUR, s } from './workspaceStyles'
@@ -236,6 +238,9 @@ export default function ElectronicsWorkspace({
     [setupMode, circuit, followId]
   )
   const pressRef = useRef(null) // the last press on the board: what was lit, and if on a control
+
+  // The child's own board, or the tutor's copy while they edit it; not a read-only or setup board.
+  const tidy = useTidyBoard(circuit, update, !readOnly && !setupMode)
 
   function selectTab(nextTab) {
     if (activeTab == null) setTab(nextTab)
@@ -1295,6 +1300,8 @@ export default function ElectronicsWorkspace({
                         style={{
                           ...s.componentLabel,
                           ...(component.locked ? s.componentLabelLocked : {}),
+                          // A push button's name lies over the top of its cap: press through it.
+                          ...(component.type === 'push_button' && { pointerEvents: 'none' }),
                         }}
                         title={component.label}
                       >
@@ -1318,6 +1325,8 @@ export default function ElectronicsWorkspace({
                 })}
               </div>
             </div>
+            {/* One or the other: they share the strip under the board. */}
+            {!follow && <TidyButton tidy={tidy} boardWidth={boardGridWidth * boardScale} />}
             <FollowLine follow={follow} lift={(boardHeight - boardGridHeight) * boardScale} />
           </div>
           {hasInspector && (

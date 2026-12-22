@@ -240,6 +240,12 @@ describe('Electronics: tap a part to follow its wires', () => {
     expectWholeBoard()
   })
 
+  it('the button’s name, over the top of its cap, lets a press through to the cap', () => {
+    render(<Child />)
+    expect(part('Horn button').querySelector('strong').style.pointerEvents).toBe('none')
+    expect(part('Launch horn').querySelector('strong').style.pointerEvents).toBe('')
+  })
+
   it('a new part never takes the id of one already there', () => {
     const onChange = vi.fn()
     render(<Child onChange={onChange} availableComponents={['push_button']} />)
