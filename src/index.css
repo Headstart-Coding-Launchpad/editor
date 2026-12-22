@@ -9566,6 +9566,24 @@ label.te-backdrop-tag,
   }
 }
 
+/* NameEntry's calm "your tutor can see your work" line. The eyes are decoration only. */
+.entry-seen-note {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-tint);
+  font: 600 0.95rem/1.4 var(--font-body);
+  color: var(--colour-text);
+}
+.entry-seen-note::before {
+  content: '👀';
+  content: '👀' / '';
+  font-size: 1.25rem;
+}
+
 /* Entry screens (EntryScreenCard) on a landscape phone: two columns, the title on the left and
    the choices on the right, so the whole card fits and the title is never cut off. */
 @media (orientation: landscape) and (max-height: 500px) {
