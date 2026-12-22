@@ -2400,8 +2400,27 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
    task has more than one image, so each stays paired with the text after it. */
 .markdown-img--float {
   float: right;
-  max-width: min(45%, 320px);
+  max-width: 100%;
   margin: 4px 0 14px 18px;
+}
+
+/* With code on the slide the picture leaves it room (and a second picture starts below the
+   first). :where keeps the specificity of the class alone, so the narrow-screen rules below
+   still win. Not :has(pre): a Scratch fence shows a <pre> only while its blocks load. */
+:where(.md-float-layout:has(.md-code-box)) .markdown-img--float {
+  clear: right;
+  max-width: 45%;
+}
+
+/* A code box asks for the width of its longest line (--md-code-cols, MarkdownPre) plus its
+   padding and border: too wide for the room beside the picture, it drops below it. Never wider
+   than the slide, where it scrolls inside itself. */
+.md-float-layout .md-code-box {
+  min-width: min(100%, calc(var(--md-code-cols) * 1ch + 32px));
+}
+
+.md-float-layout .md-code-box.md-code-lines {
+  min-width: min(100%, calc(var(--md-code-cols) * 1ch + 3.4em + 32px));
 }
 
 @media (max-width: 640px) {

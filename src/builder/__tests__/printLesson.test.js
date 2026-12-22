@@ -152,6 +152,19 @@ describe('buildPrintHtml', () => {
     expect(html).not.toContain('"components":')
     expect(html).not.toContain('Main <battery>')
   })
+
+  it('prints the What to change (copy code) box on an electronics task', () => {
+    const html = buildPrintHtml(
+      lesson('electronics', {
+        id: 1,
+        title: 'Blink',
+        microcontroller: { enabled: true, boardType: 'pico' },
+        copyCode: 'led.value(<1>)',
+      })
+    )
+    expect(html).toContain('Copy Code Panel')
+    expect(html).toContain('led.value(&lt;1&gt;)')
+  })
 })
 
 // Phase 0 characterisation (docs/architecture/modular-activities-plan.md step 0.3):

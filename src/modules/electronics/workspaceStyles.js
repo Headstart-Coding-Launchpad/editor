@@ -304,8 +304,21 @@ export const s = {
     overflowY: 'auto',
     fontFamily: 'var(--font-body)',
   },
-  inspectorTitle: {
-    margin: '0 0 10px',
+  inspectorHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+  },
+  // 44px tall: a finger on a tablet closes it first time.
+  inspectorClose: { flexShrink: 0, minHeight: 44, padding: '0 12px', fontSize: 13 },
+  // The panel's title, in the header row beside Close.
+  inspectorHeaderTitle: {
+    margin: 0,
+    paddingTop: 10,
+    minWidth: 0,
+    overflowWrap: 'anywhere',
     fontSize: 15,
     fontFamily: 'var(--font-title)',
     color: 'var(--colour-primary)',
@@ -409,12 +422,23 @@ export const s = {
   rotateBtn: { width: '100%', padding: '7px 10px', fontSize: 13, marginBottom: 10 },
   removeBtn: { width: '100%', padding: '7px 10px', fontSize: 13 },
   emptySelection: { margin: 0, color: MUTED, fontSize: 13 },
+  // A column: the "What to change" box (when the task has one) above the editor.
   codePane: {
     flex: 1,
     minHeight: 0,
     display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
     padding: 12,
     background: 'var(--ui-surface-soft)',
+  },
+  // The "What to change" box above the editor: capped, and it scrolls inside itself, so a tall
+  // box never pushes the MicroPython editor out of view at 1366x768.
+  codeTop: {
+    flexShrink: 0,
+    minHeight: 0,
+    maxHeight: '45%',
+    overflowY: 'auto',
   },
   codeEditor: {
     minHeight: 0,

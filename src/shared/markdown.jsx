@@ -423,6 +423,17 @@ function MarkdownCode({ node: _node, className, children, ...props }) {
     </code>
   )
 }
+// How many monospace columns the longest line takes: an emoji is two wide, a tab up to eight.
+const codeColumns = (code) =>
+  Math.max(
+    ...code
+      .split('\n')
+      .map(
+        (line) =>
+          line.replace(/\t/g, ' '.repeat(8)).replace(/\p{Emoji_Presentation}/gu, 'xx').length
+      )
+  )
+
 function MarkdownPre({ children, ...props }) {
   const scale = React.useContext(MarkdownScaleContext)
   const inheritColor = React.useContext(MarkdownInheritColorContext)
@@ -446,9 +457,10 @@ function MarkdownPre({ children, ...props }) {
     <BlockCodeContext.Provider value={true}>
       <pre
         {...anchorProps(props)}
-        className={lines ? 'md-code-lines' : undefined}
+        className={lines ? 'md-code-box md-code-lines' : 'md-code-box'}
         aria-describedby={marks.length ? descriptionId : undefined}
         style={{
+          '--md-code-cols': codeColumns(code), // index.css, .md-float-layout
           background: '#fafafa',
           // On a dark card (inheritColor) the text would be inherited white on this light fence.
           ...(inheritColor ? { color: '#1f2937' } : {}),
@@ -508,15 +520,14 @@ function MarkdownImage({ src, alt, ...props }) {
       alt={alt ?? ''}
       className={floating ? 'markdown-img--float' : undefined}
       style={{
-        maxWidth: '100%',
         maxHeight: imageMaxHeight,
         height: 'auto',
         objectFit: 'contain',
         borderRadius: 6,
         // Float layout's positioning/spacing/width comes from the .markdown-img--float
         // CSS class instead (it also needs a narrow-screen media query, which an inline
-        // style can't express).
-        ...(floating ? {} : { display: 'block', margin: '10px 0' }),
+        // style can't express, and an inline maxWidth would override).
+        ...(floating ? {} : { maxWidth: '100%', display: 'block', margin: '10px 0' }),
       }}
     />
   )
@@ -684,6 +695,7 @@ export function MarkdownRenderer({
           <MarkdownImageLayoutContext.Provider value={imageLayout}>
             <MarkdownScaleContext.Provider value={textScale}>
               <div
+                className={imageLayout === 'float' ? 'md-float-layout' : undefined}
                 style={{
                   fontFamily: "'Quicksand', sans-serif",
                   color: inheritColor ? 'inherit' : 'var(--colour-text)',
