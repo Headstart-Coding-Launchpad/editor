@@ -52,6 +52,8 @@ export default defineModule({
     pickerOrder: 4,
   },
   capabilities: {
+    // Never sets `runStatus` (the recording player's ending has no Run to wait for).
+    noRunSignal: true,
     // Saved to a matched student's class roster on Run / submission (src/shared/roster/).
     rosterWork: 'blocks',
     // A classmate can help, attaching feedback to scripts (src/shared/peerHelp.js).

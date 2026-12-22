@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { validateLesson, normalizeTasksForExport } from '../../builder/lessonUtils.js'
 import { commonTaskFields } from '../../builder/taskFormat.js'
 import { validateLessonForMcp } from '../../../cli/validate.mjs'
+import { buildLessonFork } from '../lessonForks.js'
 import { getTaskRecording, parseRecordingTime, wholeRecording } from '../recordingPart.js'
 
 const REC = 'https://youtu.be/dQw4w9WgXcQ'
@@ -108,5 +109,31 @@ describe.each([
       'Task 1 recordingPart has unknown fields (url); they are ignored',
       'Task 1 has a recordingPart, but the lesson has no recordingUrl to play',
     ])
+  })
+})
+
+describe('a class fork with its own video', () => {
+  const stock = lessonWith({ start: 1, end: 2 }, { id: 'loops', title: 'Loops' })
+  const fork = () => buildLessonFork(stock, { id: 'maple', name: 'Maple' })
+
+  it('plays the stock parts while it keeps the stock video, however the link is written', () => {
+    const lesson = { ...fork(), recordingUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+    expect(getTaskRecording(lesson.tasks[0], lesson.recordingUrl)).not.toBeNull()
+    expect(wholeRecording(lesson)).toBeNull()
+  })
+
+  it('ignores parts timed on another video, and keeps the whole-class player', () => {
+    const lesson = { ...fork(), recordingUrl: 'https://youtu.be/bbbbbbbbbbb' }
+    expect(getTaskRecording(lesson.tasks[0], lesson.recordingUrl)).toBeNull()
+    expect(wholeRecording(lesson)).toBe(lesson.recordingUrl)
+    const warnings = validateLesson(lesson).warnings.filter((w) => w.includes('recordingPart'))
+    expect(warnings).toEqual([
+      "Task 1 recordingPart was timed on a different video, so it is ignored; retime it and remove its 'video' field",
+    ])
+  })
+
+  it('leaves the stock lesson alone', () => {
+    fork()
+    expect(stock.tasks[0].recordingPart).toEqual({ start: 1, end: 2 })
   })
 })

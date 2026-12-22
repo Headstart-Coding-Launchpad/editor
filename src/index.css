@@ -12422,6 +12422,11 @@ input.act-lt-binname {
   max-height: 100%;
 }
 
+/* The video keeps its 200px (and border) where half the row is less (744 wide): the card gives. */
+.recording-dock--beside > .recording-part {
+  min-width: 202px;
+}
+
 /* The card across the top (Files, Desktop, and any task on a phone). */
 .recording-dock--flow {
   flex: 0 0 auto;
@@ -12739,6 +12744,18 @@ input.act-lt-binname {
   top: 50%;
   left: 50%;
   width: min(94vw, calc((100vh - 120px) * 16 / 9));
-  max-height: none;
+  /* A short screen (1366x657): the video gives up height, never the controls under it. */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   transform: translate(-50%, -50%);
+}
+
+.recording-part--big > * {
+  flex-shrink: 0;
+}
+
+.recording-part--big > .recording-part-video {
+  flex-shrink: 1;
 }

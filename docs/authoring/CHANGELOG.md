@@ -49,7 +49,10 @@ Entries written before 2026-09-29 are not tagged.
   Builder save keeps the field. An optional `pause`
   (`{ start: "12:34", pause: "13:16", end: "15:02" }`, `start` < `pause` < `end`) makes it two
   parts: the intro stops at `pause` for the child's go, then "Watch how it's done" (big once the
-  check passes, or after the first Run with no check) and a finished card. See [lesson-schema.md](lesson-schema.md#common-task-fields).
+  check passes, or after the first Run with no check) and a finished card. Scratch, Files, Desktop
+  and information slides with no check have no run to wait for, so the ending is offered big from
+  the start of the child's go. A class fork remembers the video each copied part was timed on
+  (`recordingPart.video`): change the fork's `recordingUrl` and those parts are ignored. See [lesson-schema.md](lesson-schema.md#common-task-fields).
 - Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
   keeps the floating player) · Resolves: none
 

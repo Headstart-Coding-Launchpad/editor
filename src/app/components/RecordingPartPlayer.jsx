@@ -34,27 +34,40 @@ function ask(playerRef, method, ...args) {
  * The first play of a part (`openedKey`, remembered in `openedRef`) opens the big view, because
  * code in the video is unreadable docked: the same frame resized, so it goes on playing.
  * `placeRef` keeps the place for a remount (the task column folded and reopened, a tablet turned
- * round): `{ key, time, ending }`. `turnText` is the line under Watch again.
+ * round): `{ key, time, ending }`. `memoRef` keeps how it looked. `turnText` is the line under
+ * Watch again. `noRun`: nothing here can be run or checked, so the ending is offered big.
  */
 export default function RecordingPartPlayer(props) {
   const { videoId, part, placeRef, openedRef, goneRef, openedKey, turnText } = props
-  const { passed, hasCheck, onNext } = props
+  const { passed, hasCheck, noRun, onNext, memoRef } = props
   const { start, pause, end } = part
   const two = pause != null
   const placeKey = `${videoId}:${start}:${pause}:${end}`
   const saved = placeRef?.current?.key === placeKey ? placeRef.current : null
-  const gone = two && !saved ? goneRef?.current.get(openedKey) : undefined // 'go' | 'done'
-  const [ending, setEndingState] = useState(saved ? !!saved.ending : gone === 'done')
+  // A tablet turned round remounts the player in the same commit, so this is read before the old
+  // one is gone. A later return (`left`) keeps the view only: nothing plays by itself.
+  const [was] = useState(() =>
+    memoRef?.current?.key === openedKey ? { ...memoRef.current } : null
+  )
+  const live = !was?.left && ['playing', 'paused'].includes(was?.phase)
+  const gone = two && !saved && !live ? goneRef?.current.get(openedKey) : undefined // 'go' | 'done'
+  const [ending, setEndingState] = useState(
+    live ? was.ending : saved ? !!saved.ending : gone === 'done'
+  )
   const endingRef = useRef(ending)
   // Where the part now playing starts and stops.
   const from = ending ? pause : start
   const to = two && !ending ? pause : end
   // The intro has only just stopped, in the big view: "Your turn!", once.
-  const [fresh, setFresh] = useState(false)
+  const [fresh, setFresh] = useState(!!was?.fresh)
   const [tapped, setTapped] = useState(false) // Our start button: iPad may refuse it.
   // On a landscape phone there is no room to dock: a pill that opens the big view.
   const [compact] = useState(() => !!window.matchMedia?.('(max-height: 500px)')?.matches)
-  const [view, setView] = useState(compact ? 'hidden' : 'docked') // 'docked' | 'big' | 'hidden'
+  const [view, setView] = useState(() => {
+    if (was && !(compact && was.view === 'docked')) return was.view
+    return compact ? 'hidden' : 'docked' // or 'big'
+  })
+  const resumeRef = useRef(live && was.phase === 'playing' && view !== 'hidden')
   const [phase, setPhaseState] = useState(gone ? 'ended' : 'ready') // | playing | paused | error
   const [time, setTime] = useState(from)
   const [attempt, setAttempt] = useState(0)
@@ -109,6 +122,10 @@ export default function RecordingPartPlayer(props) {
           enablejsapi: 1,
         },
         events: {
+          onReady: ({ target }) => {
+            if (!cancelled && resumeRef.current) target.playVideo()
+            resumeRef.current = false
+          },
           onStateChange: ({ data }) => {
             if (cancelled) return
             const now = phaseRef.current
@@ -141,6 +158,7 @@ export default function RecordingPartPlayer(props) {
     })
     return () => {
       cancelled = true
+      if (memoRef?.current) memoRef.current.left = true
       const now = ask(playerRef, 'getCurrentTime')
       // A player never played has no place of its own: keep the one it was given.
       if (placeRef && ['playing', 'paused'].includes(phaseRef.current)) {
@@ -162,10 +180,15 @@ export default function RecordingPartPlayer(props) {
     placeRef,
     openedRef,
     openedKey,
+    memoRef,
     attempt,
     setPhase,
     finish,
   ])
+
+  useEffect(() => {
+    if (memoRef) memoRef.current = { key: openedKey, view, phase, ending, fresh }
+  }, [memoRef, openedKey, view, phase, ending, fresh])
 
   // YouTube has no "reached this time" event, so the part's clock is read once it has played,
   // paused too: its own seek bar can leave the part.
@@ -286,7 +309,7 @@ export default function RecordingPartPlayer(props) {
                 </>
               ) : passed ? (
                 <>
-                  <strong>{hasCheck ? 'Your code works! 🎉' : 'Nice go! 🎉'}</strong>
+                  <strong>{hasCheck ? 'Your code works! 🎉' : 'Ready for the next bit?'}</strong>
                   {choice(howItsDone, () => watch(true), 'primary')}
                   {again('Watch the start again')}
                 </>
@@ -294,7 +317,7 @@ export default function RecordingPartPlayer(props) {
                 <>
                   <strong>Your turn! Have a go.</strong>
                   {again('Watch the start again')}
-                  {choice(howItsDone, () => watch(true))}
+                  {choice(howItsDone, () => watch(true), noRun ? 'primary' : 'quiet')}
                 </>
               )}
             </div>
@@ -408,10 +431,13 @@ export function useTaskRecording(options) {
   const placeRef = useRef(null)
   const goneRef = useRef(new Map()) // Two parts: 'go' or 'done', by task.
   const openedRef = useRef(new Set()) // Tasks whose video has had its first, big, play.
+  const memoRef = useRef(null) // How the player looked: view and phase, for a remount.
   const recording = off ? null : getTaskRecording(task, recordingUrl)
   if (!recording) return recording
   const press = task.interactionMode === 'submit' ? 'Submit' : runWord
   // Two parts: the ending turns big on a pass; with nothing to pass, once a Run has finished.
+  // With nothing to run either, it is offered big from the start of their go.
+  const canRun = !options.moduleCaps?.noRunSignal && !options.isInformationTask
   const hasCheck = !!(task.check || task.tests?.length || isQuizLike)
   return (
     <RecordingPartPlayer
@@ -419,11 +445,13 @@ export function useTaskRecording(options) {
       {...recording}
       placeRef={placeRef}
       openedRef={openedRef}
+      memoRef={memoRef}
       goneRef={goneRef}
       openedKey={task.id}
       turnText={`Now it's your turn${useSideExplainer ? `. Press ${press}` : ''}!`}
       hasCheck={hasCheck}
       passed={hasCheck ? !!cs.checkPassed : !!cs.runStatus}
+      noRun={!hasCheck && !canRun}
       onNext={options.onNextTask}
     />
   )

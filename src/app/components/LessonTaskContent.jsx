@@ -649,14 +649,15 @@ export default function LessonTaskContent({
     task,
     recordingUrl,
     ...{ cs, isQuizLike, isViewingCompletionScreen, useSideExplainer, runWord, onNextTask },
+    ...{ moduleCaps, isInformationTask },
   })
   const recordingLayout = calmStacked ? 'beside' : useSideExplainer ? 'column' : 'flow'
   const dock = { player: recordingPlayer, layout: recordingLayout }
   const asideWidth = { width: calmExplainerWidth(taskPanelSize.width) }
+  const asideColumn = { ...s.calmAsideColumn, ...asideWidth }
 
-  // The explainer is copy-blocked alongside the workspace while watching a
-  // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
-  // goes inside the card under the text (the calm Scratch hint).
+  // Copy-blocked with the workspace during a broadcast (it can carry a sandbox explainer or the
+  // complete-code reveal). `footer` goes inside the card under the text (the calm Scratch hint).
   const renderTaskExplainer = (footer = null) =>
     hasTaskExplainer ? (
       <RecordingDock {...dock} player={calmScratch ? null : recordingPlayer}>
@@ -775,6 +776,7 @@ export default function LessonTaskContent({
   // The column's own DOM node (calmAside.jsx). Orphaned (no slot on screen yet, e.g. the
   // workspace still loading in the stacked layout): the card shows inline and the hint as the popup.
   const calmAsideWanted = calmScratch && showCodePane && hasTaskExplainer && showExplainerPane
+  const calmVideo = calmScratch && showCodePane && !hasTaskExplainer ? recordingPlayer : null
   const calmAsideHost = useCalmAside(calmAsideWanted)
   const calmHintSlot = !calmHintShown
     ? null
@@ -1189,7 +1191,9 @@ export default function LessonTaskContent({
                       <RecordingDock {...dock}>
                         <CalmAsideSlot aside={calmAsideHost.aside} style={s.calmStackedSlot} />
                       </RecordingDock>
-                    ) : null,
+                    ) : (
+                      calmStacked && calmVideo
+                    ),
                   categoryMemory: paletteCategoryMemory,
                   paletteStartsOpen: paletteStartsOpen(lesson),
                   // Go Live and the presentation show the large stage (never stored as the
@@ -1348,7 +1352,7 @@ export default function LessonTaskContent({
 
       {!calmHintDocked && !quizStrip && feedbackBanner}
 
-      {recordingPlayer && !hasTaskExplainer ? (
+      {recordingPlayer && !hasTaskExplainer && !calmVideo ? (
         <div className="recording-no-card">
           {recordingPlayer}
           {editorPane}
@@ -1365,16 +1369,13 @@ export default function LessonTaskContent({
                 <CalmAsideSlot
                   aside={calmAsideHost.aside}
                   testId="scratch-calm-aside"
-                  style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
+                  style={asideColumn}
                 />
               </RecordingDock>
-            ) : calmAside && calmAsideHost.orphaned ? (
+            ) : (calmAside && calmAsideHost.orphaned) || (calmVideo && !calmStacked) ? (
               // The stacked slot is not on screen (the workspace is still loading): the card shows
               // here instead, never in a detached node.
-              <div
-                data-testid="scratch-calm-aside-inline"
-                style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
-              >
+              <div data-testid="scratch-calm-aside-inline" style={asideColumn}>
                 <RecordingDock {...dock}>{calmAside}</RecordingDock>
               </div>
             ) : null}

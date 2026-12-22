@@ -26,17 +26,21 @@ export function getRecordingPart(task) {
   return pause > start && pause < end ? { start, pause, end } : { start, end }
 }
 
+// A class fork stamps each stock part with the video it was timed on (lessonForks.js).
+const timedElsewhere = (task, url) =>
+  !!task?.recordingPart?.video && task.recordingPart.video !== extractYouTubeId(url)
+
 /** What the task's own player needs: `{ videoId, part }`, or null (no part, or no video). */
 export function getTaskRecording(task, recordingUrl) {
   const part = getRecordingPart(task)
-  const videoId = part && extractYouTubeId(recordingUrl)
+  const videoId = part && !timedElsewhere(task, recordingUrl) && extractYouTubeId(recordingUrl)
   return videoId ? { videoId, part } : null
 }
 
 /** The video for the floating whole-class player: none once a task a solo child sees has a part. */
 export function wholeRecording(lesson) {
   const soloTasks = filterTasksByMode(lesson?.tasks ?? [], 'solo')
-  const hasParts = flattenTasks(soloTasks).some(getRecordingPart)
+  const hasParts = flattenTasks(soloTasks).some((t) => getTaskRecording(t, lesson.recordingUrl))
   return hasParts ? null : (lesson?.recordingUrl ?? null)
 }
 
@@ -64,7 +68,7 @@ export function validateRecordingPart(task, { n, lesson }, errors, warnings) {
       errors.push(`Task ${n} recordingPart pause must be after its start and before its end`)
     }
   }
-  const extra = Object.keys(part).filter((key) => !['start', 'pause', 'end'].includes(key))
+  const extra = Object.keys(part).filter((key) => !['start', 'pause', 'end', 'video'].includes(key))
   if (extra.length) {
     warnings.push(
       `Task ${n} recordingPart has unknown fields (${extra.join(', ')}); they are ignored`
@@ -72,5 +76,9 @@ export function validateRecordingPart(task, { n, lesson }, errors, warnings) {
   }
   if (!String(lesson?.recordingUrl ?? '').trim()) {
     warnings.push(`Task ${n} has a recordingPart, but the lesson has no recordingUrl to play`)
+  } else if (timedElsewhere({ recordingPart: part }, lesson.recordingUrl)) {
+    warnings.push(
+      `Task ${n} recordingPart was timed on a different video, so it is ignored; retime it and remove its 'video' field`
+    )
   }
 }

@@ -711,3 +711,22 @@ describe('a tutor reveals the solution on a Scratch task', () => {
     expect(screen.queryByLabelText('Complete stage reference')).not.toBeInTheDocument()
   })
 })
+
+describe('calm Scratch: a task with a part of the lesson video', () => {
+  const task = { id: 1, title: 'Watch', recordingPart: { start: 1, end: 9 } }
+  const video = () => screen.getByRole('region', { name: '▶ Watch this part of the lesson' })
+
+  it.each([
+    ['laptop', 1334, false],
+    ['portrait tablet', 736, true],
+  ])('with no explainer it keeps the calm layout (%s)', (_, width, stacked) => {
+    panelWidth(width, 960)
+    render(
+      <LessonTaskContent {...baseProps} task={task} recordingUrl="https://youtu.be/aaaaaaaaaaa" />
+    )
+    expect(workspaceProps.calm).toMatchObject({ stacked })
+    if (stacked) expect(screen.getByTestId('stacked-aside')).toContainElement(video())
+    else expect(video()).toBeInTheDocument()
+    expect(document.querySelector('.recording-no-card')).toBeNull()
+  })
+})

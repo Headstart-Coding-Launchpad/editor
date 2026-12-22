@@ -2,6 +2,8 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentView from '../StudentView'
+import { runPython } from '../../../modules/python/pyodide'
+import { useTaskRecording } from '../../components/RecordingPartPlayer'
 
 // The Fun moment for solo recording parts (sketch OK'd by Ryan 21 Dec 2026): a child working
 // alone opens a task and "▶ Watch this part of the lesson" is docked under the task card. They
@@ -443,5 +445,77 @@ describe('solo: watch, have a go, then see how it is done', { timeout: 20000 }, 
     await user.click(button('▶ Start the video · 0:40'))
     expect(card).toHaveTextContent('tap ▶ on the video')
     expect(isBig(card)).toBe(false)
+  })
+
+  it('does not praise a run with no check: it may well have errored', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(200))
+    vi.mocked(runPython).mockResolvedValueOnce({ status: 'error' })
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const next = screen.getByRole('region', { name: HEADER })
+    act(() => onlyPlayer().send(1))
+    onlyPlayer().time = 235
+    await within(next).findByRole('button', { name: /Watch the start again/ })
+    expect(next).not.toHaveTextContent(/Nice|works|🎉/)
+  })
+
+  it('offers the ending big straight away where nothing can be run (an information slide)', async () => {
+    const slide = task(1, 'Read this', {
+      taskType: 'information',
+      recordingPart: { start: 10, pause: 20, end: 40 },
+    })
+    const user = openSolo({ ...LESSON, tasks: [slide] })
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    onlyPlayer().time = 25
+    await within(card).findByText('Your turn!')
+    await user.click(within(card).getByRole('button', { name: 'Start my go' }))
+    expect(within(card).getByRole('button', { name: /Watch how it’s done/ })).toHaveClass(
+      'recording-part-primary'
+    )
+    expect(card).not.toHaveTextContent(/Nice|works|🎉/)
+  })
+})
+
+// Turning a tablet round moves the player elsewhere in the tree, remounting it in one commit.
+function Turned({ upright }) {
+  const player = useTaskRecording({
+    task: TWO_PART.tasks[0],
+    recordingUrl: TWO_PART.recordingUrl,
+    cs: {},
+  })
+  return upright ? <section>{player}</section> : <div>{player}</div>
+}
+
+describe('solo: the video when the tablet is turned round', () => {
+  beforeEach(() => {
+    FakePlayer.all = []
+    window.YT = { Player: FakePlayer }
+  })
+  afterEach(() => {
+    cleanup()
+    delete window.YT
+  })
+
+  it('stays big and goes on playing the same part', async () => {
+    const view = render(<Turned />)
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    onlyPlayer().time = 105
+    await screen.findByText('Your turn!')
+    act(() => screen.getByRole('button', { name: 'Start my go' }).click())
+    act(() => screen.getByRole('button', { name: /Watch how it’s done/ }).click())
+    onlyPlayer().time = 120
+    await tick(300)
+
+    view.rerender(<Turned upright />)
+    const card = screen.getByRole('region', { name: HEADER })
+    expect(card).toHaveClass('recording-part--big')
+    await waitFor(() => expect(onlyPlayer().options.playerVars).toMatchObject({ start: 120 }))
+    act(() => onlyPlayer().options.events.onReady({ target: onlyPlayer() }))
+    expect(onlyPlayer().playVideo).toHaveBeenCalled()
+    expect(card.querySelector('.recording-part-frame')).toBeVisible()
   })
 })
