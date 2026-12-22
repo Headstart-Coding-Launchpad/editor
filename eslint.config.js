@@ -108,7 +108,7 @@ export default [
 
   // Playwright e2e tests
   {
-    files: ['e2e/**/*.spec.js'],
+    files: ['e2e/**/*.spec.js', 'e2e/class/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

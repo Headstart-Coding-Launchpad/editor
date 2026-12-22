@@ -85,6 +85,7 @@ Commands:
 - `npx vitest run <test files>` for the targeted Vitest files your change touches.
 - The full suite runs once per branch through the `test-runner` agent, with the command named in `CLAUDE.md`. Builder and parallel subagents do not run the full suite (`npm test`) themselves.
 - `npm run test:e2e` for Playwright E2E tests.
+- `npm run test:class` for the pretend class: a tutor and two students in real Chromium on the local Firebase emulators (needs Java 21; see "The pretend class" in `docs/TESTING.md`).
 - Never run tests through raw `node` or `vite` commands.
 
 Before handing work back:
@@ -96,7 +97,7 @@ Before handing work back:
 Test placement:
 
 - Unit/component tests live in `src/**/__tests__/*.test.{js,jsx}`.
-- E2E tests live in `e2e/*.spec.js`.
+- E2E tests live in `e2e/*.spec.js`; two-sided ones (tutor and students) in `e2e/class/*.class.js`.
 - Do not place tests next to source files.
 
 Mock rules:
