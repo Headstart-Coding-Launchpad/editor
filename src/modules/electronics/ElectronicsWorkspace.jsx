@@ -41,6 +41,8 @@ import {
   pinOffset,
   rotatedComponentRect,
 } from './boardGeometry'
+import { FollowLine, FollowedWire } from './FollowOverlay.jsx'
+import { followPart, followPartStyle, followWireStyle } from './followPath'
 import Inspector from './Inspector.jsx'
 import { pathFromPoints, directWirePath, segmentsFromPoints, wireRoutePoints } from './wireRouting'
 import { PART_BORDER, PART_LIVE, SELECTION_COLOUR, SHORT_COLOUR, s } from './workspaceStyles'
@@ -232,6 +234,15 @@ export default function ElectronicsWorkspace({
   )
   const shortedWireIds = useMemo(() => new Set(shortPath.wireIds), [shortPath])
   const shortedComponentIds = useMemo(() => new Set(shortPath.componentIds), [shortPath])
+
+  // A tapped part's wires and path light up and the rest fades (not on the Builder's setup board).
+  // Apart from the selection: closing the panel leaves the path lit on the full-width board.
+  const [followId, setFollowId] = useState(null)
+  const follow = useMemo(
+    () => (setupMode ? null : followPart(circuit, followId)),
+    [setupMode, circuit, followId]
+  )
+  const followAtPressRef = useRef(null)
 
   function selectTab(nextTab) {
     if (activeTab == null) setTab(nextTab)
@@ -473,13 +484,25 @@ export default function ElectronicsWorkspace({
   // what it just made, for its label and settings.
   function selectComponent(id) {
     setSelectedId(id)
+    setFollowId(id)
     setSelectedWireId(null)
     boardRef.current?.focus?.()
+  }
+
+  // A tap on a part; the same part again clears it. Judged on what was lit at the press: some
+  // browsers send both our lift and a click for one tap. A press on a control only works it.
+  function tapPart(event, id) {
+    if (!readOnly && !setupMode && event.target.closest('[data-control-action]')) return
+    const pressed = event.type === 'pointerup' || event.detail > 0
+    const before = pressed ? followAtPressRef.current : followId
+    if (before === id && !setupMode) clearSelection()
+    else selectComponent(id)
   }
 
   function selectWire(id) {
     setSelectedWireId(id)
     setSelectedId(null)
+    setFollowId(null)
     boardRef.current?.focus?.()
   }
 
@@ -504,10 +527,15 @@ export default function ElectronicsWorkspace({
     update(next)
   }
 
-  // The inspector's Close (and Escape): the board gets its full width back.
-  function clearSelection() {
+  // The inspector's Close: the board gets its full width back.
+  function closePanel() {
     setSelectedId(null)
     setSelectedWireId(null)
+  }
+
+  function clearSelection() {
+    closePanel()
+    setFollowId(null)
   }
 
   function updateSelectedWireColor(color) {
@@ -707,7 +735,7 @@ export default function ElectronicsWorkspace({
   }
 
   function handleWorkspaceKeyDown(event) {
-    if (event.key === 'Escape' && (selected || selectedWire)) {
+    if (event.key === 'Escape' && (selected || selectedWire || follow)) {
       event.preventDefault()
       clearSelection()
       return
@@ -802,7 +830,7 @@ export default function ElectronicsWorkspace({
       drag.pointerId === event.pointerId &&
       Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < TAP_SLOP_PX
     ) {
-      selectComponent(drag.id)
+      tapPart(event, drag.id)
     }
     if (drag?.type === 'wire') {
       const point = boardPoint(event)
@@ -867,7 +895,10 @@ export default function ElectronicsWorkspace({
   }
 
   function stopBoardPan(event) {
-    if (!panRef.current || panRef.current.pointerId !== event.pointerId) return
+    const pan = panRef.current
+    if (!pan || pan.pointerId !== event.pointerId) return
+    const moved = Math.hypot(event.clientX - pan.x, event.clientY - pan.y)
+    if (!setupMode && event.type === 'pointerup' && moved < TAP_SLOP_PX) clearSelection()
     boardWrapRef.current?.releasePointerCapture?.(event.pointerId)
     panRef.current = null
     setIsPanning(false)
@@ -1121,6 +1152,7 @@ export default function ElectronicsWorkspace({
                   transform: `scale(${boardScale})`,
                 }}
                 tabIndex={readOnly ? undefined : 0}
+                onPointerDownCapture={() => (followAtPressRef.current = followId)}
                 onPointerMove={handleBoardPointerMove}
                 onPointerUp={handleBoardPointerUp}
                 onPointerCancel={handleBoardPointerCancel}
@@ -1163,7 +1195,7 @@ export default function ElectronicsWorkspace({
                         ? pathFromPoints([...points].reverse())
                         : path
                     return (
-                      <g key={wire.id}>
+                      <g key={wire.id} style={isShorted ? null : followWireStyle(follow, wire.id)}>
                         {isShorted && (
                           <path
                             d={path}
@@ -1221,6 +1253,9 @@ export default function ElectronicsWorkspace({
                           fill="none"
                           style={{ pointerEvents: 'none' }}
                         />
+                        {!isShorted && (
+                          <FollowedWire follow={follow} wireId={wire.id} path={path} />
+                        )}
                         {energized && (
                           <path
                             d={currentPath}
@@ -1291,11 +1326,11 @@ export default function ElectronicsWorkspace({
                             : drag?.type === 'component' && drag.id === component.id
                               ? 'grabbing'
                               : 'grab',
+                        ...followPartStyle(follow, component.id, followId === component.id),
                       }}
-                      onClick={() => selectComponent(component.id)}
+                      onClick={(event) => tapPart(event, component.id)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ')
-                          selectComponent(component.id)
+                        if (event.key === 'Enter' || event.key === ' ') tapPart(event, component.id)
                       }}
                       onPointerDown={(event) => startComponentDrag(event, component)}
                     >
@@ -1363,6 +1398,7 @@ export default function ElectronicsWorkspace({
                 })}
               </div>
             </div>
+            <FollowLine follow={follow} lift={(boardHeight - boardGridHeight) * boardScale} />
           </div>
           {hasInspector && (
             <Inspector
@@ -1374,7 +1410,7 @@ export default function ElectronicsWorkspace({
               setupMode={setupMode}
               readOnly={readOnly}
               actions={inspectorActions}
-              onClose={clearSelection}
+              onClose={closePanel}
             />
           )}
         </div>
