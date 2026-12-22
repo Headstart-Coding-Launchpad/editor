@@ -31,8 +31,8 @@ vi.mock('../../../shared/useLessonStorageAssets', async () =>
 const CLASS = 1000
 const MARKS = `headstart_lesson-1_typed_${ANON}`
 
-const session = ({ createdAt = CLASS, student = {}, currentTaskId = 't1' } = {}) =>
-  makeSession({ createdAt, currentTaskId, student })
+const session = ({ createdAt = CLASS, student = {}, currentTaskId = 't1', ...rest } = {}) =>
+  makeSession({ createdAt, currentTaskId, student, currentTaskStartedAt: 1, ...rest })
 
 function open(lesson, options = {}) {
   const { currentTaskId = 't1', phase = 'lesson', ...rest } = options
@@ -185,16 +185,16 @@ describe('a tutor’s reset made while the child was reloading or away', () => {
   const reset = (remoteResetAction) => ({ remoteResetAction, remoteResetPushedAt: 5 })
 
   /** Close the page, then open it again as the app does: the record before the lesson. */
-  function reopen(h, student, currentTaskId) {
+  function reopen(h, student, currentTaskId, rest) {
     h.unmount()
-    const next = open(pythonLesson(), { student, currentTaskId, phase: 'loading' })
+    const next = open(pythonLesson(), { ...rest, student, currentTaskId, phase: 'loading' })
     next.update({ phase: 'lesson' })
     return next
   }
-  function comeBack(student, currentTaskId) {
+  function comeBack(student, currentTaskId, rest) {
     const h = open(pythonLesson())
     type(h, 'mine = 1')
-    return reopen(h, student, currentTaskId)
+    return reopen(h, student, currentTaskId, rest)
   }
 
   it.each(['starter', 'stage_0', 'complete'])('%s: the old save stays away', (action) => {
@@ -212,6 +212,13 @@ describe('a tutor’s reset made while the child was reloading or away', () => {
     expect(readStored(MARKS).tasks.t1).toBeDefined()
     h.update({ currentTaskId: 't1' })
     expect(h.result.current.code).toBe('mine = 1')
+  })
+
+  // The reset may have been of an earlier task: keep the work (a tutor can reset again).
+  it.each([10, undefined])('made before this task started (%s): the work stays', (startedAt) => {
+    const h = comeBack(reset('starter'), 't1', { currentTaskStartedAt: startedAt })
+    expect(h.result.current.code).toBe('mine = 1')
+    expect(readStored(taskKey('t1')).code).toBe('mine = 1')
   })
 
   it('does not undo what the child typed after seeing it', () => {

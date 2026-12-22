@@ -1471,14 +1471,17 @@ export function useStudentCodeState({
       const revisitFrom = seen ? [from ?? taskId, taskId] : []
       const borrowed = seen && from != null && String(from) !== String(taskId)
       codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
-      // A reset made while this page was away took the class's task (a reveal replaces nothing).
+      // A reset made while away, since the class's task started, took it (not a reveal). One made
+      // earlier may have been of another task: keep the work.
       if (
         phase === 'lesson' &&
         myStudentData &&
         String(session?.currentTaskId) === String(taskId)
       ) {
         const reveal = myStudentData.remoteResetAction?.startsWith('reveal_')
-        noteReset(myTyping(), reveal ? undefined : taskId)
+        const since = session.currentTaskStartedAt ?? Infinity
+        const took = !reveal && myStudentData.remoteResetPushedAt >= since
+        noteReset(myTyping(), took ? taskId : undefined)
       }
       const loaded = perFile
         ? selectHtmlTaskFiles({
