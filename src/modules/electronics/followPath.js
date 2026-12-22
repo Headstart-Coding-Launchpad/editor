@@ -63,6 +63,14 @@ export function mapPins(circuit) {
     a.wires.push({ id, to: b })
     b.wires.push({ id, to: a })
   })
+  circuit.components.forEach(({ id, type, pins: names = [] }) => {
+    if (type !== 'terminal') return
+    names.slice(1).forEach((name) => {
+      const [a, b] = [pins.get(`${id}.${names[0]}`), pins.get(`${id}.${name}`)]
+      a.wires.push({ id: null, to: b })
+      b.wires.push({ id: null, to: a })
+    })
+  })
   const rails = new Set() // nets holding a + or −: a path never runs on through one
   pins.forEach((first) => {
     if (first.net) return
@@ -166,6 +174,20 @@ function backwardsPart({ start, end, parts, seen }) {
   )
 }
 
+// The motor or buzzer a diode sits across: fitted to protect it, no current goes through.
+function loadAcross(pins, diode) {
+  const netsOf = (part) =>
+    String(
+      pins
+        .filter((pin) => pin.part === part)
+        .map((p) => p.net)
+        .sort()
+    )
+  const across = netsOf(diode)
+  return pins.find(({ part }) => ['motor', 'buzzer'].includes(part.type) && netsOf(part) === across)
+    ?.part
+}
+
 const nameOf = (part) => part.label || COMPONENT_LABELS[part.type] || part.type
 
 function endName({ part, name }) {
@@ -185,7 +207,7 @@ export function followPart(circuit, partId) {
   const own = board.pins.filter((pin) => pin.part === part)
   const name = nameOf(part)
   const result = { wireIds: new Set(), partIds: new Set([partId]), fades: true, steps: null }
-  if (!own.some((pin) => pin.wires.length)) {
+  if (!own.some((pin) => pin.wires.some(({ id }) => id))) {
     return { ...result, fades: false, note: `${name} has no wires yet.` }
   }
 
@@ -211,6 +233,7 @@ export function followPart(circuit, partId) {
     near.wires.forEach((id) => result.wireIds.add(id))
     near.parts.forEach((id) => result.partIds.add(id))
   }
+  result.wireIds.delete(null) // a junction's own joins
   board.pins.forEach((pin) => {
     if (pin.part.type === 'terminal' && pin.wires.some(({ id }) => result.wireIds.has(id))) {
       result.partIds.add(pin.part.id)
@@ -224,8 +247,12 @@ export function followPart(circuit, partId) {
   } else if (routes.size > 1) {
     result.note = `${name} is on more than one path. They are all lit up.`
   } else if (routes.size === 1 && backwardsPart(kept[0])) {
-    const wrong = nameOf(backwardsPart(kept[0]))
-    result.note = `${wrong} is the wrong way round. Swap the wires on its two pins.`
+    const back = backwardsPart(kept[0])
+    const wrong = nameOf(back)
+    const load = back.type === 'diode' && loadAcross(board.pins, back)
+    result.note = load
+      ? `${wrong} sits across ${nameOf(load)} to protect it, the right way round: no current goes through ${wrong}.`
+      : `${wrong} is the wrong way round. Swap the wires on its two pins.`
   } else if (routes.size === 1) {
     const { start, end, parts } = kept[0]
     result.arrow = start.rank === end.rank ? ' ↔ ' : ' → ' // two GPIO pins: either may be the +

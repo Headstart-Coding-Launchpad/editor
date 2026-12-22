@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ElectronicsWorkspace from '../ElectronicsWorkspace.jsx'
+import StudentWorkspace from '../StudentWorkspace.jsx'
 import TeacherLiveView from '../TeacherLiveView.jsx'
 import { DEFAULT_CIRCUIT, makeComponent, serializeCircuit } from '../circuit.js'
 
@@ -288,5 +289,42 @@ describe('Electronics: tap a part to follow its wires', () => {
     tap(part('Launch horn'))
     expectWholeBoard()
     expect(partPanel()).not.toBeNull()
+  })
+})
+
+describe('Electronics: the lit path stays with what was lit', () => {
+  it('dragging a part off the lit path gives the whole board back', () => {
+    render(<Child />)
+    tap(part('Launch horn'))
+    const at = { button: 0, pointerId: 1, clientX: 100, clientY: 100 }
+    fireEvent.pointerDown(part('Floodlight'), at)
+    fireEvent.pointerMove(board(), { ...at, clientX: 103 })
+    expectHornFollowed()
+    fireEvent.pointerMove(board(), { ...at, clientX: 180 })
+    expectWholeBoard()
+  })
+
+  it.each([
+    ['the teacher goes live', { isForcedTeacherLive: true }],
+    ['the tutor starts editing', { isTeacherEditing: true }],
+  ])('clears the path and the panel when %s', (_, change) => {
+    const code = serializeCircuit(launchPanel())
+    const cs = { code, handleCodeChange() {}, readSavedTaskCode: () => null }
+    const view = (props) => (
+      <StudentWorkspace
+        lesson={{ tasks: [] }}
+        task={{}}
+        cs={cs}
+        displayCode={code}
+        teacherLiveCode={code}
+        {...props}
+      />
+    )
+    const { rerender } = render(view())
+    tap(part('Launch horn'))
+    expectHornFollowed()
+    rerender(view(change))
+    expectWholeBoard()
+    expect(partPanel()).toBeNull()
   })
 })

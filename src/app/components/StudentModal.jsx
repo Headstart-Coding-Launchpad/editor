@@ -1980,7 +1980,6 @@ export default function StudentModal({
                     // workspace tab (activeWorkspace / onWorkspaceChange); Electronics reports its
                     // Breadboard/MicroPython tab through onTabChange.
                     <ModuleTeacherLiveView
-                      key={`teacher-edit-view-${student.anonymousId}-${session?.currentTaskId}`}
                       task={task}
                       student={student}
                       displayState={teacherCode}

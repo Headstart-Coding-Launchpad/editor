@@ -62,6 +62,24 @@ describe('a lit path stays with the board it was lit on', () => {
     expect(line()).toBeNull()
   })
 
+  it('a tutor on the MicroPython tab stays there when moving to another student', () => {
+    const task = { id: 1, title: 'T1', microcontroller: { enabled: true } }
+    const view = (who) => (
+      <StudentModal
+        student={who}
+        lesson={{ id: 'l', type: 'electronics', tasks: [task] }}
+        session={{ state: 'active', currentTaskId: 1 }}
+        isLive
+        onClose={vi.fn()}
+      />
+    )
+    const { rerender } = render(view(student('sam', 'Sam')))
+    fireEvent.click(screen.getByRole('button', { name: /MicroPython/ }))
+    expect(document.querySelector('[data-component]')).toBeNull()
+    rerender(view(student('mia', 'Mia')))
+    expect(document.querySelector('[data-component]')).toBeNull()
+  })
+
   it('Escape clears the path first, then closes the card', () => {
     const onClose = vi.fn()
     render(card(student('sam', 'Sam'), 1, onClose))

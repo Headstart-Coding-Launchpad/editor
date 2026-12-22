@@ -216,3 +216,37 @@ describe('followPart: Micro Controller pins and three-pin parts', () => {
     expect(followPart(board(PARTS, LOOP), 'gone')).toBeNull()
   })
 })
+
+describe('followPart: protection diodes and junctions', () => {
+  it('a diode fitted across a motor or buzzer is not called the wrong way round', () => {
+    for (const load of ['motor', 'buzzer']) {
+      const circuit = board(
+        ['bat:battery', `m:${load}`, 'd:diode'],
+        [
+          'bat.positive-m.positive',
+          'm.negative-bat.negative',
+          'd.cathode-m.positive',
+          'd.anode-m.negative',
+        ]
+      )
+      expect(follow(circuit, 'd').line).toBe(
+        'd sits across m to protect it, the right way round: no current goes through d.'
+      )
+      expect(follow(circuit, 'm').line).toBe('bat + → m → bat −')
+    }
+  })
+
+  it('joins all the pins of a junction that has several', () => {
+    const circuit = board(
+      ['bat:battery', 'j:terminal', 'led:led'],
+      ['bat.positive-j.in', 'j.out-led.anode', 'led.cathode-bat.negative']
+    )
+    circuit.components[1].pins = ['in', 'out']
+    const seen = follow(circuit, 'led')
+    expect(seen.line).toBe('bat + → led → bat −')
+    expect(seen.wires).toEqual(circuit.wires.map((wire) => wire.id).sort())
+    expect(follow(circuit, 'j').line).toBe('bat + → led → bat −')
+    circuit.wires = []
+    expect(follow(circuit, 'j').line).toBe('j has no wires yet.')
+  })
+})

@@ -108,6 +108,7 @@ export default function ElectronicsWorkspace({
   title = 'Breadboard',
   availableComponents = null,
   setupMode = false,
+  boardKey, // whose board this is: a new one opens with nothing lit or selected
   activeTab,
   onTabChange,
   highlightedTabs,
@@ -237,6 +238,13 @@ export default function ElectronicsWorkspace({
     () => (setupMode ? null : followPart(circuit, followId)),
     [setupMode, circuit, followId]
   )
+  const [litOn, setLitOn] = useState(boardKey)
+  if (litOn !== boardKey) {
+    setLitOn(boardKey)
+    setFollowId(null)
+    setSelectedId(null)
+    setSelectedWireId(null)
+  }
   const pressRef = useRef(null) // the last press on the board: what was lit, and if on a control
 
   // The child's own board, or the tutor's copy while they edit it; not a read-only or setup board.
@@ -747,6 +755,9 @@ export default function ElectronicsWorkspace({
     if (!drag) return
     const point = boardPoint(event)
     if (drag.type === 'component') {
+      // A drag, not a tap: a moved part is never a faded one.
+      if (Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) >= TAP_SLOP_PX)
+        setFollowId(null)
       const component = circuit.components.find((item) => item.id === drag.id)
       if (component) moveComponent(drag.id, positionFromPoint(point, drag.offset, component))
     } else if (drag.type === 'wire') {
