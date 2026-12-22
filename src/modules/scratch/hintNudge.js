@@ -48,6 +48,7 @@ export function scratchHintNudge(task) {
   const steps = actions.map((c) => DO[c.type](c))
   if (checks.some((c) => c.evaluation === 'after_block_placed')) steps.unshift('place your blocks')
   if (checks.some(isScratchAfterRunCheck)) steps.push(start)
-  const text = `${steps.join('. Then ')}.`
+  const once = new Map(steps.map((step) => [step.toLowerCase(), step])) // never said twice
+  const text = `${[...once.values()].join('. Then ')}.`
   return text[0].toUpperCase() + text.slice(1)
 }

@@ -1530,10 +1530,13 @@ export default function ScratchWorkspace({
         }
       }
       if (stage) states.__meta__ = { ...states.__meta__, stage }
-      // The child's own log; a tutor's edit hands back the one it opened with, the Builder none.
+      // The child's own log; a tutor's edit keeps theirs, less removed sprites; the Builder none.
       const did = runtimeKeyRef.current
         ? { taskId: taskRef.current?.id ?? null, actions: childActionsRef.current }
-        : normInitStatesRef.current?.__meta__?.did
+        : normInitStatesRef.current?.__meta__?.did && {
+            ...normInitStatesRef.current.__meta__.did,
+            actions: childActionsRef.current,
+          }
       if (did?.actions?.length) states.__meta__ = { ...states.__meta__, did }
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
@@ -2787,6 +2790,7 @@ export default function ScratchWorkspace({
       if (BlocklyRef.current) {
         workspaceStates = {}
         // What the child added is the work here, so the tutor's copy keeps it.
+        if (childActionsRef.current.length && pendingSyncRef.current) emitWorkspaceState()
         const meta = lastEmittedStateRef.current?.__meta__
         if (childActionsRef.current.length && meta) workspaceStates.__meta__ = meta
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
@@ -2887,6 +2891,7 @@ export default function ScratchWorkspace({
     const idleChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     const completionPassed =
       idleChecks.length > 0 &&
+      !hasAfterRunCheck &&
       idleChecks.every((c) =>
         evalSingleCheck(c, sws, signalRef.current, preRunSpriteStatesRef.current)
       )

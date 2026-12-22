@@ -6,6 +6,7 @@ import {
   partialEvaluateScratchCheckForSprites,
 } from '../checkDispatch.js'
 import { evaluateScratchStage, evaluateScratchWorkWithoutRun } from '../checkVerification.js'
+import { scratchHintNudge } from '../hintNudge.js'
 import { formatCheckValue } from '../../../app/views/teacher/checkFormatting.js'
 
 const dog = { type: 'sprite_added', id: 'sprite2', spriteName: 'Dog' }
@@ -45,6 +46,13 @@ describe('child action checks', () => {
     const check = { type: 'sprite_selected' }
     expect(evaluateScratchStage({ id: 1, sprites, check }, {}).completion.result).toBe('incomplete')
     expect(isScratchRunAttemptedOnly([check, { type: 'run_attempted' }])).toBe(true)
+  })
+
+  it('never tell the child to click the same thing twice', () => {
+    const blocks = { c: { blocks: { blocks: [{ type: 'event_whenthisspriteclicked' }] } } }
+    const check = [{ type: 'sprite_clicked', spriteName: 'cat' }, { type: 'block_run' }]
+    const task = { sprites: [{ id: 'c', name: 'Cat' }], starterBlocks: blocks, check }
+    expect(scratchHintNudge(task)).toBe('Click Cat on the stage.')
   })
 
   it('read as a sentence for the tutor', () => {

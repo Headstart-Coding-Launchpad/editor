@@ -72,6 +72,14 @@ export function readChildActions(meta, taskId) {
   return did.actions.filter(isChildActionCheck)
 }
 
+/** Work brought from another lesson, where task ids repeat: nothing done there counts here. */
+export function dropChildActions(state) {
+  if (!state?.__meta__?.did) return state
+  const meta = { ...state.__meta__ }
+  delete meta.did
+  return { ...state, __meta__: meta }
+}
+
 // In words, for the Builder and the tutor: `The child must add the costume "Dog" to Cat`.
 export function describeChildAction({ type, spriteName, value }) {
   const { verb, item, fields } = CHILD_ACTIONS[type]

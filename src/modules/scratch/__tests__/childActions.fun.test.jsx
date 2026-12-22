@@ -1,6 +1,7 @@
 // "Tap the Cat", "add a Dog", "give it a new costume": the task ticks when the CHILD does it, and
 // only then. Real workspace, real Blockly.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as Blockly from 'blockly'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../shared/useTypeAssets', () => ({
@@ -107,6 +108,9 @@ describe('checks on what the child does', () => {
     expect(w.onCheckResult).not.toHaveBeenCalled() // no tick, and no "not quite" either
     fireEvent.click(tile('Bat'))
     await waitFor(() => expect(w.passed()).toBe(true), { timeout: 3000 })
+    // The tutor's copy of the pass already has the action that made it.
+    const [, snapshot] = w.onCheckResult.mock.calls.at(-1)
+    expect(snapshot.workspaceStates.__meta__?.did.actions).toHaveLength(2) // Cat, then Bat
   }, 180000)
 
   it('sprite_clicked: a click on the stage, not on the tile, a drag or empty space', async () => {
@@ -196,16 +200,37 @@ describe('checks on what the child does', () => {
     await waitFor(() => expect(both.passed()).toBe(true), { timeout: 3000 })
   }, 180000)
 
+  it('an idle nudge never passes a task that still needs a Run', async () => {
+    const nudge = { type: 'block_used', opcode: 'motion_movesteps', show: 'on_idle', hint: 'x' }
+    const w = await open([{ type: 'sprite_selected' }, { type: 'run_attempted' }], {
+      over: { feedbackChecks: [{ ...nudge, mode: 'non_blocking' }] },
+    })
+    fireEvent.click(tile('Bat'))
+    const ws = Blockly.Workspace.getAll().find((each) => !each.isFlyout && each.rendered)
+    act(() => {
+      Blockly.serialization.blocks.append({ type: 'motion_movesteps' }, ws)
+    })
+    await settle(1500)
+    expect(w.passed()).toBe(false)
+  }, 180000)
+
   it("a tutor's edit records nothing of theirs and keeps the child's; the Builder saves nothing", async () => {
     const check = [{ type: 'sprite_selected', spriteName: 'Bat' }, { type: 'sprite_clicked' }]
     const child = await open(check)
     fireEvent.click(tile('Bat'))
+    addSprite('Dog')
+    await settle(200)
     act(() => child.unmount())
     const states = lastSave(child.save)
-    const did = states.__meta__.did
-    expect(did.actions).toHaveLength(1)
+    expect(states.__meta__.did.actions).toHaveLength(2)
 
     const tutor = await open(check, { states, runtimeKey: null, onCheckResult: undefined })
+    // The tutor takes the child's Dog away: it was not added after all.
+    fireEvent.click(tile('Dog').querySelector('.te-sprite-remove-circle'))
+    press('button', /^Remove$/)
+    await settle(200)
+    const did = { ...states.__meta__.did, actions: states.__meta__.did.actions.slice(0, 1) }
+    expect(lastSave(tutor.save).__meta__.did).toEqual(did)
     fireEvent.click(tile('Cat'))
     clickStage(tutor.container, 0, 0)
     addSprite('Dog')
