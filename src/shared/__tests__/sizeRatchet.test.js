@@ -49,6 +49,7 @@
 // Ryan OK 21 Dec 2026 ('Yes merge electronics'): feature/electronics-parity, locked lines, What to change box, error help and the part panel fix, 219988 -> 220183 (+195).
 // Ryan OK 22 Dec 2026 ('Yes merge short links', up to +12): feature/short-solo-links, 220183 -> 220195 (+12).
 // Ryan OK 22 Dec 2026 ('Yes merge code fix', about +120): fix/live-code-loss-small, 220195 -> 220316 (+121), useStudentCodeState.js 4044 -> 4084.
+// Ryan OK 22 Dec 2026 ('All three'): feature/recording-mode, feature/electronics-wire-tidy and feature/scratch-add-select-checks, 220316 -> 222130 (+1814), ScratchWorkspace.jsx 4963 -> 5013 (+50), LessonTaskContent.jsx 1589 -> 1590 (+1).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

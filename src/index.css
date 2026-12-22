@@ -12382,3 +12382,27 @@ input.act-lt-binname {
   pointer-events: none;
   z-index: 30;
 }
+
+/* Electronics "Tidy up" / "Undo tidy" (TidyButton.jsx): a zero-height strip under the board. */
+.tidy-strip {
+  position: sticky;
+  left: 16px;
+  height: 0;
+  margin: 0 16px;
+  flex-shrink: 0;
+  z-index: 6;
+}
+.tidy-strip .tidy-place {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tidy-strip .tidy-stuck {
+  color: var(--colour-muted);
+  font-weight: 700;
+  box-sizing: border-box;
+}
