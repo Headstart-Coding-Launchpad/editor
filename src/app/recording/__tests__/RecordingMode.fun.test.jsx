@@ -6,7 +6,8 @@ import LessonRoute from '../../views/LessonRoute'
 import RecordingControls from '../RecordingControls'
 import ProtectedRoute from '../../../auth/ProtectedRoute'
 import { useAuth } from '../../../auth/useAuth'
-import { readRecordings } from '../recordingStore'
+import { newRecording, reachTask } from '../recording'
+import { readRecordings, writeRecordings } from '../recordingStore'
 
 // Recording mode (Ryan, sketch OK 22 Dec 2026): the teacher presses Record lesson in the Admin
 // preview; every control is in a pop-out window and the lesson window is exactly a child's solo
@@ -119,6 +120,7 @@ describe('recording mode', { timeout: 20000 }, () => {
     // What a child gets in solo, to compare with.
     const child = openLesson('?solo=true')
     await screen.findByText(/Task 1 of 3/)
+    await waitFor(() => expect(child.container.textContent).toContain('print(1)'))
     const childText = child.container.textContent
     const childButtons = screen.getAllByRole('button').map((b) => b.outerHTML)
     child.unmount()
@@ -169,6 +171,23 @@ describe('recording mode', { timeout: 20000 }, () => {
     await user.click(await screen.findByRole('button', { name: /Carry on recording/ }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /timing run/ })).toBeNull())
     expect(readRecordings('loops-1')).toHaveLength(1)
+  })
+
+  it('ends a recording never stopped, a minute after the last thing it saw', async () => {
+    const startedAt = Date.now() - 7 * 60 * 60 * 1000
+    const rec = newRecording(LESSON, 'loops-1', startedAt)
+    writeRecordings('loops-1', [reachTask(rec, 3, startedAt + 60000)])
+    const popout = openPopout()
+    expect(popout.getByText('Recording finished · 2:00')).toBeInTheDocument()
+    expect(popout.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(popout.getByRole('row', { name: /Count in twos 1:00/ })).toBeInTheDocument()
+    await userEvent.setup().click(popout.getByRole('button', { name: 'Delete' }))
+    expect(readRecordings('loops-1')).toEqual([])
+  })
+
+  it('tells you Alt+Shift+R needs focus outside a preview or game', async () => {
+    await startRecording(userEvent.setup())
+    expect(openPopout().getByText(/not inside a preview or game/)).toBeInTheDocument()
   })
 
   it('says so and does not record when the pop-out is blocked', async () => {

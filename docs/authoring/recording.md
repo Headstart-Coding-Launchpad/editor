@@ -12,9 +12,11 @@ view; every control is in a separate pop-out window. Teachers and admins only.
 3. The pop-out shows the recording time and the current task, with **Mark "your go"** (optional, one
    per task; pressing again moves it) and **Stop**.
 4. After Stop it lists when each task started, with **Download for cutting**, **Copy list** and
-   **Delete**. **Recording times** in the preview opens the list again later.
+   **Delete**. A recording never stopped ends, after 6 hours,
+   a minute after its last task or "your go". **Recording times** in the preview opens the list again later.
 
-If the pop-out is closed, Alt + Shift + R in the lesson window brings it back. If the lesson window
+If the pop-out is closed, Alt + Shift + R in the lesson window brings it back (not while you are
+typing or playing inside a web preview, game or video: click outside it first). If the lesson window
 reloads, it comes back on the same task (typed code is gone, as nothing is saved). If its tab was
 closed, open the preview again and press **Carry on recording** (up to 6 hours after the start).
 
@@ -23,7 +25,8 @@ closed, open the preview again and press **Carry on recording** (up to 6 hours a
 - Solo tasks only, the same filter as `?solo=true`. Next is never blocked.
 - Hidden: the "Live + Solo" strip with Feedback, the Record and timing run buttons, live-only tasks.
   Shown or on, as in solo: the sound button, the pass chime, the live tick while typing.
-- Saves no student work, and ignores any saved personal sandbox. One difference from a child's
+- Saves no student work, and ignores any saved personal sandbox (the sandbox used while recording
+  is kept in memory and gone on reload). One difference from a child's
   screen: Lesson complete says "Open Playground", never "Keep playing with my code", as there is no
   saved code to take there.
 

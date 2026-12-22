@@ -37,6 +37,13 @@ export const markYourGo = (rec, now) =>
 
 export const stopRecording = (rec, now) => (rec.stoppedAt ? rec : { ...rec, stoppedAt: now })
 
+/** A recording never stopped, ended a minute after the last thing it saw (its last task counts). */
+export const endStale = (rec) =>
+  stopRecording(
+    rec,
+    Math.max(rec.visits.at(-1)?.at ?? rec.startedAt, ...Object.values(rec.goes)) + 60000
+  )
+
 /**
  * One entry per task reached, in time order, each ending where the next starts. A task starts the
  * first time it is really landed on (not passed through); going back never moves or repeats it.

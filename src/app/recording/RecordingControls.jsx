@@ -6,19 +6,21 @@ import {
   copyList,
   currentTask,
   cuttingFile,
+  endStale,
   markYourGo,
   stopRecording,
   taskStarts,
 } from './recording'
-import { updateRecording, useRecordings, writeRecordings } from './recordingStore'
+import { isGoing, updateRecording, useRecordings, writeRecordings } from './recordingStore'
 
 /** `#/recording/:lessonId`: the pop-out window with every recording control (staff only, App.jsx). */
 export default function RecordingControls() {
   const { lessonId } = useParams()
   const list = useRecordings(lessonId)
   const [chosenId, setChosenId] = useState(null)
-  const going = list.find((rec) => !rec.stoppedAt)
-  const rec = going ?? list.find((r) => r.id === chosenId) ?? list[0]
+  const going = list.find(isGoing)
+  const shown = going ?? list.find((r) => r.id === chosenId) ?? list[0]
+  const rec = shown && !going ? endStale(shown) : shown
 
   useEffect(() => {
     document.title = 'Recording controls'
@@ -35,7 +37,7 @@ export default function RecordingControls() {
           onDelete={() =>
             writeRecordings(
               lessonId,
-              list.filter((r) => r !== rec)
+              list.filter((r) => r.id !== rec.id)
             )
           }
         />
@@ -96,8 +98,8 @@ function Going({ rec }) {
       </button>
       <p style={s.note}>
         In OBS, record the lesson window only (Window Capture), or keep this window on another
-        screen. If you close this window, press Alt + Shift + R in the lesson window to bring it
-        back. The times keep going.
+        screen. If you close this window, click the lesson window (not inside a preview or game) and
+        press Alt + Shift + R to bring it back. The times keep going.
       </p>
     </>
   )
