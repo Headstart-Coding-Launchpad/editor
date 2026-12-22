@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Tutor privacy pre-deploy check (feature/tutor-privacy). The new rules shut two doors that the
 // old rules left open, so run this before `firebase deploy --only firestore:rules,database`:
 //
