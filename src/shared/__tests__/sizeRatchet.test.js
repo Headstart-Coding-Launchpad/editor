@@ -47,6 +47,7 @@
 // Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', second branch of +870 in all): feature/tutor-view-falling-words-clicked-in, 219658 -> 219976 (+318 lines)
 // Ryan OK 19 Dec 2026 ('yes slide code size'): fix/info-slide-code-width, 219976 -> 219988 (+12).
 // Ryan OK 21 Dec 2026 ('Yes merge electronics'): feature/electronics-parity, locked lines, What to change box, error help and the part panel fix, 219988 -> 220183 (+195).
+// Ryan OK 22 Dec 2026 ('Yes merge short links', up to +12): feature/short-solo-links, 220183 -> 220195 (+12).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
