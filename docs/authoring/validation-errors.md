@@ -695,6 +695,7 @@ message says `feedback check` where it would say `check` (that part is shown as 
 | `Task … has a control … but no control or controlled part` | `circuit_control_affects_power` is missing one side. | Set both `control` and `component`. |
 | `Task … has a circuit connection … but no source or destination part/pin` | A path check's `from`/`to` is incomplete. | Give both a part and a `pin`. |
 | `Task … has a circuit connection-includes … but no required part` | `circuit_path_includes` has no `includes`. | Add the part the path must go through. |
+| `Task … has a same-loop … but needs two parts` | `circuit_same_loop` is missing `component` or `with`. | Set both, e.g. `component: { type: led }` and `with: { type: slide_switch }`. |
 | `Task … has an ArcadeKit check that is not a code check — only code checks are evaluated when the game runs` (warning) | An Arcade task has an output, variable or other non-code check. Arcade games run in their own frame with no captured output, so only `code` checks (and `run_attempted`) are evaluated (each time the student presses **Run game**). | Replace it with a `code` check, or remove it. |
 | `Task … has a code … but no check value` | A generic `code` check on a Turtle or Electronics task has no `value`. | Add the text (or regex) the student's code should match. |
 | `Task … has a turtle … with unknown type "…"` | Not a check a Turtle run evaluates: see the list under Validation in `turtle.md` (Stage, HTML, `code_structure` and `answer` checks are not on it). | See `turtle.md`. |

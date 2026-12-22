@@ -33,16 +33,23 @@ import {
   GRID_Y,
   PART_H,
   PART_W,
-  clamp,
+  boardMetrics,
+  clampPartPosition,
   componentAnchorOffset,
   componentDimensions,
   normalizeRotation,
+  partPoint,
   pinHandleStyle,
   pinOffset,
-  rotatedComponentRect,
+  pinPointOn,
 } from './boardGeometry'
+import { FollowLine, FollowedWire } from './FollowOverlay.jsx'
+import { followPart, followPartStyle, followWireStyle } from './followPath'
 import Inspector from './Inspector.jsx'
-import { pathFromPoints, directWirePath, segmentsFromPoints, wireRoutePoints } from './wireRouting'
+import TidyButton from './TidyButton.jsx'
+import { useTidyBoard } from './useTidyBoard'
+import { addWireHops } from './wireHops'
+import { directWirePath, routeBoardWires } from './wireRouting'
 import { PART_BORDER, PART_LIVE, SELECTION_COLOUR, SHORT_COLOUR, s } from './workspaceStyles'
 
 const PALETTE = COMPONENT_TYPES.map((type) => [type, COMPONENT_LABELS[type] ?? type])
@@ -101,6 +108,7 @@ export default function ElectronicsWorkspace({
   title = 'Breadboard',
   availableComponents = null,
   setupMode = false,
+  boardKey, // whose board this is: a new one opens with nothing lit or selected
   activeTab,
   onTabChange,
   highlightedTabs,
@@ -200,22 +208,12 @@ export default function ElectronicsWorkspace({
   // The inspector is the palette column's opposite number: it was holding 230px open on
   // every board to display the words "No selection".
   const hasInspector = !!(selected || selectedWire)
-  const boardRows = Number(circuit.board?.rows ?? 14)
-  const boardCols = Number(circuit.board?.cols ?? 20)
-  const boardGridWidth = BOARD_PAD * 2 + (boardCols - 1) * GRID_X
-  const boardGridHeight = BOARD_PAD * 2 + (boardRows - 1) * GRID_Y
-  const largestPart = circuit.components.reduce(
-    (largest, component) => {
-      const size = componentDimensions(component)
-      return {
-        width: Math.max(largest.width, size.width),
-        height: Math.max(largest.height, size.height),
-      }
-    },
-    { width: PART_W, height: PART_H }
-  )
-  const boardWidth = boardGridWidth + largestPart.width + 24
-  const boardHeight = boardGridHeight + largestPart.height + 24
+  const board = boardMetrics(circuit)
+  const { rows: boardRows, cols: boardCols, width: boardWidth, height: boardHeight } = board
+  const { gridWidth: boardGridWidth, gridHeight: boardGridHeight } = board
+  const clampComponentPosition = (position, part) => clampPartPosition(position, part, board)
+  const componentPoint = (part) => partPoint(part, board)
+  const pinPoint = (ref) => pinPointOn(circuit, ref, board)
   // The other device counts existed only for the status strip; the buzzer tone is the one
   // thing still driven by a live count.
   const buzzersOn = useMemo(
@@ -232,6 +230,25 @@ export default function ElectronicsWorkspace({
   )
   const shortedWireIds = useMemo(() => new Set(shortPath.wireIds), [shortPath])
   const shortedComponentIds = useMemo(() => new Set(shortPath.componentIds), [shortPath])
+
+  // A tapped part's wires and path light up and the rest fades (not on the Builder's setup board).
+  // Apart from the selection: closing the panel leaves the path lit on the full-width board.
+  const [followId, setFollowId] = useState(null)
+  const follow = useMemo(
+    () => (setupMode ? null : followPart(circuit, followId)),
+    [setupMode, circuit, followId]
+  )
+  const [litOn, setLitOn] = useState(boardKey)
+  if (litOn !== boardKey) {
+    setLitOn(boardKey)
+    setFollowId(null)
+    setSelectedId(null)
+    setSelectedWireId(null)
+  }
+  const pressRef = useRef(null) // the last press on the board: what was lit, and if on a control
+
+  // The child's own board, or the tutor's copy while they edit it; not a read-only or setup board.
+  const tidy = useTidyBoard(circuit, update, !readOnly && !setupMode)
 
   function selectTab(nextTab) {
     if (activeTab == null) setTab(nextTab)
@@ -365,57 +382,6 @@ export default function ElectronicsWorkspace({
     }
   }
 
-  function clampComponentPosition(position, component) {
-    const { width, height } = componentDimensions(component)
-    const anchor = componentAnchorOffset(component)
-    const offsets = (component.pins?.length ? component.pins : ['a']).map((pin, index) =>
-      pinOffset(component, pin, index)
-    )
-    const lastHoleX = BOARD_PAD + (boardCols - 1) * GRID_X
-    const lastHoleY = BOARD_PAD + (boardRows - 1) * GRID_Y
-    let minCol = Math.ceil((anchor.x - BOARD_PAD) / GRID_X) + 1
-    let maxCol = Math.floor((boardGridWidth - width + anchor.x - BOARD_PAD) / GRID_X) + 1
-    let minRow = Math.ceil((anchor.y - BOARD_PAD) / GRID_Y) + 1
-    let maxRow = Math.floor((boardGridHeight - height + anchor.y - BOARD_PAD) / GRID_Y) + 1
-
-    offsets.forEach((offset) => {
-      minCol = Math.max(minCol, Math.ceil((anchor.x - offset.x) / GRID_X) + 1)
-      maxCol = Math.min(
-        maxCol,
-        Math.floor((lastHoleX + anchor.x - offset.x - BOARD_PAD) / GRID_X) + 1
-      )
-      minRow = Math.max(minRow, Math.ceil((anchor.y - offset.y) / GRID_Y) + 1)
-      maxRow = Math.min(
-        maxRow,
-        Math.floor((lastHoleY + anchor.y - offset.y - BOARD_PAD) / GRID_Y) + 1
-      )
-    })
-
-    const row = Number(position.row)
-    const col = Number(position.col)
-    return {
-      row: clamp(
-        Math.round(Number.isFinite(row) ? row : 1),
-        Math.min(minRow, maxRow),
-        Math.max(minRow, maxRow)
-      ),
-      col: clamp(
-        Math.round(Number.isFinite(col) ? col : 1),
-        Math.min(minCol, maxCol),
-        Math.max(minCol, maxCol)
-      ),
-    }
-  }
-
-  function componentPoint(component) {
-    const position = clampComponentPosition(component.position ?? { row: 1, col: 1 }, component)
-    const anchor = componentAnchorOffset(component)
-    return {
-      x: BOARD_PAD + (position.col - 1) * GRID_X - anchor.x,
-      y: BOARD_PAD + (position.row - 1) * GRID_Y - anchor.y,
-    }
-  }
-
   function boardPoint(event) {
     const rect = boardRef.current?.getBoundingClientRect()
     if (!rect) return { x: 0, y: 0 }
@@ -450,10 +416,13 @@ export default function ElectronicsWorkspace({
       row: 2 + (count % Math.max(1, boardRows - 2)),
       col: 3 + (count % Math.max(1, boardCols - 4)),
     }
-    const component = makeComponent(type, count, position ?? fallback)
+    let number = count // the first unused id: after a delete the count can be one still there
+    while (circuit.components.some((c) => c.id === `${type}${number}`)) number += 1
+    const component = makeComponent(type, number, position ?? fallback)
     component.position = clampComponentPosition(component.position, component)
     next.components.push(component)
     if (setupMode) selectComponent(component.id)
+    else setFollowId(null) // a new part is never faded
     update(next)
   }
 
@@ -473,13 +442,28 @@ export default function ElectronicsWorkspace({
   // what it just made, for its label and settings.
   function selectComponent(id) {
     setSelectedId(id)
+    setFollowId(id)
     setSelectedWireId(null)
     boardRef.current?.focus?.()
+  }
+
+  // A tap on a part; the same part again clears it. Judged on what was lit at the press: some
+  // browsers send both our lift and a click for one tap. A press on a control only works it.
+  function tapPart(event, id) {
+    const pressed = event.type === 'pointerup' || event.detail > 0
+    // Where the press began: a push button's cap moves down from under the pointer.
+    const onControl =
+      event.target.closest('[data-control-action]') || (pressed && pressRef.current?.onControl)
+    if (onControl && !readOnly && !setupMode) return
+    const before = pressed ? pressRef.current?.followId : followId
+    if (before === id && !setupMode) clearSelection()
+    else selectComponent(id)
   }
 
   function selectWire(id) {
     setSelectedWireId(id)
     setSelectedId(null)
+    setFollowId(null)
     boardRef.current?.focus?.()
   }
 
@@ -500,14 +484,21 @@ export default function ElectronicsWorkspace({
       delete next.controls[selected.id]
       // Setup moves on to the next part, for its label and settings; a student gets the board back.
       setSelectedId(setupMode ? (next.components[0]?.id ?? null) : null)
+      setFollowId(null)
     }
     update(next)
   }
 
-  // The inspector's Close (and Escape): the board gets its full width back.
-  function clearSelection() {
+  // The inspector's Close: the board gets its full width back, and the keys (Escape) with it.
+  function closePanel() {
     setSelectedId(null)
     setSelectedWireId(null)
+    boardRef.current?.focus?.({ preventScroll: true })
+  }
+
+  function clearSelection() {
+    closePanel()
+    setFollowId(null)
   }
 
   function updateSelectedWireColor(color) {
@@ -672,19 +663,6 @@ export default function ElectronicsWorkspace({
     update(next)
   }
 
-  function pinPoint(ref) {
-    const [componentId, pin] = String(ref ?? '').split('.')
-    const component = circuit.components.find((c) => c.id === componentId)
-    if (!component) return null
-    const pinIndex = Math.max(0, component.pins.indexOf(pin))
-    const part = componentPoint(component)
-    const offset = pinOffset(component, pin, pinIndex)
-    return {
-      x: part.x + offset.x,
-      y: part.y + offset.y,
-    }
-  }
-
   function nearestPin(point, excludeRef = null, radius = PIN_SNAP_RADIUS) {
     let nearest = null
     circuit.components.forEach((component) => {
@@ -707,8 +685,9 @@ export default function ElectronicsWorkspace({
   }
 
   function handleWorkspaceKeyDown(event) {
-    if (event.key === 'Escape' && (selected || selectedWire)) {
+    if (event.key === 'Escape' && (selected || selectedWire || follow)) {
       event.preventDefault()
+      event.stopPropagation() // the tutor's card stays open
       clearSelection()
       return
     }
@@ -752,6 +731,7 @@ export default function ElectronicsWorkspace({
     event.preventDefault()
     event.stopPropagation()
     if (setupMode) selectComponent(String(ref).split('.')[0])
+    else setFollowId(null) // nor a new wire
     setDrag({ type: 'wire', from: ref, current: pinPoint(ref) ?? boardPoint(event), to: null })
     boardRef.current?.setPointerCapture?.(event.pointerId)
   }
@@ -775,6 +755,9 @@ export default function ElectronicsWorkspace({
     if (!drag) return
     const point = boardPoint(event)
     if (drag.type === 'component') {
+      // A drag, not a tap: a moved part is never a faded one.
+      if (Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) >= TAP_SLOP_PX)
+        setFollowId(null)
       const component = circuit.components.find((item) => item.id === drag.id)
       if (component) moveComponent(drag.id, positionFromPoint(point, drag.offset, component))
     } else if (drag.type === 'wire') {
@@ -802,7 +785,7 @@ export default function ElectronicsWorkspace({
       drag.pointerId === event.pointerId &&
       Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < TAP_SLOP_PX
     ) {
-      selectComponent(drag.id)
+      tapPart(event, drag.id)
     }
     if (drag?.type === 'wire') {
       const point = boardPoint(event)
@@ -867,41 +850,16 @@ export default function ElectronicsWorkspace({
   }
 
   function stopBoardPan(event) {
-    if (!panRef.current || panRef.current.pointerId !== event.pointerId) return
+    const pan = panRef.current
+    if (!pan || pan.pointerId !== event.pointerId) return
+    const moved = Math.hypot(event.clientX - pan.x, event.clientY - pan.y)
+    if (!setupMode && event.type === 'pointerup' && moved < TAP_SLOP_PX) clearSelection()
     boardWrapRef.current?.releasePointerCapture?.(event.pointerId)
     panRef.current = null
     setIsPanning(false)
   }
 
-  const componentRects = circuit.components.map((component) => {
-    const point = componentPoint(component)
-    return {
-      id: component.id,
-      type: component.type,
-      ...rotatedComponentRect(point, component),
-    }
-  })
-  const wireRoutes = []
-  const usedWireSegments = []
-  circuit.wires.forEach((wire) => {
-    const from = pinPoint(wire.from)
-    const to = pinPoint(wire.to)
-    if (!from || !to) {
-      wireRoutes.push({ wire, from, to, points: [], path: null })
-      return
-    }
-    const points = wireRoutePoints(
-      from,
-      to,
-      componentRects,
-      wire.from,
-      wire.to,
-      { width: boardWidth, height: boardHeight },
-      usedWireSegments
-    )
-    wireRoutes.push({ wire, from, to, points, path: pathFromPoints(points) })
-    usedWireSegments.push(...segmentsFromPoints(points))
-  })
+  const wireRoutes = addWireHops(circuit, routeBoardWires(circuit))
 
   // Bundled so the inspector takes one handler prop instead of ten.
   const inspectorActions = {
@@ -1019,7 +977,14 @@ export default function ElectronicsWorkspace({
             </button>
           )}
           {onReset && (
-            <button className="btn-ghost-outline" style={s.actionBtn} onClick={onReset}>
+            <button
+              className="btn-ghost-outline"
+              style={s.actionBtn}
+              onClick={() => {
+                setFollowId(null)
+                onReset()
+              }}
+            >
               Reset
             </button>
           )}
@@ -1120,7 +1085,11 @@ export default function ElectronicsWorkspace({
                   minHeight: boardHeight,
                   transform: `scale(${boardScale})`,
                 }}
-                tabIndex={readOnly ? undefined : 0}
+                tabIndex={readOnly ? -1 : 0}
+                onPointerDownCapture={({ target }) => {
+                  const onControl = !!target.closest('[data-control-action]')
+                  pressRef.current = { followId, onControl }
+                }}
                 onPointerMove={handleBoardPointerMove}
                 onPointerUp={handleBoardPointerUp}
                 onPointerCancel={handleBoardPointerCancel}
@@ -1153,20 +1122,18 @@ export default function ElectronicsWorkspace({
                   preserveAspectRatio="none"
                   aria-hidden="true"
                 >
-                  {wireRoutes.map(({ wire, points, path }) => {
+                  {wireRoutes.map(({ wire, path, drawn, drawnBack }) => {
                     if (!path) return null
                     const energized = isWireEnergized(wire)
                     const isSelected = selectedWireId === wire.id
                     const isShorted = shortedWireIds.has(wire.id)
                     const currentPath =
-                      getWireCurrentDirection(circuit, wire) === 'reverse'
-                        ? pathFromPoints([...points].reverse())
-                        : path
+                      getWireCurrentDirection(circuit, wire) === 'reverse' ? drawnBack : drawn
                     return (
-                      <g key={wire.id}>
+                      <g key={wire.id} style={isShorted ? null : followWireStyle(follow, wire.id)}>
                         {isShorted && (
                           <path
-                            d={path}
+                            d={drawn}
                             stroke={SHORT_COLOUR}
                             strokeWidth="14"
                             strokeLinecap="round"
@@ -1183,6 +1150,7 @@ export default function ElectronicsWorkspace({
                             />
                           </path>
                         )}
+                        {/* Pressed along its plain route: a hop is only drawn. */}
                         <path
                           data-wire-hit
                           d={path}
@@ -1203,7 +1171,7 @@ export default function ElectronicsWorkspace({
                           }}
                         />
                         <path
-                          d={path}
+                          d={drawn}
                           stroke={isSelected ? SELECTION_COLOUR : '#1f2937'}
                           strokeWidth={isSelected ? '9' : '7'}
                           strokeLinecap="round"
@@ -1213,7 +1181,7 @@ export default function ElectronicsWorkspace({
                           style={{ pointerEvents: 'none' }}
                         />
                         <path
-                          d={path}
+                          d={drawn}
                           stroke={wire.color ?? '#ef4444'}
                           strokeWidth="4"
                           strokeLinecap="round"
@@ -1221,6 +1189,9 @@ export default function ElectronicsWorkspace({
                           fill="none"
                           style={{ pointerEvents: 'none' }}
                         />
+                        {!isShorted && (
+                          <FollowedWire follow={follow} wireId={wire.id} path={drawn} />
+                        )}
                         {energized && (
                           <path
                             d={currentPath}
@@ -1291,11 +1262,11 @@ export default function ElectronicsWorkspace({
                             : drag?.type === 'component' && drag.id === component.id
                               ? 'grabbing'
                               : 'grab',
+                        ...followPartStyle(follow, component.id, followId === component.id),
                       }}
-                      onClick={() => selectComponent(component.id)}
+                      onClick={(event) => tapPart(event, component.id)}
                       onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ')
-                          selectComponent(component.id)
+                        if (event.key === 'Enter' || event.key === ' ') tapPart(event, component.id)
                       }}
                       onPointerDown={(event) => startComponentDrag(event, component)}
                     >
@@ -1340,6 +1311,8 @@ export default function ElectronicsWorkspace({
                         style={{
                           ...s.componentLabel,
                           ...(component.locked ? s.componentLabelLocked : {}),
+                          // A push button's name lies over the top of its cap: press through it.
+                          ...(component.type === 'push_button' && { pointerEvents: 'none' }),
                         }}
                         title={component.label}
                       >
@@ -1363,6 +1336,9 @@ export default function ElectronicsWorkspace({
                 })}
               </div>
             </div>
+            {/* One or the other: they share the strip under the board. */}
+            {!follow && <TidyButton tidy={tidy} boardWidth={boardGridWidth * boardScale} />}
+            <FollowLine follow={follow} lift={(boardHeight - boardGridHeight) * boardScale} />
           </div>
           {hasInspector && (
             <Inspector
@@ -1374,7 +1350,7 @@ export default function ElectronicsWorkspace({
               setupMode={setupMode}
               readOnly={readOnly}
               actions={inspectorActions}
-              onClose={clearSelection}
+              onClose={closePanel}
             />
           )}
         </div>
