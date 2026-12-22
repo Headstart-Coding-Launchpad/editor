@@ -1,4 +1,8 @@
 import { evaluateCodeCheck } from '../../shared/checkHelpers.js'
+import { partsShareLoop } from './sameLoop.js'
+import { UnionFind } from './unionFind.js'
+
+export { LED_COLOR_OPTIONS } from './ledColors.js'
 
 export const ELECTRONICS_CHECK_TYPES = [
   'circuit_no_short',
@@ -8,6 +12,7 @@ export const ELECTRONICS_CHECK_TYPES = [
   'circuit_control_affects_power',
   'circuit_path_exists',
   'circuit_path_includes',
+  'circuit_same_loop',
 ]
 
 export const COMPONENT_TYPES = [
@@ -97,33 +102,6 @@ export const BATTERY_VOLTAGE_OPTIONS = [
   { value: 5, label: '5V USB' },
   { value: 9, label: '9V battery' },
   { value: 12, label: '12V supply' },
-]
-
-export const LED_COLOR_OPTIONS = [
-  {
-    value: 'red',
-    label: 'Red',
-    fill: '#fb7185',
-    offFill: '#fecdd3',
-    stroke: '#be123c',
-    glow: '#fb7185',
-  },
-  {
-    value: 'green',
-    label: 'Green',
-    fill: '#4ade80',
-    offFill: '#bbf7d0',
-    stroke: '#15803d',
-    glow: '#22c55e',
-  },
-  {
-    value: 'blue',
-    label: 'Blue',
-    fill: '#60a5fa',
-    offFill: '#bfdbfe',
-    stroke: '#1d4ed8',
-    glow: '#3b82f6',
-  },
 ]
 
 const DEFAULT_RESISTANCE_OHMS = 330
@@ -261,11 +239,11 @@ export function normalizeMicrocontrollerPins(value, fallback = MICROCONTROLLER_D
   return pins.length > 0 ? pins : [...MICROCONTROLLER_DEFAULT_PINS]
 }
 
-function isMicrocontrollerPowerPin(pin) {
+export function isMicrocontrollerPowerPin(pin) {
   return MICROCONTROLLER_POWER_PIN_NAMES.has(normalizeGpioPinName(pin).toUpperCase())
 }
 
-function isMicrocontrollerGroundPin(pin) {
+export function isMicrocontrollerGroundPin(pin) {
   return MICROCONTROLLER_GROUND_PIN_NAMES.has(normalizeGpioPinName(pin).toUpperCase())
 }
 
@@ -886,33 +864,6 @@ function buildResistanceGraph(circuit) {
     })
   })
   return graph
-}
-
-class UnionFind {
-  constructor(values = []) {
-    this.parent = new Map()
-    values.forEach((value) => this.add(value))
-  }
-
-  add(value) {
-    if (value && !this.parent.has(value)) this.parent.set(value, value)
-  }
-
-  find(value) {
-    this.add(value)
-    const parent = this.parent.get(value)
-    if (parent === value) return value
-    const root = this.find(parent)
-    this.parent.set(value, root)
-    return root
-  }
-
-  union(a, b) {
-    if (!a || !b) return
-    const rootA = this.find(a)
-    const rootB = this.find(b)
-    if (rootA !== rootB) this.parent.set(rootB, rootA)
-  }
 }
 
 function idealConnectionsFor(component, circuit) {
@@ -1597,6 +1548,10 @@ export function evaluateElectronicsCheck(check, circuitLike) {
   }
   if (check.type === 'circuit_path_includes') {
     return pathIncludesComponent(circuit, check.from, check.to, check.includes)
+  }
+  if (check.type === 'circuit_same_loop') {
+    const [parts, others] = [check.component, check.with].map((s) => findComponents(circuit, s))
+    return partsShareLoop(circuit, parts, others)
   }
   // Any other check type is treated as a generic code check (`code`,
   // `code_contains`, `code_equals`, `code_matches_regex`, and their negated

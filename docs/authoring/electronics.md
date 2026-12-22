@@ -81,7 +81,7 @@ Pin names by component type. These strings are the exact values a wire's `from`/
 |---|---|---|
 | `battery` | `positive`, `negative` | The supply. `props.voltage` defaults to `5`; the inspector offers 1.5V, 3V, 5V, 9V, and 12V. |
 | `resistor` | `a`, `b` | Not polarised, so either pin can face the supply. `props.resistanceOhms` defaults to `330`; the inspector offers 100, 220, 330, 1k, 4.7k, and 10k ohm. |
-| `led` | `anode`, `cathode` | Wire `anode` towards positive and `cathode` towards negative. `props.color` defaults to `red`, and `green` and `blue` are also available. |
+| `led` | `anode`, `cathode` | Wire `anode` towards positive and `cathode` towards negative. `props.color` is `red` (the default), `green`, `blue`, `yellow`, `white` or `orange`; any other value is drawn red. |
 | `push_button` | `a`, `b` | A momentary switch, not polarised. `a` and `b` are joined only while the button is held, so a circuit through it is unpowered at rest. |
 | `slide_switch` | `a`, `b` | A latching switch, not polarised. `a` and `b` stay joined while the switch is on, so a circuit through it stays powered until it is switched off. |
 | `potentiometer` | `left`, `wiper`, `right` | A variable 10k ohm resistance. The `wiper` splits that resistance between `left` and `right`; `props.value` defaults to `50`. |
@@ -117,7 +117,7 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
 
   This passes only when every path from battery positive to the LED's anode goes through a resistor, so it expects the resistor on the anode side. For a resistor on the cathode side, check `from: { type: led, pin: cathode }` to `to: { type: battery, pin: negative }` instead.
 
-  The path must also be closed: an open switch (or a button not held) between the battery and the LED breaks it, so this check fails a correctly wired board until the switch is on. On a board with a switch in that path, either tell the student to turn the switch on before Check Circuit, or check only the side of the circuit the switch is not on.
+  The path must also be closed: an open switch (or a button not held) between the battery and the LED breaks it, so this check fails a correctly wired board until the switch is on. On a board with a switch in that path, either tell the student to turn the switch on before Check Circuit, or check only the side of the circuit the switch is not on. If the resistor may go on either side, use [`circuit_same_loop`](#two-parts-in-the-same-loop) instead: it also counts the switch as closed.
 - **A GPIO pin drives anything.** A Micro Controller GPIO pin set high is a 3.3V source with no current limit, so it drives a `motor`, `buzzer` or `led` wired directly between the pin and `GND`. A real pin could not power a motor, and the simulator does not stop a student doing it; if the lesson is about driving a load through a `transistor`, say so in the explainer and check for the transistor.
 
 ## Controls
@@ -237,7 +237,7 @@ lcd.print("Headstart")
 
 ## Checks
 
-Electronics checks evaluate from the current board state after circuit edits, simulation updates, or the Check Circuit action. The builder groups them as Safety, Part, Control, Connection, and Code checks, then stores the circuit-specific selector fields such as `component`, `control`, `from`, `to`, and `includes`. `feedbackChecks` use the same circuit check shapes and require a completion `check`. Use `show: on_idle` for guidance after a student pauses editing the circuit, or `show: after_attempt` for feedback after Check Circuit. `mode: nudge` shows guidance without failing; `incorrectChecks` is a legacy alias for blocking feedback.
+Electronics checks evaluate from the current board state after circuit edits, simulation updates, or the Check Circuit action. The builder groups them as Safety, Part, Control, Connection, and Code checks, then stores the circuit-specific selector fields such as `component`, `control`, `from`, `to`, `includes`, and `with`. `feedbackChecks` use the same circuit check shapes and require a completion `check`. Use `show: on_idle` for guidance after a student pauses editing the circuit, or `show: after_attempt` for feedback after Check Circuit. `mode: nudge` shows guidance without failing; `incorrectChecks` is a legacy alias for blocking feedback.
 
 ```yaml
 checks:
@@ -257,6 +257,34 @@ checks:
 | `circuit_control_affects_power` | `control` selector, `component` selector | Opening/closing a switch or button changes whether the target part is powered. |
 | `circuit_path_exists` | `from`, `to` endpoints | A closed connection path exists between matching part pins. |
 | `circuit_path_includes` | `from`, `to` endpoints, `includes` selector | A closed connection path exists and passes through a matching part. |
+| `circuit_same_loop` | `component` selector, `with` selector | Both parts are in one loop from the battery and back, in any order. Switches and buttons count as closed. |
+
+### Two parts in the same loop
+
+Use `circuit_same_loop` when a part may go on either side of another, such as a switch before or
+after the LED. The path checks follow the board from one pin to another, so they refuse a correct
+board that has the parts the other way round or a switch that is off.
+
+```yaml
+checks:
+  - type: circuit_same_loop
+    component: { type: led }
+    with: { type: slide_switch }
+    hint: Put the switch in the same loop as the LED.
+```
+
+- **Passes** when one loop leaves a battery's positive, goes through both parts and comes back to
+  its negative. A switch or button counts as closed whether or not it is on, and a transistor as
+  conducting, so the answer does not change as the student presses things.
+- **Fails** when the parts are on different parallel branches, when the loop is not finished, when a
+  wire goes straight across either part, and when the battery is shorted (or would be with every
+  switch on). A part shared by two branches is in a loop with the parts on each.
+- A Micro Controller loop counts too: from a `GP` pin or `3V3` to `GND`, or from `3V3` to a `GP`
+  pin. The program does not have to have run.
+- It reads the wiring only: a backwards LED still passes. Add `circuit_component_powered` if the LED
+  must light.
+- With `type` alone, any matching pair passes. Name a part with `id` or `label` when the board has
+  several. The two must be different parts.
 
 Electronics tasks with a `microcontroller` component can also use the shared generic code checks — `code`, `code_contains`, `code_equals`, `code_matches_regex`, and their negated variants (`code_not_contains`, `code_not_equals`, `code_not_matches_regex`) — the same check types Python, HTML, and Arcade Kit lessons use. These evaluate against the Micro Controller's MicroPython source (`props.code`), not the serialized circuit, so authors can check for specific code patterns alongside circuit-shape checks. The Builder's check editor exposes this as a **Code** subject (alongside Safety, Part, Control, and Connection) with the same contains/equals/matches regex operators and wording used for Python and HTML code checks, so authors do not need to hand-edit lesson JSON/YAML to add one:
 
