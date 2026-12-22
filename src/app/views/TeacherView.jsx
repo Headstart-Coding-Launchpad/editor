@@ -785,10 +785,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     })
   }
 
-  async function handleEndSession(goHome, wanted) {
-    // The teacher-sandbox archive is read before the report is built, and the report is saved
-    // before endSession wipes the live data (a failed archive read leaves the sandbox out).
-    // `wanted()` turns false if the tutor cancels while this waits on a dropped connection.
+  async function handleEndSession(wanted, latestGoHome) {
+    // The report is built (a failed sandbox archive read leaves it out) and saved before endSession
+    // wipes the live data. `wanted()` turns false if the tutor cancels while this waits.
     let report = null
     // Read before endSession wipes the names; kept only in this tab's state.
     const badgeRows = session?.startedAt ? namedBadgeRows() : []
@@ -804,6 +803,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     if (report) await saveSessionReport(lessonId, report.sessionId, report)
     if (!wanted()) return
     await endSession()
+    const goHome = latestGoHome() // the last End button pressed, even after a slow start
     presentationWindowRef.current?.close()
     presentationWindowRef.current = null
     setShowEndModal(false)
@@ -1602,8 +1602,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
           studentCount={students.length}
           run={endRun}
           onClose={() => setShowEndModal(false)}
-          onEnd={(wanted) => handleEndSession(false, wanted)}
-          onEndAndGoHome={(wanted) => handleEndSession(true, wanted)}
+          onEnd={handleEndSession}
+          onEndAndGoHome={handleEndSession}
         />
       )}
 

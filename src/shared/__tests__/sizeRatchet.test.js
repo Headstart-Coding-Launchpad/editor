@@ -53,7 +53,7 @@
 // Ryan OK 22 Dec 2026 ('Yes merge code fix', about +120): fix/live-code-loss-small, 220195 -> 220316 (+121), useStudentCodeState.js 4044 -> 4084.
 // Ryan OK 22 Dec 2026 ('All three'): feature/recording-mode, feature/electronics-wire-tidy and feature/scratch-add-select-checks, 220316 -> 222130 (+1814), ScratchWorkspace.jsx 4963 -> 5013 (+50), LessonTaskContent.jsx 1589 -> 1590 (+1).
 // Ryan OK 22 Dec 2026 ('Yes privacy fix restart size up to 60'): tutor privacy re-measured on the merged main
-// (222130 + its approved 298 = 222428) plus the kept session owner: 222428 -> 222431 (+3), useSession.js 2734 -> 2737.
+// (222130 + its approved 298 = 222428) plus the kept session owner: 222428 -> 222431 (+3), useSession.js 2734 -> 2737; End-class timeout fixes -> 222444 (+13).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

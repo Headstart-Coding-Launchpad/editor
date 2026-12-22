@@ -51,7 +51,7 @@ describe('TeacherEndSessionModal', () => {
     renderModal({ onEnd })
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
     expect(screen.getByRole('button', { name: 'End Session' })).toBeDisabled()
-    expect(await screen.findByRole('alert')).toHaveTextContent(/could not end the class/i)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not finish ending the class/i)
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('alert')).toBeNull()
@@ -73,16 +73,30 @@ describe('TeacherEndSessionModal', () => {
       expect(wanted()).toBe(false)
     })
 
-    it('says it could not end after a wait, and a second press waits on the same end', async () => {
+    it('after a wait says it is still trying, and a second press waits on the same end', async () => {
       vi.useFakeTimers()
       const props = renderModal({ onEnd: never() })
       fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
       await act(async () => vi.advanceTimersByTime(END_WAIT_MS))
-      expect(screen.getByRole('alert')).toHaveTextContent(/could not end the class/i)
+      expect(screen.getByRole('alert')).toHaveTextContent(/still trying.*may yet end/i)
+      expect(screen.getByRole('alert')).not.toHaveTextContent(/still on/i)
       expect(screen.getByRole('button', { name: 'End Session' })).toBeEnabled()
+      const goHome = props.onEnd.mock.calls[0][1]
+      expect(goHome()).toBe(false)
       fireEvent.click(screen.getByRole('button', { name: /End.*Go to Home/i }))
+      expect(goHome()).toBe(true) // the latest choice wins
       expect(props.onEnd).toHaveBeenCalledOnce()
       expect(props.onEndAndGoHome).not.toHaveBeenCalled()
+    })
+
+    it('says it failed if the slow end then fails', async () => {
+      vi.useFakeTimers()
+      let fail
+      renderModal({ onEnd: () => new Promise((_, reject) => (fail = reject)) })
+      fireEvent.click(screen.getByRole('button', { name: 'End Session' }))
+      await act(async () => vi.advanceTimersByTime(END_WAIT_MS))
+      await act(async () => fail(new Error('denied')))
+      expect(screen.getByRole('alert')).toHaveTextContent(/could not finish ending/i)
     })
   })
 })
