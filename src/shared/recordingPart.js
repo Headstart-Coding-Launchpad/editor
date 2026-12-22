@@ -1,6 +1,7 @@
 // `recordingPart` on a task: the part of the lesson's recordingUrl video that belongs to it,
-// `{ start, end }`, each seconds (754) or a clock time as YouTube shows it ("12:34", "1:02:05").
-// Solo only: the task's own player (RecordingPartPlayer.jsx) plays just that part. Pure, Node-safe.
+// `{ start, pause?, end }`, each seconds (754) or a clock time as YouTube shows it ("12:34",
+// "1:02:05"). Solo only: the task's own player (RecordingPartPlayer.jsx) plays just that part, and
+// with a `pause` stops there for the child's go before showing how it's done. Pure, Node-safe.
 import { filterTasksByMode, flattenTasks } from './taskUtils.js'
 import { isPlainObject } from './textUtils.js'
 import { extractYouTubeId } from './youtube.js'
@@ -15,12 +16,14 @@ export function parseRecordingTime(value) {
   return Number(clock[1] ?? 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3])
 }
 
-/** The task's part as `{ start, end }` in seconds, or null (none, or not a usable one). */
+/** The part as `{ start, pause?, end }` in seconds, or null. A pause outside it is left out. */
 export function getRecordingPart(task) {
   if (!isPlainObject(task?.recordingPart)) return null
   const start = parseRecordingTime(task.recordingPart.start)
   const end = parseRecordingTime(task.recordingPart.end)
-  return start != null && end != null && end > start ? { start, end } : null
+  if (start == null || end == null || end <= start) return null
+  const pause = parseRecordingTime(task.recordingPart.pause)
+  return pause > start && pause < end ? { start, pause, end } : { start, end }
 }
 
 /** What the task's own player needs: `{ videoId, part }`, or null (no part, or no video). */
@@ -53,7 +56,15 @@ export function validateRecordingPart(task, { n, lesson }, errors, warnings) {
   } else if (times[1] <= times[0]) {
     errors.push(`Task ${n} recordingPart end must be after its start`)
   }
-  const extra = Object.keys(part).filter((key) => key !== 'start' && key !== 'end')
+  if (part.pause != null) {
+    const pause = parseRecordingTime(part.pause)
+    if (pause == null) {
+      errors.push(`Task ${n} recordingPart pause must be seconds (754) or a clock time ("12:34")`)
+    } else if (times[1] > times[0] && !(pause > times[0] && pause < times[1])) {
+      errors.push(`Task ${n} recordingPart pause must be after its start and before its end`)
+    }
+  }
+  const extra = Object.keys(part).filter((key) => !['start', 'pause', 'end'].includes(key))
   if (extra.length) {
     warnings.push(
       `Task ${n} recordingPart has unknown fields (${extra.join(', ')}); they are ignored`

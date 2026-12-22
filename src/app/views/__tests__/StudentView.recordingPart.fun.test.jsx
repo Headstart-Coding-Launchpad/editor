@@ -345,3 +345,103 @@ describe('solo: each task plays its own part of the lesson', { timeout: 20000 },
     }
   })
 })
+
+// Two parts (sketch OK'd by Ryan 22 Dec 2026): the intro stops at `pause` and it is the child's
+// go; "how it's done" is offered quietly, turns big when their code passes, then a finished card.
+const TWO_PART = {
+  ...LESSON,
+  tasks: [
+    task(1, 'Count to five', {
+      recordingPart: { start: '1:00', pause: '1:40', end: '2:30' },
+      check: { type: 'code', operator: 'contains', value: 'hi' },
+    }),
+    task(2, 'Times table', { recordingPart: { start: 200, pause: 230, end: 260 } }),
+  ],
+}
+
+describe('solo: watch, have a go, then see how it is done', { timeout: 20000 }, () => {
+  beforeEach(() => {
+    localStorage.clear()
+    FakePlayer.all = []
+    window.YT = { Player: FakePlayer }
+  })
+  afterEach(() => {
+    cleanup()
+    delete window.YT
+  })
+
+  async function open() {
+    const user = openSolo(TWO_PART)
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    const button = (name) => within(card).getByRole('button', { name })
+    return { user, card, button }
+  }
+  const isBig = (card) => card.classList.contains('recording-part--big')
+  const playTo = (time) => {
+    act(() => onlyPlayer().send(1))
+    onlyPlayer().time = time
+  }
+
+  it('stops the intro at the pause point, then plays the ending big and finishes', async () => {
+    const { user, card, button } = await open()
+    await user.click(button('▶ Start the video · 0:40'))
+    expect(onlyPlayer().playVideo).toHaveBeenCalled()
+    expect(isBig(card)).toBe(true)
+    onlyPlayer().time = 100.1
+    await within(card).findByText('Your turn!')
+    expect(onlyPlayer().pauseVideo).toHaveBeenCalled()
+    expect(card.querySelector('.recording-part-frame')).not.toBeVisible()
+
+    await user.click(button('Start my go'))
+    expect(isBig(card)).toBe(false)
+    expect(card).toHaveTextContent('Your turn! Have a go.')
+    expect(button('▶ Watch how it’s done · 0:50')).toHaveClass('recording-part-quiet')
+    expect(button('↺ Watch the start again')).toBeInTheDocument()
+
+    await user.click(button('▶ Watch how it’s done · 0:50'))
+    expect(isBig(card)).toBe(true)
+    expect(onlyPlayer().seekTo).toHaveBeenLastCalledWith(100, true)
+    onlyPlayer().time = 120
+    await waitFor(() => expect(card).toHaveTextContent('0:20 / 0:50'))
+    onlyPlayer().time = 150.1
+    await within(card).findByText('That part is finished!')
+    expect(button('↺ Watch how it’s done again')).toBeInTheDocument()
+    expect(button('↺ Watch the start again')).toBeInTheDocument()
+
+    await user.click(button('Next task →'))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(200))
+    // Back again: still finished, not the intro from the top.
+    await user.click(screen.getByRole('button', { name: /Prev/ }))
+    expect(await screen.findByText('That part is finished!')).toBeInTheDocument()
+  })
+
+  it('turns the ending big and orange when the code passes', async () => {
+    const { user, card, button } = await open()
+    playTo(105) // Dragged past the pause point: the child's go, the same as reaching it.
+    await within(card).findByText('Your turn!')
+    await user.click(button('Start my go'))
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    await within(card).findByText('Your code works! 🎉')
+    expect(button('▶ Watch how it’s done · 0:50')).toHaveClass('recording-part-primary')
+    expect(screen.getByRole('button', { name: /^Next/ })).toBeEnabled()
+  })
+
+  it('offers the ending under the player when the code passes before the intro ends', async () => {
+    const { user, card, button } = await open()
+    playTo(70)
+    await user.click(button(/Back to my task/))
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    await user.click(await within(card).findByRole('button', { name: /Watch how it’s done/ }))
+    expect(onlyPlayer().seekTo).toHaveBeenLastCalledWith(100, true)
+    expect(isBig(card)).toBe(true)
+  })
+
+  it('asks for a tap on the video when our button cannot start it (iPad)', async () => {
+    const { user, card, button } = await open()
+    onlyPlayer().playVideo.mockImplementation(() => {})
+    await user.click(button('▶ Start the video · 0:40'))
+    expect(card).toHaveTextContent('tap ▶ on the video')
+    expect(isBig(card)).toBe(false)
+  })
+})

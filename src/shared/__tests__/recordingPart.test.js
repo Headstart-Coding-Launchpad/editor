@@ -43,6 +43,14 @@ describe('recordingPart', () => {
     expect(getTaskRecording({ recordingPart: { start: 90, end: 60 } }, REC)).toBeNull()
   })
 
+  it('splits the part at a pause, ignoring one outside it', () => {
+    const get = (pause) =>
+      getTaskRecording({ recordingPart: { start: 60, pause, end: 150 } }, REC).part
+    expect(get('1:40')).toEqual({ start: 60, pause: 100, end: 150 })
+    expect(get(60)).toEqual({ start: 60, end: 150 })
+    expect(get(150)).toEqual({ start: 60, end: 150 })
+  })
+
   it('leaves the whole recording to lessons with no parts, looking inside groups', () => {
     const part = { recordingPart: { start: 1, end: 2 } }
     const group = (task) => ({ recordingUrl: REC, tasks: [{ type: 'group', subtasks: [task] }] })
@@ -70,19 +78,24 @@ describe.each([
 ])('%s recordingPart validation', (_name, validate) => {
   const about = (list) => list.filter((message) => message.includes('recordingPart'))
 
-  it.each([undefined, { start: 0, end: 30 }, { start: '12:34', end: '13:16' }])(
-    'accepts %j',
-    (part) => {
-      const { errors, warnings } = validate(lessonWith(part))
-      expect(about([...errors, ...warnings])).toEqual([])
-    }
-  )
+  it.each([
+    undefined,
+    { start: 0, end: 30 },
+    { start: '12:34', end: '13:16' },
+    { start: '1:00', pause: 90, end: '2:00' },
+  ])('accepts %j', (part) => {
+    const { errors, warnings } = validate(lessonWith(part))
+    expect(about([...errors, ...warnings])).toEqual([])
+  })
 
   it.each([
     ['12:34', 'must be { start, end }'],
     [{ start: 5 }, 'start and end must be seconds (754) or a clock time ("12:34")'],
     [{ start: 'soon', end: 9 }, 'start and end must be seconds (754) or a clock time ("12:34")'],
     [{ start: 60, end: '1:00' }, 'end must be after its start'],
+    [{ start: 1, pause: 'soon', end: 9 }, 'pause must be seconds (754) or a clock time ("12:34")'],
+    [{ start: 1, pause: 1, end: 9 }, 'pause must be after its start and before its end'],
+    [{ start: 1, pause: 9, end: 9 }, 'pause must be after its start and before its end'],
   ])('rejects %j', (part, message) => {
     expect(validate(lessonWith(part)).errors).toContain(`Task 1 recordingPart ${message}`)
   })

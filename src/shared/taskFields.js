@@ -80,7 +80,7 @@ export const COMMON_TASK_FIELDS = specs(
       name: 'recordingPart',
       type: 'object',
       description:
-        "{ start, end }: this task's part of the lesson's recordingUrl video, played beside the task in solo mode. Each is seconds (754) or a clock time in quotes (12:34).",
+        "{ start, pause?, end }: this task's part of the lesson's recordingUrl video, played beside the task in solo mode. pause stops it for the child's go before the ending. Each is seconds (754) or a clock time in quotes (12:34).",
     },
     {
       name: 'peerHints',

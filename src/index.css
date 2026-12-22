@@ -12591,6 +12591,82 @@ input.act-lt-binname {
   color: #fff;
 }
 
+/* Two parts (`pause`): the start button, the cards' big and quiet buttons, and the steps. */
+.recording-part-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px 0;
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.recording-part .recording-part-offer button,
+.recording-part .recording-part-card button.recording-part-primary,
+.recording-part .recording-part-card button.recording-part-quiet {
+  min-height: 36px;
+  padding: 2px 10px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.recording-part button.recording-part-primary {
+  background: #b45309;
+  color: #fff;
+}
+
+.recording-part .recording-part-card button.recording-part-primary {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.recording-part .recording-part-card button.recording-part-quiet {
+  border-color: #fff;
+  background: transparent;
+  color: #fff;
+}
+
+.recording-part--big .recording-part-card {
+  gap: 12px;
+}
+
+.recording-part--big .recording-part-card strong {
+  font-size: 1.8rem;
+}
+
+.recording-part--big .recording-part-card span {
+  font-size: 1.05rem;
+}
+
+.recording-part-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.recording-part-steps li {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-surface-tint);
+  white-space: nowrap;
+}
+
+.recording-part-steps li[aria-current] {
+  background: var(--colour-primary);
+  color: #fff;
+}
+
+.recording-part-footer[hidden] {
+  display: none;
+}
+
 .recording-part-footer {
   display: flex;
   align-items: center;

@@ -648,8 +648,7 @@ export default function LessonTaskContent({
   const recordingPlayer = useTaskRecording({
     task,
     recordingUrl,
-    off: cs.inPersonalSandbox || isViewingCompletionScreen,
-    turnText: `Now it's your turn${useSideExplainer ? `. Press ${task.interactionMode === 'submit' ? 'Submit' : runWord}` : ''}!`,
+    ...{ cs, isQuizLike, isViewingCompletionScreen, useSideExplainer, runWord, onNextTask },
   })
   const recordingLayout = calmStacked ? 'beside' : useSideExplainer ? 'column' : 'flow'
   const dock = { player: recordingPlayer, layout: recordingLayout }

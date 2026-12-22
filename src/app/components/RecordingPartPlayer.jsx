@@ -27,24 +27,40 @@ function ask(playerRef, method, ...args) {
  * Nothing of ours ever sits over the YouTube player, and it keeps its own controls (YouTube's
  * terms: no overlays, at least 200px each way). Nothing plays by itself.
  *
+ * With `part.pause` it is two parts (`ending` is which): the intro stops there for the child's go
+ * (a card in the player's place), and "Watch how it's done" plays the rest big. It is quiet until
+ * `passed`. `goneRef` remembers for this visit which part each task has finished.
+ *
  * The first play of a part (`openedKey`, remembered in `openedRef`) opens the big view, because
  * code in the video is unreadable docked: the same frame resized, so it goes on playing.
  * `placeRef` keeps the place for a remount (the task column folded and reopened, a tablet turned
- * round): `{ key, time }`. `turnText` is the line under Watch again.
+ * round): `{ key, time, ending }`. `turnText` is the line under Watch again.
  */
 export default function RecordingPartPlayer(props) {
-  const { videoId, part, placeRef, openedRef, openedKey, turnText } = props
-  const { start, end } = part
-  const placeKey = `${videoId}:${start}:${end}`
+  const { videoId, part, placeRef, openedRef, goneRef, openedKey, turnText } = props
+  const { passed, hasCheck, onNext } = props
+  const { start, pause, end } = part
+  const two = pause != null
+  const placeKey = `${videoId}:${start}:${pause}:${end}`
+  const saved = placeRef?.current?.key === placeKey ? placeRef.current : null
+  const gone = two && !saved ? goneRef?.current.get(openedKey) : undefined // 'go' | 'done'
+  const [ending, setEndingState] = useState(saved ? !!saved.ending : gone === 'done')
+  const endingRef = useRef(ending)
+  // Where the part now playing starts and stops.
+  const from = ending ? pause : start
+  const to = two && !ending ? pause : end
+  // The intro has only just stopped, in the big view: "Your turn!", once.
+  const [fresh, setFresh] = useState(false)
+  const [tapped, setTapped] = useState(false) // Our start button: iPad may refuse it.
   // On a landscape phone there is no room to dock: a pill that opens the big view.
   const [compact] = useState(() => !!window.matchMedia?.('(max-height: 500px)')?.matches)
   const [view, setView] = useState(compact ? 'hidden' : 'docked') // 'docked' | 'big' | 'hidden'
-  const [phase, setPhaseState] = useState('ready') // ready | playing | paused | ended | error
-  const [time, setTime] = useState(start)
+  const [phase, setPhaseState] = useState(gone ? 'ended' : 'ready') // | playing | paused | error
+  const [time, setTime] = useState(from)
   const [attempt, setAttempt] = useState(0)
   const hostRef = useRef(null)
   const playerRef = useRef(null)
-  const phaseRef = useRef('ready')
+  const phaseRef = useRef(phase)
   // Watch again: the clock still reads the end until YouTube has moved, which is not a new end.
   const rewindingRef = useRef(false)
 
@@ -52,20 +68,26 @@ export default function RecordingPartPlayer(props) {
     phaseRef.current = next
     setPhaseState(next)
   }, [])
+  const setEnding = useCallback((next) => {
+    endingRef.current = next
+    setEndingState(next)
+  }, [])
   const finish = useCallback(() => {
     setPhase('ended')
-    setTime(end)
+    if (two) goneRef?.current.set(openedKey, endingRef.current ? 'done' : 'go')
+    setFresh(two && !endingRef.current)
     if (placeRef) placeRef.current = null
     ask(playerRef, 'pauseVideo')
-  }, [end, placeRef, setPhase])
+  }, [two, goneRef, openedKey, placeRef, setPhase])
 
   useEffect(() => {
     let cancelled = false
     let played = false
-    const saved = placeRef?.current
-    const from = saved?.key === placeKey ? saved.time : start
-    setTime(from)
-    setPhase('ready')
+    const place = placeRef?.current
+    const at = place?.key === placeKey ? place.time : endingRef.current ? pause : start
+    setTime(at)
+    // A part already finished this visit comes back to its card.
+    if (!two || phaseRef.current !== 'ended') setPhase('ready')
     loadYouTubeIframeApi().then((YT) => {
       if (cancelled) return
       if (!YT || !hostRef.current) {
@@ -78,7 +100,7 @@ export default function RecordingPartPlayer(props) {
         height: '100%',
         host: 'https://www.youtube-nocookie.com',
         playerVars: {
-          start: Math.floor(from),
+          start: Math.floor(at),
           end: Math.ceil(end),
           fs: 0,
           iv_load_policy: 3,
@@ -122,13 +144,28 @@ export default function RecordingPartPlayer(props) {
       const now = ask(playerRef, 'getCurrentTime')
       // A player never played has no place of its own: keep the one it was given.
       if (placeRef && ['playing', 'paused'].includes(phaseRef.current)) {
-        placeRef.current = now > start && now < end ? { key: placeKey, time: now } : null
+        const ending = endingRef.current
+        const inside = now > (ending ? pause : start) && now < end
+        placeRef.current = inside ? { key: placeKey, time: now, ending } : null
       }
       ask(playerRef, 'destroy')
       playerRef.current = null
     }
     // One player per part, and a new one for Try again (`attempt`).
-  }, [videoId, start, end, placeKey, placeRef, openedRef, openedKey, attempt, setPhase, finish])
+  }, [
+    videoId,
+    start,
+    pause,
+    end,
+    two,
+    placeKey,
+    placeRef,
+    openedRef,
+    openedKey,
+    attempt,
+    setPhase,
+    finish,
+  ])
 
   // YouTube has no "reached this time" event, so the part's clock is read once it has played,
   // paused too: its own seek bar can leave the part.
@@ -138,19 +175,23 @@ export default function RecordingPartPlayer(props) {
     const timer = setInterval(() => {
       const now = ask(playerRef, 'getCurrentTime')
       if (typeof now !== 'number') return
-      if (now < end) rewindingRef.current = false
+      if (now < to) rewindingRef.current = false
       else if (!rewindingRef.current) return finish()
-      if (now < start - 1) ask(playerRef, 'seekTo', start, true)
-      setTime(rewindingRef.current ? start : Math.min(end, Math.max(start, now)))
+      if (now < from - 1) ask(playerRef, 'seekTo', from, true)
+      setTime(rewindingRef.current ? from : Math.min(to, Math.max(from, now)))
     }, CLOCK_MS)
     return () => clearInterval(timer)
-  }, [started, start, end, finish])
+  }, [started, from, to, finish])
 
   const hide = useCallback(() => {
     ask(playerRef, 'pauseVideo')
     setView('hidden')
   }, [])
-  const leaveBig = useCallback(() => (compact ? hide() : setView('docked')), [compact, hide])
+  const leaveBig = useCallback(() => {
+    setFresh(false)
+    if (compact) hide()
+    else setView('docked')
+  }, [compact, hide])
 
   const big = view === 'big'
   useEffect(() => {
@@ -160,20 +201,43 @@ export default function RecordingPartPlayer(props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [big, leaveBig])
 
-  function watchAgain() {
+  /** Play a part from its start: the intro where it is, the ending (`toEnding`) big. */
+  function watch(toEnding = false) {
+    const at = toEnding ? pause : start
     rewindingRef.current = true
     if (placeRef) placeRef.current = null
+    setEnding(toEnding)
+    setFresh(false)
+    if (toEnding) setView('big')
     setPhase('playing')
-    setTime(start)
-    ask(playerRef, 'seekTo', start, true)
+    setTime(at)
+    ask(playerRef, 'seekTo', at, true)
     ask(playerRef, 'playVideo')
   }
   const playOrPause = () =>
     ask(playerRef, phaseRef.current === 'playing' ? 'pauseVideo' : 'playVideo')
 
-  const length = formatClock(Math.round(end - start))
+  const clock = (seconds) => formatClock(Math.round(seconds))
+  const length = clock(to - from)
   const title = '▶ Watch this part of the lesson'
   const carded = phase === 'ended' || phase === 'error'
+  const inGo = two && !ending && phase === 'ended'
+  const done = two && ending && phase === 'ended'
+  // The child's code has passed and the ending is still to come.
+  const due = two && passed && !ending
+  const howItsDone = two && `▶ Watch how it’s done · ${clock(end - pause)}`
+  const choice = (label, onClick, style = 'quiet') => (
+    <button type="button" className={`recording-part-${style}`} onClick={onClick}>
+      {label}
+    </button>
+  )
+  const again = (label) => choice(`↺ ${label}`, () => watch())
+  const offer = (label, onClick, note) => (
+    <div className="recording-part-offer">
+      {choice(label, onClick, 'primary')}
+      {note && <span>{note}</span>}
+    </div>
+  )
 
   return (
     <>
@@ -181,9 +245,9 @@ export default function RecordingPartPlayer(props) {
         <button
           type="button"
           className="recording-part-pill"
-          onClick={() => setView(compact ? 'big' : 'docked')}
+          onClick={() => (due ? watch(true) : setView(compact ? 'big' : 'docked'))}
         >
-          ▶ Watch this part · {length}
+          {due ? howItsDone : `▶ Watch this part · ${clock(end - start)}`}
         </button>
       )}
       {big && <div className="recording-part-backdrop" />}
@@ -211,10 +275,44 @@ export default function RecordingPartPlayer(props) {
           <div key={attempt} className="recording-part-frame" hidden={carded}>
             <div ref={hostRef} />
           </div>
-          {phase === 'ended' && (
+          {inGo && (
+            <div className="recording-part-card" role="status">
+              {fresh && big && !passed ? (
+                <>
+                  <strong>Your turn!</strong>
+                  <span>Have a go. The rest of the lesson waits for you.</span>
+                  {choice('Start my go', leaveBig, 'primary')}
+                  {again('Watch that again')}
+                </>
+              ) : passed ? (
+                <>
+                  <strong>{hasCheck ? 'Your code works! 🎉' : 'Nice go! 🎉'}</strong>
+                  {choice(howItsDone, () => watch(true), 'primary')}
+                  {again('Watch the start again')}
+                </>
+              ) : (
+                <>
+                  <strong>Your turn! Have a go.</strong>
+                  {again('Watch the start again')}
+                  {choice(howItsDone, () => watch(true))}
+                </>
+              )}
+            </div>
+          )}
+          {done && (
+            <div className="recording-part-card" role="status">
+              <strong>That part is finished!</strong>
+              {onNext
+                ? choice('Next task →', onNext, 'primary')
+                : big && choice('Back to my task', leaveBig, 'primary')}
+              {choice('↺ Watch how it’s done again', () => watch(true))}
+              {again('Watch the start again')}
+            </div>
+          )}
+          {!two && phase === 'ended' && (
             <div className="recording-part-card" role="status">
               <strong>That&apos;s the end of this part 👍</strong>
-              <button type="button" onClick={watchAgain}>
+              <button type="button" onClick={() => watch()}>
                 ↺ Watch again
               </button>
               {big ? (
@@ -235,7 +333,22 @@ export default function RecordingPartPlayer(props) {
             </div>
           )}
         </div>
-        <footer className="recording-part-footer">
+        {two &&
+          phase === 'ready' &&
+          offer(
+            ending || passed ? howItsDone : `▶ Start the video · ${length}`,
+            () => {
+              setTapped(true)
+              if (due) watch(true)
+              else ask(playerRef, 'playVideo')
+            },
+            tapped && 'If it doesn’t start, tap ▶ on the video.'
+          )}
+        {due && started && offer(howItsDone, () => watch(true))}
+        <footer
+          className="recording-part-footer"
+          hidden={two && (phase === 'ready' || phase === 'ended')}
+        >
           {phase === 'ended' ? (
             <p>
               <b>Finished</b> {length} / {length}
@@ -258,35 +371,61 @@ export default function RecordingPartPlayer(props) {
           )}
           {started && (
             <>
-              <progress aria-hidden="true" max={end - start} value={time - start} />
+              <progress aria-hidden="true" max={to - from} value={time - from} />
               <p>
-                {formatClock(time - start)} / {length}
+                {formatClock(time - from)} / {length}
               </p>
             </>
           )}
         </footer>
+        {/* Docked and playing, the video needs the room: the steps wait. */}
+        {two && (big || !started) && (
+          <RecordingSteps at={done ? 4 : ending || passed ? 3 : phase === 'ended' ? 2 : 1} />
+        )}
       </section>
     </>
   )
 }
 
+/** "1 Watch · 2 Your go · 3 How it's done": the step the child is `at`, the ones before ticked. */
+function RecordingSteps({ at }) {
+  return (
+    <ol className="recording-part-steps">
+      {['Watch', 'Your go', 'How it’s done'].map((name, index) => (
+        <li key={name} aria-current={at === index + 1 ? 'step' : undefined}>
+          {at > index + 1 ? '✓' : index + 1} {name}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /** Solo: this task's player, or null. Folding its column away and back keeps its place. */
 // eslint-disable-next-line react-refresh/only-export-components -- a hook beside its component
-export function useTaskRecording({ task, recordingUrl, off, turnText }) {
+export function useTaskRecording(options) {
+  const { task, recordingUrl, cs, isQuizLike, useSideExplainer, runWord } = options
+  const off = cs.inPersonalSandbox || options.isViewingCompletionScreen
   const placeRef = useRef(null)
+  const goneRef = useRef(new Map()) // Two parts: 'go' or 'done', by task.
   const openedRef = useRef(new Set()) // Tasks whose video has had its first, big, play.
   const recording = off ? null : getTaskRecording(task, recordingUrl)
+  if (!recording) return recording
+  const press = task.interactionMode === 'submit' ? 'Submit' : runWord
+  // Two parts: the ending turns big on a pass; with nothing to pass, once a Run has finished.
+  const hasCheck = !!(task.check || task.tests?.length || isQuizLike)
   return (
-    recording && (
-      <RecordingPartPlayer
-        key={`recording-${task.id}`}
-        {...recording}
-        placeRef={placeRef}
-        openedRef={openedRef}
-        openedKey={task.id}
-        turnText={turnText}
-      />
-    )
+    <RecordingPartPlayer
+      key={`recording-${task.id}`}
+      {...recording}
+      placeRef={placeRef}
+      openedRef={openedRef}
+      goneRef={goneRef}
+      openedKey={task.id}
+      turnText={`Now it's your turn${useSideExplainer ? `. Press ${press}` : ''}!`}
+      hasCheck={hasCheck}
+      passed={hasCheck ? !!cs.checkPassed : !!cs.runStatus}
+      onNext={options.onNextTask}
+    />
   )
 }
 

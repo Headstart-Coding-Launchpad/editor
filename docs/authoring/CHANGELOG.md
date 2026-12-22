@@ -46,7 +46,10 @@ Entries written before 2026-09-29 are not tagged.
   end and offers Watch again in the player's place. The first play of each part opens the big
   view, so code in the video can be read; Back to my task returns it beside the task card.
   Once any task has a part, tasks without one show no player. There is no Builder control yet; a
-  Builder save keeps the field. See [lesson-schema.md](lesson-schema.md#common-task-fields).
+  Builder save keeps the field. An optional `pause`
+  (`{ start: "12:34", pause: "13:16", end: "15:02" }`, `start` < `pause` < `end`) makes it two
+  parts: the intro stops at `pause` for the child's go, then "Watch how it's done" (big once the
+  check passes, or after the first Run with no check) and a finished card. See [lesson-schema.md](lesson-schema.md#common-task-fields).
 - Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
   keeps the floating player) · Resolves: none
 
