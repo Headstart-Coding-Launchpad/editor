@@ -43,7 +43,7 @@ This is a product-facing overview of the eight lesson modules registered in `src
 | Scratch | Supports multi-sprite Blockly workspaces, costumes/backdrops, custom toolbox choices, and an in-browser Scratch-style runtime. |
 | Filesystem | Simulates a Windows Explorer-style workspace with folders, files, rename, move, drag-and-drop, and text-file editing. |
 | Desktop | Windowed desktop shell (icons, taskbar, draggable/resizable windows) around File Manager, Text Editor, Image Viewer, Paint, and a simulated Browser; checks cover files, the Recycle Bin, and window state. See `docs/authoring/desktop.md`. |
-| Electronics | Supports a visual breadboard, wiring, circuit simulation/checks, configurable components, and optional MicroPython GPIO control. |
+| Electronics | Supports a visual breadboard, wiring, circuit simulation/checks, configurable components, and optional MicroPython GPIO control. The MicroPython tab has Python's line hints, locked lines (`#@lock`), the "What to change" box (`copyCode`) and error help. |
 
 ## Shared lesson and classroom features
 

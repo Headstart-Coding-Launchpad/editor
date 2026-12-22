@@ -38,6 +38,7 @@ tasks: []
 | `codeStages` | No | Array of hints/stages; each stage can contain `{ label, circuit, role? }`. See **Stage object** for role and reveal behaviour. |
 | `availableComponents` | No | Array of component types students can add from the palette. Omitted = all components, including `battery`. New starter boards begin empty, so add a battery to the starter circuit or keep it available in the palette when students need one. |
 | `carryCircuitFrom` | No | Task ID to carry a previous saved board into this task. |
+| `copyCode`, `copyAfter`, `copyBefore` | No | The MicroPython tab's "What to change" box: see [What to change box](#what-to-change-box-copycode). |
 | `microcontroller` | No | Legacy compatibility for older drafts. New lessons should add a `microcontroller` component; the MicroPython tab appears automatically when one is present. |
 
 Circuit objects contain `board`, `components`, `wires`, and `controls`. Component IDs are internal save-file references for wires and controls. Checks should usually target parts by type and optional label, so students can solve the circuit flexibly.
@@ -115,6 +116,8 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
   ```
 
   This passes only when every path from battery positive to the LED's anode goes through a resistor, so it expects the resistor on the anode side. For a resistor on the cathode side, check `from: { type: led, pin: cathode }` to `to: { type: battery, pin: negative }` instead.
+
+  The path must also be closed: an open switch (or a button not held) between the battery and the LED breaks it, so this check fails a correctly wired board until the switch is on. On a board with a switch in that path, either tell the student to turn the switch on before Check Circuit, or check only the side of the circuit the switch is not on.
 - **A GPIO pin drives anything.** A Micro Controller GPIO pin set high is a 3.3V source with no current limit, so it drives a `motor`, `buzzer` or `led` wired directly between the pin and `GND`. A real pin could not power a motor, and the simulator does not stop a student doing it; if the lesson is about driving a load through a `transistor`, say so in the explainer and check for the transistor.
 
 ## Controls
@@ -145,7 +148,7 @@ Add a `microcontroller` component to the starter board to enable the MicroPython
 
 ### Line hints
 
-The Micro Controller's code takes the same `#> …` line hints as Python (see [python.md](python.md#line-hints)): a marker line gives its text to the next line, shown as an amber 💡 row under that line on the MicroPython tab, and is never part of the student's code (not saved, run, checked, carried or mirrored). Write them in `props.code` on the starter board, a stage's board or the complete board (and in the legacy `microcontroller.starterCode` / `microcontroller.code`); the classroom strips them from every board. `#@lock`, `#@peek` and `#@count` marker lines are stripped too, but Electronics does not act on them yet (no locked lines, name-tag panel or run counts).
+The Micro Controller's code takes the same `#> …` line hints as Python (see [python.md](python.md#line-hints)): a marker line gives its text to the next line, shown as an amber 💡 row under that line on the MicroPython tab, and is never part of the student's code (not saved, run, checked, carried or mirrored). Write them in `props.code` on the starter board, a stage's board or the complete board (and in the legacy `microcontroller.starterCode` / `microcontroller.code`); the classroom strips them from every board. `#@peek` and `#@count` marker lines are stripped too, but Electronics does not act on them yet (no name-tag panel or run counts); `#@lock` does work (below).
 
 ```yaml
 starterCircuit:
@@ -175,6 +178,43 @@ print("Micro Controller running")
 When a student runs MicroPython, `Pin` output values are sent to the circuit through a private GPIO protocol rather than through visible console output. A high GPIO pin acts like a 3.3V signal source referenced to the Micro Controller's `GND`; a low GPIO pin is tied to `GND`. The visual circuit updates while the program runs and stays in the final state after the run so students can see the result on the breadboard.
 
 `print()` and `input()` work as on the Python screen. Printed lines show in the Output beside the board (under it on a phone, so the typing box has the full width), which opens by itself when a run prints, crashes or asks. `input("Name? ")` shows the question with a typing box under it; the answer is echoed and handed back to the program, and Stop clears the box. A watching tutor sees the output, the question and what the student is typing, read only, and the student's card says "Waiting for input".
+
+### Locked lines
+
+`#@lock` works on the Micro Controller's code as it does in Python (see [python.md](python.md#locked-lines-lock)): a `#@lock` line locks the next non-blank line on the MicroPython tab, so a slip can't break the given set-up lines. The marker is stripped from every board. `#@lock-values`, `#@lock-first`, `#@lock-last` and `#@slot` work too. The tutor's view of the student (StudentModal) and Go Live show the same locks; a sandbox has none. A task's `puzzle.noNewLines` (see [python.md](python.md#puzzle-rules-puzzle-and-the-max_lines-check)) applies on the MicroPython tab too: `puzzle: { noNewLines: true }` on an Electronics task stops the student adding lines to the Micro Controller's code. `puzzle.onlyEdit` does not lock anything yet, because it reads a Python starter (`starterCode` or a stage's `code`) and an Electronics task keeps its code on the board; use `#@lock` lines instead. Not on Electronics yet: the validator's warning when the complete board's code drops a locked line (Python and Turtle only), so check the complete board by hand.
+
+```yaml
+starterCircuit:
+  components:
+    - id: mc
+      type: microcontroller
+      props:
+        code: |
+          from machine import Pin
+          #@lock
+          red = Pin("GP0", Pin.OUT)
+          #@lock
+          key = Pin("GP4", Pin.IN, Pin.PULL_DOWN)
+
+          red.on()
+```
+
+### What to change box (`copyCode`)
+
+`copyCode` shows a read-only "What to change" box above the editor on the MicroPython tab, as on Python and Turtle: the lines the student types, which they can't copy or select. `copyAfter` (or `copyBefore`) names the line of the starter board's Micro Controller code the lines go after (or before); the box shows that line dimmed above them. The box opens with the task, folds to one line on a tap, and folds by itself the first time the check passes; a tap opens it again. It shows only on the MicroPython tab, so say in the explainer to open it. The tutor sees the same text on the student's card and can change it for the class or one student (**Type this out**), as on Python. Idea tabs (`copyIdeas`) are Python only.
+
+```yaml
+copyCode: |
+  if key.value() == 1:
+      engine.on()
+  else:
+      print("Safety is on")
+copyAfter: green.on()
+```
+
+### Error help
+
+When a MicroPython run crashes, the Output asks "Want some help with this?" under the error, and explains it in plain words with a hint ladder, as on Python and Turtle (the error's line is the line in the student's code). As on Python, a crash that the help explains holds back the check's hint. Only on the student's own run: not on a tutor's view or a broadcast.
 
 ### 16×2 I²C LCD
 
