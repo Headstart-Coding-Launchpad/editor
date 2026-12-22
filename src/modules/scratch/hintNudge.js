@@ -33,25 +33,36 @@ function clickToStart(task, checks) {
   const sprites = getScratchTaskSprites(task)
   let states = {}
   try {
-    const blocks = getScratchVerificationStages(task).find((stage) => stage.blocks)?.blocks
+    const stages = getScratchVerificationStages(task).filter((stage) => stage.blocks)
+    const { blocks } = stages.find((stage) => stage.kind === 'complete') ?? stages[0]
     states = keyScratchSpriteStates(parseScratchBlocksState(blocks), sprites)
   } catch {}
   const has = (value, opcode) => JSON.stringify(value ?? '').includes(`"${opcode}"`)
   const uses = (opcode) => (sp) => has(states[sp.id], opcode)
   const named = sprites.filter((sp) => checks.some((c) => c.spriteName === sp.name))
-  let clicked = sprites.filter(uses(CLICKED))
-  if (named.length) {
-    clicked = named.filter((sp) => {
-      const asked = checks.filter((c) => c.spriteName === sp.name).map((c) => c.sequence)
-      // A checked green flag script is run with Run, whatever else the sprite does.
-      return !has(asked, FLAG) && (has(asked, CLICKED) || uses(CLICKED)(sp))
-    })
-  } else if ([...sprites, { id: '__stage__' }].some(uses(FLAG))) return null
+  const asked = (sp) =>
+    checks.filter((c) => c.spriteName === sp.name).map((c) => [c.sequence, c.opcode])
+  // A checked green flag script is run with Run, whatever else the sprite does.
+  const flagAsked = named.some((sp) => has(asked(sp), FLAG))
+  const under = (sp, hat) => states[sp.id]?.blocks?.blocks?.filter((b) => b.type === hat) ?? []
+  let clicked = named.filter((sp) => {
+    if (has(asked(sp), FLAG)) return false
+    if (has(asked(sp), CLICKED)) return true
+    if (!uses(FLAG)(sp)) return uses(CLICKED)(sp)
+    // Both scripts: only a checked block that sits under the click, and not the flag, says so.
+    const opcodes = JSON.stringify(asked(sp)).match(/[a-z]+_\w+/g) ?? []
+    return opcodes.some((op) => has(under(sp, CLICKED), op) && !has(under(sp, FLAG), op))
+  })
+  // No named sprite is started by a click of its own: what starts the whole program does.
+  if (!clicked.length) {
+    if (flagAsked || [...sprites, { id: '__stage__' }].some(uses(FLAG))) return null
+    clicked = sprites.filter(uses(CLICKED))
+  }
   if (!clicked.length) return null
   return DO.sprite_clicked({ spriteName: clicked.length === 1 ? clicked[0].name : null })
 }
 
-// `selected`: the name of the sprite picked now; before the workspace says, the first one.
+// `selected`: the sprite picked now (or `__stage__`); before the workspace says, the first one.
 export function scratchHintNudge(task, selected) {
   const checks = normalizeChecks(task?.check)
   const start = clickToStart(task, checks) ?? 'tap Run'
@@ -60,11 +71,17 @@ export function scratchHintNudge(task, selected) {
   const first = []
   const steps = []
   const actions = checks.filter(isChildActionCheck)
+  const placing = checks.filter(
+    (c) => c.evaluation === 'after_block_placed' && !isChildActionCheck(c)
+  )
   for (const c of actions) {
     const step = DO[c.type](c)
     if (c.type !== 'sprite_selected') steps.push(step)
-    // Blocks go on whichever sprite is picked, so picking the right one comes before them.
-    else if (!isOn(c, selected ?? opens)) first.push(step)
+    else if (!isOn(c, selected ?? opens)) {
+      // Blocks go on whichever sprite is picked, so picking theirs comes before them.
+      const theirs = placing.some((b) => !b.spriteName || isOn(c, b.spriteName))
+      ;(theirs ? first : steps).push(step)
+    }
     // Picked, so it was tapped, unless it is the one the task opens on.
     else if (isOn(c, opens)) steps.push(step)
   }

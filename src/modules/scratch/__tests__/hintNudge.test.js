@@ -43,6 +43,19 @@ describe('a sprite_selected check', () => {
     expect(scratchHintNudge(opensOnCat)).toBe(text)
   })
 
+  it('keeps the authored order when the blocks go on another sprite', () => {
+    const other = {
+      ...task,
+      check: [placed('block_used', 'Dog'), { type: 'sprite_selected', spriteName: 'Cat' }],
+    }
+    expect(scratchHintNudge(other)).toBe('Place your blocks. Then tap Cat under the stage.')
+  })
+
+  it('puts the tap first when a block check names no sprite', () => {
+    const any = { ...task, check: [placed('block_used'), task.check[1]] }
+    expect(scratchHintNudge(any)).toBe('Tap Cat under the stage. Then place your blocks.')
+  })
+
   it('has a plain line when the tap was all there was', () => {
     const only = { ...task, check: [{ type: 'sprite_selected', spriteName: 'Cat' }] }
     expect(scratchHintNudge(only, 'Cat')).toBe('Have a go, then tap Run to see what happens.')
@@ -62,6 +75,8 @@ describe('a sprite whose script starts with a click', () => {
     }),
     check,
   })
+  const done = (scripts) => ({ role: 'complete', blocks: starter({ crown: scripts }) })
+  const cost = placed('block_used', 'Crown', { opcode: 'data_changevariableby' })
   const hasIf = placed('blocks_in_order', 'Crown', { sequence: [CLICK, 'control_if'] })
   const moved = run('sprite_property', 'Crown')
   const CROWN = 'Have a go, then click Crown on the stage to see what happens.'
@@ -75,8 +90,11 @@ describe('a sprite whose script starts with a click', () => {
       ]),
     ],
     [
-      'task 10: a block check beside a clicked starter',
-      clicker(script(CLICK, 'motion_gotoxy'), [placed('block_used', 'Crown'), moved]),
+      'task 10: a block that is under the click only when finished',
+      {
+        ...clicker(script(CLICK, 'motion_gotoxy'), [cost, moved]),
+        codeStages: [done([script(CLICK, 'data_changevariableby'), script(FLAG, 'motion_gotoxy')])],
+      },
     ],
     [
       'task 13: blocks only',
@@ -96,6 +114,41 @@ describe('a sprite whose script starts with a click', () => {
       run('block_run', 'Star'),
     ])
     expect(scratchHintNudge(task)).toBe('Have a go, then tap Run to see what happens.')
+  })
+
+  const RUN = 'Have a go, then tap Run to see what happens.'
+  const star = (check) => clicker(script(CLICK), check)
+
+  it.each([
+    ['a block under the flag', [placed('block_used', 'Star', { opcode: 'data_setvariableto' })]],
+    ['the green flag block', [placed('block_count', 'Star', { opcode: FLAG })]],
+    ['a run check that names no block', [run('sprite_property', 'Star')]],
+  ])('keeps Run on a sprite with both scripts for %s', (_, check) => {
+    expect(scratchHintNudge(star(check))).toBe(RUN)
+  })
+
+  describe('a named sprite with no click script of its own', () => {
+    const task = (ball, check) => ({
+      sprites: [
+        { id: 'b', name: 'Button' },
+        { id: 'o', name: 'Ball' },
+      ],
+      starterBlocks: starter({ b: [script(CLICK, 'event_broadcast')], o: ball }),
+      check,
+    })
+    const ball = [script('event_whenbroadcastreceived', 'motion_movesteps')]
+
+    it('is started by the click that starts the whole program', () => {
+      expect(scratchHintNudge(task(ball, [run('sprite_property', 'Ball')]))).toBe(
+        'Have a go, then click Button on the stage to see what happens.'
+      )
+    })
+
+    it('keeps Run when the program has a green flag, or a check asks for one', () => {
+      expect(scratchHintNudge(task([script(FLAG)], [run('sprite_property', 'Ball')]))).toBe(RUN)
+      const asks = [placed('blocks_in_order', 'Ball', { sequence: [FLAG, 'motion_movesteps'] })]
+      expect(scratchHintNudge(task(ball, asks))).toBe(RUN)
+    })
   })
 
   it.each([

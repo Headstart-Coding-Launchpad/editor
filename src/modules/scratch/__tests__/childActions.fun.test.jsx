@@ -113,6 +113,17 @@ describe('checks on what the child does', () => {
     expect(snapshot.workspaceStates.__meta__?.did.actions).toHaveLength(2) // Cat, then Bat
   }, 180000)
 
+  it('tells the calm hint the Stage is picked, not the sprite it opened on', async () => {
+    const onPicked = vi.fn()
+    await open(
+      { type: 'sprite_selected', spriteName: 'Bat' },
+      { over: { enableStageCode: true }, calm: { onPicked } }
+    )
+    expect(onPicked).toHaveBeenLastCalledWith('Cat')
+    fireEvent.click(screen.getAllByText('Stage').at(-1))
+    await waitFor(() => expect(onPicked).toHaveBeenLastCalledWith('__stage__'))
+  }, 180000)
+
   it('sprite_clicked: a click on the stage, not on the tile, a drag or empty space', async () => {
     const w = await open({ type: 'sprite_clicked', spriteName: 'Cat' })
     fireEvent.click(tile('Cat'))

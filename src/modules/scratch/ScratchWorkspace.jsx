@@ -1395,7 +1395,8 @@ export default function ScratchWorkspace({
 
   // The calm hint puts "tap Cat" first while another sprite is picked (hintNudge.js).
   useEffect(() => {
-    calmRef.current?.onPicked?.(sprites.find((sp) => sp.id === selectedSpriteId)?.name)
+    const picked = sprites.find((sp) => sp.id === selectedSpriteId)?.name
+    calmRef.current?.onPicked?.(selectedSpriteId === '__stage__' ? selectedSpriteId : picked)
   }, [selectedSpriteId, sprites])
 
   // ── Draw stage ──────────────────────────────────────────────────────────────
