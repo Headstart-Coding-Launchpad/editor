@@ -276,6 +276,12 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - `puzzle.maxLines` shows a live "3 / 4 lines" counter and the `max_lines` check enforces it; `puzzle.par` shows "Solved at par ⭐" / "Solved in 2 changes (par 1)" after a pass. The tutor's card shows "Solved at par" / "Over line limit"; the session report adds `linesUsed` and `changesFromStarter`
 - Builder: `max_lines` checks show as their own row in the check editor; the fields are authored in lesson YAML
 
+### Electronics: Follow the Wires
+- Tap a part on the breadboard and the wires and parts on its path light up blue, the rest fades, and one line under the board reads the path: "Battery + → Horn button → Launch horn → Battery −". Tap the part again, or the empty board, to clear it; Close on the part's panel keeps the path lit
+- It follows what is really wired. With an open end, several paths, a short circuit or no wires it lights what is joined and says so in words instead of reading a path
+- Pressing a button, flipping a switch, dragging a part and tapping a wire work as before
+- The tutor gets the same on the student's board in the student modal; it stays on the tutor's own screen
+
 ### Scratch Slow-mo
 - On Scratch tasks with `slowMo` enabled, four big buttons under the stage (icon + word, 44 px+ for tablets): **Slow-mo** (run at the speed slider's blocks a second), **Pause**, **Step** (one block) and **Restart**
 - The running block glows in each running script (a still outline with reduced motion), and the stage redraws after every block, so two quick costume switches show both
