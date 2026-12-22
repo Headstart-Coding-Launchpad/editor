@@ -37,6 +37,17 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-22
+
+- **Solo: each task can play its own part of the lesson video.** New optional task field
+  `recordingPart: { start: "12:34", end: "13:16" }` (seconds or a quoted clock time), a part of
+  the lesson's `recordingUrl`. In solo mode the task shows "▶ Watch this part of the lesson"
+  docked with its task card; it plays only that part, stops at the end and offers Watch again.
+  Once any task has a part, tasks without one show no player. There is no Builder control yet; a
+  Builder save keeps the field. See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
+  keeps the floating player) · Resolves: none
+
 ## 2026-12-21
 
 - **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`

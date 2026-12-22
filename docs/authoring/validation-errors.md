@@ -28,6 +28,11 @@ isn't listed here, so add a row whenever you add a message.
 | `title is required` | No lesson `title`. | Add a title. |
 | `description is required` (**CLI only**) | No `description` (shown on the entry screen). | Add a one-sentence description. |
 | `recordingUrl must be a YouTube link (youtube.com or youtu.be)` | `recordingUrl` isn't a YouTube URL. | Use an unlisted YouTube link, or remove the field. |
+| `Task … recordingPart must be { start, end }` | `recordingPart` isn't a mapping. | Write `recordingPart: { start: "12:34", end: "13:16" }`. |
+| `Task … recordingPart start and end must be seconds (754) or a clock time ("12:34")` | A time is missing or can't be read. | Give both, as seconds or a quoted clock time. |
+| `Task … recordingPart end must be after its start` | The part is empty or backwards. | Swap or correct the times. |
+| `Task … recordingPart has unknown fields (…); they are ignored` (warning) | A key other than `start` / `end`. | Remove it. |
+| `Task … has a recordingPart, but the lesson has no recordingUrl to play` (warning) | Nothing shows without the video. | Add the lesson's `recordingUrl`. |
 | `lessonNumber must be a positive whole number (1, 2, 3 …) when provided` | `lessonNumber` is `0`, negative, a decimal, or text (for example `"9"`). | Use a whole number from `1` up, or remove the field. |
 | `tasks is required and must be an array` | `tasks` is missing or not a list. | Add `tasks:` with at least one task. |
 | `tasks must contain at least one task or group` | `tasks` is empty. | Add a task. |

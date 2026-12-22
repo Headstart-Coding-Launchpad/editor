@@ -77,6 +77,12 @@ export const COMMON_TASK_FIELDS = specs(
         "A control to pulse when the task opens, e.g. run, stop, green_flag, costumes_tab, category:Motion (also { target }); capabilities lists each module's highlightTargets.",
     },
     {
+      name: 'recordingPart',
+      type: 'object',
+      description:
+        "{ start, end }: this task's part of the lesson's recordingUrl video, played beside the task in solo mode. Each is seconds (754) or a clock time in quotes (12:34).",
+    },
+    {
       name: 'peerHints',
       type: 'array',
       authored: true,
