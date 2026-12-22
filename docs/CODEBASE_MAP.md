@@ -11,7 +11,7 @@ Referenced from `AGENTS.md`. Use this as a navigation index: search headings or 
 | File | Role |
 |---|---|
 | `src/main.jsx` | App DOM entry — renders App into #root |
-| `src/App.jsx` | Root router (HashRouter): `/login`, `/lesson/:lessonId`, `/code`, `/playground/:type`, `/admin`, `/builder`, and fallback to LandingPage |
+| `src/App.jsx` | Root router (HashRouter): `/login`, `/lesson/:lessonId`, `/go/:lessonId` (short solo link), `/code`, `/playground/:type`, `/admin`, `/builder`, and fallback to LandingPage |
 | `src/index.css` | Global styles: brand CSS custom properties, button variants, status dots, animations, syntax highlight overrides |
 | `src/builder/App.jsx` | Builder route component: lesson lifecycle, localStorage auto-save, composed-lesson creation, restore/save dialogs; no start screen: with no lesson an admin is sent to Admin > Lessons (history replaced), a non-admin sees a one-line note with a home link; `?advanced=1` with no `load` (Admin's + New Lesson) opens a blank lesson; `?load=<id>&task=<taskId>` opens the lesson at that task (Admin's lesson check "Fix task N in Builder"); All lessons (admins only) goes to Admin > Lessons |
 
@@ -67,6 +67,7 @@ Referenced from `AGENTS.md`. Use this as a navigation index: search headings or 
 | `LoginPage.jsx` | Tutor email/password sign-in form on `EntryScreenCard` ("Tutor sign in"); reads `?redirect` param and navigates after success |
 | `LessonRoute.jsx` | URL dispatcher: reads `:lessonId` + query params; auth-guards teacher paths, routes to TeacherView or StudentView. `?live=true` is a deprecated no-op (bare URL now smart-joins); `?solo=true` forces solo unconditionally; `?preview=true` (auth-gated like `?teacher=true`) renders an ephemeral, unrestricted-navigation solo StudentView, used by the Admin Portal's Preview link |
 | `RoomRoute.jsx` | A tutor's permanent class link `/room/:handle` (#337): waits on `rooms/{handle}` and forwards the student to `/lesson/<lessonId>?t=<handle>` once that tutor has a live lesson; "Waiting for your tutor" until then |
+| `ShortSoloRoute.jsx` | `/go/:lessonId`, a short link for video descriptions: redirects to `/lesson/<id>?solo=true` (solo, no account or class needed) |
 | `StudentView.jsx` | Main student experience: all phases (loading → choice → waiting → name-entry → lesson/sandbox/solo → ended); `forceSolo` prop (from `?solo=true`) is combined with the lesson's `soloOnly` flag into the internal `soloMode` Passes `onNextTask` (the header Next's step, solo only; `soloNavTasks` in SoloNav.jsx works out the nav's tasks, index, count and next id) to LessonTaskContent for the landscape-phone Scratch pass strip |
 | `TeacherView.jsx` | Teacher dashboard: collapsible 3-panel layout, session lifecycle controls, student grid; the task explainer (only) slides between tasks via `TaskSlideTransition`; the class roster (`resolveSessionClass`, `useClassRoster`, `useRosterWorkSaver`, `useTypingHistory`, `MatchStudentsDialog`) |
 
