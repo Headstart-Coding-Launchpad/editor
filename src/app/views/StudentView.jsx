@@ -136,9 +136,9 @@ export default function StudentView({
   lesson: lessonProp = null,
   teacherPresentation = false,
   allowUnrestrictedTaskNavigation = false,
+  // true, or 'recording' (src/app/recording): also saves nothing, but looks like a child's solo.
   previewMode = false,
-  // The screenshot page (ShotView) hides the "Live + Solo" preview banner so a capture shows
-  // the task exactly as a student sees it.
+  // The "Live + Solo" preview banner; off for the screenshot page (ShotView) and a recording.
   showPreviewBanner = true,
   initialTaskId = null,
   onTaskChange = null,
@@ -544,7 +544,7 @@ export default function StudentView({
     enabled:
       (phase === 'lesson' || phase === 'solo') &&
       !teacherPresentation &&
-      !previewMode &&
+      previewMode !== true &&
       !cs.inPersonalSandbox,
     passed: cs.checkPassed,
     // The task on screen: a live student looking back at an earlier task sees that task's result.
@@ -1003,13 +1003,8 @@ export default function StudentView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teacherPresentation, session?.teacherLive?.active, session?.teacherLive?.layout])
 
-  const taskDisplayMode = previewMode
-    ? null
-    : phase === 'solo'
-      ? 'solo'
-      : phase === 'lesson'
-        ? 'live'
-        : null
+  const taskDisplayMode =
+    previewMode === true ? null : phase === 'solo' ? 'solo' : phase === 'lesson' ? 'live' : null
 
   // Images for the tasks either side of this one load in the background, so Next / Back don't
   // show them popping in after the slide.
@@ -1025,7 +1020,7 @@ export default function StudentView({
 
   // "Keep playing with my code" (src/app/playgroundCarry.js): the lesson end's carry, worked out
   // once per end screen. "Session ended" uses the `live` tasks, as its Open Playground does below.
-  const atLessonEnd = phase === 'ended' || viewingCompletionScreen
+  const atLessonEnd = phase === 'ended' || (viewingCompletionScreen && previewMode !== 'recording')
   const endTaskMode = phase === 'ended' ? 'live' : taskDisplayMode
   const endCarry = useMemo(
     () =>
@@ -1637,7 +1632,7 @@ export default function StudentView({
         />
       }
       sounds={
-        !previewMode && (
+        previewMode !== true && (
           <SoundsToggleButton soundsOff={!!session?.badgeSettings?.soundsOff} labelled={isMobile} />
         )
       }

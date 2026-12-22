@@ -41,11 +41,7 @@ import { makeDefaultDesktop } from '../../modules/desktop/desktopState'
 import { decodeFileKey } from '../../shared/fileKeys'
 import { teacherHighlightsFor } from '../../shared/teacherHighlightsEditor'
 import { AUTO_CHECK_LEAVE, isAutoAttempt } from '../../shared/autoCheck'
-import {
-  savePersonalSandboxCode,
-  savePersonalSandboxFileRecord,
-  clearEphemeralStorage,
-} from '../studentStorage'
+import { clearEphemeralStorage } from '../studentStorage'
 import {
   resolveRemoteResetTarget,
   resolveSavedCarrySource,
@@ -959,7 +955,10 @@ export function useStudentCodeState({
 
   const sandboxModuleId = lesson?.lessonModule?.id ?? null
   const activityLivePayloadRef = useRef(null)
+  const recordedRef = useRef(false) // Stop does not remount: once recorded, stays in memory
+  const memorySandbox = (recordedRef.current ||= previewMode === 'recording')
   const persistence = createStudentPersistence({
+    memorySandbox,
     lessonId,
     teacherPresentation,
     previewMode,
@@ -967,7 +966,7 @@ export function useStudentCodeState({
     sandboxModuleId,
   })
   const scratchStore = createScratchStore({
-    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId },
+    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
     inPersonalSandbox,
     phase,
     session,
@@ -1351,7 +1350,7 @@ export function useStudentCodeState({
     const moduleId = currentLesson.lessonModule?.id ?? null
     if (storage.layout === 'perFile') {
       for (const file of stored) {
-        savePersonalSandboxFileRecord(
+        persistence.sandbox.savePersonalSandboxFileRecord(
           lessonId,
           file.name,
           id.anonymousId,
@@ -1360,7 +1359,7 @@ export function useStudentCodeState({
         )
       }
     } else {
-      savePersonalSandboxCode(
+      persistence.sandbox.savePersonalSandboxCode(
         lessonId,
         id.anonymousId,
         storage.toSandboxRecord(stored, meta),
@@ -4014,6 +4013,7 @@ export function useStudentCodeState({
     recordCodeArrangeTileMiss,
     handleScratchChange,
     readTeacherSandboxWork: () => scratchStore.readSandbox(),
+    memorySandbox,
     consumePushedWork: (sandbox) => (sandbox ? setSandboxPushedWork : setPushedWork)(null),
     handleScratchCheck,
     reportRun,
