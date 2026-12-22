@@ -1,10 +1,14 @@
-import React, { useCallback, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ElectronicsWorkspace from './ElectronicsWorkspace.jsx'
+import CopyCodePanel from '../../app/components/CopyCodePanel'
 import { taskShowsBlocks } from '../../shared/blockGuides'
-import { DEFAULT_CIRCUIT, parseCircuit, serializeCircuit } from './circuit'
+import { DEFAULT_CIRCUIT, getMicrocontrollerCode, parseCircuit, serializeCircuit } from './circuit'
 import { resolveSavedCarrySource } from '../../app/studentTaskContent'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import { getTaskLineHintSets } from '../../shared/lineHints'
+import { getTaskLockSets } from '../../shared/lockedLines'
+import { hasCopyText } from '../../shared/copyIdeas'
+import { getCompleteStage, getStarterStage } from '../../shared/taskStages'
 
 export default function StudentWorkspace({
   lesson,
@@ -25,6 +29,7 @@ export default function StudentWorkspace({
   highlightedPanes,
   forcedPaneCommand,
   isMobile = false,
+  isSandbox = false,
 }) {
   const forcedTab =
     forcedPaneCommand?.panes?.find((p) => p === 'breadboard' || p === 'code') ?? null
@@ -65,6 +70,45 @@ export default function StudentWorkspace({
     { enabled: !readOnly, onHandled: cs.acknowledgeRemoteRun }
   )
   const showCodeTab = task?.microcontroller?.enabled === true
+  const freePlay = isSandbox || !!cs.inPersonalSandbox
+  // The task's copyCode in the MicroPython tab's "What to change" box, as on Python and Turtle
+  // (a tutor's override is already in `task`: applyCopyCodeOverrides). Its place line is found
+  // in the starter board's MicroPython. Not in free play.
+  const whatToChange = useMemo(() => {
+    if (freePlay || !hasCopyText(task?.copyCode)) return null
+    const boardCode = (circuit) => (circuit ? getMicrocontrollerCode(circuit) : '')
+    return {
+      code: task.copyCode,
+      after: task.copyAfter,
+      before: task.copyBefore,
+      starter: boardCode(getStarterStage(task)?.stage?.circuit ?? task.starterCircuit),
+      complete: boardCode(getCompleteStage(task)?.stage?.circuit ?? task.completeCircuit),
+    }
+  }, [freePlay, task])
+  // The box opens with the task and folds to one line on a tap, or once by itself when the check
+  // first passes here (as the calm Python screen does); a tap reopens it. Kept per task and copy
+  // text, so the next task's box opens again even when its lines are the same.
+  const copyKey = whatToChange ? JSON.stringify([task?.id ?? null, whatToChange.code]) : null
+  const passed = !readOnly && !!cs.checkPassed
+  const [copyFoldedFor, setCopyFoldedFor] = useState(null)
+  const copyFolded = copyKey != null && copyFoldedFor === copyKey
+  const passedBeforeRef = useRef({ key: copyKey, passed })
+  useEffect(() => {
+    const before = passedBeforeRef.current
+    passedBeforeRef.current = { key: copyKey, passed }
+    if (copyKey != null && before.key === copyKey && !before.passed && passed) {
+      setCopyFoldedFor(copyKey)
+    }
+  }, [copyKey, passed])
+  const copyBox = whatToChange && (
+    <CopyCodePanel
+      calm
+      language="python"
+      {...whatToChange}
+      folded={copyFolded}
+      onToggleFolded={() => setCopyFoldedFor(copyFolded ? null : copyKey)}
+    />
+  )
 
   function handleCircuitChange(nextCircuit) {
     cs.handleCodeChange(serializeCircuit(nextCircuit))
@@ -103,6 +147,9 @@ export default function StudentWorkspace({
       // The MicroPython tab's 💡 line hints and the tutor's code highlights, as on Python (none
       // while viewing an earlier task, watching a broadcast or being edited; no hints once passed).
       lineHints={readOnly || cs.checkPassed ? null : getTaskLineHintSets(task)}
+      // Locked lines (#@lock, as on Python and Turtle) show in every view, Go Live included.
+      lockedLines={freePlay ? null : getTaskLockSets(task)}
+      codeTop={copyBox}
       editorHighlights={{
         teacherHighlights: readOnly ? [] : cs.teacherHighlights,
         onHighlightDismiss: readOnly ? undefined : cs.dismissHighlight,
@@ -117,12 +164,15 @@ export default function StudentWorkspace({
       checkPassed={isForcedTeacherLive ? displayCheckPassed : cs.checkPassed}
       forcedOutputCollapsed={isForcedTeacherLive ? (displayOutputCollapsed ?? false) : null}
       onOutputCollapsedChange={cs.publishOutputCollapsed}
-      // input() asks in the Output as on the Python screen, on the student's own run only.
+      // input() asks in the Output as on the Python screen, and a crash is explained in plain
+      // words (ErrorHelp, capabilities.errorHelp) - on the student's own run only.
       outputProps={
         !readOnly && {
           inputPrompt: cs.inputPrompt ?? null,
           onInputSubmit: cs.handleInputSubmit,
           onInputChange: cs.handleInputChange,
+          errorHelp: true,
+          code: getMicrocontrollerCode(circuit),
         }
       }
       activeTab={isTeacherEditing ? teacherLiveWorkspace : undefined}

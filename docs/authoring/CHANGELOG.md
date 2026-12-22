@@ -37,6 +37,33 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-21
+
+- **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`
+  (and `#@lock-values`, `#@lock-first`, `#@lock-last`, `#@slot`) in a Micro Controller's code now
+  locks the line on the MicroPython tab, for the student and in the tutor's views; before, the
+  markers were stripped and ignored. `copyCode` with `copyAfter` / `copyBefore` shows the "What
+  to change" box above the MicroPython editor, and the tutor can change its text as on Python. A
+  crashed run is explained in plain words under the Output, and that help holds back the check's
+  hint, as on Python. `puzzle.noNewLines` now applies on the MicroPython tab too (`onlyEdit` does
+  not lock anything there yet); the complete-board lock warning is still Python and Turtle only. The breadboard also opens
+  with no part selected for a student (the part panel has a Close; the Builder still opens on the
+  first part). See [electronics.md](electronics.md#locked-lines). Docs note: a
+  `circuit_path_includes` check needs a closed path, so an open switch between the battery and the
+  LED fails a correct board until the switch is on.
+- Affects: electronics · Existing lessons: no changes needed, but a lesson that put `#@lock` in
+  its MicroPython now gets those lines locked, and a lesson with `puzzle: { noNewLines: true }`
+  on an Electronics task will now enforce it on the MicroPython tab · Resolves: none
+
+## 2026-12-19
+
+- **Information slides: code beside a picture is no longer cut off.** On an information task with
+  an image and a fenced code block, the image now takes at most 45% of the width (a wide one could
+  take nearly all of it). A code line over about 55 characters moves the code box below the image
+  instead of scrolling sideways. Slides with no code block look the same. See
+  [markdown-renderer.md](markdown-renderer.md#images).
+- Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-16
 
 - **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a
