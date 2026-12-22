@@ -197,6 +197,20 @@ def users_of(path, running):
     ]
 
 
+def probe_in_use(path):
+    """Rename the folder and back. Windows refuses while a shell or open file is inside it, and then
+    `git worktree remove` would delete only part of it."""
+    probe = f"{path}.in-use-check-{os.getpid()}"
+    try:
+        os.rename(long_path(path), long_path(probe))
+    except OSError as error:
+        raise Refused(f"it is in use (close any shell, editor or dev server in it): {error.strerror or error}")
+    try:
+        os.rename(long_path(probe), long_path(path))
+    except OSError as error:
+        raise Stopped(f"the folder is now called {probe}; rename it back to {path}: {error.strerror or error}")
+
+
 def check(target, repo, scan_roots, list_processes):
     """Every check that must pass before anything is touched. Returns (path, main, entry count, links)."""
     given = os.path.abspath(target)
@@ -278,6 +292,7 @@ def check(target, repo, scan_roots, list_processes):
     links, problems = scan(path)
     if problems:
         raise Refused("could not read all of it: " + problems[0])
+    probe_in_use(given)
     return path, main, count, links
 
 

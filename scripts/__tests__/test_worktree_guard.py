@@ -1,6 +1,8 @@
 """python scripts/__tests__/test_worktree_guard.py (nothing is run: the guard only reads command text)"""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -102,11 +104,116 @@ ALLOWED = {
 }
 
 
+TMP = "C:/tmp/hsc-quiz"
+TREES = [REPL, TMP, LP + "/launchpad-main", LP + "/wt-a", REPL + "/.claude/worktrees/agent-1"]
+
+# (tool, cwd, command)
+TREE_BLOCKED = [
+    ("PowerShell", REPL, "$r = git worktree remove ..\\wt-a"),
+    ("PowerShell", REPL, "$r=git worktree remove ..\\wt-a"),
+    ("PowerShell", REPL, "$null = Remove-Item -Recurse -Force ..\\wt-a"),
+    ("PowerShell", REPL, "$null=Remove-Item -Recurse ..\\wt-a"),
+    ("PowerShell", REPL, "[void]$script:r += git worktree remove ..\\wt-a"),
+    ("PowerShell", REPL, "$a = $b = git worktree remove ..\\wt-a"),
+    ("PowerShell", REPL, "$d = '..\\wt-a' | Remove-Item -Recurse"),
+    ("Bash", REPL, f'rm -rf "{LP}/launchpad-main"'),
+    ("Bash", REPL, "rm -rf ../launchpad-main/node_modules"),
+    ("Bash", REPL, "mv ../launchpad-main /c/tmp/old"),
+    ("PowerShell", REPL, "Remove-Item -Recurse -Force ..\\launchpad-main"),
+    ("Bash", REPL, "rm -rf C:/tmp/hsc-quiz"),
+    ("Bash", REPL, "rm -rf /c/tmp/hsc-quiz/"),
+    ("Bash", REPL, "rm -rf /c/tmp/hsc-*"),
+    ("Bash", REPL, "rm -rf /c/tmp"),
+    ("Bash", REPL, "cd /c/tmp && rm -rf *"),
+    ("Bash", REPL, "rm -rf /c/tmp/hsc-quiz/node_modules"),
+    ("Bash", TMP, "rm -rf ."),
+    ("Bash", REPL, f'rm -rf "{REPL}"'),
+    ("PowerShell", REPL, "Move-Item C:\\tmp\\hsc-quiz C:\\tmp\\old"),
+    ("PowerShell", REPL, "Get-Item C:\\tmp\\hsc-quiz | Remove-Item -Recurse"),
+    ("Bash", REPL, "for d in /c/tmp/hsc-quiz; do rm -rf $d; done"),
+    ("Bash", f"{LP}/wt-a", "git clean -fdx"),
+    ("Bash", f"{LP}/wt-a", "git clean -X -f -d"),
+    ("Bash", REPL, f'git -C "{LP}/wt-a" clean -ffdx'),
+    ("Bash", REPL, "cd /c/tmp/hsc-quiz && git clean -xfd"),
+    ("PowerShell", REPL, "git -C C:\\tmp\\hsc-quiz clean -d -f -X"),
+    ("Bash", REPL, 'for d in ../wt-*; do git -C "$d" clean -fdx; done'),
+    ("Bash", f"{LP}/wt-a", "find . -delete"),
+    ("Bash", f"{LP}/wt-a", "find . -name '*' -delete"),
+    ("Bash", f"{LP}/wt-a", "find . -name 'node_*' -exec rm -rf {} +"),
+    ("Bash", f"{LP}/wt-a", "find . -delete -name '*.orig'"),
+    ("Bash", f"{LP}/wt-a", "find . -name '*.orig' -o -type f -delete"),
+    ("Bash", f"{LP}/wt-a", "find . ! -name '*.orig' -delete"),
+    ("Bash", f"{LP}/wt-a", "find -L . -name '*.orig' -delete"),
+]
+
+TREE_ALLOWED = [
+    ("PowerShell", REPL, "$r = git worktree list"),
+    ("PowerShell", REPL, "$msg = 'git worktree remove is blocked'"),
+    ("PowerShell", REPL, "$null = Remove-Item -Recurse -Force dist"),
+    ("Bash", REPL, "rm -rf dist"),
+    ("Bash", REPL, "rm -rf node_modules/.vite"),
+    ("Bash", REPL, f'W="{REPL}"; rm -rf "$W/dist"'),
+    ("Bash", REPL, "t=/c/tmp; rm -rf $t/scratch"),
+    ("Bash", REPL, "rm -rf /c/tmp/other"),
+    ("Bash", REPL, "rm -rf C:/tmp/hsc-quiz/dist"),
+    ("Bash", TMP, "rm -rf coverage"),
+    ("PowerShell", REPL, "Get-ChildItem . -Filter *.log | Remove-Item -Recurse"),
+    ("Bash", REPL, "git clean -fdx"),
+    ("Bash", f"{LP}/wt-a", "git clean -fd"),
+    ("Bash", f"{LP}/wt-a", "git clean -ndx"),
+    ("Bash", f"{LP}/wt-a", "git clean -xd --dry-run"),
+    ("Bash", f"{LP}/wt-a", "find . -name '*.orig' -delete"),
+    ("Bash", f"{LP}/wt-a", "find . -type f -iname '*.rej' -exec rm {} +"),
+    ("Bash", REPL, "find . -name __pycache__ -exec rm -rf {} +"),
+    ("Bash", REPL, f"find {LP}/wt-a -name '*.orig' -delete"),
+]
+
+
 def event(tool_name, command, cwd=REPL):
     return {"tool_name": tool_name, "tool_input": {"command": command}, "cwd": cwd}
 
 
 class GuardTest(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, guard, "registered", guard.registered)
+        guard.registered = lambda: TREES
+
+    def test_blocks_by_folder(self):
+        for tool_name, cwd, command in TREE_BLOCKED:
+            with self.subTest(tool=tool_name, cwd=cwd, command=command):
+                self.assertIn("worktree-remove.py", guard.decide(event(tool_name, command, cwd)) or "")
+
+    def test_allows_by_folder(self):
+        for tool_name, cwd, command in TREE_ALLOWED:
+            with self.subTest(tool=tool_name, cwd=cwd, command=command):
+                self.assertIsNone(guard.decide(event(tool_name, command, cwd)))
+
+    def test_an_internal_error_allows(self):
+        def broken():
+            raise RuntimeError("boom")
+
+        for name in ("registered", "segments"):
+            with self.subTest(broken=name):
+                original = getattr(guard, name)
+                setattr(guard, name, lambda *a, **k: broken())
+                errors = io.StringIO()
+                try:
+                    with contextlib.redirect_stderr(errors):
+                        result = guard.decide(event("Bash", "rm -rf /c/tmp/other"))
+                finally:
+                    setattr(guard, name, original)
+                self.assertIsNone(result)
+                self.assertIn("boom", errors.getvalue())
+
+    def test_git_failing_keeps_the_name_rules(self):
+        def broken():
+            raise OSError("no git")
+
+        guard.registered = broken
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNotNone(guard.decide(event("Bash", "git worktree remove x")))
+            self.assertIsNotNone(guard.decide(event("Bash", "rm -rf ../wt-a")))
+
     def test_blocks(self):
         for tool_name, commands in BLOCKED.items():
             for command in commands:
@@ -137,6 +244,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(hook(json.dumps(event("Bash", "git status"))), "")
         self.assertEqual(hook("not json"), "")
+        self.assertEqual(hook("[1]"), "")
 
 
 if __name__ == "__main__":

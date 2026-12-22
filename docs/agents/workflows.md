@@ -74,7 +74,7 @@ The app's `.env` lives in the repo root and the CLI's in `cli/.env`. Both are gi
 
 Do not create, copy, or write `.env` files in a worktree unless the user asks. Run the CLI and dev server from the main checkout instead.
 
-Worktrees can hold `node_modules` junctions, so the only way to remove one is `python scripts/worktree-remove.py <path> [--dry-run]` (never `git worktree remove` or a folder delete): with Ryan's OK on a named list, or for a merged branch once it is live (`worktree-cleanup` and `live-check` skills). If it refuses, leave the worktree and report why. Tests: `python scripts/__tests__/test_worktree_remove.py` and `test_worktree_guard.py` (not part of vitest).
+Worktrees can hold `node_modules` junctions, so the only way to remove one is `python scripts/worktree-remove.py <path> [--dry-run]` (never `git worktree remove` or a folder delete): with Ryan's OK on a named list, or, without asking, for a merged branch once it is live (Ryan approved this on 22 Dec, through the script only; `worktree-cleanup` and `live-check` skills). The `worktree_guard.py` hook is active only once wired in `.claude/settings.local.json` (after merge). If it refuses, leave the worktree and report why. Tests: `python scripts/__tests__/test_worktree_remove.py` and `test_worktree_guard.py` (not part of vitest).
 
 ## Testing
 

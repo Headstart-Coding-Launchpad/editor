@@ -1,12 +1,18 @@
 """PreToolUse hook (Bash|PowerShell): stop commands that can delete through a worktree's node_modules junction.
 
-Blocks `git worktree remove` and a recursive delete or move of a wt-* or .claude/worktrees folder (or a
-node_modules inside one). Commands that only mention them (grep, echo, commit messages) pass.
+Blocks `git worktree remove`, `git clean -x/-X` in a worktree, and a recursive delete or move of a worktree
+folder (wt-*, .claude/worktrees, launchpad-main or anything in `git worktree list`) or a node_modules inside one.
+Commands that only mention them (grep, echo, commit messages) pass.
 It reads the command text, so it guards against slips, not against someone working round it.
+Any error inside the guard allows the command, with a note on stderr.
 """
 
+import fnmatch
+import functools
 import json
+import os
 import re
+import subprocess
 import sys
 
 MESSAGE = (
@@ -21,6 +27,9 @@ KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "}"}
 CHANGE_DIR = {"cd", "pushd", "set-location", "sl", "chdir", "push-location"}
 # PowerShell parameters whose value is not a path being deleted or moved
 VALUE_PARAMS = ("-destination", "-filter", "-include", "-exclude", "-erroraction", "-ea", "-newname", "-credential")
+
+# $x = cmd, $x=cmd, [void]$script:x += cmd (PowerShell)
+ASSIGNMENT = re.compile(r"^(?:\[[\w.\[\]]+\])?\$\{?([\w:]+)\}?(?:[.\[][\w.\[\]]*)?(?:[-+*/]?=(.*))?$", re.S)
 
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(['\"]?)([A-Za-z_]\w*)\1")
 
@@ -179,6 +188,7 @@ def segments(text, powershell):
 def components(path, cwd):
     """Lower-case path parts, resolved against the folder the command runs in."""
     path = path.strip("\"'").replace("\\", "/").lower()
+    path = re.sub(r"^/([a-z])(?=/|$)", r"\1:", path)  # Git Bash: /c/tmp
     absolute = path.startswith(("/", "~", "$")) or re.match(r"[a-z]:", path)
     parts = [] if absolute else list(cwd)
     for part in path.split("/"):
@@ -191,23 +201,127 @@ def components(path, cwd):
     return parts
 
 
-def protected(parts):
-    """The path is a worktree folder (or all of them), or reaches a node_modules inside one."""
+@functools.lru_cache(maxsize=None)
+def registered():
+    """The folders `git worktree list` knows, the main checkout first."""
+    result = subprocess.run(
+        ["git", "-C", os.path.dirname(os.path.abspath(__file__)), "worktree", "list", "--porcelain"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=5,
+        check=True,
+    )
+    return tuple(line[9:] for line in result.stdout.splitlines() if line.startswith("worktree "))
+
+
+def trees():
+    """registered() as path parts. Empty when git cannot say: the name rules still apply."""
+    try:
+        return [components(path, []) for path in registered()]
+    except Exception as error:
+        note(f"could not list worktrees, using folder names only ({error!r})")
+        return []
+
+
+def note(text):
+    print(f"worktree_guard: {text}", file=sys.stderr)
+
+
+def only_stars(rest):
+    return all(p in ("*", ".*", "**") for p in rest)
+
+
+def worktree_name(parts):
+    """The path is a worktree folder by its name (or all of them), or reaches a node_modules inside one."""
     if not parts:
         return False
     if parts[-1] == "launchpad" or parts[-2:] == ["launchpad", "*"]:
         return True
     for i, part in enumerate(parts):
+        wildcard = part.startswith("wt") and any(g in part for g in "*?[")
         if part == ".claude" and parts[i + 1 : i + 2] == ["worktrees"]:
             rest = parts[i + 3 :]
             if len(parts) <= i + 2:
                 return True
-        elif part.startswith("wt-") or (part.startswith("wt") and any(g in part for g in "*?[")):
+        elif part.startswith("wt-") or part == "launchpad-main" or wildcard:
             rest = parts[i + 1 :]
         else:
             continue
-        return all(p in ("*", ".*", "**") for p in rest) or "node_modules" in rest
+        return only_stars(rest) or "node_modules" in rest
     return False
+
+
+def matches(parts, tree):
+    """parts name the start of tree, wildcards included."""
+    return len(parts) <= len(tree) and all(fnmatch.fnmatchcase(t, p) for p, t in zip(parts, tree))
+
+
+def protected(parts, how="delete"):
+    """Deleting or moving this path would reach a worktree.
+
+    how: "delete" is the path being removed; "mention" is a path piped on to a delete, where the main checkout
+    does not count; "hold" is a path put in a variable, where folders above a worktree do not count either.
+    """
+    if not parts:
+        return False
+    if worktree_name(parts):
+        return True
+    known = trees()
+    if how != "delete" and known and parts == known[0]:
+        return False
+    for number, tree in enumerate(known):
+        main = number == 0
+        if main and how != "delete":
+            continue
+        if matches(parts, tree):  # the worktree itself, or a folder above it
+            if how != "hold" or len(parts) == len(tree):
+                return True
+        elif matches(parts[: len(tree)], tree):  # inside it
+            rest = parts[len(tree) :]
+            if only_stars(rest) or (not main and "node_modules" in rest):
+                return True
+    return False
+
+
+def in_worktree(parts):
+    """The folder is in a worktree other than the main checkout."""
+    if any(p.startswith("wt-") or p == "launchpad-main" for p in parts):
+        return True
+    if any(parts[i : i + 2] == [".claude", "worktrees"] and len(parts) > i + 2 for i in range(len(parts))):
+        return True
+    return any(parts[: len(tree)] == tree for tree in trees()[1:])
+
+
+def narrow_find(args):
+    """A find whose deletes are limited by one plain -name filter that cannot match node_modules."""
+    if any(a in ("-L", "-follow", "-o", "-or", "!", "-not", ",") for a in args):
+        return False
+    acts = [i for i, a in enumerate(args) if a in ("-delete", "-exec", "-execdir")]
+    names = [i for i, a in enumerate(args[:-1]) if a in ("-name", "-iname")]
+    if len(names) != 1 or not acts or names[0] > acts[0]:
+        return False
+    pattern = args[names[0] + 1].lower()
+    literal = re.sub(r"\[[^\]]*\]|[*?]", "", pattern)
+    return len(literal) > 1 and not fnmatch.fnmatchcase("node_modules", pattern) and not worktree_name([pattern])
+
+
+def git_clean(args, cwd, variables):
+    """`git clean -x` or -X run in a worktree: it removes ignored files, node_modules junctions included."""
+    i, folder, unknown = 0, cwd, False
+    while i < len(args) and args[i].startswith("-"):
+        if args[i] == "-C" and i + 1 < len(args):
+            unknown = unknown or any(v.lower() in variables for v in re.findall(r"\$\{?(\w+)", args[i + 1]))
+            folder = components(args[i + 1], folder)
+        i += 2 if args[i] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else 1
+    if args[i : i + 1] != ["clean"]:
+        return False
+    flags = [a for a in args[i + 1 :] if a.startswith("-")]
+    short = "".join(a[1:].split("e")[0] for a in flags if not a.startswith("--"))
+    if "n" in short or "--dry-run" in flags:
+        return False
+    return ("x" in short or "X" in short) and (unknown or in_worktree(folder))
 
 
 def arguments(words, powershell_style):
@@ -260,11 +374,11 @@ def inspect(command, powershell, cwd, depth=0):
     piped = False  # an earlier command in this statement named a protected path
     pending = None  # `foreach ($d in (...))` or `$d = (...)`: the value is in the brackets that follow
 
-    def risky(path):
+    def risky(path, how="delete"):
         used = re.findall(r"\$\{?(\w+)", path)
         if any(v.lower() in variables for v in used) or (piped and re.search(r"\$(_|PSItem)\b|^\{\}$", path, re.I)):
             return True
-        return protected(components(path, cwd))
+        return protected(components(path, cwd), how)
 
     for words, new_statement in segments(command, powershell):
         if new_statement:
@@ -275,21 +389,38 @@ def inspect(command, powershell, cwd, depth=0):
         head = words[0]
         match = re.match(r"^\$?(\w+)=(.*)$", head)
         if head.startswith("$") and words[1:2] == ["="]:
-            if any(risky(w) for w in words[2:]):
+            if any(risky(w, "hold") for w in words[2:]):
                 variables.add(head[1:].lower())
         elif match:
-            if match.group(2) and any(risky(w) for w in [match.group(2)] + words[1:]):
+            if match.group(2) and any(risky(w, "hold") for w in [match.group(2)] + words[1:]):
                 variables.add(match.group(1).lower())
         if words[0] == "for" and words[2:3] == ["in"]:
-            if any(risky(w) for w in words[3:]):
+            if any(risky(w, "hold") for w in words[3:]):
                 variables.add(words[1].lower())
         elif words[0].startswith("$") and words[1:2] == ["in"]:
-            if any(risky(w) for w in words[2:]):
+            if any(risky(w, "hold") for w in words[2:]):
                 variables.add(words[0][1:].lower())
 
         if words[0].startswith("$") and words[1:] in (["in"], ["="]):
             pending = words[0][1:].lower()
             continue
+
+        # PowerShell: `$r = cmd` runs cmd, so look at what follows the assignment
+        assigned = []
+        while powershell and words:
+            target = ASSIGNMENT.match(words[0])
+            if not target:
+                break
+            if target.group(2) is not None:  # $x=cmd
+                value, rest = target.group(2), words[1:]
+            elif len(words) > 1 and re.match(r"^[-+*/]?=", words[1]):  # $x = cmd, $x =cmd
+                value, rest = words[1].split("=", 1)[1], words[2:]
+            else:
+                break
+            words = ([value] if value else []) + rest
+            if any(risky(w, "hold") for w in words):
+                variables.add(target.group(1).lower())
+            assigned = words[:1]
 
         fed_by_pipe = False
         while words:
@@ -314,6 +445,8 @@ def inspect(command, powershell, cwd, depth=0):
             rest = args[i:]
             if rest[:1] == ["worktree"] and [a for a in rest[1:] if not a.startswith("-")][:1] == ["remove"]:
                 return "direct `git worktree remove`"
+            if git_clean(args, cwd, variables):
+                return "`git clean -x` in a worktree (leave out -x and -X, or delete the named files)"
         elif name in SHELLS:
             for i, arg in enumerate(args):
                 low = arg.lower()
@@ -344,7 +477,9 @@ def inspect(command, powershell, cwd, depth=0):
                 a in ("-exec", "-execdir") and base(args[i + 1]) in ("rm", "mv") for i, a in enumerate(args[:-1])
             )
             named = [args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-name", "-iname", "-path")]
-            if deletes and (any(risky(r) for r in roots) or any(protected(components(p, [])) for p in named)):
+            if deletes and any(protected(components(p, [])) for p in named):
+                return "a delete or move of worktree folders through `find`"
+            if deletes and not narrow_find(args) and any(risky(r) for r in roots or ["."]):
                 return "a delete or move of worktree folders through `find`"
         elif recursive_delete(name, args, powershell):
             paths = arguments(args, name in ("remove-item", "ri") or powershell)
@@ -366,7 +501,7 @@ def inspect(command, powershell, cwd, depth=0):
             if any(risky(p) for p in sources) or (piped and (fed_by_pipe or not sources)):
                 return "a move of a worktree folder"
 
-        if any(protected(components(a, cwd)) for a in args if not a.startswith("-")):
+        if any(protected(components(a, cwd), "mention") for a in args + assigned if not a.startswith("-")):
             piped = True
             if pending:
                 variables.add(pending)
@@ -381,31 +516,29 @@ def decide(event):
         return None
     try:
         what = inspect(command, tool == "PowerShell", components(event.get("cwd") or "", []))
-    except Exception as error:  # a bug here must not open the way for the commands it guards
-        if not re.search(r"worktree\s+remove|wt-|\.claude[\\/]worktrees", command):
-            return None
-        what = f"the guard could not read this command ({type(error).__name__})"
+    except Exception as error:  # a bug here must never block every command
+        note(f"could not check this command, allowing it ({error!r})")
+        return None
     return MESSAGE.format(what=what) if what else None
 
 
 def main():
     try:
-        event = json.load(sys.stdin)
-    except ValueError:
-        return
-    reason = decide(event)
-    if reason:
-        print(
-            json.dumps(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": "deny",
-                        "permissionDecisionReason": reason,
+        reason = decide(json.load(sys.stdin))
+        if reason:
+            print(
+                json.dumps(
+                    {
+                        "hookSpecificOutput": {
+                            "hookEventName": "PreToolUse",
+                            "permissionDecision": "deny",
+                            "permissionDecisionReason": reason,
+                        }
                     }
-                }
+                )
             )
-        )
+    except Exception as error:
+        note(f"failed, allowing the command ({error!r})")
 
 
 if __name__ == "__main__":

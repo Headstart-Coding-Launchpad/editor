@@ -159,6 +159,19 @@ class WorktreeRemoveTest(unittest.TestCase):
             sleeper.kill()
             sleeper.wait()
 
+    @unittest.skipUnless(os.name == "nt", "only Windows locks a folder a process sits in")
+    def test_refuses_when_a_shell_sits_inside_it(self):
+        for folder in (self.tree, os.path.join(self.tree, "functions")):
+            sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=folder)
+            try:
+                self.refused("in use")
+                self.refused("in use", dry_run=True)
+                self.assertTrue(os.path.isfile(os.path.join(self.tree, "a.txt")))
+            finally:
+                sleeper.kill()
+                sleeper.wait()
+        self.assertEqual([n for n in os.listdir(self.area) if n.startswith("wt-one")], ["wt-one"])
+
     def test_refuses_when_main_node_modules_is_already_unsound(self):
         os.remove(os.path.join(self.modules, ".package-lock.json"))
         with self.assertRaises(tool.Refused):

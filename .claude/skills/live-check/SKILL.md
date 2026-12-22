@@ -18,4 +18,4 @@ Run only after a push to main that already had its OK. This skill never gives pe
    - close the handoff, `TASK done <row> "Live <date>: SHA on main, CI + Pages green"`;
    - add a line to `.claude/stability-budget.md` if not checked on real devices; update `NOW.md`;
    - post one line: what is live, the commit, what was not tried. Parent-visible: update `HSC Hub\Specs\Parent Features.md`.
-5. Then, if the merged branch has its own worktree, remove it with the script only (see `worktree-cleanup`): `python "C:/Users/rflem/Documents/LaunchPad/HSC Repl/scripts/worktree-remove.py" "<worktree>"`. If it refuses or stops, leave the folder and report the reason in one line. Never remove it any other way.
+5. Then, if the merged branch has its own worktree, remove it with the script only (see `worktree-cleanup`): `python "C:/Users/rflem/Documents/LaunchPad/HSC Repl/scripts/worktree-remove.py" "<worktree>"`. If it refuses or stops, leave the folder and report the reason in one line. Never remove it any other way. Ryan approved this on 22 Dec for a merged branch's worktree, through the script only, without asking.
