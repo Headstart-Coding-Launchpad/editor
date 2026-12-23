@@ -12526,6 +12526,14 @@ input.act-lt-binname {
   align-items: stretch;
 }
 
+/* A sideways phone has no height for that: beside the card, the tab stays beside it (in a
+   column the card was 0px tall). */
+@media (max-height: 500px) {
+  .recording-dock--beside:has(> .recording-part-pill) {
+    flex-direction: row;
+  }
+}
+
 .recording-part {
   flex-shrink: 0;
   box-sizing: border-box;

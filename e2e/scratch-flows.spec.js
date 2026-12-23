@@ -123,3 +123,21 @@ test('Next and Previous between Scratch tasks keep the explainer in view', async
   await expect(column(SCRATCH_EXPLAINERS[1])).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test.describe('sideways phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+
+  // The video is folded to its button here, and the dock turns into a column: the card went 0px.
+  // The card's blue hint sits at its foot, so it is the first thing a squeezed card loses.
+  test('a task with a video part still shows its task card and blue hint', async ({ page }) => {
+    const lesson = {
+      ...SCRATCH_LESSON,
+      recordingUrl: 'https://youtu.be/aaaaaaaaaaa',
+      tasks: [{ ...SCRATCH_LESSON.tasks[0], recordingPart: { start: 10, end: 40 } }],
+    }
+    await openShot(page, lesson)
+    await expect(page.getByRole('button', { name: /Watch this part/ })).toBeVisible()
+    const hint = page.getByTestId('task-hint')
+    await expect.poll(() => hint.evaluate((el) => el.clientHeight)).toBeGreaterThan(30)
+  })
+})
