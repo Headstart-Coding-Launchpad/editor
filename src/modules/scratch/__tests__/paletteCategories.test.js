@@ -78,6 +78,12 @@ describe('which categories, and where', () => {
     expect(paletteCategories('<xml><broken')).toEqual([])
   })
 
+  it('a numeric Blockly hue (no CSS colour) gets the grey dot, not a black one', () => {
+    const block = '<block type="motion_movesteps"/>'
+    const xml = `<xml><category name="Mine" colour="160">${block}</category><category name="Yours" colour="#123abc">${block}</category></xml>`
+    expect(paletteCategories(xml).map((c) => c.colour)).toEqual(['#6b7280', '#123abc'])
+  })
+
   it('beside on a laptop, above on a tablet, never on a phone or before it is measured', () => {
     const place = (options) => categoryButtonsPlace({ stageWidth: 320, ...options })
     expect(place({ width: 1090 })).toBe('beside')

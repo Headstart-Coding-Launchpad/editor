@@ -1158,7 +1158,7 @@ export default function ScratchWorkspace({
     if (showFullscreen) canvasRef.current?.focus?.({ preventScroll: true })
   }, [showFullscreen])
   // Calm screen: the palette starts open unless the lesson opts into closed (scratchPaletteClosed;
-  // a read-only workspace has no palette at all). Only the Blocks button changes it.
+  // a read-only workspace has no palette at all). Only the Blocks and category buttons change it.
   const [flyoutCollapsed, setFlyoutCollapsed] = useState(
     () => !!calm && !calm.paletteStartsOpen && !readOnly
   )
@@ -1168,6 +1168,8 @@ export default function ScratchWorkspace({
   // The last palette category: the student view's own memory (calm.categoryMemory), else one
   // for this workspace.
   const ownPaletteMemoryRef = useRef(null)
+  // Set by a category button that opens the palette: that reveal puts its heading at the top.
+  const jumpToTopRef = useRef(false)
   function paletteMemory() {
     if (calmRef.current?.categoryMemory) return calmRef.current.categoryMemory
     if (!ownPaletteMemoryRef.current) ownPaletteMemoryRef.current = createPaletteCategoryMemory()
@@ -2317,7 +2319,8 @@ export default function ScratchWorkspace({
     const ws = workspaceRefs.current[spriteId]
     if (!ws) return
     try {
-      restorePaletteCategory(ws, paletteMemory())
+      restorePaletteCategory(ws, paletteMemory(), { toTop: jumpToTopRef.current })
+      jumpToTopRef.current = false
     } catch {}
     const result = openPaletteReveal(ws, blocksDivRefs.current[spriteId], {
       dragging: blockDragActiveRef.current,
@@ -2402,11 +2405,12 @@ export default function ScratchWorkspace({
     return () => cancelAnimationFrame(frame)
   }, [blocksInset, resizeBlocklyWorkspaces])
   function jumpToCategory(name) {
+    paletteMemory().remember(name)
     if (!flyoutCollapsed) {
       scrollFlyoutToCategory(workspaceRefs.current[selectedSpriteId], name, { toTop: true })
       return
     }
-    paletteMemory().remember(name)
+    jumpToTopRef.current = true
     toggleCalmPalette()
   }
 

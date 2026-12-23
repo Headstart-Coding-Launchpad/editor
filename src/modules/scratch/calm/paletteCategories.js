@@ -34,7 +34,9 @@ export function paletteCategories(toolbox) {
   const found = new Map()
   const add = (name, colour, filled) => {
     if (name && filled && !found.has(name)) {
-      found.set(name, { name, colour: DOT_COLOURS[name] ?? colour ?? '#6b7280' })
+      // A numeric Blockly hue is no CSS colour: grey, not a black dot.
+      const css = /^#([\da-f]{3}){1,2}$/i.test(colour) ? colour : '#6b7280'
+      found.set(name, { name, colour: DOT_COLOURS[name] ?? css })
     }
   }
   if (typeof toolbox === 'string') {

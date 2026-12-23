@@ -77,7 +77,8 @@ describe('Scratch block category buttons', () => {
     })
     const looks = screen.getByRole('button', { name: 'Looks' })
     await user.click(looks)
-    expect(jumps.at(-1)).toEqual(['Looks', true])
+    // (not `at(-1)`: the palette's arrival reveal may land after the tap)
+    expect(jumps).toContainEqual(['Looks', true])
     expect(looks).toHaveAttribute('aria-current', 'true')
   }, 40000)
 
@@ -92,6 +93,20 @@ describe('Scratch block category buttons', () => {
     await user.click(screen.getByRole('button', { name: 'Motion' }))
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await waitFor(() => expect(jumps.at(-1)).toEqual(['Motion', true]))
+  }, 40000)
+
+  it('a sprite switch keeps the last tapped category and leaves a visible heading alone', async () => {
+    const user = userEvent.setup()
+    renderScratch({ task: { sprites: [cat, { ...cat, id: 'dog', name: 'Dog' }] } })
+    await waitFor(() => expect(document.querySelector('.blocklyFlyout')).toBeTruthy(), {
+      timeout: 20000,
+    })
+    await user.click(screen.getByRole('button', { name: 'Looks' }))
+    await new Promise((resolve) => setTimeout(resolve, 200)) // arrival's own reveal is done
+    jumps.length = 0
+    await user.click(screen.getByRole('button', { name: /Dog/ }))
+    // No toTop: the palette only moves if the Looks heading is out of view.
+    await waitFor(() => expect(jumps.at(-1)).toEqual(['Looks', false]))
   }, 40000)
 
   it('the Stage has no Motion button', async () => {
