@@ -1520,33 +1520,29 @@ export function useStudentCodeState({
         const took = !reveal && myStudentData.remoteResetPushedAt >= since
         noteReset(myTyping(), took ? taskId : undefined)
       }
+      const source = {
+        tasks: lesson.tasks,
+        task,
+        taskId,
+        phase,
+        onCarryFallback: recordCarryFallback,
+        crossLesson: crossLessonCarryFor(taskId),
+        // Typed on in this class, or reloaded from "Python fell asleep" (R3): the own save.
+        restoreOwn:
+          phase === 'lesson' &&
+          (isReloadResume(lesson.id ?? lessonId, taskId) || typedEdit(myTyping(), taskId) != null),
+        revisitFrom,
+      }
       const loaded = perFile
         ? selectHtmlTaskFiles({
-            tasks: lesson.tasks,
-            task,
-            taskId,
-            phase,
+            ...source,
             readSavedFile: (sourceTaskId, filename) =>
               readStored(sourceTaskId, filename)?.work ?? null,
-            onCarryFallback: recordCarryFallback,
-            crossLesson: crossLessonCarryFor(taskId),
-            revisitFrom,
           })
         : selectPythonTaskCode({
-            tasks: lesson.tasks,
-            task,
-            taskId,
-            phase,
+            ...source,
             readSavedCode: (sourceTaskId) =>
               persistence.readSavedCode(activeIdentity.anonymousId, sourceTaskId),
-            onCarryFallback: recordCarryFallback,
-            crossLesson: crossLessonCarryFor(taskId),
-            // Typed on in this class, or reloaded from "Python fell asleep" (R3): the own save.
-            restoreOwn:
-              phase === 'lesson' &&
-              (isReloadResume(lesson.id ?? lessonId, taskId) ||
-                typedEdit(myTyping(), taskId) != null),
-            revisitFrom,
           })
       // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
       const revisitId = perFile ? null : revisitFrom.find((id) => readStored(id)?.work != null)

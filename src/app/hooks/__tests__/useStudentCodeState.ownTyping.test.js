@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ANON,
   actSync,
+  fileKey,
   makeSession,
   readStored,
   renderStudentCodeState,
@@ -14,6 +15,7 @@ import {
 } from '../../../test/studentCodeStateHarness'
 import {
   arcadeLesson,
+  htmlLesson,
   pythonLesson,
   turtleLesson,
 } from '../../../test/fixtures/studentCodeStateLessons'
@@ -86,6 +88,56 @@ describe.each([
     actSync(() => h.result.current.handleResetCode())
     h = reload(h, lesson())
     expect(h.result.current.code).toBe(starter)
+  })
+})
+
+describe('a live reload — html', () => {
+  const page = (h) => Object.fromEntries(h.result.current.files.map((f) => [f.name, f.content]))
+  const edit = (h, content) =>
+    actSync(() => h.result.current.handleFileChange('index.html', content))
+  const stored = () => readStored(fileKey('t1', 'index.html')).content
+  function reopen(h, options) {
+    h.unmount()
+    const next = open(htmlLesson(), options)
+    actSync(() => next.result.current.saveCurrentWork())
+    return next
+  }
+
+  it("gives the child's own files back and leaves the stored copy", () => {
+    let h = open(htmlLesson())
+    edit(h, '<p>mine</p>')
+    h = reopen(h)
+    expect(page(h)).toEqual({ 'index.html': '<p>mine</p>', 'style.css': 'p {}' })
+    expect(stored()).toBe('<p>mine</p>')
+  })
+
+  it('opens the starter in a new class', () => {
+    let h = open(htmlLesson())
+    edit(h, '<p>mine</p>')
+    h = reopen(h, { createdAt: CLASS + 1 })
+    expect(page(h)['index.html']).toBe('<p>start</p>')
+  })
+
+  it('opens the starter after Reset', () => {
+    let h = open(htmlLesson())
+    edit(h, '<p>mine</p>')
+    actSync(() => h.result.current.handleResetCode())
+    h = reopen(h)
+    expect(page(h)['index.html']).toBe('<p>start</p>')
+  })
+
+  it.each([
+    ['a stage', (h) => actSync(() => h.result.current.handleShowCodeStage(0))],
+    ['the solution', (h) => actSync(() => h.result.current.handleShowCompleteCode())],
+    [
+      'a tutor reset',
+      (h) => h.updateStudent({ remoteResetAction: 'starter', remoteResetPushedAt: 5 }),
+    ],
+  ])('forgets the mark after %s', (_name, act) => {
+    const h = open(htmlLesson())
+    edit(h, '<p>mine</p>')
+    act(h)
+    expect(readStored(MARKS).tasks).toEqual({})
   })
 })
 

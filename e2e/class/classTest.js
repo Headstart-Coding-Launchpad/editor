@@ -309,6 +309,11 @@ class Classroom {
     return tutor
   }
 
+  /** A child with a browser of their own who has not opened anything yet (solo). */
+  async visitor(name) {
+    return new Student(await this.arrive(name), name)
+  }
+
   async student(name) {
     const student = new Student(await this.arrive(name), name)
     await student.join()

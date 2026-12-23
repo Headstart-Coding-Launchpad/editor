@@ -1,8 +1,8 @@
 import { test, expect } from './classTest.js'
-import { readDatabase } from './emulators.js'
+import { publishLesson, readDatabase } from './emulators.js'
 
-// What a reload gives back, by kind of task. Python is in flows.class.js. Python, Turtle and Arcade
-// give back a task the student typed on in this class (src/app/ownTyping.js); Scratch, quizzes and
+// What a reload gives back, by kind of task. Python is in flows.class.js. Python, Turtle, Arcade and
+// web pages give back a task the student typed on in this class (src/app/ownTyping.js); Scratch, quizzes and
 // activities read their own save first.
 
 const lessonOf = (id, ...tasks) => ({
@@ -63,6 +63,37 @@ test('a reload gives back work done on top of code carried from an earlier task'
   await expect(one.code).toContainText('begun = 1')
 
   await expectOwnWork(one, lesson, 2, 'built_on = 2')
+})
+
+const webPage = lessonOf('reload-html', {
+  moduleType: 'html',
+  title: 'Make a page',
+  starterFiles: [{ name: 'index.html', type: 'html', content: '<p>start</p>\n' }],
+})
+
+test('a reload gives back the student’s own web page', async ({ classroom }) => {
+  const { one } = await classroom.start(webPage)
+  await one.typeCode('<p>mine</p>')
+
+  await one.reload()
+  await one.expectTask('Make a page')
+  await expect(one.code).toContainText('<p>start</p>')
+
+  await expectOwnWork(one, webPage, 1, '<p>mine</p>')
+})
+
+test('a reload in solo gives back the student’s own web page', async ({ classroom }) => {
+  await publishLesson(webPage)
+  classroom.lesson = webPage
+  const one = await classroom.visitor('Solo Child')
+  await one.page.goto(`#/lesson/${webPage.id}?solo=true`)
+  await one.expectTask('Make a page')
+  await one.typeCode('<p>mine</p>')
+
+  await one.reload()
+  await one.expectTask('Make a page')
+
+  await expectOwnWork(one, webPage, 1, '<p>mine</p>')
 })
 
 test('a reload keeps a quiz answer and Scratch blocks', async ({ classroom }) => {

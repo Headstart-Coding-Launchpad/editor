@@ -178,11 +178,13 @@ export function selectHtmlTaskFiles({
   readSavedFile,
   onCarryFallback,
   crossLesson = null,
-  revisitFrom = [], // as selectPythonTaskCode, per starter file
+  restoreOwn = false, // both as selectPythonTaskCode, per starter file
+  revisitFrom = [],
 }) {
   const fileFallbacks = []
   const crossState = crossLessonState(crossLesson)
-  const ownIds = [...revisitFrom, phase === 'solo' || crossState === 'own' ? taskId : null]
+  const ownFirst = phase === 'solo' || crossState === 'own' || restoreOwn
+  const ownIds = [...revisitFrom, ownFirst ? taskId : null]
   const starterFiles = getStarterStage(task)?.stage?.files ?? task.starterFiles ?? []
   const files = starterFiles.map((file) => {
     for (const id of ownIds) {

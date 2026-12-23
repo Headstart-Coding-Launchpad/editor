@@ -199,7 +199,7 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | File | What it checks |
 |---|---|
 | `e2e/class/flows.class.js` | Both students join by the class link and the tutor sees them. Code shows in the Student View as it is typed, with nothing run, and only for the student being watched. A pass changes that student's status and nobody else's. The class moves on together and the first task keeps its code. A reload gives the student their own code back. |
-| `e2e/class/reload.class.js` | What a reload gives back by kind of task: quiz answers, Scratch blocks, and Turtle, Arcade and carried Python code typed on in this class. **Known bug:** an unsent short answer is not kept in the browser. |
+| `e2e/class/reload.class.js` | What a reload gives back by kind of task: quiz answers, Scratch blocks, and Turtle, Arcade, web page and carried Python code typed on in this class (a web page in solo too). **Known bug:** an unsent short answer is not kept in the browser. |
 | `e2e/class/comeback.class.js` | Own code comes back after closing the tab and opening the class link, after Back then Forward, and when the class returns to a task worked on before a reload. |
 | `e2e/class/rejoin.class.js` | The class link after the tutor reloads (works). **Known bugs:** it stops working after the tutor's connection drops for a moment, after one of two dashboard tabs closes, and during the tutor's sandbox. |
 | `e2e/class/removed.class.js` | The same name on a second device (works). **Known bugs:** a removed student comes back with no name on the tutor's list; students stay on the end screen when an ended class is restarted. |
