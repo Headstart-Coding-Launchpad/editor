@@ -3068,7 +3068,8 @@ export function useStudentCodeState({
   }
 
   // A files module's (html) editor change to one file, through the files pipeline (see
-  // handleFilesWorkChange): a real edit saves every file (the typed mark vouches for all of them).
+  // handleFilesWorkChange): a real edit saves every file (the typed mark vouches for all of them),
+  // unless the slot still holds another task's (a code_arrange board syncs before the task loads).
   // The file need not be one of the work's (code_arrange saves its assembled entry file this way).
   function handleFileChange(filename, content) {
     const definition = workSlotDefinition(lesson?.type)
@@ -3080,7 +3081,8 @@ export function useStudentCodeState({
       ? current.files.map((f) => (f.name === filename ? { ...f, content } : f))
       : [...current.files, { name: filename, type: getFileType(filename, 'html'), content }]
     if (htmlErrorLocation?.file === filename) setHtmlErrorLocation(null)
-    const edited = current.files.find((f) => f.name === filename)?.content !== content
+    const own = workRef.current.taskId === currentTaskIdRef.current
+    const edited = own && current.files.find((f) => f.name === filename)?.content !== content
     if (edited) noteCodeEdit(definition.type)
     handleFilesWorkChange(
       definition,
