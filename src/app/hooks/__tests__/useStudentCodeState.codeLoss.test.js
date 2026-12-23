@@ -241,3 +241,94 @@ it('a circuit the run rewrote is still saved', async () => {
   await settle()
   expect(readStored(taskKey('t1')).code).toBe(circuitJson('run'))
 })
+
+// ── A tutor's sandbox: what is on screen is the tutor's code, never the child's task ──────────
+
+const pushed = (fields) =>
+  makeSession({ sandboxCode: null, sandboxCodePushedAt: 1, sandboxFilesUpdatedAt: 1, ...fields })
+
+const TUTOR = [
+  ['python', pythonLesson, code('mine = 1'), { sandboxCode: 'tutor = 1' }],
+  ['turtle', turtleLesson, code('forward(1)'), { sandboxCode: 'forward(9)' }],
+  ['arcade', arcadeLesson, code('mine = 1'), { sandboxCode: 'tutor = 1' }],
+  [
+    'electronics',
+    electronicsLesson,
+    code(circuitJson('mine')),
+    { sandboxCode: circuitJson('tutor') },
+  ],
+  ['html', htmlLesson, MODULES[4][2], { sandboxFiles: { index__dot__html: '<p>tutor</p>' } }],
+  ['filesystem', filesystemLesson, MODULES[5][2], { sandboxCode: JSON.stringify(fsWith('t.txt')) }],
+  ['desktop', desktopLesson, MODULES[6][2], { sandboxCode: JSON.stringify(desktopWith('t.txt')) }],
+]
+
+describe.each(TUTOR)('tutor sandbox: %s', (type, lesson, mine, push) => {
+  const [typeMine, stored, expected] = mine
+  const [, , , play] = MODULES.find(([name]) => name === type)
+
+  it('typing there leaves the task work, which comes back with the lesson', () => {
+    const h = open(lesson())
+    actSync(() => typeMine(h))
+    h.update({ phase: 'sandbox', session: pushed(push) })
+    actSync(() => play[0](h))
+    actSync(() => h.result.current.saveCurrentWork())
+    expect(stored()).toEqual(expected)
+    h.update({ phase: 'lesson', session: makeSession() })
+    expect(stored()).toEqual(expected)
+  })
+})
+
+it('a sandbox with nothing pushed still saves the child’s own editing', () => {
+  const h = open(pythonLesson())
+  h.update({ phase: 'sandbox' })
+  actSync(() => h.result.current.handleCodeChange('a = 2'))
+  expect(readStored(taskKey('t1')).code).toBe('a = 2')
+})
+
+describe.each([
+  ['python', pythonLesson, 'a = 1', { sandboxCode: 'tutor = 1' }],
+  ['turtle', turtleLesson, 'forward(1)', { sandboxCode: 'forward(9)' }],
+  ['electronics', electronicsLesson, circuitJson('a'), { sandboxCode: circuitJson('tutor') }],
+])('a Run still going when the tutor starts a sandbox: %s', (type, lesson, mine, push) => {
+  it.each(['success', 'stopped'])('leaves the task work (%s)', async (status) => {
+    const run = heldRun(type)
+    const h = open(lesson())
+    actSync(() => h.result.current.handleCodeChange(mine))
+    const settle = await startRun(h)
+    h.update({ phase: 'sandbox', session: pushed(push) })
+    await run.finish({ status })
+    await settle()
+    expect(readStored(taskKey('t1')).code).toBe(mine)
+  })
+})
+
+it('an HTML preview still loading when the tutor starts a sandbox leaves the task work', async () => {
+  let loaded
+  vi.spyOn(getLessonModule('html').runtime, 'waitForPreviewText').mockImplementation(
+    () => new Promise((resolve) => (loaded = resolve))
+  )
+  const h = open(htmlLesson())
+  actSync(() => h.result.current.handleFileChange('index.html', '<p>mine</p>'))
+  await actAsync(() => h.result.current.handleRun())
+  h.update({ phase: 'sandbox', session: pushed({ sandboxFiles: { index__dot__html: 'tutor' } }) })
+  await actAsync(() => loaded(''))
+  expect(readStored(fileKey('t1', 'index.html')).content).toBe('<p>mine</p>')
+})
+
+it('typing while Run Tests is going: saves the newer code, logs the code that ran', async () => {
+  const run = heldRun('python')
+  const lesson = pythonLesson()
+  lesson.tasks[0].tests = [{ id: 'a', check: { type: 'output_contains', value: 'x' } }]
+  const h = renderStudentCodeState({ lesson, currentTaskId: 't1', session: watched() })
+  actSync(() => h.result.current.handleCodeChange('a = 1'))
+  let done
+  await actAsync(() => {
+    done = h.result.current.handleRunTests()
+  })
+  actSync(() => h.result.current.handleCodeChange('a = 2'))
+  await run.finish()
+  await actAsync(() => done)
+  expect(readStored(taskKey('t1')).code).toBe('a = 2')
+  expect(lastRunCode(h)).toBe('a = 2')
+  expect(h.writers.logAttempt.mock.lastCall[2].submission).toBe('a = 1')
+})

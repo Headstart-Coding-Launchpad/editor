@@ -24,6 +24,7 @@ export function createStudentPersistence({
   inPersonalSandboxRef,
   sandboxModuleId = null,
   memorySandbox = false, // a recording's: this browser's saved sandbox is neither read nor written
+  tutorCodeOnScreen, // a tutor sandbox's: never saved over the student's task
 }) {
   const sandbox = memorySandbox ? browserStorage.ephemeralStorage : browserStorage
   const skipSandbox = (teacherPresentation || previewMode) && !memorySandbox
@@ -57,12 +58,10 @@ export function createStudentPersistence({
   // previewing), else the in-memory store while presenting or previewing, else localStorage.
   function routeSave({ toSandbox, toEphemeral, toLocalStorage }) {
     if (inPersonalSandboxRef.current) {
-      if (skipSandbox) return
-      toSandbox()
-    } else if (ephemeral) {
-      toEphemeral()
-    } else {
-      toLocalStorage()
+      if (!skipSandbox) toSandbox()
+    } else if (!tutorCodeOnScreen?.()) {
+      const toTask = ephemeral ? toEphemeral : toLocalStorage
+      toTask()
     }
   }
 

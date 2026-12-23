@@ -967,6 +967,11 @@ export function useStudentCodeState({
     previewMode,
     inPersonalSandboxRef,
     sandboxModuleId,
+    tutorCodeOnScreen: () => {
+      const { sandboxCode, sandboxFiles } = sessionRef.current ?? {}
+      const pushed = sandboxCode || sandboxFiles || lesson?.sandboxStarterFiles
+      return phaseRef.current === 'sandbox' && !!pushed
+    },
   })
   const scratchStore = createScratchStore({
     options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
@@ -2003,11 +2008,7 @@ export function useStudentCodeState({
           workValueFor(lesson.type)
         )
       )
-      setOutput('')
-      setTurtleResult(null)
-      variablesPanel.clear()
-      setStageResult(null)
-      setRunStatus(null)
+      clearRun()
       resetCheckFeedback()
       if (actorId) {
         const { work: stored, meta } = storedWork(lesson.type, restored)
@@ -2378,10 +2379,10 @@ export function useStudentCodeState({
     }
   }
   // For the end of a Run: what the child has now (typed while it waited), or null once the
-  // screen has moved to another task, or into or out of the personal sandbox.
+  // screen has moved to another task, or into or out of a sandbox.
   function workSinceRun(moduleType) {
     const at = () =>
-      `${runEpochRef.current}|${currentTaskIdRef.current}|${inPersonalSandboxRef.current}|${lessonRef.current?.type}`
+      `${runEpochRef.current}|${currentTaskIdRef.current}|${inPersonalSandboxRef.current}|${phaseRef.current === 'sandbox'}|${lessonRef.current?.type}`
     const from = at()
     return () => (at() === from ? storedWork(moduleType).work : null)
   }
@@ -2650,6 +2651,7 @@ export function useStudentCodeState({
     if (!task?.tests?.length) return
     const isWatched = session?.activeStudentView === actor.anonymousId
     if (isAlreadySolved()) return
+    const newest = workSinceRun(lesson?.type)
     await scrubPreview.settleScrubPreview()
     badgeSignals.reportRunCode({
       work: code,
@@ -2732,11 +2734,8 @@ export function useStudentCodeState({
           checkAttempted: true,
         })
       }
-      persistence.savePythonCode(actor.anonymousId, currentTaskId, {
-        code,
-        output: displayedOutput,
-        runStatus: finalStatus,
-      })
+      const fields = { output: displayedOutput, runStatus: finalStatus }
+      runSaveRecord(lesson.type, actor, newest)(currentTaskId, code, fields)
       if (
         !teacherPresentation &&
         (phaseRef.current === 'lesson' ||
@@ -2745,7 +2744,7 @@ export function useStudentCodeState({
           isWatched)
       ) {
         await writeStudentRun(actor.anonymousId, {
-          code,
+          code: newest() ?? code, // as a Run: the tutor sees what was typed meanwhile
           output: displayedOutput,
           status: finalStatus,
           checkPassed: allPassed,
