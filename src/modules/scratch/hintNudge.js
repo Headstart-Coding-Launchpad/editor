@@ -1,7 +1,11 @@
 // The calm screen's blue hint before anything is judged: it names what finishes the task. Pure.
 import { normalizeChecks } from '../checks.js'
 import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
-import { isScratchAfterRunCheck, partialEvaluateScratchCheckForSprites } from './checkDispatch.js'
+import {
+  isScratchAfterRunCheck,
+  isScratchStaticCheck,
+  partialEvaluateScratchCheckForSprites,
+} from './checkDispatch.js'
 import { getScratchVerificationStages } from './checkVerification.js'
 import {
   buildJsonSpriteWorkspaces,
@@ -92,20 +96,32 @@ export function scratchHintNudge(task, selected, work) {
   if (actions.length && checks.some((c) => c.evaluation === 'after_block_placed')) {
     const stages = getScratchVerificationStages(task)
     const starter = stages.find((stage) => stage.kind === 'starter').blocks
+    // Every check on the blocks, however it is judged: `block_run` needs its block there.
+    const need = checks
+      .filter((c) => !isChildActionCheck(c))
+      .filter((c) => placing.includes(c) || isScratchStaticCheck(c) || c.type === 'block_run')
+      .map((c) => (c.type === 'block_run' ? { ...c, type: 'block_used' } : c))
+    const anySound = (c) =>
+      JSON.parse(JSON.stringify(c, (key, value) => (key === 'SOUND_MENU' ? undefined : value)))
     let done = false
+    let pick = false
     try {
       const sws = buildJsonSpriteWorkspaces(task, work ?? starter)
       const met = (c) => partialEvaluateScratchCheckForSprites(c, sws, did) === 'pass'
-      done = placing.length > 0 && placing.every(met)
+      const missing = need.filter((c) => !met(c))
+      done = placing.length > 0 && !missing.length
+      // A sound block that is there already only wants the new sound, once that is added.
+      // The blocks are all there and only the sound picked on one is wrong.
+      pick = missing.length > 0 && missing.every((c) => met(anySound(c)))
     } catch {}
-    // A sound block that is there already only wants the new sound, once that is added.
-    const pick =
-      JSON.stringify(placing).includes('SOUND_MENU') &&
-      JSON.stringify(starter ?? '').includes('"sound_play"')
-    if (!done) {
-      if (pick) steps.push('pick your new sound on the sound block')
-      else steps.unshift('place your blocks')
-    }
+    if (pick) {
+      // Picked before the click that plays it.
+      const isClick = (step) => step.startsWith('click ')
+      const sound = checks.some((c) => c.type === 'sound_added') ? 'new sound' : 'sound'
+      const clicks = steps.filter(isClick)
+      steps.splice(0, steps.length, ...steps.filter((step) => !isClick(step)))
+      steps.push(`pick your ${sound} on the sound block`, ...clicks)
+    } else if (!done) steps.unshift('place your blocks')
   }
   steps.unshift(...first)
   if (actions.length && checks.some(isScratchAfterRunCheck)) steps.push(start)
