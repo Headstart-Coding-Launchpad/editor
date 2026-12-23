@@ -41,6 +41,11 @@ const dy = (by) => block('motion_changeyby', { DY: num(by) })
 const stopAllBlock = () => block('control_stop')
 const sayFor = (words, secs) => block('looks_sayforsecs', { MESSAGE: text(words), SECS: num(secs) })
 const ask = (q) => block('sensing_askandwait', { QUESTION: text(q) })
+const broadcast = () => block('event_broadcast', undefined, { BROADCAST_INPUT: 'go' })
+const onBroadcast = () =>
+  block('event_whenbroadcastreceived', undefined, { BROADCAST_OPTION: 'go' })
+const cloneMyself = () => block('control_create_clone_of', undefined, { CLONE_OPTION: '_myself_' })
+const asClone = () => block('control_start_as_clone')
 const chain = ([first, ...rest]) =>
   rest.length ? { ...first, next: { block: chain(rest) } } : { ...first }
 const forever = (...body) => block('control_forever', { SUBSTACK: { block: chain(body) } })
@@ -66,15 +71,14 @@ async function open(stacks, { check } = {}) {
     ],
     check,
   }
-  const view = render(
-    <ScratchWorkspace
-      task={task}
-      initialStates={{ a: scripts(...stacks) }}
-      onStateChange={onStateChange}
-      onCheckResult={onCheckResult}
-      onSpriteStatesChange={(states) => Object.assign(seen, structuredClone(states))}
-    />
-  )
+  const props = {
+    task,
+    initialStates: { a: scripts(...stacks) },
+    onStateChange,
+    onCheckResult,
+    onSpriteStatesChange: (states) => Object.assign(seen, structuredClone(states)),
+  }
+  const view = render(<ScratchWorkspace {...props} />)
   await waitFor(() => expect(view.container.textContent).not.toContain('Getting Scratch ready'), {
     timeout: 30000,
   })
@@ -87,6 +91,16 @@ async function open(stacks, { check } = {}) {
     onCheckResult,
     onStateChange,
     sprite: () => seen.a,
+    // A tutor's edit arriving, with the variable values it carries.
+    tutorEdit: (variableValues) =>
+      view.rerender(
+        <ScratchWorkspace
+          {...props}
+          externalState={{ a: scripts(...stacks), __meta__: { variableValues } }}
+        />
+      ),
+    question: () => view.container.querySelector('form label')?.textContent ?? null,
+    answer: () => fireEvent.submit(view.container.querySelector('form')),
     value: (name) => {
       const label = [...view.container.querySelectorAll('span')].find((s) => s.textContent === name)
       return Number(label.nextSibling.textContent)
@@ -294,4 +308,159 @@ describe('checks and saving', () => {
     expect(w.onStateChange).not.toHaveBeenCalled()
     w.stop()
   }, 60000)
+})
+
+describe('questions', () => {
+  it('are asked one at a time, in order, and none is answered for the child', async () => {
+    const w = await open([
+      [flag(), ask('One?'), change('score', 1)],
+      [flag(), wait(0.1), ask('Two?'), change('score', 10)],
+    ])
+    w.run()
+    await settle(300)
+    expect(w.question()).toBe('One?')
+    expect(w.value('score')).toBe(0)
+    w.answer()
+    await settle(100)
+    expect(w.question()).toBe('Two?')
+    expect(w.value('score')).toBe(1)
+    w.answer()
+    await settle(100)
+    expect(w.question()).toBe(null)
+    expect(w.value('score')).toBe(11)
+  }, 60000)
+
+  it('are cancelled only with the script that asked them', async () => {
+    const w = await open([
+      [flag(), ask('Flag?'), change('score', 1)],
+      [clicked(), ask('Click?'), change('score', 10)],
+    ])
+    w.run()
+    await settle(100)
+    w.click()
+    await settle(100)
+    w.click()
+    await settle(100)
+    expect(w.question()).toBe('Flag?')
+    w.answer()
+    await settle(100)
+    expect(w.question()).toBe('Click?')
+    w.answer()
+    await settle(100)
+    expect(w.question()).toBe(null)
+    expect(w.value('score')).toBe(11)
+  }, 60000)
+
+  it('go when the script that asked is restarted, with its bubble', async () => {
+    const w = await open([[clicked(), wait(0.4), ask('Name?')]])
+    w.click()
+    await settle(600)
+    expect(w.question()).toBe('Name?')
+    w.click()
+    await settle(100)
+    expect(w.question()).toBe(null)
+    expect(w.sprite().bubble).toBe('')
+    w.stop()
+  }, 60000)
+
+  it('go on Stop and on Run', async () => {
+    const w = await open([[clicked(), ask('Name?')]])
+    w.click()
+    await settle(100)
+    w.stop()
+    await settle(100)
+    expect(w.question()).toBe(null)
+    expect(w.sprite().bubble).toBe('')
+    w.click()
+    await settle(100)
+    w.run()
+    await settle(100)
+    expect(w.question()).toBe(null)
+    expect(w.sprite().bubble).toBe('')
+  }, 60000)
+})
+
+describe('review fixes', () => {
+  it.each([
+    ['say', 'during a run', true],
+    ['say', 'on its own', false],
+  ])(
+    'a restarted script drops its old %s bubble, %s',
+    async (_, __, running) => {
+      const w = await open([loop, [clicked(), wait(0.4), sayFor('Ouch', 5)]])
+      if (running) w.run()
+      await settle(100)
+      w.click()
+      await settle(600)
+      expect(w.sprite().bubble).toBe('Ouch')
+      w.click()
+      await settle(100)
+      expect(w.sprite().bubble).toBe('')
+      w.stop()
+    },
+    60000
+  )
+
+  it('judges a key script that a click run outlasts', async () => {
+    const w = await open(
+      [
+        [onKey('space'), wait(0.3), block('looks_say', { MESSAGE: text('hi') })],
+        [clicked(), wait(0.8)],
+      ],
+      { check: { type: 'block_run', opcode: 'looks_say' } }
+    )
+    w.press(' ')
+    await settle(100)
+    w.click()
+    await settle(1200)
+    expect(w.onCheckResult.mock.calls.map(([ok]) => ok)).toEqual([true])
+  }, 60000)
+
+  it('keeps one set of variables when a tutor edit lands mid-run', async () => {
+    const w = await open([loop, [clicked(), change('score', 1)]])
+    w.run()
+    await settle(200)
+    w.tutorEdit({ score: 50, ticks: 0 })
+    await settle(100)
+    w.click()
+    await settle(200)
+    expect(w.value('score')).toBe(51)
+    w.stop()
+  }, 60000)
+
+  it.each([
+    [
+      'a broadcast',
+      [
+        [flag(), broadcast()],
+        [onBroadcast(), forever(wait(0.05), change('ticks', 1))],
+      ],
+    ],
+    [
+      'a clone',
+      [
+        [flag(), cloneMyself()],
+        [asClone(), forever(wait(0.05), change('ticks', 1))],
+      ],
+    ],
+  ])(
+    'a click leaves a loop started by %s running',
+    async (_, stacks) => {
+      const w = await open([...stacks, [clicked(), change('score', 1)]])
+      w.run()
+      await settle(300)
+      w.click()
+      await settle(100)
+      const ticks = w.value('ticks')
+      await settle(300)
+      expect(w.value('score')).toBe(1)
+      expect(w.value('ticks')).toBeGreaterThan(ticks)
+      w.stop()
+      await settle(100)
+      const stopped = w.value('ticks')
+      await settle(300)
+      expect(w.value('ticks')).toBe(stopped)
+    },
+    60000
+  )
 })

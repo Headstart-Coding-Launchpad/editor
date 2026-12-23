@@ -671,6 +671,9 @@ fields or keys, and a `slowMo` with no `enabled`.
 - A clicked sprite starts its `when this sprite clicked` scripts beside whatever is running, such as
   a `forever` loop. Clicking it again restarts them.
 - Every script reads and writes the same variables and sprite positions.
+- `ask` questions are asked one at a time, in order. Restarting or stopping a script drops its
+  own question and speech bubble only.
+- A click leaves loops started by `broadcast` or clones running.
 - `stop all`, the Stop button and the green flag end every script.
 - A click during a run never judges it and never moves the "before the run" positions used by
   `sprite_property_delta`. The run is judged once, when its scripts and any clicked ones have ended;

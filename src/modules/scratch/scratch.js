@@ -10,6 +10,8 @@ import {
 } from '../../shared/scratchBlockCatalog'
 import { VALUE_INPUT_DEFAULTS, numberShadow } from './blockInputs.js'
 import { directionTowards, targetPosition } from './motionTargets.js'
+import { showBubble } from './bubbles.js'
+import { detach } from './sharedRun.js'
 import {
   DEFAULT_SPRITE_SOUNDS,
   getSynthSound,
@@ -2034,36 +2036,26 @@ async function runBlockBody(block, context) {
       break
     }
 
-    case 'looks_sayforsecs':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'say'
-      onUpdate({ ...state })
+    case 'looks_sayforsecs': {
+      const hideSay = showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'say')
       await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
-      if (context.thread?.stopped) break // the restarted script owns the bubble now
-      state.bubble = ''
-      onUpdate({ ...state })
+      hideSay()
       break
+    }
     case 'looks_say':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'say'
-      onUpdate({ ...state })
+      showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'say')
       await tick()
       break
     case 'looks_think':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'think'
-      onUpdate({ ...state })
+      showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'think')
       await tick()
       break
-    case 'looks_thinkforsecs':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'think'
-      onUpdate({ ...state })
+    case 'looks_thinkforsecs': {
+      const hideThink = showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'think')
       await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
-      if (context.thread?.stopped) break // the restarted script owns the bubble now
-      state.bubble = ''
-      onUpdate({ ...state })
+      hideThink()
       break
+    }
     case 'looks_show':
       state.visible = true
       onUpdate({ ...state })
@@ -2242,11 +2234,8 @@ async function runBlockBody(block, context) {
           )
           const hats = source.workspace.getBlocksByType('control_start_as_clone', false)
           // fire-and-forget: the clone's scripts run concurrently, the creator continues immediately.
-          // A throw here would otherwise never reach the top-level run's try/catch at all
-          // (this promise chain isn't awaited by the creator), so it needs its own report.
-          Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), cloneContext))).catch((err) =>
-            signal.onError?.(err)
-          )
+          // detach reports a throw, which this un-awaited chain would otherwise lose.
+          detach(signal, Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), cloneContext))))
         }
       }
       break
@@ -2267,10 +2256,8 @@ async function runBlockBody(block, context) {
       const targets = context.allSprites ?? [
         { workspace: context.workspace, state: context.state, onUpdate: context.onUpdate },
       ]
-      // fire-and-forget: receivers run concurrently, sender continues immediately. A throw
-      // here would otherwise never reach the top-level run's try/catch (see the matching
-      // comment on the control_start_as_clone case above).
-      Promise.all(
+      // fire-and-forget: receivers run concurrently, sender continues immediately.
+      const receivers = Promise.all(
         targets.map((sp) => {
           const ctx = createRunContext(
             sp.workspace,
@@ -2287,7 +2274,8 @@ async function runBlockBody(block, context) {
             )
           return Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), ctx)))
         })
-      ).catch((err) => context.signal.onError?.(err))
+      )
+      detach(context.signal, receivers)
       break
     }
     case 'event_broadcastandwait': {
@@ -2318,13 +2306,13 @@ async function runBlockBody(block, context) {
     }
 
     case 'sensing_askandwait': {
-      state.bubble = stringValue(block, 'QUESTION', context)
-      onUpdate({ ...state })
-      const answer = await askQuestion(state.bubble, signal)
-      if (context.thread?.stopped) break
+      const question = stringValue(block, 'QUESTION', context)
+      let hide
+      const show = () => (hide = showBubble(state, onUpdate, question))
+      const answer = await askQuestion(question, context, { show, hide: () => hide?.() })
+      if (answer === null) break // its script was stopped
       signal.answer = answer
-      state.bubble = ''
-      onUpdate({ ...state })
+      hide?.()
       break
     }
 
@@ -2579,8 +2567,10 @@ export function normalizeKey(key) {
   return String(key).toLowerCase()
 }
 
-function askQuestion(question, signal) {
-  if (signal.ask) return signal.ask(question)
+function askQuestion(question, context, bubble) {
+  const { ask } = context.signal
+  if (ask) return ask(question, { isAlive: () => isActive(context), ...bubble })
+  bubble.show()
   return Promise.resolve(window.prompt(question, '') ?? '')
 }
 
