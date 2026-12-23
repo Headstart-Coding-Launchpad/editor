@@ -99,6 +99,13 @@ describe('NameEntry', () => {
     expect(screen.getByText(/put you in the waiting room/)).toBeInTheDocument()
   })
 
+  it('tells the child that their tutor can see their work, before they join', () => {
+    renderEntry()
+    const line = screen.getByText('Your tutor can see your work here, so they can help.')
+    const join = screen.getByRole('button', { name: 'Join' })
+    expect(line.compareDocumentPosition(join)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('shows a join-error banner when joinError is set', () => {
     renderEntry({
       joinError: "Couldn't connect to the class session. Check your connection and try again.",
