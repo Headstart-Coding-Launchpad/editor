@@ -3339,6 +3339,19 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
     padding: 6px 10px !important;
     font-size: 14px !important;
   }
+  /* A hint's button sits beside its text: under it, it was cut off. */
+  [data-testid='scratch-calm-stacked-aside'] [data-testid='task-hint'] > div:has(button) {
+    flex-flow: row wrap !important;
+    align-items: center;
+    gap: 6px !important;
+    padding-block: 0 !important;
+  }
+  [data-testid='scratch-calm-stacked-aside']
+    [data-testid='task-hint']
+    > div:has(button)
+    > :first-child {
+    flex: 1 1 110px;
+  }
 }
 
 /* Scratch editor polish */
@@ -12533,14 +12546,16 @@ input.act-lt-binname {
     flex-direction: row;
   }
 
-  /* A narrow tab and a short card (title, a line of the steps, the hint) leave room for blocks. */
+  /* A narrow tab and a short card (title, a line of the steps, the hint) leave room for blocks.
+     A check result or a hint button lifts the cap: the card is then as tall as without video. */
   .recording-dock--beside > .recording-part-pill {
     width: 112px;
     padding: 8px 10px;
     border-radius: 16px;
   }
 
-  .recording-dock--beside:has(> .recording-part-pill) > :not(.recording-part-pill) {
+  .recording-dock--beside:has(> .recording-part-pill)
+    > :not(.recording-part-pill, :has([data-testid='task-hint'] :is(button, [role='status']))) {
     max-height: 116px;
   }
 
@@ -12552,7 +12567,8 @@ input.act-lt-binname {
 
 /* A narrower phone wraps the hint onto two lines. */
 @media (max-height: 500px) and (max-width: 760px) {
-  .recording-dock--beside:has(> .recording-part-pill) > :not(.recording-part-pill) {
+  .recording-dock--beside:has(> .recording-part-pill)
+    > :not(.recording-part-pill, :has([data-testid='task-hint'] :is(button, [role='status']))) {
     max-height: 132px;
   }
 }
