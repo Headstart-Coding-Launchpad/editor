@@ -142,10 +142,10 @@ export function setVariableContext(variables) {
   _currentVariables = variables ?? []
 }
 
-// Blockly's default media host answers 404 (a broken bin picture), so public/blockly-media.
-// Sounds stay off, as they were while those files were missing.
+// Blockly's default media host answers 404 for sprites.png (a broken bin picture), so its
+// picture, sounds and cursors are served from public/blockly-media.
 const media = `${import.meta.env.BASE_URL}blockly-media/`
-export const INJECT_BASE = { renderer: 'zelos', trashcan: true, sounds: false, media }
+export const INJECT_BASE = { renderer: 'zelos', trashcan: true, media }
 
 export async function loadBlocklyModules() {
   if (!_Blockly) {
