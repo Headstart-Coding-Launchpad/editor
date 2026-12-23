@@ -6,6 +6,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 vi.mock('emoji-picker-react', () => ({ default: () => null, EmojiStyle: { NATIVE: 'native' } }))
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
 
+const signals = []
+vi.mock('../scratch.js', async (importOriginal) => {
+  const actual = await importOriginal()
+  const createRunSignal = () => (signals.push(actual.createRunSignal()), signals.at(-1))
+  return { ...actual, createRunSignal }
+})
+
 const originalGetContext = HTMLCanvasElement.prototype.getContext
 const originalCapture = HTMLElement.prototype.setPointerCapture
 beforeAll(() => {
@@ -58,7 +65,7 @@ const scripts = (...stacks) => ({
 
 const settle = (ms) => act(() => new Promise((r) => setTimeout(r, ms)))
 
-async function open(stacks, { check } = {}) {
+async function open(stacks, { check, backdrops } = {}) {
   const onCheckResult = vi.fn()
   const onStateChange = vi.fn()
   const seen = { a: { x: 0, y: 0 } }
@@ -70,6 +77,7 @@ async function open(stacks, { check } = {}) {
       { name: 'ticks', showOnStage: true },
     ],
     check,
+    backdrops,
   }
   const props = {
     task,
@@ -106,6 +114,7 @@ async function open(stacks, { check } = {}) {
       return Number(label.nextSibling.textContent)
     },
     run: () => fireEvent.click(button('Run')),
+    reset: () => fireEvent.click(view.container.querySelector('button[title^="Reset the stage"]')),
     stop: () => fireEvent.click(button('Stop')),
     click: () => {
       const { x, y } = seen.a
@@ -463,4 +472,155 @@ describe('review fixes', () => {
     },
     60000
   )
+})
+
+describe('restarting a script', () => {
+  const tick = [onBroadcast(), forever(wait(0.3), change('ticks', 1))]
+  const broadcastAndWait = () => block('event_broadcastandwait', { BROADCAST_INPUT: text('go') })
+  const onceOnly = (...body) =>
+    block('control_if', {
+      CONDITION: {
+        block: block('operator_equals', {
+          OPERAND1: { block: block('data_variable', undefined, { VARIABLE: 'ticks' }) },
+          OPERAND2: text('1'),
+        }),
+      },
+      SUBSTACK: { block: chain(body) },
+    })
+
+  it('does not stack a second broadcast loop', async () => {
+    const w = await open([[clicked(), broadcast()], tick])
+    for (let i = 0; i < 3; i++) {
+      w.click()
+      await settle(50)
+    }
+    await settle(400)
+    expect(w.value('ticks')).toBe(1)
+    w.stop()
+  }, 60000)
+
+  it('stops the broadcast-and-wait receivers it was waiting for, and their question', async () => {
+    const w = await open([
+      [clicked(), change('ticks', 1), onceOnly(broadcastAndWait())],
+      [onBroadcast(), ask('Q?'), change('score', 1)],
+    ])
+    w.click()
+    await settle(150)
+    expect(w.question()).toBe('Q?')
+    w.click()
+    await settle(150)
+    expect(w.question()).toBe(null)
+    expect(w.value('score')).toBe(0)
+    w.stop()
+  }, 60000)
+
+  it('restarts a backdrop hat on the next switch', async () => {
+    const onNight = block('event_whenbackdropswitchesto', undefined, { BACKDROP: 'Night' })
+    const night = block('looks_switchbackdropto', undefined, { BACKDROP: 'Night' })
+    const w = await open(
+      [
+        [clicked(), night],
+        [onNight, wait(0.4), change('score', 1)],
+      ],
+      {
+        backdrops: [
+          { id: 'd', name: 'Day' },
+          { id: 'n', name: 'Night' },
+        ],
+      }
+    )
+    w.click()
+    await settle(100)
+    w.click()
+    await settle(700)
+    expect(w.value('score')).toBe(1)
+    w.stop()
+  }, 60000)
+})
+
+describe('runs, stops and resets', () => {
+  const say = block('looks_say', { MESSAGE: text('hi') })
+  const said = { type: 'block_run', opcode: 'looks_say' }
+  const results = (w) => w.onCheckResult.mock.calls.map(([ok]) => ok)
+
+  it('judges a click run once, after the key script it joined', async () => {
+    const w = await open(
+      [
+        [onKey('space'), wait(0.6), say],
+        [clicked(), wait(0.1)],
+      ],
+      { check: said }
+    )
+    w.press(' ')
+    await settle(100)
+    w.click()
+    await settle(250)
+    expect(results(w)).toEqual([])
+    await settle(600)
+    expect(results(w)).toEqual([true])
+  }, 60000)
+
+  it('does not let a loop left from the last run pass the next one', async () => {
+    const w = await open(
+      [
+        [flag(), broadcast()],
+        [onBroadcast(), wait(0.2), forever(wait(0.05), say)],
+        [clicked(), wait(0.4)],
+      ],
+      { check: said }
+    )
+    w.run()
+    await settle(500)
+    w.onCheckResult.mockClear()
+    w.click()
+    await settle(800)
+    expect(results(w)).toEqual([false])
+    w.stop()
+  }, 60000)
+
+  it('starts a new run with no old answer', async () => {
+    const answer = block('sensing_answer')
+    const joined = {
+      block: block('operator_join', { STRING1: { block: answer }, STRING2: text('7') }),
+    }
+    const w = await open([
+      [flag(), ask('A?'), broadcast()],
+      [onBroadcast(), forever(wait(0.05), change('ticks', 1))],
+      [clicked(), block('data_setvariableto', { VALUE: joined }, { VARIABLE: 'score' })],
+    ])
+    w.run()
+    await settle(100)
+    fireEvent.change(w.container.querySelector('form input'), { target: { value: '3' } })
+    w.answer()
+    await settle(100)
+    w.click()
+    await settle(100)
+    expect(w.value('score')).toBe(7)
+    w.stop()
+  }, 60000)
+
+  it('Stop ends a broadcast loop started by a key script', async () => {
+    const w = await open([
+      [onKey('space'), broadcast()],
+      [onBroadcast(), forever(wait(0.05), change('ticks', 1))],
+    ])
+    w.press(' ')
+    await settle(300)
+    w.stop()
+    const ticks = w.value('ticks')
+    await settle(300)
+    expect(w.value('ticks')).toBe(ticks)
+  }, 60000)
+
+  it('Reset Stage empties the same variables object', async () => {
+    signals.length = 0
+    const w = await open([[flag(), change('score', 1)]])
+    w.run()
+    await settle(150)
+    w.reset()
+    w.run()
+    await settle(150)
+    expect(signals.at(-1).variables).toBe(signals[0].variables)
+    expect(w.value('score')).toBe(1)
+  }, 60000)
 })

@@ -669,12 +669,15 @@ fields or keys, and a `slowMo` with no `enabled`.
 ## Scripts running together
 
 - A clicked sprite starts its `when this sprite clicked` scripts beside whatever is running, such as
-  a `forever` loop. Clicking it again restarts them.
+  a `forever` loop.
+- Starting a script that is already running restarts it: clicking the sprite again, pressing the
+  same key, sending the same message or switching to the same backdrop. A restart also stops the
+  receivers the old script was waiting for in `broadcast and wait`. Clones are not restarted.
 - Every script reads and writes the same variables and sprite positions.
 - `ask` questions are asked one at a time, in order. Restarting or stopping a script drops its
   own question and speech bubble only.
 - A click leaves loops started by `broadcast` or clones running.
-- `stop all`, the Stop button and the green flag end every script.
+- `stop all`, the Stop button, the green flag and Reset Stage end every script.
 - A click during a run never judges it and never moves the "before the run" positions used by
   `sprite_property_delta`. The run is judged once, when its scripts and any clicked ones have ended;
   blocks a clicked script ran count for `block_run`. A click never counts for `run_attempted`.

@@ -40,7 +40,8 @@ Entries written before 2026-09-29 are not tagged.
 ## 2026-12-23
 
 - **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
-  run now starts its `when this sprite clicked` script, and clicking it again restarts it. Variables
+  run now starts its `when this sprite clicked` script, and clicking it again restarts it, as do
+  the same key, message or backdrop. Variables
   and sprites are shared live, so a change made by a key or click script is no longer overwritten by
   a running loop, and `stop all` stops every script. A run is judged once, when all of its scripts
   have ended. See [scratch.md](scratch.md#scripts-running-together).

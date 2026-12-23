@@ -570,7 +570,7 @@ Each lesson type is a self-contained module folder. Adding a new type requires o
 | `scratch/stillBuilding.js` | Pure "still building" rule for `after_block_placed` failures: `isScratchStillBuilding` (blocks unchanged since the task opened, ids/positions ignored, or a loose non-hat block), on stored workspace JSON so the CLI can reuse it |
 | `scratch/askQueue.js` | `createAskQueue`: the one `ask` box shared by all scripts; questions in turn, dropped (null) only when the asking script stops |
 | `scratch/bubbles.js` | `showBubble`: puts up a speech bubble and returns a take-down that does nothing once a newer bubble replaced it |
-| `scratch/sharedRun.js` | Scripts running together: `replaceVariables` (in place), `detach` (broadcast/clone loops), `startClickRun` (signal for a click-started run) |
+| `scratch/sharedRun.js` | Scripts running together: `createThreads` (registry of every running script and the clones; restart, children, stop all), `shareStage`/`drawClones` (what a run's signal shares), `joinRun`, `liveState`, `replaceVariables` |
 | `scratch/startingBackdrop.js` | Pure: `getStartingBackdrop` / `getStartingBackdropName` (`backdrops[].current: true`, else the first), `setStartingBackdrop` (Builder), `validateStartingBackdrop` |
 | `scratch/AddPickerPopover.jsx` | Student Add sprite / Add backdrop library list, portalled to `document.body` and anchored to the Add tile; closes on outside click / Escape, follows scroll and resize |
 | `scratch/pickerPosition.js` | Pure `computePickerPosition`: places the library picker below or above its tile with the height capped to the viewport |
