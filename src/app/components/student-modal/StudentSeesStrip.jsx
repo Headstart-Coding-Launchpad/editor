@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { resolveBadge } from '../../../badges/badgeDisplay'
 import useBadgeCelebrations from '../../hooks/useBadgeCelebrations'
 import useThumbsUp from '../../hooks/useThumbsUp'
 import BadgeCelebration from '../badges/BadgeCelebration'
 import { NudgeBanner } from '../NudgeBanner'
+import { firstSeen, ranSince } from '../../mirroredRun'
 import TeacherMessageToast from '../TeacherMessageToast'
 import ThumbsUpToast from '../ThumbsUpToast'
 import StudentMirror from './StudentMirror'
@@ -14,18 +15,13 @@ import { useShowUntil } from './useShowUntil'
 export const UNANSWERED_MS = 2 * 60_000
 
 /**
- * "Pip sees right now" in the StudentModal: the child's own message card, nudge banner, thumbs up
- * and badge card, read-only, while they are on the child's screen (sketch OK'd 23 Dec 2026).
- * Reads the session only; silent. Above the Output, or with `row` across the top of the work.
- * Render it with a `key` per student: the hooks take what is there on mount as already seen.
+ * The thumbs up and badge card on this child's screen, held above the strip so they stay when it
+ * moves. Draws nothing. Render it with a `key` per student: the hooks take what is there on mount
+ * as already seen.
  */
-export default function StudentSeesStrip({ student, session, row = false }) {
-  const { anonymousId: id, teacherMessage, teacherMessagePushedAt, nudgePushedAt } = student
+export function StudentSeenCards({ student, session, onChange }) {
+  const id = student.anonymousId
   const online = !!student.online
-  const ranAt = student.lastRunAt ?? 0
-  const ends = (at) => (online && at && ranAt <= at ? at + UNANSWERED_MS : null)
-  const messageShown = useShowUntil(ends(teacherMessage && teacherMessagePushedAt))
-  const nudgeShown = useShowUntil(ends(nudgePushedAt))
   const { thumbsUpAt } = useThumbsUp({
     ready: true,
     enabled: online,
@@ -41,6 +37,33 @@ export default function StudentSeesStrip({ student, session, row = false }) {
     viewerId: id,
     soundsOff: true,
   })
+  useEffect(() => {
+    onChange({ id, thumbsUpAt, card, cardDone })
+  }, [onChange, id, thumbsUpAt, card, cardDone])
+  return null
+}
+
+/**
+ * "Pip sees right now" in the StudentModal: the child's own message card, nudge banner, thumbs up
+ * and badge card, read-only, while they are on the child's screen (sketch OK'd 23 Dec 2026).
+ * Reads the session only; silent. Above the Output, or with `row` across the top of the work.
+ * `cards` is what StudentSeenCards holds.
+ */
+export default function StudentSeesStrip({ student, session, cards, row = false }) {
+  const { teacherMessage, teacherMessagePushedAt, nudgePushedAt } = student
+  const online = !!student.online
+  const ends = (at) => {
+    const ran = ranSince(student, at)
+    return online && at && !ran ? at + UNANSWERED_MS : null
+  }
+  const messageShown = useShowUntil(ends(teacherMessage && teacherMessagePushedAt))
+  const ownNudge = useShowUntil(ends(nudgePushedAt))
+  // "Nudge everyone Away" only reaches a child who was away when it arrived.
+  const classAt = session?.nudgeAwayPushedAt
+  const wasAway = !!classAt && firstSeen(student, classAt).away
+  const classNudge = useShowUntil(ends(wasAway ? classAt : null))
+  const nudgeShown = ownNudge || classNudge
+  const { thumbsUpAt, card, cardDone } = cards?.id === student.anonymousId ? cards : {}
   if (!messageShown && !nudgeShown && !thumbsUpAt && !card) return null
   const name = student.displayName || 'This student'
   return (
@@ -62,7 +85,7 @@ export default function StudentSeesStrip({ student, session, row = false }) {
           />
         )}
         {nudgeShown && <NudgeBanner />}
-        <ThumbsUpToast shownAt={thumbsUpAt} />
+        <ThumbsUpToast shownAt={thumbsUpAt ?? null} />
         {card && (
           <BadgeCelebration
             award={card}

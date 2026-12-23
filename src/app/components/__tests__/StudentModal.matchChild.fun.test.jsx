@@ -2,6 +2,8 @@ import React from 'react'
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentModal from '../StudentModal'
+import { pythonKeyRows, taskKeyCode } from '../../../modules/python/keyRow'
+import { resetFirstSeen } from '../../mirroredRun'
 
 // The tutor's Student View shows what the child sees (sketches OK'd 23 Dec 2026): the child's own
 // message, nudge, thumbs up and badge cards, their hint and check card, the Run button or key the
@@ -16,6 +18,18 @@ vi.mock('../../../modules/scratch/ScratchWorkspace.jsx', () => ({
   default: () => <div data-testid="scratch-workspace" />,
   SPRITE_TYPES: [],
 }))
+// Unmeasured (0), like jsdom, unless a test gives the key row a width: measured after mount.
+const rowWidth = vi.hoisted(() => ({ value: 0 }))
+vi.mock('../../../shared/useElementSize', async () => {
+  const { useEffect, useState } = await import('react')
+  return {
+    useElementSize: () => {
+      const [width, setWidth] = useState(0)
+      useEffect(() => setWidth(rowWidth.value), [])
+      return [() => {}, { width, height: 0 }]
+    },
+  }
+})
 vi.mock('../OutputPanel', () => ({ default: () => <div data-testid="output-panel" /> }))
 vi.mock('../ExplainerPanel', () => ({ default: () => <div /> }))
 vi.mock('../../../shared/firebase', () => ({ db: {}, auth: {}, firestore: {} }))
@@ -43,6 +57,9 @@ const task = {
 const PYTHON = { type: 'python', tasks: [task] }
 const SCRATCH = { type: 'scratch', tasks: [{ id: 1, title: 'Move', explainer: 'Move it' }] }
 
+// The eighth key of this task's unmeasured row.
+const EIGHTH_KEY = pythonKeyRows(taskKeyCode(task), 10).main[7]
+
 function modal(student = {}, { session = {}, lesson = PYTHON } = {}) {
   return (
     <StudentModal
@@ -61,6 +78,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   chime.mockClear()
+  resetFirstSeen()
+  rowWidth.value = 0
 })
 afterEach(() => vi.useRealTimers())
 
@@ -114,11 +133,45 @@ describe('Student View matches the child’s screen: the fun moment', () => {
     rerender(modal({ online: false, nudgePushedAt: NOW }))
     expect(strip()).toBeNull()
     // A Run after it: they have moved on.
+    rerender(modal({ nudgePushedAt: NOW - 5000 }))
     rerender(modal({ nudgePushedAt: NOW - 5000, lastRunAt: NOW - 1000 }))
     expect(strip()).toBeNull()
     const badges = { quin: { persistence: { status: 'awarded', decidedAt: NOW } } }
     rerender(modal({}, { session: { badges } }))
     expect(strip()).toBeNull()
+  })
+
+  // The child's lastRunAt is on their own clock, which can be minutes out either way.
+  it.each([-5 * 60_000, 5 * 60_000])('tells a new Run apart with a %d ms clock skew', (skew) => {
+    const sent = { teacherMessage: 'Hi', teacherMessagePushedAt: NOW, lastRunAt: NOW + skew }
+    const glowRun = { teacherControlHighlight: { target: 'run', taskId: 1, pushedAt: NOW } }
+    const { rerender } = render(modal({ ...sent, ...glowRun }))
+    expect(strip()).toHaveTextContent('Hi')
+    expect(screen.getByTestId('ghost-run')).toBeInTheDocument()
+    rerender(modal({ ...sent, ...glowRun, lastRunAt: NOW + skew + 1000 }))
+    expect(strip()).toBeNull()
+    expect(screen.queryByTestId('ghost-run')).toBeNull()
+  })
+
+  it('keeps the thumbs up and badge when the strip moves (a sandbox opens)', () => {
+    const { rerender } = render(modal())
+    const badges = { pip: { persistence: { status: 'awarded', decidedAt: NOW } } }
+    rerender(modal({ thumbsUpPushedAt: NOW }, { session: { badges } }))
+    rerender(modal({ thumbsUpPushedAt: NOW }, { session: { badges, state: 'sandbox' } }))
+    expect(strip()).toHaveTextContent("You're on the right track!")
+    expect(within(strip()).getByTestId('badge-celebration')).toBeInTheDocument()
+  })
+
+  it('shows the class-wide nudge only to a child who was away when it was sent', () => {
+    const session = { nudgeAwayPushedAt: NOW }
+    const { rerender } = render(modal({ windowFocused: true }, { session }))
+    expect(strip()).toBeNull()
+    const later = { nudgeAwayPushedAt: NOW + 1 }
+    rerender(modal({ windowFocused: false }, { session: later }))
+    expect(strip()).toHaveTextContent('Your teacher is asking for your attention.')
+    // Coming back does not take the banner off their screen.
+    rerender(modal({ windowFocused: true }, { session: later }))
+    expect(strip()).toHaveTextContent('Your teacher is asking for your attention.')
   })
 })
 
@@ -138,7 +191,8 @@ describe('the Run button or key the tutor made glow', () => {
   })
 
   it('drops the ghost Run once the child has run', () => {
-    render(modal({ ...glow('run', NOW - 5000), lastRunAt: NOW - 1000 }))
+    const { rerender } = render(modal(glow('run', NOW - 5000)))
+    rerender(modal({ ...glow('run', NOW - 5000), lastRunAt: NOW - 1000 }))
     expect(screen.queryByTestId('ghost-run')).toBeNull()
   })
 
@@ -149,6 +203,15 @@ describe('the Run button or key the tutor made glow', () => {
     expect(glowing()[0]).toBeDisabled()
     rerender(modal(glow('key:\\', NOW + 1)))
     expect([...glowing()].map((key) => key.textContent)).toEqual(['\\'])
+  })
+
+  it('still opens More keys when the measured row is shorter than the first one', () => {
+    rowWidth.value = 480
+    // Python's eighth to tenth keys: in the unmeasured row, behind More keys once measured.
+    render(modal(glow(`key:${EIGHTH_KEY}`)))
+    const row = screen.getByRole('toolbar', { name: 'Keys on their tablet' })
+    expect(row.querySelector('.mirror-glow')).toBeNull()
+    expect(screen.getByTestId('ghost-keys').querySelectorAll('.mirror-glow')).toHaveLength(1)
   })
 
   it('follows a whole-class glow, but not one for another task', () => {

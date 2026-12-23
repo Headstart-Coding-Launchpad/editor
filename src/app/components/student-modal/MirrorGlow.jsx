@@ -1,11 +1,8 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { CalmKeyRow } from '../../../modules/python/PythonEditor'
 import { PYTHON_KEY_ROW, taskKeyCode } from '../../../modules/python/keyRow'
-import {
-  CONTROL_HIGHLIGHT_REVEAL_EVENT,
-  liveControlHighlight,
-  resolveHighlightTarget,
-} from '../../../shared/controlHighlight'
+import { liveControlHighlight, resolveHighlightTarget } from '../../../shared/controlHighlight'
+import { ranSince } from '../../mirroredRun'
 import StudentMirror from './StudentMirror'
 import { useShowUntil } from './useShowUntil'
 
@@ -23,7 +20,8 @@ export function useMirrorGlow(student, session, lessonType) {
   )
   const showing = useShowUntil(live?.endsAt ?? null)
   const target = showing ? resolveHighlightTarget(lessonType, live.target) : null
-  if (target?.id === 'run') return student.lastRunAt > live.pushedAt ? null : target
+  const ran = ranSince(student, live?.pushedAt)
+  if (target?.id === 'run') return ran ? null : target
   return target?.revealKey === 'key' ? target : null
 }
 
@@ -42,12 +40,6 @@ export function GhostRun() {
 
 /** The child's touch key row with one key glowing. Whether they are on a tablet is not known. */
 export function GhostKeyRow({ task, target }) {
-  // Opens "More keys" when the key is behind it, as on the child's screen.
-  useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent(CONTROL_HIGHLIGHT_REVEAL_EVENT, { detail: { target: target.id } })
-    )
-  }, [target.id])
   return (
     <StudentMirror
       className="ghost-keys"
@@ -56,6 +48,8 @@ export function GhostKeyRow({ task, target }) {
     >
       <CalmKeyRow
         keyCode={taskKeyCode(task)}
+        // Opens "More keys" when the key is behind it, as on the child's screen.
+        reveal={target.option}
         label="Keys on their tablet"
         renderKey={(symbol) => (
           <button

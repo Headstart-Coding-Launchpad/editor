@@ -17,3 +17,31 @@ export function mirroredErrorLine(student, taskId) {
   if (codeSinceRun(student, taskId)) return null
   return findPythonError(student.lastRunError)?.line ?? null
 }
+
+// The child's lastRunAt is on the child's clock, so it is never compared with a push time (the
+// tutor's or the server's): a new Run is one that changes it from what it was when the push was
+// first seen here. Memory only, kept across remounts.
+const firstSightings = new Map()
+
+/** What was true when this push (`stamp`) was first seen: { ranAt, away, seenAt (our clock) }. */
+export function firstSeen(student, stamp) {
+  const key = `${student.anonymousId}|${stamp}`
+  if (!firstSightings.has(key)) {
+    firstSightings.set(key, {
+      ranAt: student.lastRunAt ?? 0,
+      away: student.windowFocused === false,
+      seenAt: Date.now(),
+    })
+  }
+  return firstSightings.get(key)
+}
+
+/** True once the student has run since this push reached the tutor's screen. */
+export function ranSince(student, stamp) {
+  return !!stamp && (student.lastRunAt ?? 0) !== firstSeen(student, stamp).ranAt
+}
+
+// Tests only.
+export function resetFirstSeen() {
+  firstSightings.clear()
+}

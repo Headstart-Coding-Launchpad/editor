@@ -2,7 +2,7 @@ import React from 'react'
 import { getModuleDefinition } from '../../../modules/definitions'
 import { isCodeTask } from '../../../shared/composedLesson'
 import { isModuleHostedActivityTask } from '../../../activities/registry.pure.js'
-import { codeSinceRun } from '../../mirroredRun'
+import { codeSinceRun, firstSeen } from '../../mirroredRun'
 import { describeHintOffer, readHintOffer, readStudentFeedback } from '../../studentHints.js'
 import CheckFeedbackBanner, { AUTO_DISMISS_MS } from '../CheckFeedbackBanner'
 import { HelpRequestProvider } from '../peerHelp/helpRequestContext'
@@ -33,7 +33,10 @@ export default function StudentHintPanel({
   const checked = task?.check != null && isCodeTask(task)
   const feedback = readStudentFeedback(student, taskId, { checked })
   const passed = feedback?.tone === 'pass'
-  const passFresh = useShowUntil(passed ? feedback.at + AUTO_DISMISS_MS : null)
+  // Timed from when the pass reached us: its own time is on the child's clock.
+  const passFresh = useShowUntil(
+    passed && feedback.at ? firstSeen(student, feedback.at).seenAt + AUTO_DISMISS_MS : null
+  )
   const shown = passed && !docked && !passFresh ? null : feedback
   const offer = readHintOffer(student, taskId)
   if (isSessionSandbox || (!shown && !offer)) return null

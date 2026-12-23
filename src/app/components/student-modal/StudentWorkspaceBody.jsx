@@ -66,6 +66,7 @@ export default function StudentWorkspaceBody({
   task,
   student,
   session,
+  seenCards,
   isInformation,
   isQuiz,
   isActivity = false,
@@ -511,7 +512,12 @@ export default function StudentWorkspaceBody({
             style={s.outputColumn}
             stageResult={stageResult}
             before={
-              <StudentSeesStrip key={student.anonymousId} student={student} session={session} />
+              <StudentSeesStrip
+                key={student.anonymousId}
+                student={student}
+                session={session}
+                cards={seenCards}
+              />
             }
             output={submitMode ? submitNotice : output(true)}
             after={variables}

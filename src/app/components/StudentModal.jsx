@@ -50,7 +50,7 @@ import {
 import { highlightScopeForTask } from '../../shared/controlHighlight'
 import StudentWorkspaceBody from './student-modal/StudentWorkspaceBody'
 import StudentHintPanel from './student-modal/StudentHintPanel'
-import StudentSeesStrip from './student-modal/StudentSeesStrip'
+import StudentSeesStrip, { StudentSeenCards } from './student-modal/StudentSeesStrip'
 import ShareRequestPanel from './student-modal/ShareRequestPanel'
 import StudentSideQuestView, { SideQuestViewToggle } from './student-modal/StudentSideQuestView'
 import { studentOpenSideQuest } from '../../shared/sideQuests'
@@ -245,6 +245,7 @@ export default function StudentModal({
   const narrowHeader = useNarrowWindow(1280)
   // The left column (instructions, hint, Type this out) folded to a rail.
   const [leftCollapsed, setLeftCollapsed] = useState(false)
+  const [seenCards, setSeenCards] = useState(null)
   // The "Student can see" item whose read-only preview is open, for one student and task
   // ({ at: 'student:task', key }), so it never carries over to the next student or task.
   const [canSeePreview, setCanSeePreview] = useState(null)
@@ -1876,6 +1877,12 @@ export default function StudentModal({
         )}
 
         <ModalStrip chips={stripChips} mode={modeRow} />
+        <StudentSeenCards
+          key={`cards-${student.anonymousId}`}
+          student={student}
+          session={session}
+          onChange={setSeenCards}
+        />
         <StudentHealthBanner student={student} />
 
         {peerHelp && (
@@ -1896,7 +1903,13 @@ export default function StudentModal({
         )}
         {/* On the code mirror it sits above the Output instead (StudentWorkspaceBody). */}
         {!(showLeftColumn && mirror === 'code' && teacherEditState !== 'editing') && (
-          <StudentSeesStrip key={student.anonymousId} row student={student} session={session} />
+          <StudentSeesStrip
+            key={student.anonymousId}
+            row
+            student={student}
+            session={session}
+            cards={seenCards}
+          />
         )}
         {/* A pending share takes over the body. Showing the frozen snapshot and the live
             workspace at once invited approving one while looking at the other — they are
@@ -2015,6 +2028,7 @@ export default function StudentModal({
                       task={task}
                       student={student}
                       session={session}
+                      seenCards={seenCards}
                       isInformation={isInformation}
                       isQuiz={isQuiz}
                       isActivity={isActivity}
