@@ -160,8 +160,9 @@ export default function ElectronicsWorkspace({
   const [boardScale, setBoardScale] = useState(1)
   const isTouchDevice = useIsTouchDevice()
   const stacked = isMobile && showOutput
-  // An on-screen keyboard over the stacked Output (Python's useKeyboardInset): pad it into view.
-  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: stacked })
+  // An on-screen keyboard over the Output (Python's useKeyboardInset): pad it into view. Used by
+  // the stacked layout and, through --elec-kb, the upright-tablet one in index.css.
+  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: showOutput })
   // Mirrors `hasCodeTab` below, not `showCodeTab`: a task whose Micro Controller comes
   // from the circuit rather than `task.microcontroller.enabled` still gets the MicroPython
   // tab, so it should get the output panel open alongside it.
@@ -1415,15 +1416,18 @@ export default function ElectronicsWorkspace({
     )
   }
 
+  const splitHost = { ...s.splitHost, '--elec-kb': `${keyboardInset}px` }
   return (
-    <SplitPane
-      style={s.split}
-      defaultSplit={72}
-      rightCollapsed={outputCollapsed}
-      collapsedRightWidth={44}
-      collapsedRight={outputRail(s.outputRail)}
-      left={breadboard}
-      right={outputPanel}
-    />
+    <div ref={keyboardInsetRef} className="elec-split" style={splitHost}>
+      <SplitPane
+        style={s.split}
+        defaultSplit={72}
+        rightCollapsed={outputCollapsed}
+        collapsedRightWidth={44}
+        collapsedRight={outputRail(s.outputRail)}
+        left={breadboard}
+        right={outputPanel}
+      />
+    </div>
   )
 }

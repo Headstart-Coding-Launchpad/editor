@@ -1,7 +1,7 @@
 import React from 'react'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ElectronicsWorkspace from '../ElectronicsWorkspace.jsx'
 import TeacherLiveView from '../TeacherLiveView.jsx'
@@ -16,7 +16,7 @@ import { DEFAULT_CIRCUIT, makeComponent, serializeCircuit } from '../circuit.js'
 
 const css = fs.readFileSync(path.resolve(__dirname, '../../../index.css'), 'utf8')
 const block = (css.split('/* upright-electronics */')[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '')
-const QUERY = '@container elec (max-width: 820px) and (orientation: portrait)'
+const QUERY = '@container elec (max-width: 820px)'
 const rules = [
   ...block.slice(block.indexOf('{', block.indexOf(QUERY)) + 1).matchAll(/([^{}]+)\{([^{}]*)\}/g),
 ].map(([, selector, body]) => ({
@@ -73,15 +73,37 @@ describe('Electronics on an upright tablet', () => {
 
   it('puts the Output under the board, and its folded rail lies flat', () => {
     render(<ElectronicsWorkspace circuit={board()} title="Electronics" onChange={vi.fn()} />)
-    const left = shell().parentElement
+    const split = shell().parentElement.parentElement
+    const output = () => split.lastElementChild
     expect(shell().classList.contains('elec-frame')).toBe(false)
-    expect(upright(left)).toMatchObject({ position: 'absolute', bottom: '220px' })
-    expect(upright(left.parentElement.lastElementChild)).toMatchObject({ height: '220px' })
+    expect(upright(split)['flex-direction']).toBe('column')
+    expect(upright(output()).flex).toBe('0 0 220px')
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
-    expect(upright(left).bottom).toBe('44px')
+    expect(upright(output())['flex-basis']).toBe('44px')
     expect(upright(screen.getByRole('button', { name: 'Output' }))['writing-mode']).toBe(
       'horizontal-tb'
     )
+  })
+
+  // Layout itself is checked in a browser; these pin what broke there.
+  it('never contains the height, and changes nothing on a landscape screen', () => {
+    expect(block.trim().startsWith('@media (orientation: portrait)')).toBe(true)
+    expect(block).not.toMatch(/container:\s*elec\s*\/\s*size/)
+  })
+
+  it('pads the split up above an on-screen keyboard, so the input() box stays in view', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 700, offsetTop: 0 })
+    vi.stubGlobal('visualViewport', viewport)
+    vi.stubGlobal('innerHeight', 1024)
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ bottom: 1024, height: 900, top: 124, left: 0, right: 768, width: 768 })
+    render(<ElectronicsWorkspace circuit={board()} title="Electronics" onChange={vi.fn()} />)
+    act(() => void viewport.dispatchEvent(new Event('resize')))
+    const host = shell().closest('.elec-split')
+    expect(host.style.getPropertyValue('--elec-kb')).toBe('324px')
+    rect.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   it('works on the tutor’s mirror too, and leaves the Builder’s setup board alone', () => {

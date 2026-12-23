@@ -20,6 +20,7 @@ export const SELECTION_COLOUR = '#6222cc'
 
 export const s = {
   split: { flex: 1, minHeight: 0 },
+  splitHost: { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' },
   shell: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
   header: { flexShrink: 0, flexWrap: 'wrap' },
   title: {
