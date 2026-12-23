@@ -142,11 +142,23 @@ export function setVariableContext(variables) {
   _currentVariables = variables ?? []
 }
 
+// Blockly's default media host answers 404 (a broken bin picture), so public/blockly-media.
+// Sounds stay off, as they were while those files were missing.
+const media = `${import.meta.env.BASE_URL}blockly-media/`
+export const INJECT_BASE = { renderer: 'zelos', trashcan: true, sounds: false, media }
+
 export async function loadBlocklyModules() {
   if (!_Blockly) {
     _Blockly = Blockly
     registerScratchFieldExtensions(_Blockly)
     _Blockly.common.defineBlocks(SCRATCH_BLOCK_DEFINITIONS)
+    // Scratch draws each block on one line. Set before init, so saves gain no `inline` flag.
+    for (const [type, { init }] of Object.entries(SCRATCH_BLOCK_DEFINITIONS)) {
+      _Blockly.Blocks[type].init = function () {
+        this.inputsInline = true
+        init.call(this)
+      }
+    }
   }
   return { Blockly: _Blockly }
 }
@@ -824,7 +836,6 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
         ]),
         output: 'Number',
         colour: '#59C059',
-        inputsInline: true,
       })
     },
   },
@@ -883,15 +894,7 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
           {
             type: 'field_dropdown',
             name: 'EFFECT',
-            options: [
-              ['color', 'color'],
-              ['fisheye', 'fisheye'],
-              ['whirl', 'whirl'],
-              ['pixelate', 'pixelate'],
-              ['mosaic', 'mosaic'],
-              ['brightness', 'brightness'],
-              ['ghost', 'ghost'],
-            ],
+            options: EFFECT_OPTIONS,
           },
           numberInput('VALUE', 0),
         ]),
@@ -910,15 +913,7 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
           {
             type: 'field_dropdown',
             name: 'EFFECT',
-            options: [
-              ['color', 'color'],
-              ['fisheye', 'fisheye'],
-              ['whirl', 'whirl'],
-              ['pixelate', 'pixelate'],
-              ['mosaic', 'mosaic'],
-              ['brightness', 'brightness'],
-              ['ghost', 'ghost'],
-            ],
+            options: EFFECT_OPTIONS,
           },
           numberInput('VALUE', 25),
         ]),
@@ -943,10 +938,7 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
           {
             type: 'field_dropdown',
             name: 'WHICH',
-            options: [
-              ['number', 'number'],
-              ['name', 'name'],
-            ],
+            options: WHICH_OPTIONS,
           },
         ]),
         output: ['Number', 'String'],
@@ -963,10 +955,7 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
           {
             type: 'field_dropdown',
             name: 'WHICH',
-            options: [
-              ['number', 'number'],
-              ['name', 'name'],
-            ],
+            options: WHICH_OPTIONS,
           },
         ]),
         output: ['Number', 'String'],
@@ -1032,6 +1021,18 @@ export const SCRATCH_BLOCK_DEFINITIONS = {
   },
 }
 
+const EFFECT_OPTIONS = [
+  'color',
+  'fisheye',
+  'whirl',
+  'pixelate',
+  'mosaic',
+  'brightness',
+  'ghost',
+].map((effect) => [effect, effect])
+
+const WHICH_OPTIONS = ['number', 'name'].map((which) => [which, which])
+
 const KEY_OPTIONS = [
   ['space', 'space'],
   ['up arrow', 'up arrow'],
@@ -1079,7 +1080,6 @@ function operator(type, message0, args0, output) {
         args0: blockArgs(type, args0),
         output,
         colour: '#59C059',
-        inputsInline: true,
       })
     },
   }
