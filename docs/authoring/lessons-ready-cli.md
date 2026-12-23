@@ -22,7 +22,7 @@ A lesson with anything not checked is never reported as `ready`.
 
 1. **Validate as published.** The usual `lessons validate`, with the Draft flag ignored, so a Draft gets every check rule a published lesson does. A task marked `imageExpected: true` that shows no picture **fails** here (`lessons validate` only warns); one message names every such task by id and title.
 2. **Assets.** Every image and asset URL the lesson uses (Markdown images, `src` attributes, `storageAssets`, picture and sprite URLs) is fetched. A broken one fails. A relative path is listed as not checked.
-3. **Python and Turtle tasks are run** in Chromium on the app's `#/shot` page (as `lessons screenshot` does) at 1366×768:
+3. **Python and Turtle tasks are run** in Chromium on the app's `#/shot` page (as `lessons screenshot` does) at 1366×768, each run in its own page (a run whose page crashes is tried once more, then left as not checked; the other runs still happen):
    - **the starter must not pass** (a child could otherwise finish without changing anything). A run-and-read task, whose starter is its complete code or whose only check is `run_attempted`, must pass instead. A `carryCodeFrom` task starts from the complete code of the task it carries from (from a `code_arrange` task, its model arrangement);
    - **the complete code must pass**, and its failure shows the hint the child would see;
    - **`setupCode` must run clean** (no "This task's setup has a problem");
