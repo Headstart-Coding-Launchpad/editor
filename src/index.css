@@ -3354,6 +3354,70 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   }
 }
 
+/* Scratch category buttons (CategoryButtons.jsx): a column beside the palette, or a row above it.
+   Their 96px and 52px are the script area's inset (categoryButtonsInset, paletteCategories.js). */
+.scratch-categories {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 96px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 4px;
+  overflow: hidden auto;
+  background: #fff;
+  border-right: 1px solid #fed7aa;
+}
+.scratch-categories[data-place='above'] {
+  inset: 0 0 auto;
+  width: auto;
+  height: 52px;
+  flex-direction: row;
+  padding: 2px 4px;
+  overflow: hidden;
+  border-right: 0;
+  border-bottom: 1px solid #fed7aa;
+}
+.scratch-categories button {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #374151;
+  font: 700 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.scratch-categories svg {
+  width: 20px;
+  height: 20px;
+}
+.scratch-categories[data-place='above'] button {
+  flex: 1 1 0;
+  max-width: 110px;
+  min-height: 47px;
+  font-size: 12px;
+}
+.scratch-categories[data-place='above'] svg {
+  width: 18px;
+  height: 18px;
+}
+.scratch-categories button:hover {
+  background: #faf8ff;
+}
+.scratch-categories button[aria-current] {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
 /* Scratch editor polish */
 .scratch-workspace .blocklyToolboxDiv {
   background: #fff7ed;

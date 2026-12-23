@@ -157,7 +157,7 @@ export function topFlyoutCategory(workspace) {
 // Scrolls a just-opened palette back to the remembered category (if it has that heading).
 export function restorePaletteCategory(workspace, memory) {
   const name = memory?.get?.()
-  return name ? scrollFlyoutToCategory(workspace, name) : false
+  return name ? scrollFlyoutToCategory(workspace, name, { toTop: true }) : false
 }
 
 // The palette starts open, as before the calm screen, so existing lessons are unchanged. A lesson
