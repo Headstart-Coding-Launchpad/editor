@@ -666,6 +666,16 @@ fields or keys, and a `slowMo` with no `enabled`.
 
 ---
 
+## Scripts running together
+
+- A clicked sprite starts its `when this sprite clicked` scripts beside whatever is running, such as
+  a `forever` loop. Clicking it again restarts them.
+- Every script reads and writes the same variables and sprite positions.
+- `stop all`, the Stop button and the green flag end every script.
+- A click during a run never judges it and never moves the "before the run" positions used by
+  `sprite_property_delta`. The run is judged once, when its scripts and any clicked ones have ended;
+  blocks a clicked script ran count for `block_run`. A click never counts for `run_attempted`.
+
 ## Scratch Check Types
 
 Scratch checks can be a single object or an array. Every Scratch check type on this page is listed by `node cli/cli.mjs lessons capabilities`, and a misspelt Scratch check type fails validation. Prefer `evaluation: after_block_placed` for block-structure checks that can pass while the learner edits, and `evaluation: after_run` for checks that need the green flag/run state. `manual` is a legacy value and should not be used in new lessons.

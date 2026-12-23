@@ -37,6 +37,15 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-23
+
+- **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
+  run now starts its `when this sprite clicked` script, and clicking it again restarts it. Variables
+  and sprites are shared live, so a change made by a key or click script is no longer overwritten by
+  a running loop, and `stop all` stops every script. A run is judged once, when all of its scripts
+  have ended. See [scratch.md](scratch.md#scripts-running-together).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-22
 
 - **Scratch: checks for selecting, clicking and adding.** Six new completion checks tick as the

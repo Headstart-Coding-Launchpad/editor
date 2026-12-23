@@ -1830,7 +1830,8 @@ export async function runAllSpritesEvent(
   eventType,
   signal,
   option = null,
-  allSpritesContext = null
+  allSpritesContext = null,
+  thread = null // { stopped }: cancels just these scripts (a restarted click)
 ) {
   const broadcastSprites = allSpritesContext ?? spriteWorkspaces
   signal.variables ??= {}
@@ -1843,7 +1844,8 @@ export async function runAllSpritesEvent(
         signal,
         broadcastSprites,
         sp.costumes ?? [],
-        sp.id
+        sp.id,
+        thread
       )
       let hats = sp.workspace.getBlocksByType(eventType, false)
       if (eventType === 'event_whenkeypressed') {
@@ -1883,13 +1885,14 @@ function createRunContext(
   signal,
   allSprites = null,
   costumes = [],
-  spriteId = null
+  spriteId = null,
+  thread = null
 ) {
   signal.variables ??= {}
   // Sounds come from the sprite entry for this workspace — clones share their parent's
   // workspace, so they find the parent's sounds too.
   const sounds = allSprites?.find((sp) => sp.workspace === workspace)?.sounds ?? null
-  return { workspace, state, onUpdate, signal, allSprites, costumes, spriteId, sounds }
+  return { workspace, state, onUpdate, signal, allSprites, costumes, spriteId, sounds, thread }
 }
 
 // A chain is active while the run hasn't been globally stopped, and — if it belongs to a
@@ -1898,6 +1901,7 @@ function createRunContext(
 function isActive(context) {
   return (
     !context.signal.stopped &&
+    !context.thread?.stopped &&
     !(context.spriteId && context.signal.deletedClones?.has(context.spriteId))
   )
 }
@@ -2006,13 +2010,13 @@ async function runBlockBody(block, context) {
       const secs = numberValue(block, 'SECS', context, 1)
       const targetX = numberValue(block, 'X', context, 0)
       const targetY = numberValue(block, 'Y', context, 0)
-      await glide(state, targetX, targetY, secs, onUpdate, signal)
+      await glide(state, targetX, targetY, secs, onUpdate, context)
       break
     }
     case 'motion_glideto': {
       const secs = numberValue(block, 'SECS', context, 1)
       const to = targetPosition(block.getFieldValue('TO'), context) ?? state
-      await glide(state, to.x, to.y, secs, onUpdate, signal)
+      await glide(state, to.x, to.y, secs, onUpdate, context)
       break
     }
     case 'motion_pointindirection':
@@ -2034,7 +2038,8 @@ async function runBlockBody(block, context) {
       state.bubble = stringValue(block, 'MESSAGE', context)
       state.bubbleType = 'say'
       onUpdate({ ...state })
-      await sleep(numberValue(block, 'SECS', context, 2) * 1000, signal)
+      await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
+      if (context.thread?.stopped) break // the restarted script owns the bubble now
       state.bubble = ''
       onUpdate({ ...state })
       break
@@ -2054,7 +2059,8 @@ async function runBlockBody(block, context) {
       state.bubble = stringValue(block, 'MESSAGE', context)
       state.bubbleType = 'think'
       onUpdate({ ...state })
-      await sleep(numberValue(block, 'SECS', context, 2) * 1000, signal)
+      await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
+      if (context.thread?.stopped) break // the restarted script owns the bubble now
       state.bubble = ''
       onUpdate({ ...state })
       break
@@ -2148,7 +2154,7 @@ async function runBlockBody(block, context) {
       break
 
     case 'control_wait':
-      await sleep(numberValue(block, 'DURATION', context, 1) * 1000, signal)
+      await sleep(numberValue(block, 'DURATION', context, 1) * 1000, context)
       break
     case 'control_wait_until':
       while (!booleanValue(block, 'CONDITION', context) && isActive(context)) await tick()
@@ -2189,6 +2195,7 @@ async function runBlockBody(block, context) {
       break
     case 'control_stop':
       signal.stopped = true
+      signal.onStopAll?.() // every other script too
       stopAllScratchSounds()
       break
 
@@ -2310,13 +2317,16 @@ async function runBlockBody(block, context) {
       break
     }
 
-    case 'sensing_askandwait':
+    case 'sensing_askandwait': {
       state.bubble = stringValue(block, 'QUESTION', context)
       onUpdate({ ...state })
-      signal.answer = await askQuestion(state.bubble, signal)
+      const answer = await askQuestion(state.bubble, signal)
+      if (context.thread?.stopped) break
+      signal.answer = answer
       state.bubble = ''
       onUpdate({ ...state })
       break
+    }
 
     case 'data_setvariableto':
       setVariable(block, evaluateInput(block, 'VALUE', context), signal)
@@ -2611,18 +2621,18 @@ function tick() {
   return new Promise((r) => requestAnimationFrame(r))
 }
 
-function sleep(ms, signal) {
+function sleep(ms, context) {
   return new Promise((r) => {
     const start = Date.now()
     function check() {
-      if (signal?.stopped || Date.now() - start >= ms) return r()
+      if (!isActive(context) || Date.now() - start >= ms) return r()
       requestAnimationFrame(check)
     }
     check()
   })
 }
 
-async function glide(state, targetX, targetY, secs, onUpdate, signal) {
+async function glide(state, targetX, targetY, secs, onUpdate, context) {
   const startX = state.x
   const startY = state.y
   const duration = Math.max(0, secs) * 1000
@@ -2635,7 +2645,7 @@ async function glide(state, targetX, targetY, secs, onUpdate, signal) {
     return
   }
   const start = Date.now()
-  while (!signal.stopped) {
+  while (isActive(context)) {
     const elapsed = Date.now() - start
     if (elapsed >= duration) break
     const t = elapsed / duration
@@ -2644,7 +2654,7 @@ async function glide(state, targetX, targetY, secs, onUpdate, signal) {
     onUpdate({ ...state })
     await tick()
   }
-  if (!signal.stopped) {
+  if (isActive(context)) {
     state.x = targetX
     state.y = targetY
     clampSprite(state)
