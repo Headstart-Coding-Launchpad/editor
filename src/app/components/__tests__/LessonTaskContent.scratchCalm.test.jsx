@@ -236,6 +236,55 @@ describe('calm Scratch: the explainer stays in view while building', () => {
 })
 
 describe('calm Scratch: the hint is docked under the explainer', () => {
+  it.each([
+    [{ type: 'sprite_clicked', spriteName: 'Cat' }, 'Click Cat on the stage.'],
+    [{ type: 'sprite_selected' }, 'Tap a sprite under the stage.'],
+    [
+      [{ type: 'sprite_added', spriteName: 'Dog' }, { type: 'run_attempted' }],
+      'Tap + Add and pick Dog. Then tap Run.',
+    ],
+    [
+      [
+        { type: 'block_used', opcode: 'motion_movesteps', evaluation: 'after_block_placed' },
+        { type: 'costume_added', spriteName: 'Cat' },
+      ],
+      'Place your blocks. Then open the Costumes tab and add a costume to Cat.',
+    ],
+    [
+      { type: 'backdrop_added', value: 'B*' },
+      'Open Sprite settings, tap + Backdrop and pick a backdrop.',
+    ],
+  ])('the nudge says what finishes the task, not Run: %j', (check, text) => {
+    panelWidth(1334)
+    render(<LessonTaskContent {...baseProps} task={{ ...baseProps.task, check }} />)
+    expect(screen.getByTestId('task-hint').textContent).toContain(text)
+    expect(workspaceProps.calm.fullscreenHint).toBe(text)
+  })
+
+  it('a program that starts by clicking the sprite says so, unless it needs the green flag', () => {
+    panelWidth(1334)
+    const hat = (type) => ({ blocks: { blocks: [{ type }] } })
+    const clicked = {
+      ...baseProps.task,
+      sprites: [
+        { id: 'a', name: 'Cat' },
+        { id: 'b', name: 'Dog' },
+      ],
+      check: { type: 'block_run', opcode: 'looks_sayforsecs' },
+      starterBlocks: JSON.stringify({ a: {}, b: hat('event_whenthisspriteclicked') }),
+    }
+    const { rerender } = render(<LessonTaskContent {...baseProps} task={clicked} />)
+    const hint = () => screen.getByTestId('task-hint').textContent
+    expect(hint()).toContain('Have a go, then click Dog on the stage to see what happens.')
+    const both = { a: hat('event_whenflagclicked'), b: hat('event_whenthisspriteclicked') }
+    rerender(<LessonTaskContent {...baseProps} task={{ ...clicked, starterBlocks: both }} />)
+    expect(hint()).toContain('tap Run')
+    rerender(
+      <LessonTaskContent {...baseProps} task={{ ...clicked, check: { type: 'run_attempted' } }} />
+    )
+    expect(hint()).toContain('tap Run')
+  })
+
   it('shows a gentle nudge before any run, in the explainer column, with no popup', () => {
     panelWidth(1334)
     render(<LessonTaskContent {...baseProps} />)

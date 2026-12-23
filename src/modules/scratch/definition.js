@@ -1,5 +1,6 @@
 // Node-safe half of the Scratch module (see ../defineModule.js). UI lives in index.js.
 import { validateScratchSoundsAndTabs } from './scratchSounds.js'
+import { validateChildActionChecks } from './childActions.js'
 import { validateStartingBackdrop } from './startingBackdrop.js'
 import { validateScratchSlowMo } from './slowMo/config.js'
 import { defineModule } from '../defineModule.js'
@@ -361,9 +362,10 @@ export default defineModule({
 
   // ── Validation (shared by the Builder and the CLI; see ../moduleTaskValidation.js) ──
   validateTask: (task, { n, errors, warnings }) => {
-    validateTaskChecks(task, (checks, kind) =>
+    validateTaskChecks(task, (checks, kind) => {
       validateScratchChecks(checks, n, errors, kind, warnings)
-    )
+      validateChildActionChecks(task, checks, kind, n, errors, warnings)
+    })
     warnCompleteBlocks(task, n, warnings)
     validateScratchSoundsAndTabs(task, n, errors, warnings)
     validateStartingBackdrop(task, n, errors, warnings)

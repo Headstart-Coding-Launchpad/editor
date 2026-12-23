@@ -455,7 +455,8 @@ export function liveTickTaskEligible({
 }) {
   if (!task?.check || !definition) return false
   if (phase !== 'lesson' && phase !== 'solo') return false
-  if (teacherPresentation || previewMode || inPersonalSandbox || predictRunLocked) return false
+  if (teacherPresentation || inPersonalSandbox || predictRunLocked) return false
+  if (previewMode && previewMode !== 'recording') return false // a recording ticks as solo does
   if (definition.capabilities?.run !== 'runtime' || !definition.runResult?.stage) return false
   if (getActivityId(task) !== null) return false
   if (task.copyCode != null && task.copyCode !== '') return false

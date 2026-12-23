@@ -56,6 +56,34 @@ Entries written before 2026-09-29 are not tagged.
 - Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
   keeps the floating player) · Resolves: none
 
+- **Scratch: checks for selecting, clicking and adding.** Six new completion checks tick as the
+  child does it, with no Run: `sprite_selected`, `sprite_clicked` (a click on the stage),
+  `sprite_added`, `costume_added`, `sound_added` and `backdrop_added`. Name the sprite with
+  `spriteName` and the costume, sound or backdrop with `value`, or leave them out for any. Only what
+  the child does on this task counts, never the starter or carried work. Validation warns when the
+  task lacks the flag a check needs (`allowAddSprite`, `showCostumesTab` with `allowAddCostume`,
+  `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
+  [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
+  says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
+  describes the action on tasks with the checks above.
+- Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 165
+
+- **Electronics: check that two parts are in the same loop, and three new LED colours.**
+  `circuit_same_loop` with `component`
+  and `with` passes when both parts are in one loop from the battery and back, in any order.
+  Switches and buttons count as closed, so a switch before or after the LED passes, on or off.
+  Parts on different parallel branches, an unfinished loop and a shorted battery fail. In the
+  Builder it is Connection, "parts are in the same loop". See
+  [electronics.md](electronics.md#two-parts-in-the-same-loop).
+  LEDs also come in three more colours: `props.color` can be `yellow`, `white` or `orange`, in
+  lessons and in the part panel.
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed, but a
+  `circuit_path_exists` or `circuit_path_includes` check that refuses a correct board (a switch
+  after the LED) can move to `circuit_same_loop`; an LED already written with one of the new colour
+  names was drawn red and now shows its colour · Resolves: none
+
 ## 2026-12-21
 
 - **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`
@@ -82,6 +110,14 @@ Entries written before 2026-09-29 are not tagged.
   instead of scrolling sideways. Slides with no code block look the same. See
   [markdown-renderer.md](markdown-renderer.md#images).
 - Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
+
+
+## 2026-12-18
+
+- **Short solo link: `/#/go/<lessonId>`.** Opens the lesson straight in solo mode (the same as
+  `/#/lesson/<lessonId>?solo=true`), with no account or class. Use it for video descriptions.
+  Publish the lesson first.
+- Affects: all · Existing lessons: no changes needed · Resolves: none
 
 ## 2026-12-16
 

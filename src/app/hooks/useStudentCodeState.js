@@ -41,11 +41,7 @@ import { makeDefaultDesktop } from '../../modules/desktop/desktopState'
 import { decodeFileKey } from '../../shared/fileKeys'
 import { teacherHighlightsFor } from '../../shared/teacherHighlightsEditor'
 import { AUTO_CHECK_LEAVE, isAutoAttempt } from '../../shared/autoCheck'
-import {
-  savePersonalSandboxCode,
-  savePersonalSandboxFileRecord,
-  clearEphemeralStorage,
-} from '../studentStorage'
+import { clearEphemeralStorage } from '../studentStorage'
 import {
   resolveRemoteResetTarget,
   resolveSavedCarrySource,
@@ -112,6 +108,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
+import { forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -958,7 +955,10 @@ export function useStudentCodeState({
 
   const sandboxModuleId = lesson?.lessonModule?.id ?? null
   const activityLivePayloadRef = useRef(null)
+  const recordedRef = useRef(false) // Stop does not remount: once recorded, stays in memory
+  const memorySandbox = (recordedRef.current ||= previewMode === 'recording')
   const persistence = createStudentPersistence({
+    memorySandbox,
     lessonId,
     teacherPresentation,
     previewMode,
@@ -966,7 +966,7 @@ export function useStudentCodeState({
     sandboxModuleId,
   })
   const scratchStore = createScratchStore({
-    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId },
+    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
     inPersonalSandbox,
     phase,
     session,
@@ -1350,7 +1350,7 @@ export function useStudentCodeState({
     const moduleId = currentLesson.lessonModule?.id ?? null
     if (storage.layout === 'perFile') {
       for (const file of stored) {
-        savePersonalSandboxFileRecord(
+        persistence.sandbox.savePersonalSandboxFileRecord(
           lessonId,
           file.name,
           id.anonymousId,
@@ -1359,7 +1359,7 @@ export function useStudentCodeState({
         )
       }
     } else {
-      savePersonalSandboxCode(
+      persistence.sandbox.savePersonalSandboxCode(
         lessonId,
         id.anonymousId,
         storage.toSandboxRecord(stored, meta),
@@ -1417,6 +1417,16 @@ export function useStudentCodeState({
   const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
   // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
   const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
+  // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back.
+  const myTyping = () => {
+    const actorId = effectiveIdentity?.anonymousId
+    const { createdAt: session, students } = sessionRef.current ?? {}
+    const reset = students?.[actorId]?.remoteResetPushedAt ?? null
+    const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
+    return { lessonId, actorId, session, reset, edit }
+  }
+  // For code replaced by anything else.
+  const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
   // The child's own edit in a live lesson: this task's save now holds the newest code.
   function noteCodeEdit(moduleType) {
     const trail = codeTrailRef.current
@@ -1425,6 +1435,7 @@ export function useStudentCodeState({
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
     trail.last[moduleType] = taskId
     trail.borrowed = null
+    noteTyped(myTyping(), taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
@@ -1459,6 +1470,18 @@ export function useStudentCodeState({
       const revisitFrom = seen ? [from ?? taskId, taskId] : []
       const borrowed = seen && from != null && String(from) !== String(taskId)
       codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
+      // A reset made while away, since the class's task started, took it (not a reveal). One made
+      // earlier may have been of another task: keep the work.
+      if (
+        phase === 'lesson' &&
+        myStudentData &&
+        String(session?.currentTaskId) === String(taskId)
+      ) {
+        const reveal = myStudentData.remoteResetAction?.startsWith('reveal_')
+        const since = session.currentTaskStartedAt ?? Infinity
+        const took = !reveal && myStudentData.remoteResetPushedAt >= since
+        noteReset(myTyping(), took ? taskId : undefined)
+      }
       const loaded = perFile
         ? selectHtmlTaskFiles({
             tasks: lesson.tasks,
@@ -1480,8 +1503,11 @@ export function useStudentCodeState({
               persistence.readSavedCode(activeIdentity.anonymousId, sourceTaskId),
             onCarryFallback: recordCarryFallback,
             crossLesson: crossLessonCarryFor(taskId),
-            // Reloaded from "Python fell asleep" a moment ago: the own save comes back (R3).
-            restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
+            // Typed on in this class, or reloaded from "Python fell asleep" (R3): the own save.
+            restoreOwn:
+              phase === 'lesson' &&
+              (isReloadResume(lesson.id ?? lessonId, taskId) ||
+                typedEdit(myTyping(), taskId) != null),
             revisitFrom,
           })
       // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
@@ -1740,6 +1766,8 @@ export function useStudentCodeState({
   // React to teacher remotely resetting or completing this student's code. Which content
   // the action maps to is resolveRemoteResetTarget's job; this only applies the result.
   useEffect(() => {
+    // Seen here, so no later load takes it for a missed one.
+    if (phase === 'lesson' || phase === 'sandbox') noteReset(myTyping())
     if (!myStudentData?.remoteResetPushedAt || (phase !== 'lesson' && phase !== 'solo')) return
     const action = myStudentData.remoteResetAction
     const task = findTaskById(lesson?.tasks, currentTaskId)
@@ -1800,6 +1828,7 @@ export function useStudentCodeState({
         mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
+      forgetMark()
       // A workspace-owned module's feedback stays until its workspace reports its next check.
       if (!slotDefinition.workSlot.workspaceOwned) resetCheckFeedback()
     }
@@ -1890,14 +1919,17 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
-  // Scratch saves a tutor's edit to the task on screen: not before that is the class's task.
+  // A tutor's edit is saved to the task on screen: not before that is the class's task (a
+  // reloaded page is on the lesson's first task for a moment, before and as the lesson opens).
+  const onClassTask =
+    phase === 'solo' ||
+    phase === 'sandbox' ||
+    (phase === 'lesson' &&
+      String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId))
   const scratchEditReady =
     !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
     !!effectiveIdentity?.anonymousId &&
-    (phase === 'solo' ||
-      phase === 'sandbox' ||
-      (phase === 'lesson' &&
-        String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
+    onClassTask
 
   // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
   // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
@@ -1956,8 +1988,11 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
-      if (!fresh) return
+      if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
+      // Typed on since seeing this edit (a reload finds it again): the child's code is newer.
+      if (typedEdit(myTyping(), currentTaskId) === editAt) return
+      forgetMark()
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
@@ -1982,7 +2017,7 @@ export function useStudentCodeState({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady])
+  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady, onClassTask])
 
   // ─── Personal sandbox ──────────────────────────────────────────────────────
 
@@ -3496,6 +3531,8 @@ export function useStudentCodeState({
     setRunStatus(null)
     setIframeSrc(null)
     resetCheckFeedback()
+    // A tutor sandbox's Reset leaves the task's own work, and so its mark.
+    if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
   function handleShowCodeStage(stageIndex) {
@@ -3512,6 +3549,7 @@ export function useStudentCodeState({
       })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
     setOfferedStageIndex(stageIndex)
   }
@@ -3747,6 +3785,7 @@ export function useStudentCodeState({
       clearRunFor(lesson.type)
       applyCheckFeedback(true, '', { skipLog: true })
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
   }
 
@@ -3974,6 +4013,7 @@ export function useStudentCodeState({
     recordCodeArrangeTileMiss,
     handleScratchChange,
     readTeacherSandboxWork: () => scratchStore.readSandbox(),
+    memorySandbox,
     consumePushedWork: (sandbox) => (sandbox ? setSandboxPushedWork : setPushedWork)(null),
     handleScratchCheck,
     reportRun,

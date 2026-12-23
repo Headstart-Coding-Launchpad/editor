@@ -4,6 +4,7 @@ import { stripLessonLineHints } from '../shared/lineHints'
 import { resolveLessonPuzzleChecks } from '../shared/puzzle/puzzle.js'
 import { isModuleHostedActivityTask } from '../activities/registry.pure.js'
 import { getModuleDefinition } from '../modules/definitions.js'
+import { dropChildActions } from '../modules/scratch/childActions.js'
 
 // The lesson as the classroom uses it: line-hint markers (#> … / <!--> … -->, src/shared/
 // lineHints.js) stripped from every starter, stage and complete solution, so the student never
@@ -251,7 +252,8 @@ export function selectScratchInitialProject({
   const saved = readSavedCode(taskId)
   if (saved != null && hasOwn(saved, 'state')) return saved.state ?? null
   const crossScratchState = crossLesson?.work?.scratchState
-  if (crossLessonState(crossLesson) === 'found' && crossScratchState) return crossScratchState
+  if (crossLessonState(crossLesson) === 'found' && crossScratchState)
+    return dropChildActions(crossScratchState)
 
   let initialProject = null
   if (!tasks && task?.carryBlocksFrom) {

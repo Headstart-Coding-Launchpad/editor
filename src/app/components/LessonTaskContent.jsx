@@ -51,6 +51,7 @@ import {
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
+import { scratchHintNudge } from '../../modules/scratch/hintNudge.js'
 
 // What a failed check is compared against to tell whether the student has changed their code since:
 // a string as is, anything else (Scratch's serialised state, a files object) by its JSON, so an
@@ -941,7 +942,7 @@ export default function LessonTaskContent({
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const hintNudge = calmScratch
-    ? 'Have a go, then tap Run to see what happens.'
+    ? scratchHintNudge(task)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine

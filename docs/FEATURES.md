@@ -57,6 +57,7 @@ Checks can verify:
 - **Desktop**: filesystem checks (as above) plus Recycle Bin membership, window open/closed/minimized/maximized state, a window moved into a screen zone or resized, two windows arranged side by side, simulated-browser page visits, and search-engine query matching
 - **Quiz**: correct answer match
 - **Demo tasks** (Python, Turtle, Arcade Kit, Electronics, HTML, Scratch): that the student pressed Run (Run game, or Scratch's green flag) at least once — `run_attempted`, optionally requiring a run without an error
+- **Scratch, what the child does**: selected a sprite, clicked one on the stage, or added a sprite, costume, sound or backdrop (a named one or any), ticked as they do it
 
 After the same hint appears twice in a row, solo students can optionally view the complete reference code (if defined on the task).
 
@@ -277,6 +278,19 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - `puzzle.maxLines` shows a live "3 / 4 lines" counter and the `max_lines` check enforces it; `puzzle.par` shows "Solved at par ⭐" / "Solved in 2 changes (par 1)" after a pass. The tutor's card shows "Solved at par" / "Over line limit"; the session report adds `linesUsed` and `changesFromStarter`
 - Builder: `max_lines` checks show as their own row in the check editor; the fields are authored in lesson YAML
 
+### Electronics: Follow the Wires
+- Tap a part on the breadboard and the wires and parts on its path light up blue, the rest fades, and one line under the board reads the path: "Battery + → Horn button → Launch horn → Battery −". Tap the part again, or the empty board, to clear it (adding a part, starting a wire, deleting the part and Reset clear it too); Close on the part's panel keeps the path lit
+- It follows what is really wired. With an open end, several paths, a short circuit, an LED or diode the wrong way round, or no wires it lights what is joined and says so in words instead of reading a path
+- Pressing a button, flipping a switch, dragging a part and tapping a wire work as before
+- The tutor gets the same on the student's board in the student modal; it stays on the tutor's own screen, and goes when they move to another student or task
+
+### Electronics: Little Hops and Tidy Up
+- Where two wires cross without being joined, one is drawn with a small hop over the other, on every board (student, tutor, Builder). Wires that are joined, or only touch at a pin, get no hop. A wire is still pressed, deleted and followed as before
+- **✨ Tidy up**, under the board, moves the parts into neat rows, one per circuit, with the battery or Micro Controller on the left. The wiring and each part's turn stay the same, and locked parts do not move. Parts not wired yet go in the last row; two circuits share a row only when there is no room for one each
+- The button then says **Undo tidy**, which puts every part back exactly where it was. It lasts until the student moves, adds, deletes or wires a part (pressing buttons and switches keeps it), and does not outlive a page reload
+- When the parts do not fit in rows, or no layout is clearly easier to read, the board is left alone and the button says "As neat as it gets"
+- The tutor sees the tidied board live, as when a part is dragged, before any check. Tutors can tidy the board themselves only while editing the student's work; a watched (read-only) board and the Builder have no Tidy up
+
 ### Scratch Slow-mo
 - On Scratch tasks with `slowMo` enabled, four big buttons under the stage (icon + word, 44 px+ for tablets): **Slow-mo** (run at the speed slider's blocks a second), **Pause**, **Step** (one block) and **Restart**
 - The running block glows in each running script (a still outline with reduced motion), and the stage redraws after every block, so two quick costume switches show both
@@ -390,6 +404,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - **Version footer**: the bottom of every Admin tab shows `LaunchPad vMAJOR.MINOR.BUILD · commit · built date` (BUILD rises on every merge to `main`), with a Copy button for bug reports; clicking the version opens "What's new" milestone release notes
 
 ---
+
+### Recording mode
+- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson window becomes exactly a child's solo view, on a clean start with nothing saved, while a pop-out window holds the recording time, the current task, Mark "your go", Stop, and afterwards each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
 
 ## Feedback
 

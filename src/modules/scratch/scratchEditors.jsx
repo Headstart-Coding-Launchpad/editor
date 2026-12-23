@@ -17,6 +17,7 @@ import {
   predefinedBlockToStack,
 } from './scratch'
 import { normalizeSequenceItem, opcodeSpecOpcodes } from './checks'
+import { CHILD_ACTIONS, describeChildAction } from './childActions.js'
 import { getScratchCheckEvaluation, getScratchCheckEvaluationOptions } from './checkDispatch.js'
 
 const SCRATCH_BLOCK_OPTIONS = SCRATCH_TOOLBOX_GROUPS.flatMap((group) => group.blocks)
@@ -780,7 +781,7 @@ function describeCheck(check, sprites) {
     case 'run_attempted':
       return 'The green flag must have been pressed at least once (clicking a script does not count)'
     default:
-      return ''
+      return CHILD_ACTIONS[check.type] ? describeChildAction(check) : ''
   }
 }
 
@@ -893,8 +894,8 @@ function ScratchCheckEditor({
       onChange({ type: 'block_run', evaluation: 'after_run', opcode: 'motion_movesteps', ...meta })
       return
     }
-    if (nextType === 'run_attempted') {
-      onChange({ type: 'run_attempted', ...meta })
+    if (nextType === 'run_attempted' || CHILD_ACTIONS[nextType]) {
+      onChange({ type: nextType, ...meta })
       return
     }
     onChange({
@@ -925,8 +926,16 @@ function ScratchCheckEditor({
           {(!feedbackEditor || type === 'run_attempted') && (
             <option value="run_attempted">Green flag pressed (demo task)</option>
           )}
+          {Object.entries(CHILD_ACTIONS).map(
+            ([id, { label }]) =>
+              (!feedbackEditor || type === id) && (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              )
+          )}
         </select>
-        {type !== 'block_run' && type !== 'run_attempted' && (
+        {type !== 'block_run' && type !== 'run_attempted' && !CHILD_ACTIONS[type] && (
           <select
             className="te-select"
             value={getScratchCheckEvaluation(check)}
@@ -950,6 +959,20 @@ function ScratchCheckEditor({
           <span style={{ fontSize: '0.85em', color: '#6b7280' }}>
             Judged when the green flag is pressed, even if the scripts never finish.
           </span>
+        ) : CHILD_ACTIONS[type] ? (
+          CHILD_ACTIONS[type].fields.map((field) => {
+            const label = field === 'value' ? `Any ${CHILD_ACTIONS[type].item}` : 'Any sprite'
+            return (
+              <input
+                key={field}
+                className="te-input"
+                value={check[field] ?? ''}
+                onChange={(e) => onChange({ ...check, [field]: e.target.value || undefined })}
+                placeholder={label}
+                aria-label={label}
+              />
+            )
+          })
         ) : type === 'block_used' || type === 'block_run' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <select
