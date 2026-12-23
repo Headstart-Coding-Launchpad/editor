@@ -546,12 +546,15 @@ export function useStudentCodeState({
     if (getModuleDefinition(moduleType).workSlot.kind === 'code') clearRun()
   }
   function clearRun() {
+    clearRunOutput()
+    setIframeSrc(null)
+  }
+  function clearRunOutput() {
     setOutput('')
     setTurtleResult(null)
     variablesPanel.clear()
     setStageResult(null)
     setRunStatus(null)
-    setIframeSrc(null)
   }
 
   // Saves restored work (show stage, show complete, a persisting remote reset, the Reset button of
@@ -1594,18 +1597,13 @@ export function useStudentCodeState({
     }
     setRunning(false)
     setRunningTests(false)
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
+    clearRun()
     setErrorLine(null)
     setHtmlErrorLocation(null)
     resetCheckFeedback()
     setTargetedStageOffer(null)
     setTargetedPreviewStageIndex(null)
     targetedStageOfferMatchCountsRef.current = {}
-    setIframeSrc(null)
     // Clear any work pushed to a workspace-owned module (reset/stage/solution/teacher edit) so
     // it can't overwrite the next task's initial blocks after the workspace remounts.
     setPushedWork(null)
@@ -1996,11 +1994,12 @@ export function useStudentCodeState({
       seenEditAtRef.current = editAt
     }
     if (isFilesWork(slotDefinition)) {
-      if (!fresh) return
+      if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
-      if (!newFiles) return
+      if (!newFiles || typedEdit(myTyping(), currentTaskId) === editAt) return
+      if (phase !== 'sandbox') forgetMark()
       const nextFiles = decodeSessionFiles(newFiles, decodeFileKey, slotDefinition.meta.language)
       const { activeFile: current } = workValueFor(lesson.type)
       restoreWork(lesson.type, {
@@ -2009,11 +2008,7 @@ export function useStudentCodeState({
           ? current
           : (nextFiles[0]?.name ?? ''),
       })
-      setOutput('')
-      setTurtleResult(null)
-      variablesPanel.clear()
-      setStageResult(null)
-      setRunStatus(null)
+      clearRunOutput()
       resetCheckFeedback()
       if (actorId) persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
@@ -2196,11 +2191,7 @@ export function useStudentCodeState({
     })
 
     setRunning(true)
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
+    clearRunOutput()
     setTestResults(null)
     setErrorLine(null)
     setHtmlErrorLocation(null)
@@ -3077,8 +3068,8 @@ export function useStudentCodeState({
   }
 
   // A files module's (html) editor change to one file, through the files pipeline (see
-  // handleFilesWorkChange): only that file is saved. The file need not be one of the work's
-  // files (code_arrange saves its assembled entry file this way).
+  // handleFilesWorkChange): a real edit saves every file (the typed mark vouches for all of them).
+  // The file need not be one of the work's (code_arrange saves its assembled entry file this way).
   function handleFileChange(filename, content) {
     const definition = workSlotDefinition(lesson?.type)
     if (!isFilesWork(definition)) return
@@ -3089,12 +3080,12 @@ export function useStudentCodeState({
       ? current.files.map((f) => (f.name === filename ? { ...f, content } : f))
       : [...current.files, { name: filename, type: getFileType(filename, 'html'), content }]
     if (htmlErrorLocation?.file === filename) setHtmlErrorLocation(null)
-    if (current.files.find((f) => f.name === filename)?.content !== content)
-      noteCodeEdit(definition.type)
+    const edited = current.files.find((f) => f.name === filename)?.content !== content
+    if (edited) noteCodeEdit(definition.type)
     handleFilesWorkChange(
       definition,
       { ...current, files: nextFiles },
-      { changed: [{ name: filename, content }], editedFile: filename }
+      { changed: edited ? nextFiles : [{ name: filename, content }], editedFile: filename }
     )
   }
 

@@ -15,6 +15,7 @@ import {
 } from '../../../test/studentCodeStateHarness'
 import {
   arcadeLesson,
+  htmlFile,
   htmlLesson,
   pythonLesson,
   turtleLesson,
@@ -96,9 +97,12 @@ describe('a live reload — html', () => {
   const edit = (h, content) =>
     actSync(() => h.result.current.handleFileChange('index.html', content))
   const stored = () => readStored(fileKey('t1', 'index.html')).content
+  const tutorReset = { remoteResetAction: 'starter', remoteResetPushedAt: 5 }
   function reopen(h, options) {
     h.unmount()
-    const next = open(htmlLesson(), options)
+    // As the app does: the student's record is there before the lesson opens.
+    const next = open(htmlLesson(), { ...options, phase: 'loading' })
+    next.update({ phase: 'lesson' })
     actSync(() => next.result.current.saveCurrentWork())
     return next
   }
@@ -127,12 +131,89 @@ describe('a live reload — html', () => {
   })
 
   it.each([
+    ['Reset', (h) => actSync(() => h.result.current.handleResetCode())],
+    ['a tutor reset', (h) => h.updateStudent(tutorReset)],
+  ])('keeps untouched files from before %s away', (_name, act) => {
+    let h = open(htmlLesson())
+    actSync(() => h.result.current.handleFileChange('style.css', 'old {}'))
+    act(h)
+    edit(h, '<p>mine</p>')
+    h = reopen(h, { student: h.props().session.students[ANON] })
+    expect(page(h)).toEqual({ 'index.html': '<p>mine</p>', 'style.css': 'p {}' })
+  })
+
+  const tutorEdit = {
+    teacherEditApplyFiles: { index__dot__html: '<p>tutor</p>' },
+    teacherEditAppliedAt: 5,
+  }
+
+  it('lets a tutor edit take the mark, and not replace what was typed after it', () => {
+    let h = open(htmlLesson())
+    edit(h, '<p>mine</p>')
+    h.updateStudent(tutorEdit)
+    expect(page(h)['index.html']).toBe('<p>tutor</p>')
+    expect(readStored(MARKS).tasks).toEqual({})
+    edit(h, '<p>newer</p>')
+    h = reopen(h, { student: h.props().session.students[ANON] })
+    expect(page(h)['index.html']).toBe('<p>newer</p>')
+    expect(stored()).toBe('<p>newer</p>')
+  })
+
+  it('waits for the class’s task before a tutor edit lands', () => {
+    const h = renderStudentCodeState({
+      lesson: htmlLesson(),
+      currentTaskId: 't1',
+      session: session({ currentTaskId: 't2', student: tutorEdit }),
+    })
+    expect(readStored(fileKey('t1', 'index.html'))?.content).not.toBe('<p>tutor</p>')
+    h.update({ currentTaskId: 't2' })
+    expect(page(h)['index.html']).toBe('<p>tutor</p>')
+  })
+
+  describe('a file a stage adds', () => {
+    const lesson = () => {
+      const base = htmlLesson()
+      const [first, ...rest] = base.tasks
+      const stage = {
+        label: 'With a script',
+        files: [
+          htmlFile('<script src="app.js"></script>'),
+          htmlFile('p {}', 'style.css', 'css'),
+          htmlFile('go()', 'app.js', 'js'),
+        ],
+      }
+      return { ...base, tasks: [{ ...first, codeStages: [stage] }, ...rest] }
+    }
+    const reopened = (h) => {
+      h.unmount()
+      return open(lesson())
+    }
+    const shown = () => {
+      const h = open(lesson())
+      actSync(() => h.result.current.handleShowCodeStage(0))
+      return h
+    }
+
+    it('comes back with the child’s work', () => {
+      let h = shown()
+      actSync(() => h.result.current.handleFileChange('app.js', 'mine()'))
+      h = reopened(h)
+      expect(page(h)['app.js']).toBe('mine()')
+    })
+
+    it('stays away after Reset', () => {
+      let h = shown()
+      actSync(() => h.result.current.handleResetCode())
+      edit(h, '<p>mine</p>')
+      h = reopened(h)
+      expect(Object.keys(page(h))).toEqual(['index.html', 'style.css'])
+    })
+  })
+
+  it.each([
     ['a stage', (h) => actSync(() => h.result.current.handleShowCodeStage(0))],
     ['the solution', (h) => actSync(() => h.result.current.handleShowCompleteCode())],
-    [
-      'a tutor reset',
-      (h) => h.updateStudent({ remoteResetAction: 'starter', remoteResetPushedAt: 5 }),
-    ],
+    ['a tutor reset', (h) => h.updateStudent(tutorReset)],
   ])('forgets the mark after %s', (_name, act) => {
     const h = open(htmlLesson())
     edit(h, '<p>mine</p>')

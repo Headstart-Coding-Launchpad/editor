@@ -82,6 +82,34 @@ test('a reload gives back the student’s own web page', async ({ classroom }) =
   await expectOwnWork(one, webPage, 1, '<p>mine</p>')
 })
 
+test('after Reset, a reload keeps the reset files that were not edited', async ({ classroom }) => {
+  const lesson = lessonOf('reload-html-reset', {
+    moduleType: 'html',
+    title: 'Make a page',
+    starterFiles: [
+      { name: 'index.html', type: 'html', content: '<p>start</p>\n' },
+      { name: 'style.css', type: 'css', content: 'p { color: red }\n' },
+    ],
+  })
+  const { one } = await classroom.start(lesson)
+  const tab = (name) => one.page.getByRole('button', { name, exact: true })
+  await tab('style.css').click()
+  await one.typeCode('h1 { color: blue }')
+  one.page.once('dialog', (dialog) => dialog.accept())
+  await one.page.getByRole('button', { name: 'Reset Code' }).click()
+  await expect(one.code).not.toContainText('blue')
+  await tab('index.html').click()
+  await one.typeCode('<p>mine</p>')
+
+  await one.reload()
+  await one.expectTask('Make a page')
+
+  await expect(one.code).toContainText('<p>mine</p>')
+  await tab('style.css').click()
+  await expect(one.code).toContainText('color: red')
+  await expect(one.code).not.toContainText('blue')
+})
+
 test('a reload in solo gives back the student’s own web page', async ({ classroom }) => {
   await publishLesson(webPage)
   classroom.lesson = webPage
