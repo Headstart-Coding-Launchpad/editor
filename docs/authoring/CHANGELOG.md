@@ -39,6 +39,10 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-23
 
+- **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**
+  (`quiz_which_line_is_wrong`), as the Lesson Format Glossary lists it; validate no longer warns.
+  - Affects: quiz, cli · Existing lessons: no changes needed · Resolves: none
+
 - **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
   run now starts its `when this sprite clicked` script, and clicking it again restarts it, as do
   the same key, message or backdrop. Variables
@@ -209,6 +213,16 @@ Entries written before 2026-09-29 are not tagged.
   body line in `copyCode` only to show where the child's lines go can use `#@yours` instead; give
   a wrap step a Complete stage, or it has no Indent note) · Resolves: platform
   request 158 (Ryan, 14 Dec)
+
+## 2026-12-14 - Scratch: the task card starts open on phones and portrait tablets
+
+- A long task no longer starts folded to its title on a portrait tablet or sideways phone. The
+  card starts open and scrolls inside its space; only a tap folds it. See [scratch.md](scratch.md).
+- More variable readouts than fit down the stage now wrap into a second column instead of running
+  off the bottom. They still cover that corner of the stage, so show only the variables a child
+  needs to watch.
+- Affects: Scratch · Existing lessons: no changes needed ·
+  Resolves: scroll audit 14 Dec
 
 ## 2026-12-10
 

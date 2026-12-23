@@ -8,6 +8,7 @@ import {
   guardDecision,
   readShotVerdict,
   runAnswering,
+  runPlannedTasks,
   runTaskCopy,
 } from './lesson-ready-run.mjs'
 import { getTaskFormat } from '../src/activities/registry.pure.js'
@@ -192,6 +193,79 @@ describe('runAnswering: how long a run is waited for', () => {
     await expect(runAnswering(pageRunningFor(70_000), [])).rejects.toThrow(
       'did not finish within 60 seconds'
     )
+  })
+})
+
+describe('runPlannedTasks: a crashed browser page', () => {
+  // As Chromium: once a page's renderer crashes, nothing on that page works again.
+  const fakeBrowser = () => {
+    const context = {
+      route: async () => {},
+      routeWebSocket: async () => {},
+      addInitScript: async () => {},
+      close: async () => {},
+      newPage: async () => ({ crashed: false, close: async () => {} }),
+    }
+    return { newContext: async () => context, isConnected: () => true, close: async () => {} }
+  }
+  const lesson = { type: 'python', tasks: [{ id: 1, title: 'One' }] }
+  const plans = [{ id: 1, runs: [{ role: 'starter' }, { role: 'complete' }] }]
+  const run = (crashes) => {
+    let calls = 0
+    return runPlannedTasks({
+      lesson,
+      plans,
+      base: 'http://x/',
+      launch: async () => fakeBrowser(),
+      runOne: async (page) => {
+        if (crashes(++calls)) page.crashed = true
+        return page.crashed
+          ? { status: 'not_checked', reason: 'the run could not be made: Page crashed' }
+          : { status: 'done', verdict: 'passed' }
+      },
+    })
+  }
+
+  it('tries the run again in a new page, and the later runs still happen', async () => {
+    const { results } = await run((call) => call === 1)
+    expect(Object.values(results[1]).map((r) => r.status)).toEqual(['done', 'done'])
+  })
+
+  it('leaves a run that crashes twice unchecked and carries on', async () => {
+    const { results } = await run((call) => call <= 2)
+    expect(Object.values(results[1]).map((r) => r.status)).toEqual(['not_checked', 'done'])
+  })
+})
+
+describe('runPlannedTasks: a crash that a wait reports as something else', () => {
+  it('is still tried again in a new page', async () => {
+    const page = () => {
+      let onCrash
+      return { on: (_, fn) => (onCrash = fn), crash: () => onCrash(), close: async () => {} }
+    }
+    const context = {
+      route: async () => {},
+      routeWebSocket: async () => {},
+      addInitScript: async () => {},
+      newPage: async () => page(),
+    }
+    let calls = 0
+    const { results } = await runPlannedTasks({
+      lesson: { type: 'python', tasks: [{ id: 1, title: 'One' }] },
+      plans: [{ id: 1, runs: [{ role: 'starter' }] }],
+      base: 'http://x/',
+      launch: async () => ({
+        newContext: async () => context,
+        isConnected: () => true,
+        close: async () => {},
+      }),
+      runOne: async (current) => {
+        if (++calls > 1) return { status: 'done', verdict: 'passed' }
+        current.crash()
+        return { status: 'not_checked', reason: 'Python did not finish loading within 90 seconds' }
+      },
+    })
+    expect(Object.values(results[1]).map((r) => r.status)).toEqual(['done'])
   })
 })
 

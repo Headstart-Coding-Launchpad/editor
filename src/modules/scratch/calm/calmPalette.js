@@ -274,14 +274,15 @@ export function calmStackedStageScale(width) {
 }
 
 // The stacked layout's rows, worked out ONCE (LessonTaskContent, from the task panel's measured
-// size) and handed to the workspace (`calm.layout`), so the card's fold threshold and the cap on
-// its column are the same number. The explainer column beside the pinned stage is capped at 35%
-// of the height (never below 140px) and its card scrolls inside. The Blocks pane below keeps up to
+// size) and handed to the workspace (`calm.layout`). The explainer column beside the pinned stage
+// is capped at 35% of the height (48% on a sideways phone, calmShortLayout; never below 140px)
+// and its card scrolls inside. The Blocks pane below keeps up to
 // 360px: never more than what is left under the top row (the stage, about 234px plus its toolbar,
 // or the capped card if taller) and the gap, never below 120px. A 14-step card with a picture once
 // grew the top row until the Blocks pane was 2px tall at 768x1024; a fixed 360px minimum overflowed
 // any workspace under about 600px tall.
 const STACKED_ASIDE_SHARE = 0.35
+const SHORT_ASIDE_SHARE = 0.48
 const STACKED_ASIDE_MIN = 140
 const STACKED_BLOCKS_MAX_MIN = 360
 const STACKED_BLOCKS_FLOOR = 120
@@ -326,7 +327,8 @@ export function calmShortStageScale(height, width) {
 }
 // The short layout's rows (right-hand side only): the card capped as when stacked, the blocks the rest.
 export function calmShortLayout(height) {
-  const asideMaxHeight = Math.max(STACKED_ASIDE_MIN, Math.round(height * STACKED_ASIDE_SHARE))
+  // A bigger share than stacked: at 35% the hint hid the task, then its own lines (14 Dec audit).
+  const asideMaxHeight = Math.max(STACKED_ASIDE_MIN, Math.round(height * SHORT_ASIDE_SHARE))
   return {
     asideMaxHeight,
     blocksMinHeight: Math.max(STACKED_BLOCKS_FLOOR, height - asideMaxHeight - STACKED_GAP),
@@ -532,4 +534,46 @@ export function createCalmArrival() {
       if (placed.has(id)) settled.add(id)
     },
   }
+}
+
+// Blockly 12 pulls a block out of the palette for a drag in ANY direction, so a finger swipe that
+// starts on a block never scrolls the list (on a phone there is little else to swipe). A touch
+// swipe along the list scrolls it again, as before Blockly 12; a drag towards the workspace (within
+// the flyout's own drag angle) still takes the block, and a mouse is left alone.
+const patchedGestures = new WeakSet()
+export function installPaletteSwipeScroll(Gesture) {
+  const proto = Gesture?.prototype
+  if (!proto || patchedGestures.has(proto)) return
+  patchedGestures.add(proto)
+  const dragOut = proto.updateIsDragging
+  proto.updateIsDragging = function (event) {
+    const { flyout, targetBlock, mostRecentEvent, currentDragDeltaXY } = this
+    if (
+      targetBlock?.isInFlyout &&
+      mostRecentEvent?.pointerType !== 'mouse' &&
+      flyout?.isScrollable?.() &&
+      !flyout.isDragTowardWorkspace(currentDragDeltaXY)
+    ) {
+      this.calledUpdateIsDragging = true
+      this.updateIsDraggingWorkspace()
+      return
+    }
+    dragOut.call(this, event)
+  }
+}
+
+// The variable readouts in the stage's top left corner. Bounded by the stage's height (they ran off
+// the bottom of a small stage): more than fit one column wrap into the next.
+export const VARIABLE_MONITORS = {
+  position: 'absolute',
+  top: 6,
+  left: 6,
+  bottom: 6,
+  display: 'flex',
+  flexDirection: 'column',
+  flexWrap: 'wrap',
+  alignContent: 'flex-start',
+  gap: 3,
+  zIndex: 5,
+  pointerEvents: 'none',
 }
