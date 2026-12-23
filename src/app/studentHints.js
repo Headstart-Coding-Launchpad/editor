@@ -14,7 +14,10 @@
 // lastRunError (writeStudentRun's errorText) is the error line of the student's latest
 // crashed run, shown in the card's "Error" chip.
 
+import { hintPlainText } from '../shared/hintPlainText.js'
 import { ranSince } from './mirroredRun.js'
+
+export { hintPlainText }
 
 export const HINT_TEXT_MAX = 600
 export const RUN_ERROR_MAX = 300
@@ -170,20 +173,6 @@ export function describeHintOffer(offer) {
   if (!offer) return ''
   const label = offer.label ? `“${offer.label}”` : 'a reference'
   return `Offered ${label} as a hint — not opened yet`
-}
-
-// Hint Markdown flattened to one line for tooltips, the common-hints strip and grouping.
-export function hintPlainText(markdown) {
-  return String(markdown ?? '')
-    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*\n?/g, ''))
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/(\*\*|__)(.*?)\1/g, '$2')
-    .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?=[^\w*]|$)/g, '$1$2')
-    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim()
 }
 
 /**
