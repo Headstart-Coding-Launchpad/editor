@@ -39,6 +39,10 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-23
 
+- **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**
+  (`quiz_which_line_is_wrong`), as the Lesson Format Glossary lists it; validate no longer warns.
+  - Affects: quiz, cli · Existing lessons: no changes needed · Resolves: none
+
 - **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
   run now starts its `when this sprite clicked` script, and clicking it again restarts it, as do
   the same key, message or backdrop. Variables
