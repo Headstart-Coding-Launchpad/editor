@@ -10,7 +10,7 @@ import StudentMirror from './StudentMirror'
 import { useShowUntil } from './useShowUntil'
 
 // A message or nudge stays on the child's screen until they tap its button, and that tap is not
-// saved, so the copy goes after this long (as the dashboard's sent marks do).
+// saved, so the copy goes at their next Run or after this long (as the dashboard's sent marks do).
 export const UNANSWERED_MS = 2 * 60_000
 
 /**
@@ -22,7 +22,8 @@ export const UNANSWERED_MS = 2 * 60_000
 export default function StudentSeesStrip({ student, session, row = false }) {
   const { anonymousId: id, teacherMessage, teacherMessagePushedAt, nudgePushedAt } = student
   const online = !!student.online
-  const ends = (at) => (online && at ? at + UNANSWERED_MS : null)
+  const ranAt = student.lastRunAt ?? 0
+  const ends = (at) => (online && at && ranAt <= at ? at + UNANSWERED_MS : null)
   const messageShown = useShowUntil(ends(teacherMessage && teacherMessagePushedAt))
   const nudgeShown = useShowUntil(ends(nudgePushedAt))
   const { thumbsUpAt } = useThumbsUp({
@@ -72,7 +73,7 @@ export default function StudentSeesStrip({ student, session, row = false }) {
       </StudentMirror>
       {(messageShown || nudgeShown) && (
         <div className="student-sees__note">
-          You can&apos;t see when {name} taps the button, so this goes after 2 minutes.
+          You can&apos;t see {name} tap the button: this goes at their next Run, or after 2 minutes.
         </div>
       )}
     </section>

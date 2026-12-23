@@ -113,6 +113,9 @@ describe('Student View matches the child’s screen: the fun moment', () => {
     expect(strip()).toBeNull()
     rerender(modal({ online: false, nudgePushedAt: NOW }))
     expect(strip()).toBeNull()
+    // A Run after it: they have moved on.
+    rerender(modal({ nudgePushedAt: NOW - 5000, lastRunAt: NOW - 1000 }))
+    expect(strip()).toBeNull()
     const badges = { quin: { persistence: { status: 'awarded', decidedAt: NOW } } }
     rerender(modal({}, { session: { badges } }))
     expect(strip()).toBeNull()

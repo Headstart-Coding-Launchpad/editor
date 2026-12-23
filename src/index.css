@@ -572,6 +572,7 @@ section:has(> .ui-tabs--ideas) {
 /* The child's own cards on the tutor's screen (student-modal/StudentMirror.jsx): in the page, not
    floating, and never clickable. The cards place themselves inline, so this has to win. */
 .student-mirror {
+  isolation: isolate; /* the cards' own z-index never lifts them over the tutor's menus */
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -633,10 +634,21 @@ section:has(> .ui-tabs--ideas) {
   color: #6b7280;
 }
 
+/* A little smaller than on the child's screen, so the Output keeps its room. */
 .student-sees__cards {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  zoom: 0.82;
+}
+
+.student-sees__cards > *:not([aria-live]) {
+  box-shadow: 0 2px 8px rgba(40, 22, 78, 0.12) !important;
+}
+
+.student-sees__cards > *:has(> [role='status']),
+.student-sees__cards > .sv-badge-layer {
+  box-shadow: none !important;
 }
 
 .student-sees--row .student-sees__cards {
@@ -670,6 +682,10 @@ section:has(> .ui-tabs--ideas) {
 
 .ghost-keys [role='toolbar'] {
   overflow: visible !important;
+}
+
+.ghost-keys button:disabled:not(.mirror-glow) {
+  opacity: 0.75;
 }
 
 .ghost-keys button {
