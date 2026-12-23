@@ -1,9 +1,14 @@
 // The calm screen's blue hint before anything is judged: it names what finishes the task. Pure.
 import { normalizeChecks } from '../checks.js'
-import { childDidAction, isChildActionCheck } from './childActions.js'
-import { isScratchAfterRunCheck } from './checkDispatch.js'
+import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
+import {
+  isScratchAfterRunCheck,
+  isScratchStaticCheck,
+  partialEvaluateScratchCheckForSprites,
+} from './checkDispatch.js'
 import { getScratchVerificationStages } from './checkVerification.js'
 import {
+  buildJsonSpriteWorkspaces,
   getScratchTaskSprites,
   keyScratchSpriteStates,
   parseScratchBlocksState,
@@ -63,7 +68,8 @@ function clickToStart(task, checks) {
 }
 
 // `selected`: the sprite picked now (or `__stage__`); before the workspace says, the first one.
-export function scratchHintNudge(task, selected) {
+// `work`: the blocks and action log the workspace last reported, so steps done drop off.
+export function scratchHintNudge(task, selected, work) {
   const checks = normalizeChecks(task?.check)
   const start = clickToStart(task, checks) ?? 'tap Run'
   const opens = getScratchTaskSprites(task).find((sp) => sp.studentEditable !== false)?.name
@@ -74,7 +80,9 @@ export function scratchHintNudge(task, selected) {
   const placing = checks.filter(
     (c) => c.evaluation === 'after_block_placed' && !isChildActionCheck(c)
   )
+  const did = readChildActions(work?.__meta__, task?.id)
   for (const c of actions) {
+    if (c.type !== 'sprite_selected' && childDidAction(c, did)) continue
     const step = DO[c.type](c)
     if (c.type !== 'sprite_selected') steps.push(step)
     else if (!isOn(c, selected ?? opens)) {
@@ -85,10 +93,40 @@ export function scratchHintNudge(task, selected) {
     // Picked, so it was tapped, unless it is the one the task opens on.
     else if (isOn(c, opens)) steps.push(step)
   }
-  if (actions.length && checks.some((c) => c.evaluation === 'after_block_placed'))
-    steps.unshift('place your blocks')
+  if (actions.length && checks.some((c) => c.evaluation === 'after_block_placed')) {
+    const stages = getScratchVerificationStages(task)
+    const starter = stages.find((stage) => stage.kind === 'starter').blocks
+    // Every check on the blocks, however it is judged: `block_run` needs its block there.
+    const need = checks
+      .filter((c) => !isChildActionCheck(c))
+      .filter((c) => placing.includes(c) || isScratchStaticCheck(c) || c.type === 'block_run')
+      .map((c) => (c.type === 'block_run' ? { ...c, type: 'block_used' } : c))
+    const anySound = (c) =>
+      JSON.parse(JSON.stringify(c, (key, value) => (key === 'SOUND_MENU' ? undefined : value)))
+    let done = false
+    let pick = false
+    try {
+      const sws = buildJsonSpriteWorkspaces(task, work ?? starter)
+      const met = (c) => partialEvaluateScratchCheckForSprites(c, sws, did) === 'pass'
+      const missing = need.filter((c) => !met(c))
+      done = placing.length > 0 && !missing.length
+      // A sound block that is there already only wants the new sound, once that is added.
+      // The blocks are all there and only the sound picked on one is wrong.
+      pick = missing.length > 0 && missing.every((c) => met(anySound(c)))
+    } catch {}
+    if (pick) {
+      // Picked before the click that plays it.
+      const isClick = (step) => step.startsWith('click ')
+      const sound = checks.some((c) => c.type === 'sound_added') ? 'new sound' : 'sound'
+      const clicks = steps.filter(isClick)
+      steps.splice(0, steps.length, ...steps.filter((step) => !isClick(step)))
+      steps.push(`pick your ${sound} on the sound block`, ...clicks)
+    } else if (!done) steps.unshift('place your blocks')
+  }
   steps.unshift(...first)
   if (actions.length && checks.some(isScratchAfterRunCheck)) steps.push(start)
+  // Three steps overflow the card's small box, so a new sound goes one step at a time.
+  if (steps.length > 2 && checks.some((c) => c.type === 'sound_added')) steps.length = 1
   if (!steps.length) return `Have a go, then ${start} to see what happens.`
   const once = new Map(steps.map((step) => [step.toLowerCase(), step])) // never said twice
   const text = `${[...once.values()].join('. Then ')}.`

@@ -168,3 +168,114 @@ describe('a sprite whose script starts with a click', () => {
     expect(scratchHintNudge(task)).toBe(`Place your blocks. Then click ${name} on the stage.`)
   })
 })
+
+// shivak7map task 15: the blocks are there already; the child adds a sound and picks it.
+describe('a new sound for a block that is already there', () => {
+  const noise = (sound) => ({
+    sprite1: {
+      blocks: {
+        blocks: [
+          {
+            type: CLICK,
+            next: {
+              block: {
+                type: 'looks_sayforsecs',
+                next: { block: { type: 'sound_play', fields: { SOUND_MENU: sound } } },
+              },
+            },
+          },
+        ],
+      },
+    },
+  })
+  const notPop = { SOUND_MENU: { operator: 'not_equals', value: 'pop' } }
+  const task = {
+    id: 15,
+    sprites: [{ id: 'sprite1', name: 'Rabbit' }],
+    codeStages: [
+      { role: 'starter', blocks: noise('pop') },
+      { role: 'complete', blocks: noise('boing') },
+    ],
+    check: [
+      { type: 'sound_added', spriteName: 'Rabbit' },
+      placed('blocks_in_order', 'Rabbit', {
+        sequence: ['looks_sayforsecs', { opcode: 'sound_play', fieldValues: notPop }],
+      }),
+      { ...run('block_run', 'Rabbit'), opcode: 'sound_play', fieldValues: notPop },
+    ],
+  }
+  const added = {
+    taskId: 15,
+    actions: [{ type: 'sound_added', spriteName: 'Rabbit', value: 'boing' }],
+  }
+  const after = (sound) => ({ ...noise(sound), __meta__: { did: added } })
+  const click = 'click Rabbit on the stage.'
+  const pick = `pick your new sound on the sound block. Then ${click}`
+
+  it.each([
+    ['as it opens', undefined, 'Open the Sounds tab and add a sound to Rabbit.'],
+    ['once the sound is added', after('pop'), `P${pick.slice(1)}`],
+    ['once it is on the block', after('boing'), 'Click Rabbit on the stage.'],
+  ])('names the real next step %s', (_, work, text) => {
+    expect(scratchHintNudge(task, 'Rabbit', work)).toBe(text)
+  })
+})
+
+describe('when the pick wording is not safe', () => {
+  const chain = (...list) => ({
+    ...list[0],
+    ...(list.length > 1 && { next: { block: chain(...list.slice(1)) } }),
+  })
+  const work = (...list) => ({ r: { blocks: { blocks: [chain({ type: CLICK }, ...list)] } } })
+  const sound = (name, type = 'sound_play') => ({ type, fields: { SOUND_MENU: name } })
+  const say = { type: 'looks_say' }
+  const notPop = { SOUND_MENU: { operator: 'not_equals', value: 'pop' } }
+  const wants = (opcode = 'sound_play') =>
+    placed('block_used', 'Rabbit', { opcode, fieldValues: notPop })
+  const clicked = { type: 'sprite_clicked', spriteName: 'Rabbit' }
+  const added = { type: 'sound_added', spriteName: 'Rabbit' }
+  const task = (blocks, check) => ({
+    sprites: [{ id: 'r', name: 'Rabbit' }],
+    starterBlocks: blocks,
+    check,
+  })
+  const hint = (blocks, check) => scratchHintNudge(task(blocks, check))
+  const PLACE = 'Place your blocks. Then click Rabbit on the stage.'
+  const PICK = 'Pick your sound on the sound block. Then click Rabbit on the stage.'
+
+  it('keeps "place your blocks" while the sound block is missing', () => {
+    expect(hint(work(say), [wants(), clicked])).toBe(PLACE)
+  })
+
+  it('keeps it while another field is wrong too', () => {
+    const text = placed('block_used', 'Rabbit', {
+      opcode: 'looks_say',
+      fieldValues: { MESSAGE: 'Hi' },
+    })
+    expect(hint(work(say, sound('pop')), [wants(), text, clicked])).toBe(PLACE)
+  })
+
+  it('says "new" sound only when one is to be added', () => {
+    expect(hint(work(sound('pop')), [wants(), clicked])).toBe(PICK)
+  })
+
+  it('shows one step at a time while three are left', () => {
+    expect(hint(work(sound('pop')), [clicked, added, wants()])).toBe(
+      'Open the Sounds tab and add a sound to Rabbit.'
+    )
+  })
+
+  it.each([
+    ['blocks_in_order', { type: 'blocks_in_order', sequence: [CLICK, 'looks_say'] }],
+    ['block_used', { type: 'block_used', opcode: 'looks_say', evaluation: 'after_run' }],
+    ['block_run', { type: 'block_run', opcode: 'looks_say' }],
+  ])('keeps "place your blocks" while a run-judged %s check is unmet', (_, check) => {
+    const checks = [wants(), { ...check, spriteName: 'Rabbit' }, clicked]
+    expect(hint(work(sound('boing')), checks)).toBe(PLACE)
+  })
+
+  it('matches "play sound until done" too', () => {
+    const type = 'sound_playuntildone'
+    expect(hint(work(sound('pop', type)), [wants(type), clicked])).toBe(PICK)
+  })
+})

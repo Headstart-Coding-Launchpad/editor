@@ -55,6 +55,7 @@
 // Ryan OK 23 Dec 2026 ('yes merge indent fix', +123; 'Yes merge click fix', +133; python bar fix): batch 2, totals in sizeRatchet.baseline.json.
 // Ryan OK 23 Dec 2026 ('yes playground drag only, size 55'): feature/playground-scrub-files, 223055 -> 223110 (+55).
 // Ryan OK 23 Dec 2026 ('Yes merge sandbox', +100; 'Yes merge scratch fixes'): batch 3, 223110 -> 223185 (+75 net).
+// Ryan OK 23 Dec 2026 ('yes merge sound hint', +39): fix/scratch-sound-hint, 223185 -> 223224, useStudentCodeState.js 4168 -> 4169.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
