@@ -21,17 +21,17 @@
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2571,
+      "lines": 2553,
       "suppressions": 3,
-      "inlineStyles": 4
+      "inlineStyles": 3
     },
     "app/views/StudentView.jsx": {
-      "lines": 2511,
+      "lines": 2506,
       "suppressions": 5,
       "inlineStyles": 12
     },
     "admin/LessonPanel.jsx": {
-      "lines": 1924,
+      "lines": 1815,
       "suppressions": 0,
       "inlineStyles": 15
     },
@@ -41,19 +41,19 @@
       "inlineStyles": 4
     },
     "modules/electronics/circuit.js": {
-      "lines": 1659,
+      "lines": 1614,
       "suppressions": 0,
       "inlineStyles": 0
     },
     "app/components/LessonTaskContent.jsx": {
       "lines": 1590,
       "suppressions": 2,
-      "inlineStyles": 4
+      "inlineStyles": 2
     }
   },
   "totals": {
-    "lines": 222130,
-    "suppressions": 163,
-    "inlineStyles": 1030
+    "lines": 222748,
+    "suppressions": 164,
+    "inlineStyles": 1028
   }
 }
