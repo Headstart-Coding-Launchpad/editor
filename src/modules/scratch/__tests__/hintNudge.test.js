@@ -213,7 +213,7 @@ describe('a new sound for a block that is already there', () => {
   const pick = `pick your new sound on the sound block. Then ${click}`
 
   it.each([
-    ['as it opens', undefined, `Open the Sounds tab and add a sound to Rabbit. Then ${pick}`],
+    ['as it opens', undefined, 'Open the Sounds tab and add a sound to Rabbit.'],
     ['once the sound is added', after('pop'), `P${pick.slice(1)}`],
     ['once it is on the block', after('boing'), 'Click Rabbit on the stage.'],
   ])('names the real next step %s', (_, work, text) => {
@@ -259,9 +259,9 @@ describe('when the pick wording is not safe', () => {
     expect(hint(work(sound('pop')), [wants(), clicked])).toBe(PICK)
   })
 
-  it('puts the pick before the click, whatever the check order', () => {
+  it('shows one step at a time while three are left', () => {
     expect(hint(work(sound('pop')), [clicked, added, wants()])).toBe(
-      'Open the Sounds tab and add a sound to Rabbit. Then pick your new sound on the sound block. Then click Rabbit on the stage.'
+      'Open the Sounds tab and add a sound to Rabbit.'
     )
   })
 

@@ -125,6 +125,8 @@ export function scratchHintNudge(task, selected, work) {
   }
   steps.unshift(...first)
   if (actions.length && checks.some(isScratchAfterRunCheck)) steps.push(start)
+  // Three steps overflow the card's small box, so a new sound goes one step at a time.
+  if (steps.length > 2 && checks.some((c) => c.type === 'sound_added')) steps.length = 1
   if (!steps.length) return `Have a go, then ${start} to see what happens.`
   const once = new Map(steps.map((step) => [step.toLowerCase(), step])) // never said twice
   const text = `${[...once.values()].join('. Then ')}.`
