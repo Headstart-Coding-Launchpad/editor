@@ -28,9 +28,10 @@ export const SCRUB_TASK_FIELD = Object.freeze({
 })
 
 // The Python and Turtle playgrounds' scrub (lifecycle.playgroundTask; Ryan OK 11 Dec 2026): no
-// checks to run on release (a release Run would replay the drawing), and no run on open.
+// checks to run on release (a release Run would replay the drawing), no run on open, and typing
+// never redraws (typedRedraw, playgrounds only; Ryan 23 Dec 2026: "yes playground drag only").
 export const playgroundScrub = () => ({
-  scrub: { enabled: true, checkOnRelease: false },
+  scrub: { enabled: true, checkOnRelease: false, typedRedraw: false },
   runOnOpen: false,
 })
 

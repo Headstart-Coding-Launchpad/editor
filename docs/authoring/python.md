@@ -1091,7 +1091,8 @@ What students get:
 - **Typing redraws too.** On a task with `scrub`, `runOnOpen` or a `#@lock-values` line (Python
   and Turtle), the code re-runs as the same preview half a second after the student stops
   typing, so typing a new number, colour or name updates the Stage or drawing like a scrub. If the
-  half-typed code errors, the last picture and output stay. Not in a sandbox.
+  half-typed code errors, the last picture and output stay. Not in a sandbox, nor in the Python
+  and Turtle playgrounds (there only a drag, pick or flip redraws).
   - **It ticks when the code is right** (Python Stage tasks, live lessons and solo). When a typed
     redraw's own result passes the task's checks, the task ticks at once (tick, chime, Next),
     with no Run pressed. It is recorded exactly as a Run of that code (the tutor's card, Go Live,

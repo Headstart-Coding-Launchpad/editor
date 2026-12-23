@@ -537,7 +537,7 @@ describe('core-surface capabilities (plan step 4.8)', () => {
       title: 'Python playground',
       starterCode: '',
       // Scrub on in the playground (Ryan OK 11 Dec 2026).
-      scrub: { enabled: true, checkOnRelease: false },
+      scrub: { enabled: true, checkOnRelease: false, typedRedraw: false },
       runOnOpen: false,
     })
     expect(getModuleDefinition('turtle').lifecycle.playgroundTask().starterCode).toMatch(

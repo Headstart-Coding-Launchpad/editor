@@ -90,7 +90,7 @@ describe('PlaygroundView', () => {
 
   // Scrub in the playground (Ryan OK 11 Dec 2026): drag a number, pick a colour or flip a
   // True / False; the drawing redraws live (Python: a Stage program). No checks on release, no
-  // run on open.
+  // run on open, no redraw as you type (Ryan, 23 Dec 2026).
   it.each([
     ['python', 'kit=blank'],
     ['python', 'kit=stage'],
@@ -102,6 +102,7 @@ describe('PlaygroundView', () => {
     expect(getTaskScrub(task)).toMatchObject({ numbers: true, colours: true, booleans: true })
     expect(getTaskScrub(task).checkOnRelease).toBe(false)
     expect(getTaskRunOnOpen(task)).toBe(false)
+    expect(task.scrub.typedRedraw).toBe(false)
   })
 
   it.each(['arcade', 'electronics', 'scratch'])('leaves scrub off in the %s playground', (type) => {

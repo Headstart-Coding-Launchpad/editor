@@ -270,7 +270,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - `runOnOpen` (Python, Turtle; default on with `scrub`) runs the code once as a preview when the task opens, so the picture shows straight away: no checks, no attempt, not a Run; never for `input()` programs
 - When the drag or popover ends the value is one real edit (saved, sent to a watching tutor, one Undo step), counted as an edit rather than typed characters. Per-line slider ranges via `scrub.ranges`; the session report counts each student's scrubs per task
 - Builder: Task options → Live scrubbing (numbers, colours, True / False, ranges by line)
-- The Python playground (every kit) and the Turtle playground have scrubbing on (`playgroundScrub`): Turtle redraws live, Python live for a Stage program; no checks on release and no run on open. Solo and local, so nothing is sent or counted for a tutor
+- The Python playground (every kit) and the Turtle playground have scrubbing on (`playgroundScrub`): Turtle redraws live, Python live for a Stage program; no checks on release and no run on open. Only a drag, colour pick or True / False flip redraws: typing never runs the code by itself (`typedRedraw: false`; a lesson's scrub task still redraws as you type), so a typed change waits for Run / Draw. Solo and local, so nothing is sent or counted for a tutor
 
 ### Locked Lines, Hidden Setup and Puzzles (Python, Turtle)
 - `#@lock-values` locks a line except its values (plain string contents, empty strings too, and numbers): the values get a dashed "you can change this" box, the cursor snaps into them, and anything else on the line is read-only ("Only the values on this line can change")
