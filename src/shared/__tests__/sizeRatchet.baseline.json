@@ -6,7 +6,7 @@
       "inlineStyles": 20
     },
     "app/hooks/useStudentCodeState.js": {
-      "lines": 4168,
+      "lines": 4169,
       "suppressions": 19,
       "inlineStyles": 0
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 223185,
+    "lines": 223224,
     "suppressions": 164,
     "inlineStyles": 1028
   }
