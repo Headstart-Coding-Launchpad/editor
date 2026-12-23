@@ -14,18 +14,11 @@ function cloneDefinition(def) {
   return JSON.parse(JSON.stringify(def))
 }
 
-function nextSpriteId(sprites) {
-  const usedIds = new Set(sprites.map((sprite) => sprite.id))
+function nextId(items, prefix) {
+  const usedIds = new Set(items.map((item) => item.id))
   let number = 1
-  while (usedIds.has(`sprite${number}`)) number += 1
-  return `sprite${number}`
-}
-
-function nextBackdropId(backdrops) {
-  const usedIds = new Set(backdrops.map((backdrop) => backdrop.id))
-  let number = 1
-  while (usedIds.has(`backdrop${number}`)) number += 1
-  return `backdrop${number}`
+  while (usedIds.has(`${prefix}${number}`)) number += 1
+  return `${prefix}${number}`
 }
 
 function uniqueName(name, items) {
@@ -48,7 +41,7 @@ export function normalizeSpritePresets(data) {
 }
 
 export function createSpriteFromPreset(sprites, preset = null) {
-  const id = nextSpriteId(sprites)
+  const id = nextId(sprites, 'sprite')
   const source = preset
     ? cloneDefinition(preset)
     : { ...BLANK_SPRITE, name: `Sprite ${id.replace('sprite', '')}` }
@@ -60,19 +53,23 @@ export function createSpriteFromPreset(sprites, preset = null) {
   }
 }
 
-export function normalizeBackdropPresets(data) {
-  if (!Array.isArray(data)) return []
-  return data.filter(
-    (preset) =>
-      preset &&
-      typeof preset.id === 'string' &&
-      typeof preset.name === 'string' &&
-      preset.name.trim() !== ''
-  )
+// A student's new sprite keeps the preset's spot if that is free, else takes the first free one.
+// The stage draws a sprite about 24 x size% each way from its middle, and emoji spill past that.
+const SPOTS = [80, -20, -120].flatMap((y) => [0, -120, 120, -200, 200].map((x) => ({ x, y })))
+
+export function createStudentSprite(sprites, preset, states) {
+  const sprite = { ...createSpriteFromPreset(sprites, preset), studentAdded: true }
+  const gap = (other) => (((other.size ?? 100) + (sprite.size ?? 100)) / 100) * 24 * 1.4
+  const shown = sprites.map((sp) => states[sp.id] ?? sp).filter((s) => s.visible !== false)
+  const free = (at) => shown.every((s) => Math.hypot(at.x - s.x, at.y - s.y) >= gap(s))
+  const { x, y } = [sprite, ...SPOTS].find(free) ?? sprite
+  return { ...sprite, x, y }
 }
 
+export const normalizeBackdropPresets = normalizeSpritePresets
+
 export function createBackdropFromPreset(backdrops, preset = null) {
-  const id = nextBackdropId(backdrops)
+  const id = nextId(backdrops, 'backdrop')
   const source = preset
     ? cloneDefinition(preset)
     : { name: `Backdrop ${id.replace('backdrop', '')}`, colour: '#ffffff' }

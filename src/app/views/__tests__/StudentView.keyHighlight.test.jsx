@@ -258,6 +258,8 @@ describe('Keyboard activity key highlight (request 133)', { timeout: 20000 }, ()
     }
     renderAs('student-1', {}, lesson)
     await waitFor(() => expect(ring()).not.toBeNull())
-    expect(document.body.textContent).toContain('Your tutor is pointing at the Enter key')
+    // The lesson's own highlight also plays in solo, where there is no tutor (ticket 2255).
+    expect(document.body.textContent).toContain('Look at the Enter key')
+    expect(document.body.textContent).not.toContain('Your tutor')
   })
 })
