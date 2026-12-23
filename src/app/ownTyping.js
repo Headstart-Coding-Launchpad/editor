@@ -1,5 +1,5 @@
-// Which code tasks the child has typed on in THIS class, so a live reload gives their own code
-// back (selectPythonTaskCode's restoreOwn). localStorage headstart_{lessonId}_typed_{anonymousId}:
+// Which code tasks the child typed on (or took a tutor edit on) in THIS class, so a live reload
+// gives their code back (restoreOwn). localStorage headstart_{lessonId}_typed_{anonymousId}:
 // { session: the class's createdAt, reset: the tutor's last remoteResetPushedAt seen,
 //   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 } }.
 const keyFor = ({ lessonId, actorId }) => `headstart_${lessonId}_typed_${actorId}`

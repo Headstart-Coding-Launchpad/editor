@@ -1,7 +1,7 @@
 // Ryan, 22 Dec: a child types in a live lesson, reloads, and must get their own code back, not the
 // starter (which was then saved over their copy). Only their own typing in this class counts
-// (src/app/ownTyping.js): after a reset, stage, solution or tutor edit, and in a new class, a task
-// loads as it did before.
+// (src/app/ownTyping.js) or a tutor edit, which applies once. After a reset, stage or solution,
+// and in a new class, a task loads as it did before.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ANON,
@@ -152,11 +152,43 @@ describe('a live reload — html', () => {
     edit(h, '<p>mine</p>')
     h.updateStudent(tutorEdit)
     expect(page(h)['index.html']).toBe('<p>tutor</p>')
-    expect(readStored(MARKS).tasks).toEqual({})
+    expect(readStored(MARKS).tasks).toEqual({ t1: 5 })
     edit(h, '<p>newer</p>')
     h = reopen(h, { student: h.props().session.students[ANON] })
     expect(page(h)['index.html']).toBe('<p>newer</p>')
     expect(stored()).toBe('<p>newer</p>')
+  })
+
+  it.each([
+    ['Reset', (h) => actSync(() => h.result.current.handleResetCode()), '<p>start</p>'],
+    ['Show stage', (h) => actSync(() => h.result.current.handleShowCodeStage(0)), '<p>start</p>'],
+    ['a tutor reset', (h) => h.updateStudent(tutorReset), '<p>start</p>'],
+  ])('never puts an old tutor edit back after %s', (_name, act, shown) => {
+    let h = open(htmlLesson())
+    h.updateStudent(tutorEdit)
+    act(h)
+    h = reopen(h, { student: h.props().session.students[ANON] })
+    expect(page(h)['index.html']).toBe(shown)
+  })
+
+  it('never puts an applied tutor edit onto the class’s next task', () => {
+    const lesson = htmlLesson()
+    lesson.tasks[1].carryCodeFrom = null // a carried edit is the child's own work by then
+    const h = open(lesson)
+    h.updateStudent(tutorEdit)
+    const student = h.props().session.students[ANON]
+    h.unmount()
+    const next = open(lesson, { student, currentTaskId: 't2' })
+    expect(readStored(fileKey('t2', 'index.html'))?.content).not.toBe('<p>tutor</p>')
+    expect(page(next)['index.html']).not.toBe('<p>tutor</p>')
+  })
+
+  it('gives an applied tutor edit back after a reload', () => {
+    let h = open(htmlLesson())
+    h.updateStudent(tutorEdit)
+    h = reopen(h, { student: h.props().session.students[ANON] })
+    expect(page(h)['index.html']).toBe('<p>tutor</p>')
+    expect(stored()).toBe('<p>tutor</p>')
   })
 
   it('waits for the class’s task before a tutor edit lands', () => {
@@ -201,6 +233,25 @@ describe('a live reload — html', () => {
       expect(page(h)['app.js']).toBe('mine()')
     })
 
+    const linked = () => {
+      const h = shown()
+      actSync(() => h.result.current.handleFileChange('app.js', 'mine()'))
+      h.unmount()
+    }
+
+    it('comes back in solo', () => {
+      linked()
+      const h = open(lesson(), { phase: 'solo' })
+      expect(page(h)['app.js']).toBe('mine()')
+    })
+
+    it('comes back on a revisit', () => {
+      const h = shown()
+      h.update({ currentTaskId: 't2' })
+      h.update({ currentTaskId: 't1' })
+      expect(page(h)['app.js']).toBe('go()')
+    })
+
     it('stays away after Reset', () => {
       let h = shown()
       actSync(() => h.result.current.handleResetCode())
@@ -237,14 +288,16 @@ describe('what forgets the mark', () => {
       'a tutor reset',
       (h) => h.updateStudent({ remoteResetAction: 'starter', remoteResetPushedAt: 5 }),
     ],
-    [
-      'a tutor edit',
-      (h) => h.updateStudent({ teacherEditApplyCode: 'tutor = 1', teacherEditAppliedAt: 5 }),
-    ],
   ])('%s', (_name, act) => {
     const h = typed()
     act(h)
     expect(readStored(MARKS).tasks).toEqual({})
+  })
+
+  it('a tutor edit keeps it, as the save is then the edit', () => {
+    const h = typed()
+    h.updateStudent({ teacherEditApplyCode: 'tutor = 1', teacherEditAppliedAt: 5 })
+    expect(readStored(MARKS).tasks).toEqual({ t1: 5 })
   })
 
   it("but not a Reset in the tutor's sandbox", () => {
@@ -266,6 +319,15 @@ describe("a tutor's old edit and a reload", () => {
     h = reload(h, pythonLesson(), { student: h.props().session.students[ANON] })
     expect(h.result.current.code).toBe('tutor = 1\nnewer = 2')
     expect(readStored(taskKey('t1')).code).toBe('tutor = 1\nnewer = 2')
+  })
+
+  it('does not come back after Reset', () => {
+    let h = open(pythonLesson())
+    const starter = h.result.current.code
+    h.updateStudent(edit(5))
+    actSync(() => h.result.current.handleResetCode())
+    h = reload(h, pythonLesson(), { student: h.props().session.students[ANON] })
+    expect(h.result.current.code).toBe(starter)
   })
 
   it('still lands when the child was away for it', () => {

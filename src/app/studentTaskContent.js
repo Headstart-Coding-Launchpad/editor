@@ -217,11 +217,13 @@ export function selectHtmlTaskFiles({
   })
 
   // Files a stage or the solution added, only if named: else it may be from before a Reset.
-  const stages = restoreOwn ? [...(task.codeStages ?? []), { files: task.completeFiles }] : []
+  const stages = ownIds
+    .map((id) => findTaskById(tasks, id))
+    .flatMap((from) => [...(from?.codeStages ?? []), { files: from?.completeFiles }])
   for (const file of stages.flatMap((stage) => stage.files ?? [])) {
     if (files.some((own) => own.name === file.name)) continue
     if (!files.some((own) => own.content?.includes(file.name))) continue
-    const saved = readSavedFile(taskId, file.name)
+    const saved = ownIds.map((id) => id && readSavedFile(id, file.name)).find((s) => s != null)
     if (saved != null) files.push({ ...file, content: saved })
   }
 

@@ -2002,21 +2002,22 @@ export function useStudentCodeState({
     if (!slotDefinition?.workSlot.teacherEdit) return
     const actorId = effectiveIdentity?.anonymousId
     const fresh = seenEditAtRef.current !== editAt
-    // Code and files: one seen in a tutor sandbox never goes over task work, reload or not.
+    // Code and files: seen in a tutor sandbox, or applied (below), an edit never lands again.
     if (!slotDefinition.workSlot.workspaceOwned) {
       if (phase === 'sandbox') scratchStore.markEditApplied(editAt)
       else if (scratchStore.editApplied(editAt)) return
+      if (!fresh || !onClassTask) return
+      seenEditAtRef.current = editAt
+      // Typed on since seeing this edit (a reload finds it again): the child's work is newer.
+      if (typedEdit(myTyping(), currentTaskId) === editAt) return
     }
     if (slotDefinition.workSlot.workspaceOwned && newCode !== undefined) {
       seenEditAtRef.current = editAt
     }
     if (isFilesWork(slotDefinition)) {
-      if (!fresh || !onClassTask) return
-      seenEditAtRef.current = editAt
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
-      if (!newFiles || typedEdit(myTyping(), currentTaskId) === editAt) return
-      if (phase !== 'sandbox') forgetMark()
+      if (!newFiles) return
       const nextFiles = decodeSessionFiles(newFiles, decodeFileKey, slotDefinition.meta.language)
       const { activeFile: current } = workValueFor(lesson.type)
       restoreWork(lesson.type, {
@@ -2045,11 +2046,6 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
-      if (!fresh || !onClassTask) return
-      seenEditAtRef.current = editAt
-      // Typed on since seeing this edit (a reload finds it again): the child's code is newer.
-      if (typedEdit(myTyping(), currentTaskId) === editAt) return
-      if (phase !== 'sandbox') forgetMark()
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
@@ -2068,6 +2064,11 @@ export function useStudentCodeState({
           ...meta,
         })
       }
+    }
+    const applied = isFilesWork(slotDefinition) ? newFiles : newCode !== undefined
+    if (applied && phase !== 'sandbox' && !slotDefinition.workSlot.workspaceOwned) {
+      scratchStore.markEditApplied(editAt)
+      noteTyped(myTyping(), currentTaskId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myStudentData?.teacherEditAppliedAt, scratchEditReady, onClassTask])
