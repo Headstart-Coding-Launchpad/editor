@@ -237,6 +237,38 @@ describe('runPlannedTasks: a crashed browser page', () => {
   })
 })
 
+describe('runPlannedTasks: a crash that a wait reports as something else', () => {
+  it('is still tried again in a new page', async () => {
+    const page = () => {
+      let onCrash
+      return { on: (_, fn) => (onCrash = fn), crash: () => onCrash(), close: async () => {} }
+    }
+    const context = {
+      route: async () => {},
+      routeWebSocket: async () => {},
+      addInitScript: async () => {},
+      newPage: async () => page(),
+    }
+    let calls = 0
+    const { results } = await runPlannedTasks({
+      lesson: { type: 'python', tasks: [{ id: 1, title: 'One' }] },
+      plans: [{ id: 1, runs: [{ role: 'starter' }] }],
+      base: 'http://x/',
+      launch: async () => ({
+        newContext: async () => context,
+        isConnected: () => true,
+        close: async () => {},
+      }),
+      runOne: async (current) => {
+        if (++calls > 1) return { status: 'done', verdict: 'passed' }
+        current.crash()
+        return { status: 'not_checked', reason: 'Python did not finish loading within 90 seconds' }
+      },
+    })
+    expect(Object.values(results[1]).map((r) => r.status)).toEqual(['done'])
+  })
+})
+
 describe('guardDecision', () => {
   it('blocks every Firebase request that could write', () => {
     for (const url of [

@@ -315,15 +315,27 @@ export async function runPlannedTasks({
     for (const [i, { plan, run, key }] of jobs.entries()) {
       let result
       for (let attempt = 1; attempt <= 2; attempt++) {
-        const page = await newPage()
-        result = await runIn(page, base, key, {
-          expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
-          inputs: run.inputs ?? [],
-          press: run.press ?? null,
-          tests: variants[key].task.tests?.length,
-        })
-        await page.close().catch(() => {})
-        if (!/crashed|has been closed/i.test(result.reason ?? '')) break
+        let page
+        let crashed = false
+        try {
+          page = await newPage()
+          // The waits inside a run replace the error's text, so the crash is noted here.
+          page.on?.('crash', () => (crashed = true))
+          result = await runIn(page, base, key, {
+            expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
+            inputs: run.inputs ?? [],
+            press: run.press ?? null,
+            tests: variants[key].task.tests?.length,
+          })
+        } catch (e) {
+          crashed = true
+          result = {
+            status: 'not_checked',
+            reason: `the run could not be made: ${e.message.split('\n')[0]}`,
+          }
+        }
+        await page?.close().catch(() => {})
+        if (!crashed && !/crashed|has been closed/i.test(result.reason ?? '')) break
       }
       ;(results[plan.id] ??= {})[runKey(run)] = result
       const said =
