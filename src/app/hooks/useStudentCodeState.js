@@ -967,11 +967,6 @@ export function useStudentCodeState({
     previewMode,
     inPersonalSandboxRef,
     sandboxModuleId,
-    tutorCodeOnScreen: () => {
-      const { sandboxCode, sandboxFiles } = sessionRef.current ?? {}
-      const pushed = sandboxCode || sandboxFiles || lesson?.sandboxStarterFiles
-      return phaseRef.current === 'sandbox' && !!pushed
-    },
   })
   const scratchStore = createScratchStore({
     options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
@@ -2349,7 +2344,8 @@ export function useStudentCodeState({
           submission: wire.submission(currentFiles),
         })
       }
-      if (nowFiles) persistence.saveWork(moduleType, actor.anonymousId, taskIdAtRunTime, nowFiles)
+      const saved = newestFiles.orRan(currentFiles)
+      if (saved) persistence.saveWork(moduleType, actor.anonymousId, taskIdAtRunTime, saved)
       setRunning(false)
     })
   }
@@ -2378,18 +2374,25 @@ export function useStudentCodeState({
       publishTeacherLive,
     }
   }
-  // For the end of a Run: what the child has now (typed while it waited), or null once the
-  // screen has moved to another task, or into or out of a sandbox.
+  // Tutor sandboxes seen: after one, the screen may hold the tutor's code.
+  const tutorSandboxesRef = useRef(0)
+  useEffect(() => {
+    if (phase === 'sandbox') tutorSandboxesRef.current += 1
+  }, [phase])
+  // At a Run's end: the child's code now, or null if the screen moved (`orRan`: saves, below).
   function workSinceRun(moduleType) {
     const at = () =>
-      `${runEpochRef.current}|${currentTaskIdRef.current}|${inPersonalSandboxRef.current}|${phaseRef.current === 'sandbox'}|${lessonRef.current?.type}`
+      `${runEpochRef.current}|${currentTaskIdRef.current}|${inPersonalSandboxRef.current}|${tutorSandboxesRef.current}|${lessonRef.current?.type}`
     const from = at()
-    return () => (at() === from ? storedWork(moduleType).work : null)
+    const seen = inPersonalSandboxRef.current ? Infinity : tutorSandboxesRef.current
+    const newest = () => (at() === from ? storedWork(moduleType).work : null)
+    newest.orRan = (ran) => newest() ?? (tutorSandboxesRef.current > seen ? ran : null)
+    return newest
   }
   // A Run's record never saves the older copy it started with.
   function runSaveRecord(moduleType, actor, newest) {
-    return (taskId, _ranCode, fields) => {
-      const now = newest()
+    return (taskId, ranCode, fields) => {
+      const now = newest.orRan(ranCode)
       if (now != null) persistence.saveRunRecord(moduleType, actor.anonymousId, taskId, now, fields)
     }
   }
