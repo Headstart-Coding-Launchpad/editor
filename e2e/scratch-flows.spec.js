@@ -139,5 +139,8 @@ test.describe('sideways phone', () => {
     await expect(page.getByRole('button', { name: /Watch this part/ })).toBeVisible()
     const hint = page.getByTestId('task-hint')
     await expect.poll(() => hint.evaluate((el) => el.clientHeight)).toBeGreaterThan(30)
+    // Compact: a taller card leaves too little of the blocks to work in.
+    const card = await page.getByTestId('task-instructions').boundingBox()
+    expect(card.height).toBeLessThanOrEqual(120)
   })
 })

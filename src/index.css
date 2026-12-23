@@ -12532,6 +12532,29 @@ input.act-lt-binname {
   .recording-dock--beside:has(> .recording-part-pill) {
     flex-direction: row;
   }
+
+  /* A narrow tab and a short card (title, a line of the steps, the hint) leave room for blocks. */
+  .recording-dock--beside > .recording-part-pill {
+    width: 112px;
+    padding: 8px 10px;
+    border-radius: 16px;
+  }
+
+  .recording-dock--beside:has(> .recording-part-pill) > :not(.recording-part-pill) {
+    max-height: 116px;
+  }
+
+  .recording-dock--beside:has(> .recording-part-pill) [data-explainer-footer='open'] {
+    max-height: none !important;
+    padding-bottom: 4px !important;
+  }
+}
+
+/* A narrower phone wraps the hint onto two lines. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .recording-dock--beside:has(> .recording-part-pill) > :not(.recording-part-pill) {
+    max-height: 132px;
+  }
 }
 
 .recording-part {
