@@ -3,6 +3,7 @@ import { hashRosterWork } from '../../shared/roster/rosterModel'
 import {
   changedRosterWorkCandidates,
   collectRosterWorkCandidates,
+  isUndoneRun,
   markRosterWorkSeen,
 } from '../../shared/roster/rosterWorkChanges'
 import { saveRosterWork } from '../../shared/roster/rosterService'
@@ -19,13 +20,15 @@ export const ROSTER_SAVE_DEBOUNCE_MS = 3000
 // Never per keystroke: a save waits ROSTER_SAVE_DEBOUNCE_MS after the last change for that
 // student and task, and every pending save is flushed at once when the class moves to another
 // task (the leaving task's last Run is captured before setTaskId clears it) or the view closes.
-// Unchanged work (same hash as this tab last saved) is skipped.
+// Unchanged work (same hash as this tab last saved) is skipped. A sandbox Run still on the record
+// as the sandbox closes is dropped when the child's undo arrives within the wait (isUndoneRun).
 // `matches`: { anonymousId: rosterId } (activeRosterMatches). Saves only while `classId` is set.
 export function useRosterWorkSaver({ session, lesson, lessonId, classId, matches, onError }) {
   const seenRef = useRef(new Map())
   const savedHashRef = useRef(new Map())
   const pendingRef = useRef(new Map())
   const timersRef = useRef(new Map())
+  const lastStateRef = useRef(session?.state)
   const classIdRef = useRef(classId)
   const onErrorRef = useRef(onError)
   classIdRef.current = classId
@@ -67,6 +70,28 @@ export function useRosterWorkSaver({ session, lesson, lessonId, classId, matches
     for (const key of [...pendingRef.current.keys()]) flush(key)
   }
 
+  function queue(entry) {
+    pendingRef.current.set(entry.key, entry)
+    clearTimeout(timersRef.current.get(entry.key))
+    timersRef.current.set(
+      entry.key,
+      setTimeout(() => flush(entry.key), ROSTER_SAVE_DEBOUNCE_MS)
+    )
+  }
+
+  // Drops a queued sandbox Run once the child's record is put back, and reinstates what it
+  // replaced, both the unsaved work and what counts as seen.
+  function dropUndoneRuns() {
+    for (const [key, entry] of pendingRef.current) {
+      if (!isUndoneRun(entry, session)) continue
+      clearTimeout(timersRef.current.get(key))
+      pendingRef.current.delete(key)
+      if (entry.seenBefore) seenRef.current.set(key, entry.seenBefore)
+      else seenRef.current.delete(key)
+      if (entry.replaced) queue(entry.replaced)
+    }
+  }
+
   // A new class choice starts afresh; anything pending for the old class is still saved there.
   // (Declared before the collecting effect, which must see the fresh map.)
   useEffect(() => {
@@ -75,25 +100,26 @@ export function useRosterWorkSaver({ session, lesson, lessonId, classId, matches
 
   useEffect(() => {
     if (!classId || !session || !lesson) return
+    dropUndoneRuns()
     const candidates = collectRosterWorkCandidates({ session, lesson, lessonId, matches })
     for (const candidate of changedRosterWorkCandidates(candidates, seenRef.current)) {
+      const seenBefore = seenRef.current.get(candidate.key)
       markRosterWorkSeen(seenRef.current, candidate)
       const work = candidate.extract()
       if (!work) continue
-      pendingRef.current.set(candidate.key, { ...candidate, work, classId })
-      clearTimeout(timersRef.current.get(candidate.key))
-      timersRef.current.set(
-        candidate.key,
-        setTimeout(() => flush(candidate.key), ROSTER_SAVE_DEBOUNCE_MS)
-      )
+      const replaced = pendingRef.current.get(candidate.key)
+      queue({ ...candidate, work, classId, seenBefore, replaced })
     }
-    // flush is stable in behaviour (it reads refs only).
+    // queue and dropUndoneRuns are stable in behaviour (they read refs and this session).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, session, lesson, lessonId, matches])
 
   // The class moved on (or the session ended / the sandbox opened): save what is pending now.
+  // Not as the sandbox closes: what was just queued may be a sandbox Run not yet undone.
   useEffect(() => {
-    flushAll()
+    const closingSandbox = lastStateRef.current === 'sandbox' && session?.state === 'active'
+    lastStateRef.current = session?.state
+    if (!closingSandbox) flushAll()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.currentTaskId, session?.state])
 

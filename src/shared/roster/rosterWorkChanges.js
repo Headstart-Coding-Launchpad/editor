@@ -143,6 +143,7 @@ export function collectRosterWorkCandidates({ session, lesson, lessonId, matches
           taskId: task.id,
           definition,
           origin: 'run',
+          joinedAt: student.joinedAt,
           at: Number(student.lastRunAt) || 0,
           trigger: `run:${student.lastRunAt}`,
           extract: () => extractRosterWork(definition, { student: snapshot }),
@@ -162,6 +163,7 @@ export function collectRosterWorkCandidates({ session, lesson, lessonId, matches
         taskId: candidate.taskId,
         origin: candidate.origin,
         at: candidate.at,
+        joinedAt: candidate.joinedAt,
         moduleType: candidate.definition.type,
         workId,
         sourceLessonId,
@@ -186,6 +188,21 @@ export function changedRosterWorkCandidates(candidates, seen) {
     if (!previous) return true
     return previous.trigger !== candidate.trigger && candidate.at >= previous.at
   })
+}
+
+// A queued Run whose record has since gone back to an earlier one: only the undo after a tutor
+// sandbox does that (useStudentCodeState), so it was the sandbox's Run. Joining again also
+// clears the record, but changes `joinedAt`. Compares the child's own times only.
+export function isUndoneRun(entry, session) {
+  const student = session?.students?.[entry.anonymousId]
+  return (
+    entry.origin === 'run' &&
+    session.state === 'active' &&
+    String(session.currentTaskId) === String(entry.taskId) &&
+    !!student &&
+    student.joinedAt === entry.joinedAt &&
+    (Number(student.lastRunAt) || 0) < entry.at
+  )
 }
 
 export function markRosterWorkSeen(seen, candidate) {
