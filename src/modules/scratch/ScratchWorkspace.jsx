@@ -87,7 +87,7 @@ import {
   shareStage,
 } from './sharedRun'
 import {
-  createSpriteFromPreset,
+  createStudentSprite,
   normalizeSpritePresets,
   createBackdropFromPreset,
   normalizeBackdropPresets,
@@ -1863,7 +1863,7 @@ export default function ScratchWorkspace({
   // immediately (see persistMetaNow) since a freshly-added sprite/backdrop/variable has no
   // Blockly block-change event of its own to trigger the usual debounced save.
   function handleAddSprite(preset) {
-    const newSprite = { ...createSpriteFromPreset(sprites, preset), studentAdded: true }
+    const newSprite = createStudentSprite(sprites, preset, spriteStatesRef.current)
     setSprites((prev) => [...prev, newSprite])
     commitSpriteStates({
       ...spriteStatesRef.current,

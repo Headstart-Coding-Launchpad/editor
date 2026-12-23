@@ -73,7 +73,10 @@ export function useStudentControlHighlight({
   return {
     ring,
     revealPanes,
-    announce: active ? `Your tutor is pointing at the ${highlightTargetText(active.target)}` : '',
+    // The lesson's own `highlight` is not the tutor, and solo has none.
+    announce: active
+      ? `${active.key.startsWith('task:') ? 'Look at' : 'Your tutor is pointing at'} the ${highlightTargetText(active.target)}`
+      : '',
   }
 }
 
