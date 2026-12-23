@@ -90,6 +90,10 @@ export async function runWithRuntime(ctx) {
   const runEpoch = refs.runEpochRef?.current
   const stillOnTask = () =>
     currentTaskId === refs.currentTaskIdRef.current && refs.runEpochRef?.current === runEpoch
+  // Ryan, 23 Dec: a tutor sandbox's Run that outlives it counts for nothing: nothing more of it is
+  // shown, mirrored, judged or recorded.
+  const startedInTutorSandbox = refs.phaseRef.current === 'sandbox'
+  const outlivedSandbox = () => startedInTutorSandbox && refs.phaseRef.current !== 'sandbox'
 
   if (refs.outputRafIdRef.current !== null) {
     cancelAnimationFrame(refs.outputRafIdRef.current)
@@ -119,7 +123,7 @@ export async function runWithRuntime(ctx) {
   refs.outputMirrorRef.current = outputMirror
   const appendLocalOutput = (text) => {
     const nextOutputBuffer = appendStudentOutput(outputBuffer, text)
-    if (nextOutputBuffer === outputBuffer) return false
+    if (outlivedSandbox() || nextOutputBuffer === outputBuffer) return false
     outputBuffer = nextOutputBuffer
     // Throttle React re-renders to one per animation frame (~60fps max).
     // outputBuffer is a closure var so the RAF always reads the latest value.
@@ -162,7 +166,7 @@ export async function runWithRuntime(ctx) {
     }
     const pending = refs.pendingRuntimeCodeRef.current
     refs.pendingRuntimeCodeRef.current = null
-    if (typeof pending !== 'string') return
+    if (typeof pending !== 'string' || outlivedSandbox()) return
     latestRuntimeCode = pending
     setCode(pending)
     const now = Date.now()
@@ -194,6 +198,7 @@ export async function runWithRuntime(ctx) {
       }
     },
     onInputRequired: (prompt, { stage } = {}) => {
+      if (outlivedSandbox()) return runtime.stop?.()
       if (replayed < replayAnswers.length) {
         const answer = String(replayAnswers[replayed])
         replayed += 1
@@ -245,7 +250,7 @@ export async function runWithRuntime(ctx) {
       ? { freePlay: true }
       : {}),
   })
-  ctx.runOptions?.onResult?.(result)
+  if (!outlivedSandbox()) ctx.runOptions?.onResult?.(result)
   refs.submitInputEchoRef.current = null
   outputMirror.cancel()
   if (refs.outputMirrorRef.current === outputMirror) refs.outputMirrorRef.current = null
@@ -262,6 +267,8 @@ export async function runWithRuntime(ctx) {
     cancelAnimationFrame(refs.outputRafIdRef.current)
     refs.outputRafIdRef.current = null
   }
+
+  if (outlivedSandbox()) return setRunning(false)
 
   // A run_attempted-only task ("press Run and watch") completes on any run, so a run the
   // student stopped still counts — a demo that loops forever (a blinking LED) can only end

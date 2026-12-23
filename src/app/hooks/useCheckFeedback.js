@@ -68,6 +68,15 @@ export function useCheckFeedback({ myStudentData, currentTaskId, onCheckResult }
     return nextSuggestion
   }
 
+  // What was showing before a tutor sandbox.
+  function restoreCheck(before) {
+    checkPassedRef.current = before.checkPassed
+    setCheckPassed(before.checkPassed)
+    setCheckAttempted(before.checkAttempted)
+    setCheckSuggestion(before.checkSuggestion)
+    setTestResults(before.testResults)
+  }
+
   function markStagePromptAccepted() {
     setStagePromptAccepted(true)
   }
@@ -114,5 +123,6 @@ export function useCheckFeedback({ myStudentData, currentTaskId, onCheckResult }
     resetRunFeedback,
     resetCheckFeedback,
     applyCheckFeedback,
+    restoreCheck,
   }
 }

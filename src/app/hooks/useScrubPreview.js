@@ -69,7 +69,8 @@ export const TYPED_PREVIEW_DELAY_MS = 500
  * ("Change the values only"), in a 'runtime' module, `typedEdit(code)` (each edit, from
  * handleCodeChange) re-runs the same preview once the student pauses for TYPED_PREVIEW_DELAY_MS,
  * so typing a new value redraws as a scrub does. A preview that ends in an error (half-typed
- * code) leaves the last picture and output as they were. Never in free play.
+ * code) leaves the last picture and output as they were. Never in free play, nor in a playground
+ * (scrub.typedRedraw false): there an edit only forgets the last preview, so its value redraws again.
  *
  * Every runtime preview that finished on its task (a scrub, the run on open or a typed redraw;
  * not one stopped, timed out or short of input answers, nor a typed redraw dropped by
@@ -287,6 +288,10 @@ export function useScrubPreview({
   function typedEdit(code) {
     const ctx = contextRef.current
     if (freePlay || !ctx.task) return
+    if (ctx.task.scrub?.typedRedraw === false) {
+      schedulerRef.current.reset((job) => job.code !== code)
+      return
+    }
     const live = getTaskScrub(ctx.task) || getTaskRunOnOpen(ctx.task) || taskHasValueLocks(ctx.task)
     if (!live) return
     if (getModuleDefinition(ctx.moduleType)?.capabilities?.run !== 'runtime') return

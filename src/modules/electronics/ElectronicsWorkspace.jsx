@@ -160,8 +160,9 @@ export default function ElectronicsWorkspace({
   const [boardScale, setBoardScale] = useState(1)
   const isTouchDevice = useIsTouchDevice()
   const stacked = isMobile && showOutput
-  // An on-screen keyboard over the stacked Output (Python's useKeyboardInset): pad it into view.
-  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: stacked })
+  // An on-screen keyboard over the Output (Python's useKeyboardInset): pad it into view. Used by
+  // the stacked layout and, through --elec-kb, the upright-tablet one in index.css.
+  const [keyboardInsetRef, keyboardInset] = useKeyboardInset({ enabled: showOutput })
   // Mirrors `hasCodeTab` below, not `showCodeTab`: a task whose Micro Controller comes
   // from the circuit rather than `task.microcontroller.enabled` still gets the MicroPython
   // tab, so it should get the output panel open alongside it.
@@ -302,6 +303,7 @@ export default function ElectronicsWorkspace({
     if (!pane) return undefined
 
     function applyFit() {
+      pane.querySelector('[data-component=true]')?.scrollIntoView?.({ block: 'nearest' })
       if (userSetZoomRef.current === true) return
       const scale = boardFitScale({
         availableWidth: pane.clientWidth - BOARD_FIT_MARGIN,
@@ -875,8 +877,11 @@ export default function ElectronicsWorkspace({
     updateSelectedWireLocked,
   }
 
+  // Classes for the upright-tablet layout in index.css; elec-frame: no Output column beside it.
+  const frame = hasCodeTab && showOutput && !stacked ? 'elec-shell' : 'elec-shell elec-frame'
+
   const breadboard = (
-    <div style={s.shell}>
+    <div style={s.shell} className={setupMode ? undefined : frame}>
       <div style={s.header} className="ui-tabs ui-tabs--editor">
         {/* A label, not a tab. Styled as a muted eyebrow with a divider so it stops
             reading as a third selectable tab beside Breadboard/MicroPython - the Builder
@@ -1027,7 +1032,7 @@ export default function ElectronicsWorkspace({
           {/* A task that supplies a pre-built board and no available components used to
               hold a 216px column open for a hint telling students to drag parts on. */}
           {hasPalette && (
-            <div style={s.palette}>
+            <div style={s.palette} className="elec-palette">
               <p style={s.paletteHint}>
                 Drag a part onto the board, then drag from one pin to another to wire them together.
               </p>
@@ -1239,7 +1244,7 @@ export default function ElectronicsWorkspace({
                   const structureLocked = component.locked && !setupMode
                   return (
                     <div
-                      data-component
+                      data-component={innerHeight > innerWidth && selectedId === component.id}
                       key={component.id}
                       role="button"
                       tabIndex={0}
@@ -1412,15 +1417,18 @@ export default function ElectronicsWorkspace({
     )
   }
 
+  const splitHost = { ...s.splitHost, '--elec-kb': `${keyboardInset}px` }
   return (
-    <SplitPane
-      style={s.split}
-      defaultSplit={72}
-      rightCollapsed={outputCollapsed}
-      collapsedRightWidth={44}
-      collapsedRight={outputRail(s.outputRail)}
-      left={breadboard}
-      right={outputPanel}
-    />
+    <div ref={keyboardInsetRef} className="elec-split" style={splitHost}>
+      <SplitPane
+        style={s.split}
+        defaultSplit={72}
+        rightCollapsed={outputCollapsed}
+        collapsedRightWidth={44}
+        collapsedRight={outputRail(s.outputRail)}
+        left={breadboard}
+        right={outputPanel}
+      />
+    </div>
   )
 }

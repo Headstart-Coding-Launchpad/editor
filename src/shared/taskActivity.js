@@ -3,7 +3,6 @@
 // file is the source of truth). `taskActivity` stays free text: parseTaskActivity reads the
 // Glossary pattern it names, so badges (src/badges) and audits can tell a Debug Code Task from a
 // Copy the Code task without re-tagging lessons. Pure and Node-safe.
-//
 //   taskActivity: "Code Task, Debug Code Task"   → { format: 'code_task', pattern: 'debug_code_task' }
 //   taskActivity: "Quiz: What Is the Error?"     → { format: 'quiz', pattern: 'quiz_what_is_the_error' }
 //   taskActivity: "Quiz, Multiple Choice"        → { format: 'quiz', pattern: 'quiz_multiple_choice' }
@@ -61,6 +60,7 @@ export const TASK_ACTIVITY_PATTERNS = Object.freeze([
   pattern('quiz_when_to_implement', 'When to Implement', ['quiz']),
   pattern('quiz_fix_a_common_bug', 'Fix a Common Bug', ['quiz']),
   pattern('quiz_what_is_the_error', 'What Is the Error?', ['quiz']),
+  pattern('quiz_which_line_is_wrong', 'Which Line Is Wrong?', ['quiz']),
   pattern(
     'quiz_confirm_the_syntax',
     'Confirm / Recall the Syntax',

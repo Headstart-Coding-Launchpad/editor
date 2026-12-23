@@ -3312,6 +3312,35 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   color: var(--colour-muted-soft);
 }
 
+/* Calm Scratch stage column: a mouse screen's scrollbar takes width from the column, which then
+   scrolled sideways. It is added to the column (ScratchWorkspace) and kept reserved. Touch screens
+   draw their scrollbars over the content. */
+@media (hover: hover) and (pointer: fine) {
+  .scratch-workspace [data-calm-column] {
+    --scratch-gutter: 15px;
+    scrollbar-gutter: stable;
+  }
+}
+
+/* A sideways phone: a tighter task card and hint, so both can be read (!important: these beat
+   inline styles). */
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-content] {
+    padding: 4px 12px !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='open'] {
+    padding: 0 8px 6px !important;
+    max-height: none !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='folded'] {
+    padding: 6px 8px !important;
+  }
+  [data-testid='scratch-calm-stacked-aside'] [data-testid='task-hint'] > div {
+    padding: 6px 10px !important;
+    font-size: 14px !important;
+  }
+}
+
 /* Scratch editor polish */
 .scratch-workspace .blocklyToolboxDiv {
   background: #fff7ed;
@@ -12800,4 +12829,105 @@ input.act-lt-binname {
   color: var(--colour-muted);
   font-weight: 700;
   box-sizing: border-box;
+}
+
+/* upright-electronics */
+/* A narrow upright workspace (a tablet held upright, or a phone): the parts are one row above the
+   board, the part panel is a bottom sheet and the Output goes underneath. Only on an upright
+   screen, then by the workspace's own width, so a PC is unchanged. .elec-split holds the board
+   and its Output; .elec-frame is a board with no Output column beside it. Width containment only:
+   containing the height too collapses the board wherever the parent's height comes from it. */
+@media (orientation: portrait) {
+  .elec-split,
+  .elec-frame {
+    position: relative;
+    container: elec / inline-size;
+  }
+
+  @container elec (max-width: 820px) {
+    .elec-shell > div:has(> .elec-palette),
+    .elec-shell > div:has(> aside) {
+      position: relative;
+      grid-template-columns: minmax(0, 1fr) !important;
+      /* The board keeps some height; a tall sheet scrolls instead. */
+      grid-template-rows: minmax(120px, 1fr) auto;
+    }
+    .elec-shell > div:has(> .elec-palette) {
+      grid-template-rows: auto minmax(120px, 1fr);
+    }
+    .elec-shell .elec-palette {
+      flex-direction: row !important;
+      overflow-x: auto !important;
+      overflow-y: hidden !important;
+      border-right: 0 !important;
+      border-bottom: 1px solid var(--ui-border);
+    }
+    .elec-shell .elec-palette > p {
+      display: none;
+    }
+    .elec-shell .elec-palette > button {
+      flex: 0 0 auto;
+    }
+    /* The sheet is a row of its own under the board, never over it: the follow-the-wires line
+       and Tidy up stick to the bottom of the board's pane, so they stay above the sheet, and the
+       tapped part is scrolled into the pane (ElectronicsWorkspace's refit). */
+    .elec-shell aside {
+      margin: 0 8px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      max-height: min(320px, 40vh);
+      border: 1px solid var(--ui-border-strong) !important;
+      border-radius: 14px;
+      box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.22);
+    }
+    .elec-shell aside > p,
+    .elec-shell aside > dl {
+      display: none !important;
+    }
+    .elec-shell aside > div:has(> h3) {
+      flex: 1 0 100%;
+      margin-bottom: 0 !important;
+    }
+    .elec-shell aside > div:has(> h3) > button {
+      min-width: 120px;
+      min-height: 48px !important;
+      font-size: 18px !important;
+    }
+    .elec-shell aside > button,
+    .elec-shell aside > label {
+      flex: 1 1 140px;
+      min-height: 44px;
+      margin: 0 !important;
+    }
+    .elec-split > div {
+      flex-direction: column;
+      /* Keeps the Output, and its input() box, above an on-screen keyboard. */
+      padding-bottom: var(--elec-kb);
+    }
+    .elec-split > div > div:first-child {
+      flex: 1 1 auto !important;
+      width: auto !important;
+      min-height: 0;
+    }
+    .elec-split > div > div:not(:first-child, :last-child) {
+      display: none;
+    }
+    .elec-split > div > div:last-child {
+      /* Gives way to the editor while an on-screen keyboard is up; the input() box stays. */
+      flex: 0 0 max(110px, calc(220px - var(--elec-kb))) !important;
+      width: auto !important;
+      min-width: 0 !important;
+      border-top: 1px solid var(--ui-border);
+    }
+    /* Output folded: its rail lies flat along the bottom. */
+    .elec-split > div > div:last-child:has(> button) {
+      flex-basis: 44px !important;
+    }
+    .elec-split > div > div:last-child > button {
+      width: 100%;
+      writing-mode: horizontal-tb !important;
+    }
+  }
 }

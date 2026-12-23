@@ -1,8 +1,8 @@
 import { createStudentPersistence } from './createStudentPersistence'
 import { loadSavedCode, saveCode } from '../studentStorage'
 
-// Pseudo task id of the last tutor Edit Blocks this device applied, `{ appliedAt }`: one per
-// lesson, as the session keeps the edit while a student moves between tasks.
+// Pseudo task id of the last tutor edit this device has had (Scratch: applied; code and files: seen
+// in a tutor sandbox), `{ appliedAt }`: one per lesson, as the session keeps the edit.
 const TUTOR_EDIT_TASK = 'tutoredit'
 
 // Pseudo task id of a tutor sandbox's own record, `{ state, session, pushedAt }`.

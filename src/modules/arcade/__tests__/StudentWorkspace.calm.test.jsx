@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace'
 
@@ -138,5 +138,56 @@ describe('Arcade calm screen', () => {
     fireEvent.click(screen.getByRole('button', { name: /Assets/ }))
     expect(screen.queryByRole('button', { name: /hero.png made here/ })).toBeNull()
     made.assets = []
+  })
+})
+
+// The Arcade playground's Open file and Save file sit in More (Ryan OK 11 Dec 2026): the code as
+// a .py file, as the Python playground's; the sprites stay as they are.
+describe('Arcade playground Open file and Save file', () => {
+  const playground = { id: '__playground__arcade', isPlayground: true, tasks: [] }
+  const task = { id: 1, title: 'Arcade playground', arcadeTools: 'both' }
+
+  it('puts Open file and Save file first in More; Save downloads the code as a .py', async () => {
+    const downloads = []
+    URL.createObjectURL = vi.fn((blob) => downloads.push(blob) && 'blob:1')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      downloads.name = this.download
+    })
+    const cs = renderArcade({ lesson: playground, task })
+    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    const menu = screen.getByRole('menu', { name: 'More' })
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['📂 Open file', '💾 Save file', '↺ Reset code'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Save file/ }))
+    expect(downloads.name).toBe('arcade_playground.py')
+    expect(await downloads[0].text()).toBe(cs.code)
+    click.mockRestore()
+  })
+
+  it('opening a .py file replaces the code, and Open waits while the game plays', async () => {
+    const cs = renderArcade({
+      lesson: playground,
+      task,
+      cs: { ...makeCs(), resetForTaskChange: vi.fn() },
+    })
+    fireEvent.change(screen.getByTestId('playground-open-file-input'), {
+      target: { files: [new File(['print("hi")'], 'mine.py')] },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Open the file' }))
+    await waitFor(() => expect(cs.handleCodeChange).toHaveBeenCalledWith('print("hi")'))
+    expect(cs.resetForTaskChange).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    expect(screen.getByRole('menuitem', { name: /Open file/ })).toBeDisabled()
+  })
+
+  it('is only in the playground, never in a lesson', () => {
+    renderArcade()
+    expect(screen.queryByTestId('playground-open-file-input')).toBeNull()
   })
 })

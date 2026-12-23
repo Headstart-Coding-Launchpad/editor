@@ -111,7 +111,7 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     expect(screen.getAllByText('Make the cat say Hello! 🎉')).toHaveLength(1)
   })
 
-  it('stacked, the workspace gets the rows worked out once, from the same height the card folds against', () => {
+  it('stacked, the workspace gets the rows worked out once, from the panel height', () => {
     panelWidth(736, 960)
     render(<LessonTaskContent {...baseProps} />)
     expect(workspaceProps.calm.layout).toEqual({
@@ -134,29 +134,12 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     })
     afterEach(() => spy.mockRestore())
 
-    it('starts folded to its title strip so the blocks keep their room; the tutor sees it folded', async () => {
-      const user = userEvent.setup()
+    it('starts open on its steps, scrolling inside its capped space', () => {
       panelWidth(736, 820)
       const onVisiblePanesChange = vi.fn()
       render(<LessonTaskContent {...baseProps} onVisiblePanesChange={onVisiblePanesChange} />)
-      expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
-      expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['blocks', 'stage'])
-      // One tap opens it (it then scrolls inside its capped space) and it stays open.
-      await user.click(screen.getByRole('button', { name: /Move the cat/ }))
       expect(screen.getByText('Make the cat say Hello! 🎉')).toBeVisible()
-    })
-
-    it('a tutor forcing "instructions" opens it and it is not folded again', () => {
-      panelWidth(736, 820)
-      const { rerender } = render(<LessonTaskContent {...baseProps} />)
-      expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
-      rerender(
-        <LessonTaskContent
-          {...baseProps}
-          forcedPaneCommand={{ mode: 'force', panes: ['instructions'], pushedAt: 9 }}
-        />
-      )
-      expect(screen.getByText('Make the cat say Hello! 🎉')).toBeVisible()
+      expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['instructions', 'blocks', 'stage'])
     })
 
     it('beside the blocks (laptop) it stays open and scrolls inside the column', () => {

@@ -10,7 +10,8 @@ import {
   mockModuleRun,
   renderStudentCodeState,
 } from '../../../test/studentCodeStateHarness'
-import { pythonLesson } from '../../../test/fixtures/studentCodeStateLessons'
+import { pythonLesson, turtleLesson } from '../../../test/fixtures/studentCodeStateLessons'
+import { getModuleDefinition } from '../../../modules/definitions.js'
 
 vi.mock('../../../modules/python/pyodide', async () =>
   (await import('../../../test/studentCodeStateMocks')).pyodideMock()
@@ -303,4 +304,60 @@ describe('typed edits redraw (Ryan, 2026-10-16)', () => {
     await wait(700)
     expect(run).not.toHaveBeenCalled()
   })
+})
+
+// Ryan, 23 Dec 2026: "yes playground drag only": in the Python and Turtle playgrounds dragging a
+// value redraws, typing never runs the code by itself.
+describe('the playgrounds redraw on a drag only', () => {
+  const TURTLE = 'import turtle\nturtle.color("navy")'
+  const playgrounds = [
+    ['python', pythonLesson, DRAW],
+    ['turtle', turtleLesson, TURTLE],
+  ]
+
+  function renderPlayground(type, makeLesson, code) {
+    const run = mockModuleRun(type, () => ({ status: 'success' }))
+    const task = { ...getModuleDefinition(type).lifecycle.playgroundTask(), starterCode: code }
+    const h = renderStudentCodeState({
+      lesson: makeLesson({ isPlayground: true, tasks: [task] }),
+      currentTaskId: task.id,
+    })
+    const typeCode = (next) => actSync(() => h.result.current.handleCodeChange(next))
+    // What the editor does when a drag, pick or flip ends: a preview, then the one real edit.
+    const scrubTo = (next) =>
+      actSync(() => {
+        h.result.current.scrubPreview(next)
+        h.result.current.handleCodeChange(next)
+        h.result.current.handleScrubCommit({ kind: 'colour' })
+      })
+    return { run, type: typeCode, scrubTo }
+  }
+
+  it.each(playgrounds)('%s: typing never runs the code', async (type, makeLesson, code) => {
+    const h = renderPlayground(type, makeLesson, code)
+    h.type(code.replace('navy', 'red'))
+    await wait(900)
+    expect(h.run).not.toHaveBeenCalled()
+  })
+
+  it.each(playgrounds)('%s: a drag redraws, once', async (type, makeLesson, code) => {
+    const h = renderPlayground(type, makeLesson, code)
+    h.scrubTo(code.replace('navy', 'red'))
+    await wait(900)
+    expect(h.run).toHaveBeenCalledTimes(1)
+    expect(h.run.mock.calls[0][0]).toContain('"red"')
+  })
+
+  it.each(playgrounds)(
+    '%s: picking a value again after typing another still redraws',
+    async (type, makeLesson, code) => {
+      const h = renderPlayground(type, makeLesson, code)
+      h.scrubTo(code.replace('navy', 'red'))
+      await wait(400)
+      h.type(code.replace('navy', 'blue'))
+      h.scrubTo(code.replace('navy', 'red'))
+      await wait(400)
+      expect(h.run).toHaveBeenCalledTimes(2)
+    }
+  )
 })
