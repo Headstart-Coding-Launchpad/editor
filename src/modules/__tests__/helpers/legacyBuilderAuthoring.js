@@ -435,6 +435,12 @@ export function legacyPrintModuleSections(task, taskType) {
       }
       parts.push(renderCircuitField('Starter Circuit', task.starterCircuit))
       parts.push(renderCircuitField('Complete Circuit', task.completeCircuit))
+      // Electronics now prints its Copy Code panel (21 Dec), a deliberate change from the old print.
+      if (task.copyCode?.trim?.()) {
+        parts.push(
+          `<div class="field"><div class="field-label">Copy Code Panel</div><pre class="code-block">${esc(task.copyCode)}</pre></div>`
+        )
+      }
       if (task.codeStages?.length) {
         parts.push(
           `<div class="field"><div class="field-label">Circuit Stages (${task.codeStages.length})</div>`

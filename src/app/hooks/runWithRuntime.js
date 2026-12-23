@@ -284,12 +284,11 @@ export async function runWithRuntime(ctx) {
     if (stillOnTask()) setOutput(outputBuffer.display)
     if (runResult.liveCode)
       saveRunRecord(currentTaskId, latestRuntimeCode, { output: outputBuffer.raw })
+    const shown = ctx.newestCode?.() ?? latestRuntimeCode
     if (canPublishTeacherLive())
-      updateTeacherLive(
-        currentTeacherLivePayload({ code: latestRuntimeCode, output: outputBuffer.raw })
-      )
+      updateTeacherLive(currentTeacherLivePayload({ code: shown, output: outputBuffer.raw }))
     if (isWatchedNow()) {
-      writers.writeStudentCode(actor.anonymousId, latestRuntimeCode)
+      writers.writeStudentCode(actor.anonymousId, shown)
       writers.writeStudentOutput(actor.anonymousId, outputBuffer.raw)
     }
     setRunning(false)

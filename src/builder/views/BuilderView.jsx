@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore'
 import LessonMetaPanel from '../components/LessonMetaPanel'
+import LessonDetailsCard from '../components/LessonDetailsCard'
 import TaskList from '../components/TaskList'
 import TaskEditor from '../components/TaskEditor'
 import GroupEditor from '../components/GroupEditor'
@@ -36,6 +37,8 @@ export default function BuilderView({
 }) {
   const [previewing, setPreviewing] = useState(false)
   const [metaOpen, setMetaOpen] = useState(false)
+  // A new lesson opens with its title, ID and level in the empty area (sketch OK'd 17 Dec 2026).
+  const [detailsOpen, setDetailsOpen] = useState(() => !lesson.id || !lesson.title)
   const [saveStatus, setSaveStatus] = useState(null) // null | 'saving' | 'done' | 'error'
   const [taskFeedback, setTaskFeedback] = useState([])
   const [taskReviewNotes, setTaskReviewNotes] = useState([])
@@ -352,7 +355,16 @@ export default function BuilderView({
             </>
           ) : (
             <div style={s.empty}>
-              <p>Select a task from the left panel, or add a new one to get started.</p>
+              {detailsOpen && (
+                <LessonDetailsCard
+                  lesson={lesson}
+                  onUpdate={onUpdate}
+                  onDone={() => setDetailsOpen(false)}
+                />
+              )}
+              <p style={s.emptyNote}>
+                Select a task from the left panel, or add a new one to get started.
+              </p>
             </div>
           )}
         </main>
@@ -434,11 +446,11 @@ const s = {
   },
   empty: {
     display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'column',
     height: '100%',
     color: '#9ca3af',
     fontFamily: 'var(--font-body)',
     fontSize: '0.95rem',
   },
+  emptyNote: { margin: 'auto', textAlign: 'center' },
 }

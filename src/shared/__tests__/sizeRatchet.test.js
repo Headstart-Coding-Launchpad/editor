@@ -42,6 +42,17 @@
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-keys-rows, 218623 -> 218674 (+51; running total +108 of 476).
 // Ryan OK 11 Dec 2026 (handoff 491): fix/phone-scratch-landscape, 218674 -> 218859 (+185; running total +293 of 476); LessonTaskContent.jsx (1589) now tracked in the top 10 in place of station.js.
 // Ryan OK 14 Dec 2026 (copy-box sketch, at most +130): feature/copy-box-notes, Indent note and #@yours row, 218859 -> 218979 (+120); review fixes -> 218989 (+130).
+// Ryan OK 14 Dec 2026 (quiz fit mock-ups, at most +150): feature/quiz-fit-layout, 218989 -> 219102 (+113); feedback fix -> 219111 (+122).
+// Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', at most +870 across two branches): feature/tutor-ui-fixes, 219114 -> 219658 (+544)
+// Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', second branch of +870 in all): feature/tutor-view-falling-words-clicked-in, 219658 -> 219976 (+318 lines)
+// Ryan OK 19 Dec 2026 ('yes slide code size'): fix/info-slide-code-width, 219976 -> 219988 (+12).
+// Ryan OK 21 Dec 2026 ('Yes merge electronics'): feature/electronics-parity, locked lines, What to change box, error help and the part panel fix, 219988 -> 220183 (+195).
+// Ryan OK 22 Dec 2026 ('Yes merge short links', up to +12): feature/short-solo-links, 220183 -> 220195 (+12).
+// Ryan OK 22 Dec 2026 ('Yes merge code fix', about +120): fix/live-code-loss-small, 220195 -> 220316 (+121), useStudentCodeState.js 4044 -> 4084.
+// Ryan OK 22 Dec 2026 ('All three'): feature/recording-mode, feature/electronics-wire-tidy and feature/scratch-add-select-checks, 220316 -> 222130 (+1814), ScratchWorkspace.jsx 4963 -> 5013 (+50), LessonTaskContent.jsx 1589 -> 1590 (+1).
+// Ryan OK 23 Dec 2026 ('Yes merge video player'): feature/solo-recording-parts, 222130 -> 222748 (+618).
+// Ryan OK 23 Dec 2026 ('Merge all, merge bing fix , merge join line'): fix/scratch-hint-order, 222748 -> 222798 (+50), ScratchWorkspace.jsx 5013 -> 5019, LessonTaskContent.jsx 1590 -> 1592.
+// Ryan OK 23 Dec 2026 ('yes merge indent fix', +123; 'Yes merge click fix', +133; python bar fix): batch 2, totals in sizeRatchet.baseline.json.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

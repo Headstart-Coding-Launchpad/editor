@@ -10,7 +10,10 @@ import {
   validateAsPublished,
 } from './lesson-ready.mjs'
 import { SETUP_ERROR_TEXT } from '../src/shared/puzzle/setupCode.js'
-import { getQuizActivityDefinitions } from '../src/activities/registry.pure.js'
+import {
+  getGalleryActivityDefinitions,
+  getQuizActivityDefinitions,
+} from '../src/activities/registry.pure.js'
 
 const BASE = 'https://example.test/editor/'
 
@@ -116,6 +119,27 @@ describe('lessons ready: the Fun moment (a lesson that would break in class is n
     const task = judgeTask(planTask(pythonLesson([quiz]), quiz))
     expect(task.status).toBe('fail')
     expect(task.checks.find((c) => c.name === 'model answer passes').status).toBe('fail')
+  })
+
+  it('fails an activity that is already passed before the child does anything', () => {
+    // Make 0 in binary: every bit starts at 0, so the task is done before the child starts.
+    const zero = {
+      id: 22,
+      title: 'Make zero',
+      taskType: 'activity',
+      activityType: 'binary',
+      mode: 'make_number',
+      bits: 8,
+      items: [{ id: 'z', target: 0 }],
+    }
+    const lesson = pythonLesson([zero])
+    expect(validateAsPublished(lesson).status).toBe('pass')
+    const task = judgeTask(planTask(lesson, zero))
+    expect(task.status).toBe('fail')
+    expect(task.checks.find((c) => c.name === 'untouched activity does not pass')).toMatchObject({
+      status: 'fail',
+      detail: expect.stringMatching(/before the child does anything/),
+    })
   })
 
   it('fails a code_arrange task whose model arrangement fails its check', () => {
@@ -292,6 +316,57 @@ describe('quizzes: graded with the quiz’s own grader', () => {
     const plan = planTask(pythonLesson([typed]), typed)
     expect(plan.status).toBe('not_checked')
     expect(plan.reason).toMatch(/model answer/)
+  })
+})
+
+describe('activities: marked with the activity’s own grader, never called passed', () => {
+  const report = (lesson, tasks) =>
+    buildReadyReport({
+      lesson,
+      validation: validateAsPublished(lesson),
+      assets: { status: 'pass', checked: 0, broken: [], notChecked: [] },
+      tasks,
+    })
+
+  it("judges every activity's own default task, and leaves playing it to be tried by hand", () => {
+    for (const def of getGalleryActivityDefinitions()) {
+      const task = { ...def.defaultTask(), id: 1, title: def.label }
+      const judged = judgeTask(planTask(pythonLesson([task]), task))
+      expect([def.id, judged.checks.map((c) => [c.name, c.status])]).toEqual([
+        def.id,
+        [
+          ['untouched activity does not pass', 'pass'],
+          ['model answer passes', 'pass'],
+          ['played on its own screen', 'not_checked'],
+        ],
+      ])
+      // Its screen (keys, drags, a game) is not played, so the task is never called passed.
+      expect(judged.status).toBe('not_checked')
+      const lessonReport = report(pythonLesson([task]), [judged])
+      expect(lessonReport.result).toBe('not_fully_checked')
+      expect(lessonReport.summary.passed).toBe(0)
+    }
+  })
+
+  it('fails an activity whose marking stops with an error', () => {
+    const add = {
+      id: 2,
+      title: 'Add',
+      taskType: 'activity',
+      activityType: 'binary',
+      mode: 'add',
+      items: [{ id: 's' }],
+    }
+    const task = judgeTask(planTask(pythonLesson([add]), add))
+    expect(task.status).toBe('fail')
+    expect(task.checks[0].detail).toMatch(/^grading stopped/)
+  })
+
+  it('does not judge an activity this app does not know', () => {
+    const odd = { id: 3, title: 'Odd', taskType: 'activity', activityType: 'not_built_yet' }
+    const plan = planTask(pythonLesson([odd]), odd)
+    expect(plan.status).toBe('not_checked')
+    expect(plan.reason).toMatch(/not one this app knows/)
   })
 })
 

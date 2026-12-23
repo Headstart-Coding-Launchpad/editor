@@ -678,18 +678,19 @@ describe('StudentGrid help rows (was the needs-you strip)', () => {
   ]
   const names = () => screen.getAllByTestId('student-row').map((row) => row.dataset.studentName)
 
-  it('puts a help request first, opens the student, and moves it down on I am on it', async () => {
+  // I'm on it keeps the card on top, saying You're helping (sketch OK'd 17 Dec 2026).
+  it('puts a help request first, opens the student, and keeps it there on I am on it', async () => {
     const props = mkProps({ students: helpStudents, lesson: LESSON_WITH_CHECK })
     render(<StudentGrid {...props} />)
     expect(names()[0]).toBe('Dan')
     const row = screen.getAllByTestId('student-row')[0]
     expect(within(row).getByTestId('row-status')).toHaveTextContent('Needs help')
-    fireEvent.mouseEnter(row)
-    fireEvent.click(within(row).getByRole('button', { name: 'Open Dan' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Help Dan' }))
     expect(props.onGoLive).toHaveBeenCalledWith('s4')
     fireEvent.click(screen.getByRole('button', { name: 'Close modal' }))
     fireEvent.click(within(row).getByRole('button', { name: /on it/ }))
-    expect(names()).toEqual(['Alice', 'Carol', 'Dan', 'Bob'])
+    expect(names()[0]).toBe('Dan')
+    expect(row).toHaveTextContent("You're helping")
     expect(screen.getByTestId('finished-filter')).toHaveTextContent('Finished (1)')
   })
 

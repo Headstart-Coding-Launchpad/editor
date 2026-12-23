@@ -317,6 +317,9 @@ Information tasks (`InformationTask.jsx`) are the one exception: there, every im
 beside its surrounding paragraph text instead of always breaking onto its own line (stacks
 full-width again below ~640px). This is automatic — authors write the same `![alt](url)`
 markdown, nothing to opt into — driven by `MarkdownRenderer`'s `imageLayout="float"` prop.
+On a slide that also has a fenced code block the image takes at most 45% of the width, so the code
+fits beside it. Keep those code lines to about 55 characters: a longer line moves the whole code box
+below the image, leaving a gap beside it. A line wider than the slide itself scrolls inside its box.
 
 ---
 

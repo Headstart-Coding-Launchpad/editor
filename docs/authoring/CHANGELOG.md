@@ -37,17 +37,160 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
-## 2026-12-14 - Scratch: the task card starts open on phones and portrait tablets
+## 2026-12-23
 
-- A long task no longer starts folded to its title on a portrait tablet or sideways phone. The
-  card starts open and scrolls inside its space; only a tap folds it. See [scratch.md](scratch.md).
-- More variable readouts than fit down the stage now wrap into a second column instead of running
-  off the bottom. They still cover that corner of the stage, so show only the variables a child
-  needs to watch.
-- Affects: Scratch · Existing lessons: no changes needed ·
-  Resolves: scroll audit 14 Dec
+- **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
+  run now starts its `when this sprite clicked` script, and clicking it again restarts it, as do
+  the same key, message or backdrop. Variables
+  and sprites are shared live, so a change made by a key or click script is no longer overwritten by
+  a running loop, and `stop all` stops every script. A run is judged once, when all of its scripts
+  have ended. See [scratch.md](scratch.md#scripts-running-together).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
+## 2026-12-22
+
+- **Solo: each task can play its own part of the lesson video.** New optional task field
+  `recordingPart: { start: "12:34", end: "13:16" }` (seconds or a quoted clock time), a part of
+  the lesson's `recordingUrl`. In solo mode the task shows "▶ Watch this part of the lesson"
+  docked with its task card; it plays only that part with YouTube's own controls, stops at the
+  end and offers Watch again in the player's place. The first play of each part opens the big
+  view, so code in the video can be read; Back to my task returns it beside the task card.
+  Once any task has a part, tasks without one show no player. There is no Builder control yet; a
+  Builder save keeps the field. An optional `pause`
+  (`{ start: "12:34", pause: "13:16", end: "15:02" }`, `start` < `pause` < `end`) makes it two
+  parts: the intro stops at `pause` for the child's go, then "Watch how it's done" (big once the
+  check passes, or after the first Run with no check) and a finished card. Scratch, Files, Desktop
+  and information slides with no check have no run to wait for, so the ending is offered big from
+  the start of the child's go. A class fork remembers the video each copied part was timed on
+  (`recordingPart.video`): change the fork's `recordingUrl` and those parts are ignored. See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
+  keeps the floating player) · Resolves: none
+
+- **Scratch: checks for selecting, clicking and adding.** Six new completion checks tick as the
+  child does it, with no Run: `sprite_selected`, `sprite_clicked` (a click on the stage),
+  `sprite_added`, `costume_added`, `sound_added` and `backdrop_added`. Name the sprite with
+  `spriteName` and the costume, sound or backdrop with `value`, or leave them out for any. Only what
+  the child does on this task counts, never the starter or carried work. Validation warns when the
+  task lacks the flag a check needs (`allowAddSprite`, `showCostumesTab` with `allowAddCostume`,
+  `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
+  [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: the blue hint sends the child to the right sprite.** With a `sprite_selected` check it
+  says to tap that sprite first, then place the blocks, while another sprite is picked. It also says
+  to click the sprite, not "tap Run", when the script of the sprite a check names starts with
+  `when this sprite clicked`, unless a check asks for a green flag script on it.
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 169
+
+- **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
+  says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
+  describes the action on tasks with the checks above.
+- Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 165
+
+- **Electronics: check that two parts are in the same loop, and three new LED colours.**
+  `circuit_same_loop` with `component`
+  and `with` passes when both parts are in one loop from the battery and back, in any order.
+  Switches and buttons count as closed, so a switch before or after the LED passes, on or off.
+  Parts on different parallel branches, an unfinished loop and a shorted battery fail. In the
+  Builder it is Connection, "parts are in the same loop". See
+  [electronics.md](electronics.md#two-parts-in-the-same-loop).
+  LEDs also come in three more colours: `props.color` can be `yellow`, `white` or `orange`, in
+  lessons and in the part panel.
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed, but a
+  `circuit_path_exists` or `circuit_path_includes` check that refuses a correct board (a switch
+  after the LED) can move to `circuit_same_loop`; an LED already written with one of the new colour
+  names was drawn red and now shows its colour · Resolves: none
+
+## 2026-12-21
+
+- **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`
+  (and `#@lock-values`, `#@lock-first`, `#@lock-last`, `#@slot`) in a Micro Controller's code now
+  locks the line on the MicroPython tab, for the student and in the tutor's views; before, the
+  markers were stripped and ignored. `copyCode` with `copyAfter` / `copyBefore` shows the "What
+  to change" box above the MicroPython editor, and the tutor can change its text as on Python. A
+  crashed run is explained in plain words under the Output, and that help holds back the check's
+  hint, as on Python. `puzzle.noNewLines` now applies on the MicroPython tab too (`onlyEdit` does
+  not lock anything there yet); the complete-board lock warning is still Python and Turtle only. The breadboard also opens
+  with no part selected for a student (the part panel has a Close; the Builder still opens on the
+  first part). See [electronics.md](electronics.md#locked-lines). Docs note: a
+  `circuit_path_includes` check needs a closed path, so an open switch between the battery and the
+  LED fails a correct board until the switch is on.
+- Affects: electronics · Existing lessons: no changes needed, but a lesson that put `#@lock` in
+  its MicroPython now gets those lines locked, and a lesson with `puzzle: { noNewLines: true }`
+  on an Electronics task will now enforce it on the MicroPython tab · Resolves: none
+
+## 2026-12-19
+
+- **Information slides: code beside a picture is no longer cut off.** On an information task with
+  an image and a fenced code block, the image now takes at most 45% of the width (a wide one could
+  take nearly all of it). A code line over about 55 characters moves the code box below the image
+  instead of scrolling sideways. Slides with no code block look the same. See
+  [markdown-renderer.md](markdown-renderer.md#images).
+- Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
+
+
+## 2026-12-18
+
+- **Short solo link: `/#/go/<lessonId>`.** Opens the lesson straight in solo mode (the same as
+  `/#/lesson/<lessonId>?solo=true`), with no account or class. Use it for video descriptions.
+  Publish the lesson first.
+- Affects: all · Existing lessons: no changes needed · Resolves: none
+
+## 2026-12-16
+
+- **Click the Line: blank lines are not shown.** A blank line in `code` (including the one a
+  `code: |` block ends with) has no row. The other rows keep their line numbers, so
+  `correctLines`, `lineFeedback` and saved answers mean the same as before; a blank line in the
+  middle leaves a gap in the numbers. A `correctLines` entry on a blank line is now an error, and
+  blank lines no longer count towards the 12-line warning. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed · Resolves: none
+
+## 2026-12-15
+
+- **Click the Line: a one-line question has no Check.** When `correctLines` has one line, a tap
+  marks it at once: green with "Yes!" and the `explanation`, or amber with one line saying why
+  (the right line stays hidden); tapping another line marks that one, and there is no Try again.
+  Each marked tap is an attempt, like a wrong Check was; a tap after a pass, or the same line
+  twice, is not. Questions with several lines keep Check and Try again. For every question a
+  wrong pick shows the line's `lineFeedback`, else `feedback`, else "Try another line."; the
+  `explanation` (which names the answer) is shown only with a right answer, and the validator
+  warns when a question has neither `lineFeedback` nor `feedback`. See
+  [quiz-tasks.md](quiz-tasks.md#click-the-line).
+- Affects: quiz_code_lines, cli (validate) · Existing lessons: no changes needed (one-answer
+  Click the Line tasks lose the Check button; tasks with no `lineFeedback` or `feedback` now say
+  "Try another line." on a wrong pick instead of the `explanation`, so add `lineFeedback` where
+  the warning names a task) · Resolves: none (Ryan OK on the sketch, 15 Dec)
+
+- **Electronics: the validator warns about wires that connect nothing.** A wire whose `from` or
+  `to` is written as an object (`{ component, pin }`) instead of a `componentId.pin` string, names
+  a part or pin the board does not have, or is missing, now gives a warning naming the board and
+  wire (starter, each stage, complete). Still not an error: the lesson stays valid. The docs also
+  say what the simulator does not model: an LED needs no resistor (a flat 330 ohm load, no
+  warning, no burn-out; use `circuit_path_includes` to require one) and a high GPIO pin drives a
+  motor, buzzer or LED directly. See [electronics.md](electronics.md#what-the-simulator-does-not-model).
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed (fix any wire the
+  new warning names; it never connected) · Resolves: none (electronics trial findings)
 
 ## 2026-12-14
+
+- **`lessons ready` now marks activities with their own grader.** For a `taskType: activity`
+  task the model answer must pass and the untouched activity must not (Make 0 in Binary already
+  passes, so it marks nothing). The activity's screen is not played, so the task is still listed
+  as not checked ("try it by hand") and never counted as passed in Admin, unless its marking
+  fails. No new lesson fields. See [lessons-ready-cli.md](lessons-ready-cli.md).
+- Affects: cli, activities · Existing lessons: no changes needed; an activity already passed
+  before the child starts, or whose own answer is marked wrong, is now reported as a failure ·
+  Resolves: none (Deep Review C1, 10 Nov 2026)
+
+- **Choice quizzes keep their answers on screen.** A tall question goes on the left with the
+  answers on the right on a wide screen; its Scratch blocks shrink to fit (to 0.85). Labelled
+  scripts (`**Label**` directly above a ` ```scratch ` fence) and a picture on its own line sit
+  side by side in the question; a single short line of words between them moves under the row.
+  Script answers go four across on a wide screen; on a phone every answer has its own row. See
+  [quiz-tasks.md](quiz-tasks.md).
+- Affects: quiz_multiple_choice, quiz_poll, markdown (quiz questions) · Existing lessons: no
+  changes needed (label each script with a `**Label**` line just above it to keep the label with
+  it) · Resolves: none (scroll audit, Ryan OK 14 Dec)
 
 - **Copy code box: Indent note for lines the new line wraps.** When the last `copyCode` line
   ends in `:` and is placed with `copyAfter` / `copyBefore`, the What to change box shows the
@@ -66,6 +209,16 @@ Entries written before 2026-09-29 are not tagged.
   body line in `copyCode` only to show where the child's lines go can use `#@yours` instead; give
   a wrap step a Complete stage, or it has no Indent note) · Resolves: platform
   request 158 (Ryan, 14 Dec)
+
+## 2026-12-14 - Scratch: the task card starts open on phones and portrait tablets
+
+- A long task no longer starts folded to its title on a portrait tablet or sideways phone. The
+  card starts open and scrolls inside its space; only a tap folds it. See [scratch.md](scratch.md).
+- More variable readouts than fit down the stage now wrap into a second column instead of running
+  off the bottom. They still cover that corner of the stage, so show only the variables a child
+  needs to watch.
+- Affects: Scratch · Existing lessons: no changes needed ·
+  Resolves: scroll audit 14 Dec
 
 ## 2026-12-10
 

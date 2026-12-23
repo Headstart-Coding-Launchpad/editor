@@ -118,24 +118,19 @@ export default function OutputPanel({
 }) {
   const [inputValue, setInputValue] = useState('')
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed)
-  const [showRaw, setShowRaw] = useState(false)
+  const [helpFor, setHelpFor] = useState(null) // the output the child asked for help with
   const displayedOutput = useTypewriterOutput(output, { enabled: typewriter })
 
+  const panelRef = useRef(null)
   const preRef = useRef(null)
   const inputRef = useRef(null)
   const prevRunningRef = useRef(running)
   const prevOutputRef = useRef(output)
   const contentCollapsed = collapsible && isCollapsed
 
-  // A new run starts with Python's own message folded away again.
   useEffect(() => {
-    setShowRaw(false)
-  }, [output])
-
-  useEffect(() => {
-    if (openOnRun && running && !prevRunningRef.current) {
-      setIsCollapsed(false)
-    }
+    if (running && !prevRunningRef.current) setHelpFor(null) // the same error asks again
+    if (openOnRun && running && !prevRunningRef.current) setIsCollapsed(false)
     prevRunningRef.current = running
   }, [running, openOnRun])
 
@@ -195,16 +190,25 @@ export default function OutputPanel({
     loadingCharts,
     drew,
   })
-  // Plain words first; Python's own message folds under "What Python said".
+  // Python's error, then "Want some help with this?"; ErrorHelp opens under it on yes (16 Dec).
+  const showCursor = running || (output && displayedOutput !== output)
   const showHelp =
     errorHelp &&
     runStatus === 'error' &&
     !running &&
     !contentCollapsed &&
+    !showCursor &&
     !!explainPythonError(output, { code })
-  const showCursor = running || (output && displayedOutput !== output)
+  const helpOpen = helpFor === output
+  useEffect(() => {
+    // The panel itself scrolls now (.output-help-scroll): keep the question or help in view.
+    if (shown && showHelp && panelRef.current)
+      panelRef.current.scrollTop = panelRef.current.scrollHeight
+  }, [shown, showHelp, helpOpen])
+
   return (
     <div
+      ref={panelRef}
       data-tp-pane="output"
       style={{
         ...s.panel,
@@ -212,7 +216,7 @@ export default function OutputPanel({
         minHeight: contentCollapsed ? 'auto' : fill ? 0 : 140,
         maxHeight: contentCollapsed ? 'auto' : fill ? 'none' : 300,
       }}
-      className="card"
+      className={showHelp ? 'card output-help-scroll' : 'card'}
       data-testid="output-panel"
     >
       <div
@@ -245,19 +249,7 @@ export default function OutputPanel({
         </div>
       </div>
 
-      {showHelp && <ErrorHelp key={output} output={output} code={code} />}
-      {showHelp && (
-        <button
-          type="button"
-          className="btn-ghost-outline"
-          style={s.rawToggle}
-          aria-expanded={showRaw}
-          onClick={() => setShowRaw((v) => !v)}
-        >
-          {showRaw ? 'Hide what Python said' : 'What Python said'}
-        </button>
-      )}
-      {!contentCollapsed && (!showHelp || showRaw) && (
+      {!contentCollapsed && (
         <pre ref={preRef} style={large ? { ...s.pre, ...s.preLarge } : s.pre}>
           {displayedOutput
             ? splitEmojiRuns(displayedOutput).map((run, index) =>
@@ -301,12 +293,24 @@ export default function OutputPanel({
           )}
         </pre>
       )}
+      {showHelp && helpOpen && <ErrorHelp output={output} code={code} focusOnOpen />}
+      {showHelp && !helpOpen && (
+        <div className="output-help-ask">
+          Want some help with this?
+          <button
+            type="button"
+            className="btn-ghost-outline touch-44"
+            onClick={() => setHelpFor(output)}
+          >
+            Yes, help me
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
 const s = {
-  rawToggle: { alignSelf: 'flex-start', minHeight: 36, margin: '0 8px 8px', fontSize: '0.85rem' },
   preLarge: { fontSize: 'clamp(1.1rem, 2.4vw, 2rem)', lineHeight: 1.4 },
   panel: {
     display: 'flex',
@@ -335,13 +339,6 @@ const s = {
     fontWeight: 700,
     fontSize: '0.85rem',
     letterSpacing: '0.04em',
-  },
-  headerTitle: {
-    fontFamily: 'var(--font-title)',
-    fontWeight: 700,
-    fontSize: '0.85rem',
-    letterSpacing: '0.04em',
-    margin: 0,
   },
   leadingActions: {
     display: 'flex',
@@ -432,3 +429,4 @@ const s = {
     cursor: 'pointer',
   },
 }
+s.headerTitle = { ...s.headerLabel, margin: 0 }

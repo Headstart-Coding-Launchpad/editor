@@ -165,4 +165,13 @@ describe('ClassHealthChip (Fun moment: the tutor sees whose screen is breaking)'
       'red'
     )
   })
+
+  it('says what the error was, on screen rather than only on hover', () => {
+    const lastError = "Cannot read properties of undefined (reading '…')"
+    renderChip([
+      student('h', 'Hana', beacon({ errorCount: 1, lastErrorAt: NOW - 40_000, lastError })),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /class health/i }))
+    expect(within(screen.getByRole('dialog')).getByText(lastError)).toBeInTheDocument()
+  })
 })

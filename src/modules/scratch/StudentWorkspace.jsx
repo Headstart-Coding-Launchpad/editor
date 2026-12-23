@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import ScratchWorkspace from './ScratchWorkspace'
 import { resolveAssetsPath } from '../../shared/assetPaths'
-import { loadPersonalSandboxCode } from '../../app/studentStorage'
+import * as storage from '../../app/studentStorage'
 import {
   selectScratchInitialProject,
   selectScratchToolboxSnippets,
@@ -11,9 +11,10 @@ import { parseScratchSandboxStarter, scratchSandboxTask } from './sandboxStarter
 
 // The personal sandbox's blocks, read where they are saved: under the module's key in a composed
 // lesson, else (an older save, left where it is) under the lesson's.
-function loadOwnSandbox(lessonId, identityId, moduleId) {
-  const saved = moduleId && loadPersonalSandboxCode(lessonId, identityId, moduleId)?.state
-  return saved || (loadPersonalSandboxCode(lessonId, identityId)?.state ?? null)
+function loadOwnSandbox(lessonId, identityId, moduleId, inMemory) {
+  const { loadPersonalSandboxCode: load } = inMemory ? storage.ephemeralStorage : storage
+  const saved = moduleId && load(lessonId, identityId, moduleId)?.state
+  return saved || (load(lessonId, identityId)?.state ?? null)
 }
 
 export default function StudentWorkspace({
@@ -55,7 +56,7 @@ export default function StudentWorkspace({
   const ownSandbox = cs.inPersonalSandbox && !isSandbox // a tutor sandbox wins
   const initialProject = ownSandbox
     ? () =>
-        loadOwnSandbox(lessonId, identityId, lesson.lessonModule?.id) ??
+        loadOwnSandbox(lessonId, identityId, lesson.lessonModule?.id, cs.memorySandbox) ??
         parseScratchSandboxStarter(lesson.sandboxStarter)
     : () =>
         (isSandbox ? cs.readTeacherSandboxWork?.() : null) ??

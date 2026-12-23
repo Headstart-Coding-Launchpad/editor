@@ -64,10 +64,14 @@ export function nextPictureNarrow(wasNarrow, width) {
 // Word answer tiles (calm screens, 21 Nov 2026): never an orphan tile, never a stretched one. 2
 // side by side; 3 in a row (bars on a screen under 900px, in a quiz frame under 580px (back over
 // 620px), or with a long answer); 4 as 2x2; 5 as bars; 6 as 3x2 (else 2x3). rowMax caps a row.
-export function quizWordLayout(count, width, wasWide, long = false, screenWide = true) {
+// Quiz fit (14 Dec 2026): one per row in a frame under 480px (not the answers column beside a
+// question, `fit.side`), so no word splits; Scratch script answers (`fit.scripts`) 4 across wide.
+export function quizWordLayout(count, width, wasWide, long = false, screenWide = true, fit = {}) {
   const wide = !(width > 0) ? wasWide : width >= (wasWide ? 580 : 620)
   const row = wide && screenWide
-  const cols = count === 5 ? 1 : count === 3 ? (row && !long ? 3 : 1) : count === 6 && row ? 3 : 2
+  const phone = width > 0 && width < 480 && !fit.side
+  const plain = count === 5 ? 1 : count === 3 ? (row && !long ? 3 : 1) : count === 6 && row ? 3 : 2
+  const cols = phone ? 1 : fit.scripts && wide ? 4 : plain
   const n = Math.max(1, Math.min(count, cols))
   const rows = Math.ceil(count / n)
   const rowMax = n === 1 ? (count <= 3 ? 110 : 76) : ([320, 180, 160][rows - 1] ?? null)
@@ -102,7 +106,7 @@ export function shrinkToFit({
   let scale = 1
   setScale(scale)
   for (let i = 0; i < maxSteps && scale > minScale && isOverflowing(); i++) {
-    scale = Math.max(minScale, scale - step)
+    scale = Math.max(minScale, Math.round((scale - step) * 1e4) / 1e4) // 0.8, not 0.7999999999999998
     setScale(scale)
   }
   return scale
@@ -195,22 +199,83 @@ export function parseFillBlankSegments(text, blanks) {
   return tokens
 }
 
+// The question's Scratch blocks are drawn at --quiz-question-zoom (index.css): 1.35, shrunk by
+// MultipleChoiceQuiz's fit down to 0.85. Its pictures shrink with them.
+export const QUESTION_ZOOM_MAX = 1.35
+export const QUESTION_ZOOM_MIN = 0.85
+const QUESTION_IMAGE_MAX = 'calc(min(240px, 32vh) * var(--quiz-question-zoom, 1.35) / 1.35)'
+
+// A quiz question's Scratch scripts and pictures side by side (quiz fit, Ryan OK 14 Dec 2026): a
+// `**Label**` line just above a script stays with that script. Figures with only blank lines, or
+// one short paragraph of words (not ending in ":"), between them share a row; those words go
+// below the row. A question with no row of two or more comes back as written.
+const SCRATCH_FENCE = /^```scratch\b/i
+const FIGURE_LABEL = /^\*\*([^*\n]{1,40})\*\*$/
+const IMAGE_LINE = /^!\[[^\]\n]*\]\([^)\s]+\)$/
+export function splitQuestionFigures(markdown) {
+  const source = String(markdown ?? '')
+  const lines = source.split('\n')
+  const parts = []
+  let text = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    const end = SCRATCH_FENCE.test(line)
+      ? lines.findIndex((l, j) => j > i && l.trim() === '```')
+      : -1
+    if (end < 0 && !IMAGE_LINE.test(line)) {
+      text.push(lines[i])
+      continue
+    }
+    const label = end >= 0 ? FIGURE_LABEL.exec(text.at(-1)?.trim() ?? '')?.[1] : null
+    if (label) text.pop()
+    const figure = lines.slice(i, end >= 0 ? end + 1 : i + 1).join('\n')
+    parts.push({ text: text.join('\n') }, { label: label ?? null, markdown: figure })
+    text = []
+    if (end >= 0) i = end
+  }
+  parts.push({ text: text.join('\n') })
+  const out = []
+  let row = null
+  let below = []
+  for (const part of parts) {
+    if (!('markdown' in part)) {
+      if (part.text.trim()) (row ? below : out).push(part)
+      continue
+    }
+    const words = below.map((p) => p.text.trim())
+    if (row && words.length <= 1 && !words.some((w) => /:$/.test(w) || /\n\s*\n/.test(w))) {
+      row.figures.push(part)
+      continue
+    }
+    out.push(...below)
+    below = []
+    row = { figures: [part] }
+    out.push(row)
+  }
+  out.push(...below)
+  return out.some((p) => p.figures?.length > 1) ? out : [{ text: source }]
+}
+
 export function QuestionPanel({ task }) {
   if (!task?.explainer) return null
-  return React.createElement(
+  const h = React.createElement
+  const markdown = (content, key) =>
+    h(MarkdownRenderer, { key, content, textScale: 1.15, imageMaxHeight: QUESTION_IMAGE_MAX })
+  const figure = (f, j) =>
+    h('div', { key: j, className: 'quiz-question-figure' }, [
+      f.label && markdown(`**${f.label}**`, 'label'),
+      markdown(f.markdown, 'figure'),
+    ])
+  const parts = splitQuestionFigures(task.explainer).map((part, i) =>
+    part.figures
+      ? h('div', { key: i, className: 'quiz-question-figures' }, part.figures.map(figure))
+      : markdown(part.text, i)
+  )
+  return h(
     'div',
-    { style: baseStyles.question },
-    React.createElement('div', { style: baseStyles.questionLabel }, task.title || 'Question'),
-    React.createElement(
-      'div',
-      // quiz-question-body enlarges Scratch block pictures in the question (index.css).
-      { style: baseStyles.questionBody, className: 'quiz-question-body' },
-      React.createElement(MarkdownRenderer, {
-        title: task.title,
-        content: task.explainer,
-        textScale: 1.15,
-        imageMaxHeight: 'min(240px, 32vh)',
-      })
-    )
+    { style: baseStyles.question, className: 'quiz-question' },
+    h('div', { style: baseStyles.questionLabel }, task.title || 'Question'),
+    // quiz-question-body enlarges Scratch block pictures in the question (index.css).
+    h('div', { style: baseStyles.questionBody, className: 'quiz-question-body' }, parts)
   )
 }

@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { buildMicroPythonProgram } from '../../electronics/index.js'
+import { buildMicroPythonProgram, MICROPYTHON_LINE_OFFSET } from '../../electronics/index.js'
 import { buildTurtleProgram, TURTLE_LINE_OFFSET } from '../../turtle/shim.js'
 import { STAGE_MODULE_PY } from '../../../shared/stage/stagePy.js'
 import { explainPythonError } from '../../../shared/pythonErrors.js'
@@ -595,6 +595,14 @@ const JOBS = {
       'grid([[(255, 0, 0)]])'
     ),
   },
+  electronicsRaise: {
+    code: buildMicroPythonProgram(lines('x = 1', '', 'print(y)')),
+    asyncNames: ['sleep', 'sleep_ms'],
+  },
+  electronicsBlock: { code: buildMicroPythonProgram(lines('if True:', 'print(1)')) },
+  electronicsOwnExec: {
+    code: buildMicroPythonProgram(lines('x = 1', 'exec("if True:\\nprint(1)")')),
+  },
   electronics: [
     {
       code: buildMicroPythonProgram(
@@ -652,6 +660,34 @@ const clean = (name, index) => {
   expect(result(name, index).traceback).toBeNull()
   expect(result(name, index).warnings).toEqual([])
 }
+
+describe.skipIf(!PYTHON)("Electronics errors use the editor's line numbers", () => {
+  const options = { lineOffset: MICROPYTHON_LINE_OFFSET }
+
+  it('in the Line N prefix', () => {
+    expect(errorOf('electronicsRaise', options)).toBe("Line 3: NameError: name 'y' is not defined")
+  })
+
+  it("but not in a student's own exec, which counts its own lines", () => {
+    expect(errorOf('electronicsOwnExec', options)).toBe(
+      "Line 2: IndentationError: expected an indented block after 'if' statement on line 1"
+    )
+  })
+
+  it('and no line at all for an error on a hidden line', () => {
+    const traceback = 'Traceback:\n  File "<student>", line 2, in <module>\nValueError: bad map'
+    expect(formatPythonError(traceback, options)).toEqual({
+      text: 'ValueError: bad map',
+      line: null,
+    })
+  })
+
+  it('and in an "on line N" inside the message', () => {
+    expect(errorOf('electronicsBlock', options)).toBe(
+      "Line 2: IndentationError: expected an indented block after 'if' statement on line 1"
+    )
+  })
+})
 
 it('has a Python to run the wrapper with (always required in CI)', () => {
   if (process.env.CI) expect(PYTHON).toBeTruthy()

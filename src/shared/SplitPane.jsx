@@ -11,6 +11,7 @@ export default function SplitPane({
   leftCollapsed = false,
   collapsedLeft = null,
   collapsedLeftWidth = 44,
+  leftMinWidth = 0,
 }) {
   const [splitPct, setSplitPct] = useState(defaultSplit)
   const [isDragging, setIsDragging] = useState(false)
@@ -79,7 +80,7 @@ export default function SplitPane({
         }
       : {
           width: `${splitPct}%`,
-          minWidth: 0,
+          minWidth: leftMinWidth,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'auto',

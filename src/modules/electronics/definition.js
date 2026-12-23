@@ -1,5 +1,4 @@
-// Node-safe half of the Electronics module (see ../defineModule.js). UI and the MicroPython
-// runtime bridge live in index.js.
+// Node-safe half of the Electronics module (see ../defineModule.js); UI and runtime: index.js.
 import { defineModule } from '../defineModule.js'
 import { codeStagesField } from '../../shared/taskFields.js'
 import {
@@ -12,12 +11,15 @@ import { validateElectronicsChecks } from '../../shared/checkAuthoringValidation
 import { getStarterStage } from '../../shared/taskStages.js'
 import { isRunAttemptedCheck, normalizeChecks } from '../checks.js'
 import {
+  COMPONENT_PINS,
   DEFAULT_AVAILABLE_COMPONENTS,
   DEFAULT_CIRCUIT,
   cloneCircuit,
   evaluateElectronicsCheck,
   getMicrocontrollerCode,
+  normalizeMicrocontrollerPins,
   parseCircuit,
+  pinRef,
   serializeCircuit,
 } from './circuit.js'
 import {
@@ -30,6 +32,43 @@ import {
   personalSandboxWhenLessonHas,
 } from '../moduleContract.js'
 import { printElectronicsTask } from './print.js'
+import { MARKUP_COPY_CODE_PLACEHOLDER } from '../moduleAuthoring.js'
+
+// Wires join by exact `componentId.pin` string (Micro Controller pins as the app normalises them).
+const mcPins = (c) => c?.type === 'microcontroller' && normalizeMicrocontrollerPins(c.pins)
+const pinsOf = (c) => mcPins(c) || [...(c?.pins ?? []), ...(COMPONENT_PINS[c?.type] ?? [])]
+function warnUnconnectableWires(task, n, warnings) {
+  const stages = (task.codeStages ?? []).map((s, i) => [`stage "${s?.label ?? i + 1}"`, s?.circuit])
+  const boards = [['starter', task.starterCircuit], ...stages, ['complete', task.completeCircuit]]
+  const seen = new Set()
+  for (const [where, circuit] of boards) {
+    const key = JSON.stringify(circuit ?? null)
+    if (seen.has(key) || !Array.isArray(circuit?.wires) || !circuit.components?.flatMap) continue
+    seen.add(key)
+    const refs = new Set(circuit.components.flatMap((c) => pinsOf(c).map((p) => pinRef(c?.id, p))))
+    circuit.wires.forEach((wire, i) =>
+      ['from', 'to'].forEach((end) => {
+        const ref = wire?.[end]
+        if (typeof ref === 'string' && refs.has(ref)) return
+        const why = !ref
+          ? 'is missing'
+          : typeof ref === 'object'
+            ? 'is written as an object, not a "componentId.pin" string'
+            : `names ${ref}, not a part and pin on this board`
+        warnings.push(
+          `Task ${n} ${where} board wire ${wire?.id ?? i + 1}: "${end}" ${why}, so the wire connects nothing`
+        )
+      })
+    )
+  }
+}
+const starterOf = (task) => task?.starterCircuit ?? DEFAULT_CIRCUIT
+const completeOf = (task) => task?.completeCircuit ?? starterOf(task)
+const starterStage = (t) => ({
+  label: 'Starter',
+  role: 'starter',
+  circuit: cloneCircuit(starterOf(t)),
+})
 
 export default defineModule({
   type: 'electronics',
@@ -48,8 +87,7 @@ export default defineModule({
     playground: true,
   },
   capabilities: {
-    // Controls a tutor or a task's `highlight` field can pulse (src/shared/controlHighlight.js).
-    // Run and Stop share one button, which carries data-highlight-target="run stop".
+    // Pulsable controls (src/shared/controlHighlight.js); Run and Stop share one button.
     highlightTargets: [
       { id: 'run', label: 'Run button' },
       { id: 'stop', label: 'Stop button' },
@@ -75,9 +113,11 @@ export default defineModule({
     teacherFillHeight: true,
     run: 'runtime',
     lineHints: 'python', // `#> …` markers in every board's Micro Controller code (lineHints.js)
+    // MicroPython errors in plain words under the output (ErrorHelp, src/shared/pythonErrors.js);
+    // the run's lines are the student's own (MICROPYTHON_LINE_OFFSET), as on Turtle.
+    errorHelp: true,
   },
-  // The MicroPython the tutor's mirror shows (highlights, hint count), as ElectronicsWorkspace
-  // does: the Micro Controller's code, else an enabled task's starter code; null with no tab.
+  // The code the tutor's mirror shows: the Micro Controller's, else an enabled task's starter.
   mirrorCode: (displayState, task) => {
     const circuit = parseCircuit(displayState, DEFAULT_CIRCUIT)
     if (circuit.components.some((component) => component.type === 'microcontroller'))
@@ -88,10 +128,8 @@ export default defineModule({
   runResult: { errorLine: false, turtle: false, liveCode: true, stage: false },
 
   getDisplayState: (task, stage, liveState, tab) => {
-    if (tab === 'complete')
-      return serializeCircuit(task?.completeCircuit ?? task?.starterCircuit ?? DEFAULT_CIRCUIT)
-    if (tab?.startsWith('stage_'))
-      return serializeCircuit(stage?.circuit ?? task?.starterCircuit ?? DEFAULT_CIRCUIT)
+    if (tab === 'complete') return serializeCircuit(completeOf(task))
+    if (tab?.startsWith('stage_')) return serializeCircuit(stage?.circuit ?? starterOf(task))
     return liveState
   },
 
@@ -100,22 +138,12 @@ export default defineModule({
     availableComponents: task.availableComponents ?? [...DEFAULT_AVAILABLE_COMPONENTS],
     carryCircuitFrom: task.carryCircuitFrom ?? null,
     microcontroller: task.microcontroller ?? { enabled: false, boardType: null, starterCode: '' },
-    codeStages: task.codeStages ?? [
-      {
-        label: 'Starter',
-        role: 'starter',
-        circuit: cloneCircuit(task.starterCircuit ?? DEFAULT_CIRCUIT),
-      },
-    ],
+    codeStages: task.codeStages ?? [starterStage(task)],
   }),
 
   makeNewStage: (task, existing) =>
     existing.length === 0
-      ? {
-          label: 'Starter',
-          role: 'starter',
-          circuit: cloneCircuit(task.starterCircuit ?? DEFAULT_CIRCUIT),
-        }
+      ? starterStage(task)
       : {
           label: `Support ${existing.filter((stage) => stage.role === 'support').length + 1}`,
           role: 'support',
@@ -141,22 +169,40 @@ export default defineModule({
       description: 'Coloured block brackets in the Python editor (default true; false hides them).',
     },
     { name: 'carryCircuitFrom', type: 'string' },
+    // The MicroPython tab's "What to change" box, as on Python and Turtle.
+    {
+      name: 'copyCode',
+      type: 'string',
+      authored: true,
+      description:
+        'Read-only MicroPython to copy, in the What to change box on the MicroPython tab.',
+    },
+    {
+      name: 'copyAfter',
+      type: 'string',
+      authored: true,
+      description:
+        "The text of the line in the Micro Controller's code the copyCode lines go after: the box shows it dimmed above them.",
+    },
+    {
+      name: 'copyBefore',
+      type: 'string',
+      authored: true,
+      description:
+        'For a change at the top: the text of the line the copyCode lines go before. Not with copyAfter.',
+    },
   ],
   carryThroughField: 'carryCircuitFrom',
   completeField: 'completeCircuit',
   carryThroughLabel: 'Carry circuit from task',
-  // Also patches codeStages[0].circuit (see python/definition.js's getCarryThroughUpdates for
-  // why).
+  // Also patches codeStages[0].circuit (see python/definition.js's getCarryThroughUpdates).
   getCarryThroughUpdates: (sourceTask, targetTask) => {
-    const circuit = cloneCircuit(
-      sourceTask.completeCircuit ?? sourceTask.starterCircuit ?? DEFAULT_CIRCUIT
-    )
+    const circuit = cloneCircuit(completeOf(sourceTask))
     const updates = { starterCircuit: circuit }
-    if (targetTask?.codeStages?.length) {
+    if (targetTask?.codeStages?.length)
       updates.codeStages = targetTask.codeStages.map((stage, i) =>
         i === 0 ? { ...stage, circuit: cloneCircuit(circuit) } : stage
       )
-    }
     return updates
   },
   getNewStarterUpdates: () => ({ starterCircuit: cloneCircuit(DEFAULT_CIRCUIT) }),
@@ -166,6 +212,7 @@ export default defineModule({
   supportsTests: false,
   supportsVariableChecks: false,
   supportsDomChecks: false,
+  supportsCopyCode: true,
 
   stageLabels: { starterLabel: 'Starter board', completeLabel: 'Complete board' },
   explainerInlineCodeLanguages: ['python'],
@@ -176,13 +223,10 @@ export default defineModule({
   serializeState: (state) => (typeof state === 'string' ? state : serializeCircuit(state)),
   deserializeState: (raw) => serializeCircuit(parseCircuit(raw, DEFAULT_CIRCUIT)),
 
-  // ── Contract v2 (see ../moduleContract.js) ───────────────────────────────────
   // ── Builder authoring hooks (see ../defineModule.js, "authoring") ─────────────
   authoring: {
     defaultTypeFields: (prevTask) => ({
-      starterCircuit: prevTask
-        ? cloneCircuit(prevTask.completeCircuit ?? prevTask.starterCircuit ?? DEFAULT_CIRCUIT)
-        : cloneCircuit(DEFAULT_CIRCUIT),
+      starterCircuit: cloneCircuit(prevTask ? completeOf(prevTask) : DEFAULT_CIRCUIT),
       carryCircuitFrom: prevTask?.id ?? null,
       microcontroller: prevTask?.microcontroller
         ? { ...prevTask.microcontroller }
@@ -190,14 +234,12 @@ export default defineModule({
     }),
     missingStarter: (task) => !task.starterCircuit,
     missingStarterLabel: 'starter breadboard',
-    copyStarterToComplete: (task) => ({
-      completeCircuit: cloneCircuit(task.starterCircuit ?? DEFAULT_CIRCUIT),
-    }),
+    copyStarterToComplete: (task) => ({ completeCircuit: cloneCircuit(starterOf(task)) }),
     printTask: printElectronicsTask,
     sandboxStarterEditor: 'circuit',
-    // The Builder's Run has always taken the preview path for electronics; its workspace runs
-    // the MicroPython itself.
+    // The Builder's Run takes the preview path; the workspace runs the MicroPython itself.
     builderRun: 'preview',
+    copyCodePlaceholder: MARKUP_COPY_CODE_PLACEHOLDER, // as Turtle's (moduleAuthoring.test.js)
   },
 
   lifecycle: {
@@ -209,21 +251,18 @@ export default defineModule({
     }),
     hasPersonalSandbox: personalSandboxWhenLessonHas('sandboxStarterCircuit'),
     resetTarget: (task, action, ctx = {}) => {
-      const { stage } = stageForAction(task, action)
-      if (action === 'complete') {
-        return { circuit: task.completeCircuit ?? task.starterCircuit ?? ctx.circuit }
-      }
-      if (action === 'starter') {
-        return {
-          circuit: starterStageOf(task)?.circuit ?? task.starterCircuit ?? ctx.circuit,
-        }
-      }
-      return { circuit: stage?.circuit ?? task.starterCircuit ?? ctx.circuit }
+      const own =
+        action === 'complete'
+          ? task.completeCircuit
+          : action === 'starter'
+            ? starterStageOf(task)?.circuit
+            : stageForAction(task, action).stage?.circuit
+      return { circuit: own ?? task.starterCircuit ?? ctx.circuit }
     },
     hasComplete: (task) => !!task?.completeCircuit,
     teacherCompleteTab: (task) => !!task?.completeCircuit,
     sandboxStarter: (lesson, task) =>
-      serializeCircuit(lesson?.sandboxStarterCircuit ?? task?.starterCircuit ?? DEFAULT_CIRCUIT),
+      serializeCircuit(lesson?.sandboxStarterCircuit ?? starterOf(task)),
     composedSandboxFields: (firstTask) => ({
       sandboxStarterCircuit: firstTask?.starterCircuit ?? null,
     }),
@@ -234,20 +273,13 @@ export default defineModule({
   // Generic work slot (useStudentCodeState): the serialised circuit string.
   checking: {
     trigger: 'run',
-    // `circuit` routes generic `code` checks to the Micro Controller's MicroPython source
-    // instead of the raw circuit JSON (see the core `code` check).
+    // `circuit` routes generic `code` checks to the Micro Controller's MicroPython source.
     buildContext: (code, extras = {}) => ({ ...extras, code, circuit: code }),
   },
   workSlot: {
     kind: 'state',
-    starter: (task) =>
-      serializeCircuit(
-        getStarterStage(task)?.stage?.circuit ?? task.starterCircuit ?? DEFAULT_CIRCUIT
-      ),
-    // TeacherView's Starter tab has always shown the task's `starterCircuit`, not a starter
-    // stage's circuit. But a task whose board lives only in its starter stage (no
-    // `starterCircuit`, or an empty one) showed the tutor an empty board while students started
-    // wired (HSC Audit 09), so the stage's board fills in then.
+    starter: (task) => serializeCircuit(getStarterStage(task)?.stage?.circuit ?? starterOf(task)),
+    // Tutor's Starter tab: `starterCircuit`, or the starter stage's board if empty (HSC Audit 09).
     teacherStarter: (task) => {
       const own = task.starterCircuit
       const stageCircuit = getStarterStage(task)?.stage?.circuit
@@ -255,12 +287,8 @@ export default defineModule({
       const useStage = ownIsEmpty && stageCircuit?.components?.length > 0
       return serializeCircuit((useStage ? stageCircuit : own) ?? DEFAULT_CIRCUIT)
     },
-    stage: (task, stageIndex) =>
-      serializeCircuit(
-        task?.codeStages?.[stageIndex]?.circuit ?? task.starterCircuit ?? DEFAULT_CIRCUIT
-      ),
-    complete: (task) =>
-      serializeCircuit(task.completeCircuit ?? task.starterCircuit ?? DEFAULT_CIRCUIT),
+    stage: (task, i) => serializeCircuit(task?.codeStages?.[i]?.circuit ?? starterOf(task)),
+    complete: (task) => serializeCircuit(completeOf(task)),
     sandbox: (lesson) => serializeCircuit(lesson?.sandboxStarterCircuit ?? DEFAULT_CIRCUIT),
     fromResetTarget: (target) => serializeCircuit(target.circuit),
     // Before any electronics task has loaded, the circuit is the empty string (as `code` was).
@@ -277,17 +305,17 @@ export default defineModule({
   // ── Validation (shared by the Builder and the CLI; see ../moduleTaskValidation.js) ──
   validateTask: (task, { n, errors, warnings }) => {
     const starterCircuit = getStarterStage(task)?.stage?.circuit ?? task.starterCircuit
-    if (!starterCircuit || !Array.isArray(starterCircuit.components)) {
+    if (!Array.isArray(starterCircuit?.components))
       errors.push(`Task ${n} has no starter breadboard`)
-    }
     validateStageStates(task, n, errors)
     validateTaskChecks(task, (checks, kind) => validateElectronicsChecks(checks, n, errors, kind))
     warnCompleteCircuit(task, n, warnings)
+    warnUnconnectableWires(task, n, warnings)
     // The Run button lives in the Code tab, which only exists with a Micro Controller.
     const hasMicrocontroller =
       task.microcontroller?.enabled === true ||
       (Array.isArray(starterCircuit?.components) &&
-        starterCircuit.components.some((component) => component?.type === 'microcontroller'))
+        starterCircuit.components.some((c) => c?.type === 'microcontroller'))
     if (!hasMicrocontroller && normalizeChecks(task.check).some(isRunAttemptedCheck)) {
       warnings.push(
         `Task ${n} has a run_attempted check but no Micro Controller — an Electronics task only has a Run button when its board has one`

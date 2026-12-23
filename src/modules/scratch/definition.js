@@ -1,5 +1,6 @@
 // Node-safe half of the Scratch module (see ../defineModule.js). UI lives in index.js.
 import { validateScratchSoundsAndTabs } from './scratchSounds.js'
+import { validateChildActionChecks } from './childActions.js'
 import { validateStartingBackdrop } from './startingBackdrop.js'
 import { validateScratchSlowMo } from './slowMo/config.js'
 import { defineModule } from '../defineModule.js'
@@ -52,6 +53,8 @@ export default defineModule({
     pickerOrder: 4,
   },
   capabilities: {
+    // Never sets `runStatus` (the recording player's ending has no Run to wait for).
+    noRunSignal: true,
     // Saved to a matched student's class roster on Run / submission (src/shared/roster/).
     rosterWork: 'blocks',
     // A classmate can help, attaching feedback to scripts (src/shared/peerHelp.js).
@@ -359,9 +362,10 @@ export default defineModule({
 
   // ── Validation (shared by the Builder and the CLI; see ../moduleTaskValidation.js) ──
   validateTask: (task, { n, errors, warnings }) => {
-    validateTaskChecks(task, (checks, kind) =>
+    validateTaskChecks(task, (checks, kind) => {
       validateScratchChecks(checks, n, errors, kind, warnings)
-    )
+      validateChildActionChecks(task, checks, kind, n, errors, warnings)
+    })
     warnCompleteBlocks(task, n, warnings)
     validateScratchSoundsAndTabs(task, n, errors, warnings)
     validateStartingBackdrop(task, n, errors, warnings)

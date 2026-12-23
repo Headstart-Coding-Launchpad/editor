@@ -144,3 +144,33 @@ describe('codeHasNewEmoji (only emoji the student added count)', () => {
     ).toBe(false)
   })
 })
+
+describe('givenCodeOf: code_arrange tiles', () => {
+  const slot = (id, code) => ({ id, parts: [{ type: 'slot', id, code }] })
+
+  it('are given many times on their own task, once when the code is carried on', () => {
+    const tasks = [
+      { id: 'a', taskType: 'code_arrange', lines: [slot('s1', 'print("🐍")')] },
+      { id: 'b', carryCodeFrom: 'a' },
+    ]
+    const twice = 'print("🐍")\nprint("🐍")'
+    expect(codeHasNewEmoji(twice, 'python', givenCodeOf(tasks[0], [], tasks))).toBe(false)
+    const carried = givenCodeOf(tasks[1], [], tasks)
+    expect(codeHasNewEmoji('print("🐍")', 'python', carried)).toBe(false)
+    expect(codeHasNewEmoji(twice, 'python', carried)).toBe(true)
+  })
+
+  it('counts a bare emoji tile that lands inside a Python string', () => {
+    const given = givenCodeOf({ lines: [slot('s1', 'x')], distractors: [{ code: '🐸' }] })
+    expect(codeHasNewEmoji('print("🐸")', 'python', given)).toBe(false)
+  })
+
+  it.each(['<script>// no', '<script>/* open', '<!-- open'])(
+    'a comment in one HTML tile (%s) does not swallow the next tile',
+    (first) => {
+      const task = { id: 'a', lines: [slot('s1', first), slot('s2', '<p>🐍</p>')] }
+      const work = [{ name: 'index.html', content: '<p>🐍</p>' }]
+      expect(codeHasNewEmoji(work, 'html', givenCodeOf(task))).toBe(false)
+    }
+  )
+})

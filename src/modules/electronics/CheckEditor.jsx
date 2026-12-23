@@ -29,6 +29,7 @@ const CHECK_OPTIONS = [
   ['circuit_control_affects_power', 'Control turns part on/off'],
   ['circuit_path_exists', 'Connection path exists'],
   ['circuit_path_includes', 'Connection path includes part'],
+  ['circuit_same_loop', 'Parts are in the same loop'],
 ]
 
 const SUBJECT_OPTIONS = [
@@ -55,6 +56,8 @@ function uiFromCheck(check) {
     return { subject: 'connection', aspect: 'path', operator: 'exists' }
   if (check.type === 'circuit_path_includes')
     return { subject: 'connection', aspect: 'path', operator: 'includes' }
+  if (check.type === 'circuit_same_loop')
+    return { subject: 'connection', aspect: 'path', operator: 'same_loop' }
   if (CODE_CHECK_TYPES.includes(check.type)) {
     const { operator } = subjectOpFromCheck(check)
     return { subject: 'code', aspect: 'source', operator }
@@ -103,6 +106,7 @@ function operatorOptions(subject, aspect) {
     return [
       { value: 'exists', label: 'path exists' },
       { value: 'includes', label: 'path includes part' },
+      { value: 'same_loop', label: 'parts are in the same loop' },
     ]
   if (subject === 'code') return getOperatorOptions('code', null, aspect)
   if (subject === 'run') return getOperatorOptions('run')
@@ -115,6 +119,7 @@ function typeFromUi(subject, aspect, operator) {
   if (subject === 'part' && aspect === 'power') return 'circuit_component_powered'
   if (subject === 'control') return 'circuit_control_affects_power'
   if (subject === 'connection' && operator === 'includes') return 'circuit_path_includes'
+  if (subject === 'connection' && operator === 'same_loop') return 'circuit_same_loop'
   if (subject === 'connection') return 'circuit_path_exists'
   return 'circuit_no_short'
 }
@@ -157,6 +162,8 @@ function skeleton(type, prev = {}) {
   if (type === 'circuit_control_affects_power') {
     return { type, control: part('slide_switch'), component: part('motor'), ...meta }
   }
+  if (type === 'circuit_same_loop')
+    return { type, component: part('led'), with: part('slide_switch'), ...meta }
   if (type === 'circuit_path_includes') {
     return {
       type,
@@ -296,6 +303,23 @@ function CheckFields({ check, onChange }) {
           title="Controlled part"
           value={check.component}
           onChange={(component) => onChange({ ...check, component })}
+        />
+      </>
+    )
+  }
+
+  if (check.type === 'circuit_same_loop') {
+    return (
+      <>
+        <ComponentSelector
+          title="Part"
+          value={check.component}
+          onChange={(component) => onChange({ ...check, component })}
+        />
+        <ComponentSelector
+          title="In the same loop as"
+          value={check.with}
+          onChange={(other) => onChange({ ...check, with: other })}
         />
       </>
     )

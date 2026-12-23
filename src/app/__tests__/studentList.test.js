@@ -81,7 +81,6 @@ describe('rowGroup and orderStudentRows', () => {
 
   it('puts help first and offline last, by name within a group', () => {
     expect(rowGroup({ status: 'help', presence: 'online' })).toBe(0)
-    expect(rowGroup({ status: 'help', presence: 'online' }, { acked: true })).toBe(1)
     expect(rowGroup({ status: 'failed', presence: 'online' })).toBe(1)
     expect(rowGroup({ status: 'finished', presence: 'offline' })).toBe(2)
 
@@ -185,10 +184,9 @@ describe('sameOutputSummary', () => {
 
 describe('rowGroup', () => {
   // Review fix: an offline student who asked for help still gets the amber help row on top.
-  it('lets help beat offline, and an acked help row sits among the rest', () => {
+  // I'm on it no longer moves the card (sketch OK'd 17 Dec 2026): it stays on top, You're helping.
+  it('lets help beat offline', () => {
     expect(rowGroup({ status: 'help', presence: 'offline' })).toBe(0)
-    expect(rowGroup({ status: 'help', presence: 'offline' }, { acked: true })).toBe(2)
-    expect(rowGroup({ status: 'help', presence: 'online' }, { acked: true })).toBe(1)
     expect(rowGroup({ status: 'finished', presence: 'offline' })).toBe(2)
   })
 })

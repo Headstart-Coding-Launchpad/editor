@@ -45,6 +45,8 @@ export default defineModule({
     surfaceLabels: { builderMeta: 'Files & Folders' },
   },
   capabilities: {
+    // Never sets `runStatus` (the recording player's ending has no Run to wait for).
+    noRunSignal: true,
     stageReveal: 'offer',
     teacherStageReveal: false,
     highlights: false,

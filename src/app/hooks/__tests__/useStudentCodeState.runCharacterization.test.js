@@ -200,7 +200,7 @@ describe('handleRun characterization (python)', () => {
       writeStudentStageResult ["stu-1",null]
       writeStudentTaskRun ["stu-1","t1","print(\\"start\\")"]
       logAttempt ["stu-1","t1",{"submission":"print(\\"start\\")","passed":false,"suggestion":"","teacherAssisted":false,"error":"NameError"}]
-      writeStudentHintState ["stu-1",{"studentHint":null,"hintOffer":{"kind":"support","stageIndex":0,"label":"Support A","taskId":"t1","at":"<time>"}}]",
+      writeStudentHintState ["stu-1",{"studentHint":{"text":"","source":"check","failStreak":1,"taskId":"t1","at":"<time>"},"hintOffer":{"kind":"support","stageIndex":0,"label":"Support A","taskId":"t1","at":"<time>"}}]",
       }
     `)
   })
@@ -501,6 +501,36 @@ describe('handleRun characterization (python)', () => {
       writeStudentHintState ["stu-1",{"studentHint":null}]",
       }
     `)
+  })
+
+  // Ryan 16 Dec: "Arrange tasks give out emoji artist". The child only moves tiles.
+  it('Emoji Artist: emoji from a code_arrange task’s tiles never count', async () => {
+    mockModuleRun('python', printing('\u{1F438}\n'))
+    const arrange = {
+      id: 't1',
+      title: 'Arrange',
+      taskType: 'code_arrange',
+      lines: [
+        {
+          id: 'l1',
+          parts: [
+            { type: 'text', text: 'print("' },
+            { type: 'slot', id: 's1', code: '\u{1F40D}' },
+            { type: 'text', text: '")' },
+          ],
+        },
+      ],
+      distractors: [{ id: 'd1', code: '\u{1F438}' }],
+    }
+    const lesson = pythonLesson()
+    lesson.tasks = [arrange, { id: 't2', title: 'Carried', carryCodeFrom: 't1' }]
+
+    for (const currentTaskId of ['t1', 't2']) {
+      const h = renderStudentCodeState({ lesson, currentTaskId })
+      actSync(() => h.result.current.handleCodeChange('print("\u{1F438}")'))
+      expect((await pressRun(h)).writes).not.toContain('recordEmojiRunSignal')
+      h.unmount()
+    }
   })
 
   it('typing stats: the first Run on a copyCode task records the copy distance', async () => {

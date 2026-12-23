@@ -1,23 +1,4 @@
-import {
-  saveCode,
-  saveFile,
-  saveFsState,
-  saveDesktopState,
-  loadSavedCode,
-  loadSavedFile,
-  loadSavedFs,
-  loadSavedDesktop,
-  savePersonalSandboxCode,
-  savePersonalSandboxFile,
-  savePersonalSandboxFs,
-  savePersonalSandboxDesktop,
-  loadSavedFileRecord,
-  saveFileRecord,
-  loadPersonalSandboxCode,
-  loadPersonalSandboxFileRecord,
-  savePersonalSandboxFileRecord,
-  ephemeralStorage,
-} from '../studentStorage'
+import * as browserStorage from '../studentStorage'
 import { getModuleDefinition } from '../../modules/definitions.js'
 
 /**
@@ -42,38 +23,41 @@ export function createStudentPersistence({
   previewMode,
   inPersonalSandboxRef,
   sandboxModuleId = null,
+  memorySandbox = false, // a recording's: this browser's saved sandbox is neither read nor written
 }) {
+  const sandbox = memorySandbox ? browserStorage.ephemeralStorage : browserStorage
+  const skipSandbox = (teacherPresentation || previewMode) && !memorySandbox
   const saveSandboxCode = (actorId, data) =>
     sandboxModuleId
-      ? savePersonalSandboxCode(lessonId, actorId, data, sandboxModuleId)
-      : savePersonalSandboxCode(lessonId, actorId, data)
+      ? sandbox.savePersonalSandboxCode(lessonId, actorId, data, sandboxModuleId)
+      : sandbox.savePersonalSandboxCode(lessonId, actorId, data)
   const saveSandboxFile = (filename, actorId, content) =>
     sandboxModuleId
-      ? savePersonalSandboxFile(lessonId, filename, actorId, content, sandboxModuleId)
-      : savePersonalSandboxFile(lessonId, filename, actorId, content)
+      ? sandbox.savePersonalSandboxFile(lessonId, filename, actorId, content, sandboxModuleId)
+      : sandbox.savePersonalSandboxFile(lessonId, filename, actorId, content)
   const saveSandboxFs = (actorId, fs) =>
     sandboxModuleId
-      ? savePersonalSandboxFs(lessonId, actorId, fs, sandboxModuleId)
-      : savePersonalSandboxFs(lessonId, actorId, fs)
+      ? sandbox.savePersonalSandboxFs(lessonId, actorId, fs, sandboxModuleId)
+      : sandbox.savePersonalSandboxFs(lessonId, actorId, fs)
   const saveSandboxDesktop = (actorId, desktop) =>
     sandboxModuleId
-      ? savePersonalSandboxDesktop(lessonId, actorId, desktop, sandboxModuleId)
-      : savePersonalSandboxDesktop(lessonId, actorId, desktop)
+      ? sandbox.savePersonalSandboxDesktop(lessonId, actorId, desktop, sandboxModuleId)
+      : sandbox.savePersonalSandboxDesktop(lessonId, actorId, desktop)
   const saveSandboxRecord = (actorId, record) =>
     sandboxModuleId
-      ? savePersonalSandboxCode(lessonId, actorId, record, sandboxModuleId)
-      : savePersonalSandboxCode(lessonId, actorId, record)
+      ? sandbox.savePersonalSandboxCode(lessonId, actorId, record, sandboxModuleId)
+      : sandbox.savePersonalSandboxCode(lessonId, actorId, record)
   const saveSandboxFileRecord = (filename, actorId, record) =>
     sandboxModuleId
-      ? savePersonalSandboxFileRecord(lessonId, filename, actorId, record, sandboxModuleId)
-      : savePersonalSandboxFileRecord(lessonId, filename, actorId, record)
+      ? sandbox.savePersonalSandboxFileRecord(lessonId, filename, actorId, record, sandboxModuleId)
+      : sandbox.savePersonalSandboxFileRecord(lessonId, filename, actorId, record)
   const ephemeral = teacherPresentation || previewMode
 
   // The one routing rule for every save: personal sandbox (skipped while presenting or
   // previewing), else the in-memory store while presenting or previewing, else localStorage.
   function routeSave({ toSandbox, toEphemeral, toLocalStorage }) {
     if (inPersonalSandboxRef.current) {
-      if (ephemeral) return
+      if (skipSandbox) return
       toSandbox()
     } else if (ephemeral) {
       toEphemeral()
@@ -85,16 +69,17 @@ export function createStudentPersistence({
   function savePythonCode(actorId, taskId, data) {
     routeSave({
       toSandbox: () => saveSandboxCode(actorId, { code: data.code }),
-      toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
-      toLocalStorage: () => saveCode(lessonId, taskId, actorId, data),
+      toEphemeral: () => browserStorage.ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
+      toLocalStorage: () => browserStorage.saveCode(lessonId, taskId, actorId, data),
     })
   }
 
   function saveHtmlFile(actorId, taskId, filename, content) {
     routeSave({
       toSandbox: () => saveSandboxFile(filename, actorId, content),
-      toEphemeral: () => ephemeralStorage.saveFile(lessonId, taskId, filename, actorId, content),
-      toLocalStorage: () => saveFile(lessonId, taskId, filename, actorId, content),
+      toEphemeral: () =>
+        browserStorage.ephemeralStorage.saveFile(lessonId, taskId, filename, actorId, content),
+      toLocalStorage: () => browserStorage.saveFile(lessonId, taskId, filename, actorId, content),
     })
   }
 
@@ -106,24 +91,29 @@ export function createStudentPersistence({
     routeSave({
       toSandbox: () => saveSandboxCode(actorId, { state: workspaceStates }),
       toEphemeral: () =>
-        ephemeralStorage.saveCode(lessonId, taskId, actorId, { state: workspaceStates }),
-      toLocalStorage: () => saveCode(lessonId, taskId, actorId, { state: workspaceStates }),
+        browserStorage.ephemeralStorage.saveCode(lessonId, taskId, actorId, {
+          state: workspaceStates,
+        }),
+      toLocalStorage: () =>
+        browserStorage.saveCode(lessonId, taskId, actorId, { state: workspaceStates }),
     })
   }
 
   function saveFs(actorId, taskId, newFs) {
     routeSave({
       toSandbox: () => saveSandboxFs(actorId, newFs),
-      toEphemeral: () => ephemeralStorage.saveFsState(lessonId, taskId, actorId, newFs),
-      toLocalStorage: () => saveFsState(lessonId, taskId, actorId, newFs),
+      toEphemeral: () =>
+        browserStorage.ephemeralStorage.saveFsState(lessonId, taskId, actorId, newFs),
+      toLocalStorage: () => browserStorage.saveFsState(lessonId, taskId, actorId, newFs),
     })
   }
 
   function saveDesktop(actorId, taskId, newDesktop) {
     routeSave({
       toSandbox: () => saveSandboxDesktop(actorId, newDesktop),
-      toEphemeral: () => ephemeralStorage.saveDesktopState(lessonId, taskId, actorId, newDesktop),
-      toLocalStorage: () => saveDesktopState(lessonId, taskId, actorId, newDesktop),
+      toEphemeral: () =>
+        browserStorage.ephemeralStorage.saveDesktopState(lessonId, taskId, actorId, newDesktop),
+      toLocalStorage: () => browserStorage.saveDesktopState(lessonId, taskId, actorId, newDesktop),
     })
   }
 
@@ -131,26 +121,26 @@ export function createStudentPersistence({
   // own-saved restore see what was written in the current mode.
   function readSavedCode(actorId, taskId) {
     return ephemeral
-      ? ephemeralStorage.loadSavedCode(lessonId, taskId, actorId)
-      : loadSavedCode(lessonId, taskId, actorId)
+      ? browserStorage.ephemeralStorage.loadSavedCode(lessonId, taskId, actorId)
+      : browserStorage.loadSavedCode(lessonId, taskId, actorId)
   }
 
   function readSavedFile(actorId, taskId, filename) {
     return ephemeral
-      ? ephemeralStorage.loadSavedFile(lessonId, taskId, filename, actorId)
-      : loadSavedFile(lessonId, taskId, filename, actorId)
+      ? browserStorage.ephemeralStorage.loadSavedFile(lessonId, taskId, filename, actorId)
+      : browserStorage.loadSavedFile(lessonId, taskId, filename, actorId)
   }
 
   function readSavedFs(actorId, taskId) {
     return ephemeral
-      ? ephemeralStorage.loadSavedFs(lessonId, taskId, actorId)
-      : loadSavedFs(lessonId, taskId, actorId)
+      ? browserStorage.ephemeralStorage.loadSavedFs(lessonId, taskId, actorId)
+      : browserStorage.loadSavedFs(lessonId, taskId, actorId)
   }
 
   function readSavedDesktop(actorId, taskId) {
     return ephemeral
-      ? ephemeralStorage.loadSavedDesktop(lessonId, taskId, actorId)
-      : loadSavedDesktop(lessonId, taskId, actorId)
+      ? browserStorage.ephemeralStorage.loadSavedDesktop(lessonId, taskId, actorId)
+      : browserStorage.loadSavedDesktop(lessonId, taskId, actorId)
   }
 
   // ── Generic, adapter-driven API ─────────────────────────────────────────────
@@ -175,8 +165,15 @@ export function createStudentPersistence({
           toSandbox: () =>
             saveSandboxFileRecord(file.name, actorId, storage.toSandboxRecord(file.content, meta)),
           toEphemeral: () =>
-            ephemeralStorage.saveFileRecord(lessonId, taskId, file.name, actorId, taskRecord),
-          toLocalStorage: () => saveFileRecord(lessonId, taskId, file.name, actorId, taskRecord),
+            browserStorage.ephemeralStorage.saveFileRecord(
+              lessonId,
+              taskId,
+              file.name,
+              actorId,
+              taskRecord
+            ),
+          toLocalStorage: () =>
+            browserStorage.saveFileRecord(lessonId, taskId, file.name, actorId, taskRecord),
         })
       }
       return
@@ -184,8 +181,9 @@ export function createStudentPersistence({
     const taskRecord = storage.toTaskRecord(work, meta)
     routeSave({
       toSandbox: () => saveSandboxRecord(actorId, storage.toSandboxRecord(work, meta)),
-      toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, taskRecord),
-      toLocalStorage: () => saveCode(lessonId, taskId, actorId, taskRecord),
+      toEphemeral: () =>
+        browserStorage.ephemeralStorage.saveCode(lessonId, taskId, actorId, taskRecord),
+      toLocalStorage: () => browserStorage.saveCode(lessonId, taskId, actorId, taskRecord),
     })
   }
 
@@ -199,8 +197,8 @@ export function createStudentPersistence({
     const data = { [workKey]: work, ...fields }
     routeSave({
       toSandbox: () => saveSandboxRecord(actorId, { [workKey]: work }),
-      toEphemeral: () => ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
-      toLocalStorage: () => saveCode(lessonId, taskId, actorId, data),
+      toEphemeral: () => browserStorage.ephemeralStorage.saveCode(lessonId, taskId, actorId, data),
+      toLocalStorage: () => browserStorage.saveCode(lessonId, taskId, actorId, data),
     })
   }
 
@@ -211,8 +209,8 @@ export function createStudentPersistence({
     if (storage.layout === 'perFile') {
       if (filename == null) return null
       const record = ephemeral
-        ? ephemeralStorage.loadSavedFileRecord(lessonId, taskId, filename, actorId)
-        : loadSavedFileRecord(lessonId, taskId, filename, actorId)
+        ? browserStorage.ephemeralStorage.loadSavedFileRecord(lessonId, taskId, filename, actorId)
+        : browserStorage.loadSavedFileRecord(lessonId, taskId, filename, actorId)
       return storage.fromTaskRecord(record)
     }
     return storage.fromTaskRecord(readSavedCode(actorId, taskId))
@@ -221,7 +219,7 @@ export function createStudentPersistence({
   // Personal-sandbox save regardless of inPersonalSandboxRef; skipped while presenting or
   // previewing, like every sandbox save.
   function saveSandboxWork(type, actorId, work, meta = {}) {
-    if (ephemeral) return
+    if (skipSandbox) return
     const storage = storageFor(type)
     if (storage.layout === 'perFile') {
       for (const file of work ?? []) {
@@ -232,17 +230,19 @@ export function createStudentPersistence({
     saveSandboxRecord(actorId, storage.toSandboxRecord(work, meta))
   }
 
-  // Personal-sandbox read; always localStorage (see the note above createStudentPersistence).
+  // Personal-sandbox read: localStorage (see the note above), in memory for a recording.
   function readSandboxWork(type, actorId, { filename } = {}) {
     const storage = storageFor(type)
     const moduleArgs = sandboxModuleId ? [sandboxModuleId] : []
     if (storage.layout === 'perFile') {
       if (filename == null) return null
       return storage.fromSandboxRecord(
-        loadPersonalSandboxFileRecord(lessonId, filename, actorId, ...moduleArgs)
+        sandbox.loadPersonalSandboxFileRecord(lessonId, filename, actorId, ...moduleArgs)
       )
     }
-    return storage.fromSandboxRecord(loadPersonalSandboxCode(lessonId, actorId, ...moduleArgs))
+    return storage.fromSandboxRecord(
+      sandbox.loadPersonalSandboxCode(lessonId, actorId, ...moduleArgs)
+    )
   }
 
   return {
@@ -251,6 +251,7 @@ export function createStudentPersistence({
     readWork,
     saveSandboxWork,
     readSandboxWork,
+    sandbox,
     savePythonCode,
     saveHtmlFile,
     saveHtmlFiles,

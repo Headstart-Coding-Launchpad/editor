@@ -22,6 +22,8 @@ import { CollapsedPanelRail, CollapseTabButton } from './CollapsiblePanelControl
 import SupportStagePanel from './SupportStagePanel'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import TaskHintBox from './TaskHintBox'
+import TeacherAnswerNotice from './TeacherAnswerNotice'
+import { RecordingDock, useTaskRecording } from './RecordingPartPlayer'
 import { CalmAsideSlot, useCalmAside } from './calmAside'
 import {
   getCompleteStage,
@@ -49,35 +51,7 @@ import {
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
-
-// Brief "your teacher changed your answer" note, shown when a teacher edits
-// this student's quiz answer, activity or Code Arrange tiles from StudentModal.
-function TeacherAnswerNotice({ at }) {
-  const [visibleAt, setVisibleAt] = React.useState(null)
-  React.useEffect(() => {
-    if (!at) return undefined
-    setVisibleAt(at)
-    const timer = setTimeout(() => setVisibleAt(null), 5000)
-    return () => clearTimeout(timer)
-  }, [at])
-  if (!visibleAt) return null
-  return (
-    <div role="status" data-testid="teacher-answer-notice" style={teacherAnswerNoticeStyle}>
-      ✏️ Your teacher updated your answer
-    </div>
-  )
-}
-
-const teacherAnswerNoticeStyle = {
-  margin: '0 0 8px',
-  padding: '6px 12px',
-  borderRadius: 8,
-  background: '#ede9fe',
-  color: '#4c1d95',
-  fontFamily: 'var(--font-body)',
-  fontSize: '0.85rem',
-  fontWeight: 600,
-}
+import { scratchHintNudge } from '../../modules/scratch/hintNudge.js'
 
 // What a failed check is compared against to tell whether the student has changed their code since:
 // a string as is, anything else (Scratch's serialised state, a files object) by its JSON, so an
@@ -230,6 +204,7 @@ export default function LessonTaskContent({
   // The header's Next, where the child may move on (StudentView, solo): on a landscape phone the
   // calm Scratch pass strip under the stage repeats it beside Correct!.
   onNextTask,
+  recordingUrl = null, // solo only: the lesson's video, for a task's own part of it
 }) {
   const badgeSignals = useBadgeSignals()
   // Cross-lesson carry (src/shared/roster/crossLessonCarry.js): the student's own task is held
@@ -341,6 +316,7 @@ export default function LessonTaskContent({
       : null
   // The calm palette's last category, for this view (ScratchWorkspace `calm.categoryMemory`).
   const [paletteCategoryMemory] = useState(createPaletteCategoryMemory)
+  const [picked, setPicked] = useState() // the Scratch sprite picked, for the hint
 
   // The "What to change" box (calm screen) is open on a task's first view and folds to one line
   // ONCE per task view: on the first pass (a task with a check or tests: the check passing;
@@ -658,84 +634,101 @@ export default function LessonTaskContent({
   // flex-allotted space or stay visible while doing so.
   const transitionStyle = useFluidWorkspace
     ? { ...taskContentStyle, ...s.fluidTaskContent }
-    : taskContentStyle
+    : { ...taskContentStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
 
-  // The explainer is copy-blocked alongside the workspace while watching a
-  // broadcast: it can carry a pushed sandbox explainer or the complete-code reveal. `footer`
-  // goes inside the card under the text (the calm Scratch hint).
+  const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
+  const recordingPlayer = useTaskRecording({
+    task,
+    recordingUrl,
+    ...{ cs, isQuizLike, isViewingCompletionScreen, useSideExplainer, runWord, onNextTask },
+    ...{ moduleCaps, isInformationTask },
+  })
+  const recordingLayout = calmStacked ? 'beside' : useSideExplainer ? 'column' : 'flow'
+  const dock = { player: recordingPlayer, layout: recordingLayout }
+  const asideWidth = { width: calmExplainerWidth(taskPanelSize.width) }
+  const asideColumn = { ...s.calmAsideColumn, ...asideWidth }
+
+  // Copy-blocked with the workspace during a broadcast (it can carry a sandbox explainer or the
+  // complete-code reveal). `footer` goes inside the card under the text (the calm Scratch hint).
   const renderTaskExplainer = (footer = null) =>
     hasTaskExplainer ? (
-      <div
-        data-testid="task-instructions"
-        style={
-          calmScratch ? s.calmExplainerShell : useSideExplainer ? s.sideExplainerShell : undefined
-        }
-        className={isLiveCopyBlocked ? 'live-copy-blocked' : undefined}
-        onCopyCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-        onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-        onDragStartCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-      >
-        {useSideExplainer && !calmScratch && (
-          <CollapseTabButton
-            onClick={() => setExplainerCollapsed(true)}
-            direction="left"
-            title="Collapse Explainer"
-            ariaLabel="Collapse Explainer"
-            style={s.sideExplainerCollapse}
-            highlighted={instructionsHighlighted}
+      <RecordingDock {...dock} player={calmScratch ? null : recordingPlayer}>
+        <div
+          data-testid="task-instructions"
+          style={
+            calmScratch ? s.calmExplainerShell : useSideExplainer ? s.sideExplainerShell : undefined
+          }
+          className={isLiveCopyBlocked ? 'live-copy-blocked' : undefined}
+          onCopyCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+          onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+          onDragStartCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+        >
+          {useSideExplainer && !calmScratch && (
+            <CollapseTabButton
+              onClick={() => setExplainerCollapsed(true)}
+              direction="left"
+              title="Collapse Explainer"
+              ariaLabel="Collapse Explainer"
+              style={s.sideExplainerCollapse}
+              highlighted={instructionsHighlighted}
+            />
+          )}
+          <ExplainerPanel
+            // Calm: each task opens its card fresh, and a tutor's force reopens a folded one.
+            key={calmScratch ? `calm-${task?.id ?? ''}` : undefined}
+            openRequest={calmScratch ? calmExplainerOpenings : null}
+            title={
+              hasSandboxExplainer
+                ? 'Instructions'
+                : showsCompleteCode
+                  ? 'Complete Code'
+                  : task.title
+            }
+            content={
+              hasSandboxExplainer
+                ? sandboxExplainer
+                : showsCompleteCode
+                  ? '```python\n' + task.completeCode + '\n```'
+                  : task.explainer
+            }
+            topicType={lesson.type}
+            showLibrary={moduleCaps?.topicLibrary ?? true}
+            libraryButton={!libraryInCodeRow}
+            libraryRequest={libraryInCodeRow ? libraryRequest : 0}
+            onLibraryRequestHandled={() => setLibraryRequest(0)}
+            onTopicOpen={onTopicOpen}
+            onTopicClose={onTopicClose}
+            openTopicId={openTopicId}
+            disableCopy
+            fill={useSideExplainer}
+            // Clear of the collapse arrow laid over the title bar's right end (s.sideExplainerCollapse).
+            titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
+            // The calm card collapses to its one-line title strip (never a rail or a tab).
+            collapsible={!useSideExplainer || calmScratch}
+            markdownTextScale={useSideExplainer ? 1.08 : 1}
+            onCollapsedChange={
+              !useSideExplainer || calmScratch ? setAccordionExplainerCollapsed : undefined
+            }
+            highlighted={(!useSideExplainer || calmScratch) && instructionsHighlighted}
+            entranceKey={hasSandboxExplainer ? null : taskEntranceKey}
+            // Presentation annotations cover the task's own explainer only (not a pushed sandbox
+            // explainer or the complete-code reveal).
+            inkSurfaceId={
+              !hasSandboxExplainer && !showsCompleteCode && task?.id != null
+                ? surfaceId(SURFACE_KINDS.explainer, task.id)
+                : null
+            }
+            // "See example" opens are logged for the tutor from the task's own explainer only
+            // (src/shared/exampleOpens.js); the reporter is a no-op outside a live lesson.
+            onExampleOpen={
+              !hasSandboxExplainer && !showsCompleteCode && badgeSignals?.reportExampleOpen
+                ? (index) => badgeSignals.reportExampleOpen(index, task?.id)
+                : undefined
+            }
+            footer={footer}
           />
-        )}
-        <ExplainerPanel
-          // Calm: each task opens its card fresh, and a tutor's force reopens a folded one.
-          key={calmScratch ? `calm-${task?.id ?? ''}` : undefined}
-          openRequest={calmScratch ? calmExplainerOpenings : null}
-          title={
-            hasSandboxExplainer ? 'Instructions' : showsCompleteCode ? 'Complete Code' : task.title
-          }
-          content={
-            hasSandboxExplainer
-              ? sandboxExplainer
-              : showsCompleteCode
-                ? '```python\n' + task.completeCode + '\n```'
-                : task.explainer
-          }
-          topicType={lesson.type}
-          showLibrary={moduleCaps?.topicLibrary ?? true}
-          libraryButton={!libraryInCodeRow}
-          libraryRequest={libraryInCodeRow ? libraryRequest : 0}
-          onLibraryRequestHandled={() => setLibraryRequest(0)}
-          onTopicOpen={onTopicOpen}
-          onTopicClose={onTopicClose}
-          openTopicId={openTopicId}
-          disableCopy
-          fill={useSideExplainer}
-          // Clear of the collapse arrow laid over the title bar's right end (s.sideExplainerCollapse).
-          titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
-          // The calm card collapses to its one-line title strip (never a rail or a tab).
-          collapsible={!useSideExplainer || calmScratch}
-          markdownTextScale={useSideExplainer ? 1.08 : 1}
-          onCollapsedChange={
-            !useSideExplainer || calmScratch ? setAccordionExplainerCollapsed : undefined
-          }
-          highlighted={(!useSideExplainer || calmScratch) && instructionsHighlighted}
-          entranceKey={hasSandboxExplainer ? null : taskEntranceKey}
-          // Presentation annotations cover the task's own explainer only (not a pushed sandbox
-          // explainer or the complete-code reveal).
-          inkSurfaceId={
-            !hasSandboxExplainer && !showsCompleteCode && task?.id != null
-              ? surfaceId(SURFACE_KINDS.explainer, task.id)
-              : null
-          }
-          // "See example" opens are logged for the tutor from the task's own explainer only
-          // (src/shared/exampleOpens.js); the reporter is a no-op outside a live lesson.
-          onExampleOpen={
-            !hasSandboxExplainer && !showsCompleteCode && badgeSignals?.reportExampleOpen
-              ? (index) => badgeSignals.reportExampleOpen(index, task?.id)
-              : undefined
-          }
-          footer={footer}
-        />
-      </div>
+        </div>
+      </RecordingDock>
     ) : null
   const taskExplainer = renderTaskExplainer()
 
@@ -774,6 +767,7 @@ export default function LessonTaskContent({
   // The column's own DOM node (calmAside.jsx). Orphaned (no slot on screen yet, e.g. the
   // workspace still loading in the stacked layout): the card shows inline and the hint as the popup.
   const calmAsideWanted = calmScratch && showCodePane && hasTaskExplainer && showExplainerPane
+  const calmVideo = calmScratch && showCodePane && !hasTaskExplainer ? recordingPlayer : null
   const calmAsideHost = useCalmAside(calmAsideWanted)
   const calmHintSlot = !calmHintShown
     ? null
@@ -937,9 +931,8 @@ export default function LessonTaskContent({
   const quizStrip = isQuizTask && !isSandbox
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
-  const runWord = getModuleDefinition(lessonMod?.type ?? lesson.type)?.meta?.runWord ?? 'Run'
   const hintNudge = calmScratch
-    ? 'Have a go, then tap Run to see what happens.'
+    ? scratchHintNudge(task, picked)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
@@ -963,7 +956,7 @@ export default function LessonTaskContent({
   // stage (stacked). Only with the blocks on screen (the presenter's explainer-only layout shows
   // the card on its own below). It renders into one DOM node (calmAsideHost) that moves between
   // the two slots, so crossing SCRATCH_CALM_STACK_BREAKPOINT (a tablet turned round) never remounts
-  // the card or the hint: a folded card stays folded and a scrolled one keeps its place.
+  // the card or the hint (folded stays folded). The video (RecordingDock) is outside that node.
   // The full-screen stage's bar (Enlarge) repeats the hint in one line: the tutor's hint, a failed
   // check's hint, a pass, or the nudge.
   const calmFullscreenHint = !calmHintShown
@@ -1186,14 +1179,19 @@ export default function LessonTaskContent({
                   layout: calmStackedRows,
                   aside:
                     calmStacked && calmAside ? (
-                      <CalmAsideSlot aside={calmAsideHost.aside} style={s.calmStackedSlot} />
-                    ) : null,
+                      <RecordingDock {...dock}>
+                        <CalmAsideSlot aside={calmAsideHost.aside} style={s.calmStackedSlot} />
+                      </RecordingDock>
+                    ) : (
+                      calmStacked && calmVideo
+                    ),
                   categoryMemory: paletteCategoryMemory,
                   paletteStartsOpen: paletteStartsOpen(lesson),
                   // Go Live and the presentation show the large stage (never stored as the
                   // student's own choice); the student's own view starts small with Enlarge.
                   bigStage: !!(isForcedTeacherLive || teacherPresentation),
                   onFullscreenChange: setCalmStageFullscreen,
+                  onPicked: setPicked,
                   fullscreenHint: calmFullscreenHint,
                   result: calmResultStrip,
                   moreItems: calmMoreItems,
@@ -1255,7 +1253,7 @@ export default function LessonTaskContent({
               ...s.fluidWorkspace,
               ...(isCodeArrangeTask && !activityUsesHostWorkspace ? { overflow: 'auto' } : {}),
             }
-          : editorAreaStyle
+          : { ...editorAreaStyle, ...(isCodeArrangeTask && { overflow: 'clip' }) }
       }
       className={
         [
@@ -1305,7 +1303,7 @@ export default function LessonTaskContent({
     taskExplainer
   )
   const editorPane = calmScreen ? (
-    <div style={s.calmColumn}>
+    <div style={isCodeArrangeTask ? { ...s.calmColumn, overflow: 'clip' } : s.calmColumn}>
       {editorArea}
       {calmHintSlot === 'editor' && !hintInWorkspace && hintBox}
     </div>
@@ -1346,7 +1344,12 @@ export default function LessonTaskContent({
 
       {!calmHintDocked && !quizStrip && feedbackBanner}
 
-      {calmScratch && showCodePane ? (
+      {recordingPlayer && !hasTaskExplainer && !calmVideo ? (
+        <div className="recording-no-card">
+          {recordingPlayer}
+          {editorPane}
+        </div>
+      ) : calmScratch && showCodePane ? (
         // The calm Scratch screen. The code pane stays the second child in both layouts, so the
         // workspace (and every Blockly workspace in it) is never re-injected when the panel
         // crosses SCRATCH_CALM_STACK_BREAKPOINT; stacked, the explainer column moves into the
@@ -1354,19 +1357,18 @@ export default function LessonTaskContent({
         <div ref={taskPanelSizeRef} style={s.scratchTaskPanelWrap}>
           <div style={s.scratchFixedSplit}>
             {calmAside && !calmStacked ? (
-              <CalmAsideSlot
-                aside={calmAsideHost.aside}
-                testId="scratch-calm-aside"
-                style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
-              />
-            ) : calmAside && calmAsideHost.orphaned ? (
+              <RecordingDock {...dock} style={asideWidth}>
+                <CalmAsideSlot
+                  aside={calmAsideHost.aside}
+                  testId="scratch-calm-aside"
+                  style={asideColumn}
+                />
+              </RecordingDock>
+            ) : (calmAside && calmAsideHost.orphaned) || (calmVideo && !calmStacked) ? (
               // The stacked slot is not on screen (the workspace is still loading): the card shows
               // here instead, never in a detached node.
-              <div
-                data-testid="scratch-calm-aside-inline"
-                style={{ ...s.calmAsideColumn, width: calmExplainerWidth(taskPanelSize.width) }}
-              >
-                {calmAside}
+              <div data-testid="scratch-calm-aside-inline" style={asideColumn}>
+                <RecordingDock {...dock}>{calmAside}</RecordingDock>
               </div>
             ) : null}
             <div style={s.scratchCodeFlex}>{editorArea}</div>
@@ -1393,6 +1395,7 @@ export default function LessonTaskContent({
               highlighted={instructionsHighlighted}
             />
           }
+          leftMinWidth={recordingPlayer ? 216 : 0}
           left={leftPane}
           right={editorPane}
         />

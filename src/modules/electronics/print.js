@@ -1,5 +1,5 @@
 // Electronics module section of the Builder's printable lesson (authoring.printTask). Node-safe.
-import { formatSummary, parseObjectLike, printCarryFrom } from '../printHelpers.js'
+import { formatSummary, parseObjectLike, printCarryFrom, printCopyCode } from '../printHelpers.js'
 
 // The printed part names (the print has always used its own wording, e.g. 'Junction' for a
 // terminal, rather than circuit.js's COMPONENT_LABELS).
@@ -143,6 +143,8 @@ export function printElectronicsTask(task, { esc }) {
   }
   parts.push(renderCircuitField('Starter Circuit', task.starterCircuit, esc))
   parts.push(renderCircuitField('Complete Circuit', task.completeCircuit, esc))
+  // The MicroPython tab's "What to change" box, as Python and HTML print it.
+  parts.push(printCopyCode(task, esc))
   if (task.codeStages?.length) {
     parts.push(
       `<div class="field"><div class="field-label">Circuit Stages (${task.codeStages.length})</div>`

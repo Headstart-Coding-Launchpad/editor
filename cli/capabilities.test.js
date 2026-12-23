@@ -19,7 +19,7 @@ describe('lessons capabilities', () => {
   it('lists the Scratch check types on the Scratch module (audit #33)', () => {
     const scratch = capabilities.modules.find((m) => m.type === 'scratch')
     expect(scratch.checkTypes).toEqual(expect.arrayContaining([...SCRATCH_CHECK_TYPES]))
-    expect(scratch.checkTypes).toHaveLength(11)
+    expect(scratch.checkTypes).toHaveLength(17)
     expect(
       capabilities.checkTypes.find((c) => c.type === 'block_count' && c.owner === 'module:scratch')
     ).toMatchObject({ operators: expect.arrayContaining(['greater_than_or_equal']) })

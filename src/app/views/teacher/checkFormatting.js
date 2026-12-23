@@ -1,3 +1,5 @@
+import { describeChildAction, isChildActionCheck } from '../../../modules/scratch/childActions.js'
+
 export function formatCheckValue(c) {
   // Output
   if (c.type === 'output_contains') return `output contains "${c.value}"`
@@ -73,6 +75,7 @@ export function formatCheckValue(c) {
   if (c.type === 'fs_file_in_dir') return `${c.path} in ${c.dir}`
   if (c.type === 'fs_dir_opened') return `dir opened: ${c.path}`
   if (c.type === 'fs_file_opened') return `file opened: ${c.path}`
+  if (isChildActionCheck(c)) return describeChildAction(c)
   // Fallback
   return (
     [c.name && `name: ${c.name}`, c.value != null && `value: ${c.value}`]
