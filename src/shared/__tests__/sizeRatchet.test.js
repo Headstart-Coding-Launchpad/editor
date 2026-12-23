@@ -51,6 +51,7 @@
 // Ryan OK 22 Dec 2026 ('Yes merge code fix', about +120): fix/live-code-loss-small, 220195 -> 220316 (+121), useStudentCodeState.js 4044 -> 4084.
 // Ryan OK 22 Dec 2026 ('All three'): feature/recording-mode, feature/electronics-wire-tidy and feature/scratch-add-select-checks, 220316 -> 222130 (+1814), ScratchWorkspace.jsx 4963 -> 5013 (+50), LessonTaskContent.jsx 1589 -> 1590 (+1).
 // Ryan OK 23 Dec 2026 ('Yes merge video player'): feature/solo-recording-parts, 222130 -> 222748 (+618).
+// Ryan OK 23 Dec 2026 ('Merge all, merge bing fix , merge join line'): fix/scratch-hint-order, 222748 -> 222798 (+50), ScratchWorkspace.jsx 5013 -> 5019, LessonTaskContent.jsx 1590 -> 1592.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
