@@ -693,6 +693,7 @@ section:has(> .ui-tabs--ideas) {
   min-height: 30px !important;
   height: 30px;
   font-family: var(--font-code);
+  color: var(--colour-text);
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
