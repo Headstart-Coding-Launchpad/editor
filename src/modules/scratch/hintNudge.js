@@ -1,9 +1,10 @@
 // The calm screen's blue hint before anything is judged: it names what finishes the task. Pure.
 import { normalizeChecks } from '../checks.js'
-import { childDidAction, isChildActionCheck } from './childActions.js'
-import { isScratchAfterRunCheck } from './checkDispatch.js'
+import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
+import { isScratchAfterRunCheck, partialEvaluateScratchCheckForSprites } from './checkDispatch.js'
 import { getScratchVerificationStages } from './checkVerification.js'
 import {
+  buildJsonSpriteWorkspaces,
   getScratchTaskSprites,
   keyScratchSpriteStates,
   parseScratchBlocksState,
@@ -63,7 +64,8 @@ function clickToStart(task, checks) {
 }
 
 // `selected`: the sprite picked now (or `__stage__`); before the workspace says, the first one.
-export function scratchHintNudge(task, selected) {
+// `work`: the blocks and action log the workspace last reported, so steps done drop off.
+export function scratchHintNudge(task, selected, work) {
   const checks = normalizeChecks(task?.check)
   const start = clickToStart(task, checks) ?? 'tap Run'
   const opens = getScratchTaskSprites(task).find((sp) => sp.studentEditable !== false)?.name
@@ -74,7 +76,9 @@ export function scratchHintNudge(task, selected) {
   const placing = checks.filter(
     (c) => c.evaluation === 'after_block_placed' && !isChildActionCheck(c)
   )
+  const did = readChildActions(work?.__meta__, task?.id)
   for (const c of actions) {
+    if (c.type !== 'sprite_selected' && childDidAction(c, did)) continue
     const step = DO[c.type](c)
     if (c.type !== 'sprite_selected') steps.push(step)
     else if (!isOn(c, selected ?? opens)) {
@@ -85,8 +89,24 @@ export function scratchHintNudge(task, selected) {
     // Picked, so it was tapped, unless it is the one the task opens on.
     else if (isOn(c, opens)) steps.push(step)
   }
-  if (actions.length && checks.some((c) => c.evaluation === 'after_block_placed'))
-    steps.unshift('place your blocks')
+  if (actions.length && checks.some((c) => c.evaluation === 'after_block_placed')) {
+    const stages = getScratchVerificationStages(task)
+    const starter = stages.find((stage) => stage.kind === 'starter').blocks
+    let done = false
+    try {
+      const sws = buildJsonSpriteWorkspaces(task, work ?? starter)
+      const met = (c) => partialEvaluateScratchCheckForSprites(c, sws, did) === 'pass'
+      done = placing.length > 0 && placing.every(met)
+    } catch {}
+    // A sound block that is there already only wants the new sound, once that is added.
+    const pick =
+      JSON.stringify(placing).includes('SOUND_MENU') &&
+      JSON.stringify(starter ?? '').includes('"sound_play"')
+    if (!done) {
+      if (pick) steps.push('pick your new sound on the sound block')
+      else steps.unshift('place your blocks')
+    }
+  }
   steps.unshift(...first)
   if (actions.length && checks.some(isScratchAfterRunCheck)) steps.push(start)
   if (!steps.length) return `Have a go, then ${start} to see what happens.`

@@ -3969,6 +3969,7 @@ export function useStudentCodeState({
     // A workspace-owned module's (Scratch's) pushed work, under its old names.
     scratchSandboxProject: sandboxPushedWork,
     scratchExternalState: pushedWork,
+    scratchWork: renderedWorkFor('scratch'),
     scratchActiveStageIndex: pushedStageIndex,
     // Generic work slot, and the per-module names the workspaces read (thin aliases).
     work,

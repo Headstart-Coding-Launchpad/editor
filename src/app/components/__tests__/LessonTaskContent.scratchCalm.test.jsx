@@ -589,6 +589,17 @@ describe('calm Scratch: review fixes', () => {
     })
   })
 
+  it('the blue hint follows the work the workspace last reported', () => {
+    panelWidth(1334)
+    const task = { ...baseProps.task, check: [{ type: 'sound_added', spriteName: 'Cat' }] }
+    const added = { taskId: 1, actions: [{ type: 'sound_added', spriteName: 'Cat' }] }
+    const { rerender } = render(<LessonTaskContent {...baseProps} task={task} />)
+    expect(screen.getByTestId('task-hint')).toHaveTextContent('add a sound to Cat')
+    const cs = { ...baseProps.cs, scratchWork: { __meta__: { did: added } } }
+    rerender(<LessonTaskContent {...baseProps} task={task} cs={cs} />)
+    expect(screen.getByTestId('task-hint')).not.toHaveTextContent('add a sound to Cat')
+  })
+
   it('keeps an existing Scratch lesson’s palette open; a lesson opts into the closed palette', () => {
     panelWidth(1334)
     const { rerender } = render(<LessonTaskContent {...baseProps} />)

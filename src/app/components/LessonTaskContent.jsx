@@ -943,7 +943,7 @@ export default function LessonTaskContent({
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const hintNudge = calmScratch
-    ? scratchHintNudge(task, picked)
+    ? scratchHintNudge(task, picked, cs.scratchWork)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
