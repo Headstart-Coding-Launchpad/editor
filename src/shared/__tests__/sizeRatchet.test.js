@@ -54,6 +54,7 @@
 // Ryan OK 23 Dec 2026 ('Merge all, merge bing fix , merge join line'): fix/scratch-hint-order, 222748 -> 222798 (+50), ScratchWorkspace.jsx 5013 -> 5019, LessonTaskContent.jsx 1590 -> 1592.
 // Ryan OK 23 Dec 2026 ('yes merge indent fix', +123; 'Yes merge click fix', +133; python bar fix): batch 2, totals in sizeRatchet.baseline.json.
 // Ryan OK 23 Dec 2026 ('yes playground drag only, size 55'): feature/playground-scrub-files, 223055 -> 223110 (+55).
+// Ryan OK 23 Dec 2026 ('Yes merge sandbox', +100; 'Yes merge scratch fixes'): batch 3, 223110 -> 223185 (+75 net).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
