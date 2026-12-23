@@ -303,6 +303,7 @@ export default function ElectronicsWorkspace({
     if (!pane) return undefined
 
     function applyFit() {
+      pane.querySelector('[data-component=true]')?.scrollIntoView?.({ block: 'nearest' })
       if (userSetZoomRef.current === true) return
       const scale = boardFitScale({
         availableWidth: pane.clientWidth - BOARD_FIT_MARGIN,
@@ -1243,7 +1244,7 @@ export default function ElectronicsWorkspace({
                   const structureLocked = component.locked && !setupMode
                   return (
                     <div
-                      data-component
+                      data-component={innerHeight > innerWidth && selectedId === component.id}
                       key={component.id}
                       role="button"
                       tabIndex={0}

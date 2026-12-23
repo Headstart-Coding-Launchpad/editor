@@ -12849,9 +12849,11 @@ input.act-lt-binname {
     .elec-shell > div:has(> aside) {
       position: relative;
       grid-template-columns: minmax(0, 1fr) !important;
+      /* The board keeps some height; a tall sheet scrolls instead. */
+      grid-template-rows: minmax(120px, 1fr) auto;
     }
     .elec-shell > div:has(> .elec-palette) {
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(120px, 1fr);
     }
     .elec-shell .elec-palette {
       flex-direction: row !important;
@@ -12866,30 +12868,16 @@ input.act-lt-binname {
     .elec-shell .elec-palette > button {
       flex: 0 0 auto;
     }
-    /* Room to scroll the board's lower rows up from under the sheet: as much as the sheet can
-       cover. Out of the flow, so a board sized by its content is not made taller. */
-    .elec-shell div:has(> aside) {
-      --elec-sheet: 320px;
-    }
-    .elec-shell div:has(> aside) div:has(> [tabindex])::after {
-      content: '';
-      position: absolute;
-      top: 100%;
-      left: 0;
-      width: 1px;
-      height: calc(var(--elec-sheet) + 60px);
-    }
+    /* The sheet is a row of its own under the board, never over it: the follow-the-wires line
+       and Tidy up stick to the bottom of the board's pane, so they stay above the sheet, and the
+       tapped part is scrolled into the pane (ElectronicsWorkspace's refit). */
     .elec-shell aside {
-      position: absolute;
-      right: 8px;
-      bottom: 8px;
-      left: 8px;
-      z-index: 50;
+      margin: 0 8px 8px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px 12px;
-      max-height: min(60%, var(--elec-sheet));
+      max-height: min(320px, 40vh);
       border: 1px solid var(--ui-border-strong) !important;
       border-radius: 14px;
       box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.22);
@@ -12927,7 +12915,8 @@ input.act-lt-binname {
       display: none;
     }
     .elec-split > div > div:last-child {
-      flex: 0 0 220px !important;
+      /* Gives way to the editor while an on-screen keyboard is up; the input() box stays. */
+      flex: 0 0 max(110px, calc(220px - var(--elec-kb))) !important;
       width: auto !important;
       min-width: 0 !important;
       border-top: 1px solid var(--ui-border);

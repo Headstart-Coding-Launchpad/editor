@@ -55,10 +55,12 @@ describe('Electronics on an upright tablet', () => {
     expect(upright(palette().parentElement)['grid-template-columns']).toBe('minmax(0, 1fr)')
   })
 
-  it('shows the part panel as a bottom sheet: controls and a big Close, no readouts', () => {
+  it('shows the part panel as a sheet below the board: controls and a big Close, no readouts', () => {
     render(<ElectronicsWorkspace circuit={board()} title="Electronics" onChange={vi.fn()} />)
     open()
-    expect(upright(panel())).toMatchObject({ position: 'absolute', bottom: '8px' })
+    // Below the board, never over it: the follow line, Tidy up and the parts stay in sight.
+    expect(upright(panel()).position).toBeUndefined()
+    expect(upright(panel().parentElement)['grid-template-rows']).toBe('auto minmax(120px, 1fr)')
     expect(upright(screen.getByRole('button', { name: 'Close' }))['min-height']).toBe('48px')
     for (const el of [
       screen.getByRole('button', { name: 'Rotate 90 deg' }),
@@ -77,7 +79,8 @@ describe('Electronics on an upright tablet', () => {
     const output = () => split.lastElementChild
     expect(shell().classList.contains('elec-frame')).toBe(false)
     expect(upright(split)['flex-direction']).toBe('column')
-    expect(upright(output()).flex).toBe('0 0 220px')
+    // The Output gives way to the editor while an on-screen keyboard is up.
+    expect(upright(output()).flex).toBe('0 0 max(110px, calc(220px - var(--elec-kb)))')
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
     expect(upright(output())['flex-basis']).toBe('44px')
     expect(upright(screen.getByRole('button', { name: 'Output' }))['writing-mode']).toBe(
