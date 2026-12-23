@@ -14,6 +14,7 @@ import {
   buildAlwaysOpenToolbox,
   createScratchBlockStack,
   loadBlocklyModules,
+  INJECT_BASE,
   predefinedBlockToStack,
 } from './scratch'
 import { normalizeSequenceItem, opcodeSpecOpcodes } from './checks'
@@ -469,10 +470,9 @@ function ScratchStackWorkspace({ stack, onChange }) {
       if (cancelled || !hostRef.current) return
       const ws = Blockly.inject(hostRef.current, {
         toolbox: buildAlwaysOpenToolbox(DEFAULT_TOOLBOX),
-        renderer: 'zelos',
+        ...INJECT_BASE,
         grid: { spacing: 20, length: 2, colour: '#e5e7eb', snap: true },
         zoom: { startScale: 0.7 },
-        trashcan: true,
       })
       workspaceRef.current = ws
       const initial = normalizeStackForEditor(stack)

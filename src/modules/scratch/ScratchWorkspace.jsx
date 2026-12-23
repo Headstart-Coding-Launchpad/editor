@@ -24,6 +24,7 @@ import { BadgeSignalsContext } from '../../shared/badgeSignalsContext.js'
 import { isBlocklyFieldIntermediateChange, isBlocklyUserEdit } from '../../badges/signals.js'
 import {
   loadBlocklyModules,
+  INJECT_BASE,
   DEFAULT_TOOLBOX,
   STAGE_TOOLBOX,
   DEFAULT_SPRITES,
@@ -2068,7 +2069,7 @@ export default function ScratchWorkspace({
     installPaletteSwipeScroll(Blockly.Gesture)
     const ws = Blockly.inject(div, {
       toolbox: buildToolboxForSprite(spriteId),
-      renderer: 'zelos',
+      ...INJECT_BASE,
       // Calm screen only: its closed palette leaves a dead strip (see withClosedPaletteScrollArea).
       ...(calmRef.current && {
         plugins: { metricsManager: withClosedPaletteScrollArea(Blockly.MetricsManager) },
@@ -2082,7 +2083,6 @@ export default function ScratchWorkspace({
       // Start, floor and ceiling from the same range as blockScaleRef (blockScaleRange).
       zoom: blocklyZoomOptions(!!calmRef.current, blockScaleRef.current),
       move: { scrollbars: true, drag: true, wheel: true },
-      trashcan: true,
       readOnly,
     })
     workspaceRefs.current[spriteId] = ws

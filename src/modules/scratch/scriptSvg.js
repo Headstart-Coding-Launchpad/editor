@@ -1,7 +1,8 @@
-// A rendered Blockly workspace as one standalone SVG (computed styles copied onto every element,
-// images and the Quicksand block font embedded), so it draws the same anywhere: as a file, or
-// drawn to a PNG. Shared by `hsc scratch render` (cli/scratch-render/page.js, headless) and the
-// tutor's "Export work" script pictures (./export/scriptPictures.js). Browser only.
+// A rendered Blockly workspace as one standalone SVG (computed styles, images and the Quicksand
+// block font embedded), so it draws the same as a file or a PNG. Shared by `hsc scratch render`
+// (cli/scratch-render/page.js) and the tutor's "Export work" (./export/scriptPictures.js).
+
+import { INJECT_BASE } from './scratch.js'
 
 const FONT_CSS_URL = 'https://fonts.googleapis.com/css2?family=Quicksand:wght@600&display=block'
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -26,9 +27,10 @@ const STYLE_PROPS = [
   'visibility',
 ]
 
-// The read-only, chrome-free workspace options both callers render with.
+// Read-only, chrome-free options. media: Blockly keeps the first address injected on a page.
 export const SCRIPT_RENDER_OPTIONS = Object.freeze({
   renderer: 'zelos',
+  media: INJECT_BASE.media,
   readOnly: true,
   trashcan: false,
   sounds: false,
@@ -37,9 +39,7 @@ export const SCRIPT_RENDER_OPTIONS = Object.freeze({
 })
 
 /**
- * An off-screen host for render-only workspaces: hidden from screen readers, inert (nothing in
- * it can take focus, so Tab and the keyboard never reach it) and click-through. The caller
- * removes it when done.
+ * Off-screen, inert, screen-reader-hidden host for render-only workspaces; the caller removes it.
  */
 export function createRenderHost(size, id) {
   const host = document.createElement('div')
