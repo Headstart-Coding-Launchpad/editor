@@ -6,13 +6,14 @@
 
 import { evaluateTaskWithoutRun, normalizeChecks, normalizeFeedbackChecks } from '../checks.js'
 import { getStageRole, getStarterStage } from '../../shared/taskStages.js'
+import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
 import { evaluateScratchCheck, normalizeSequenceItem, opcodeSpecOpcodes } from './checks.js'
 import {
   evaluateScratchCheckForSprites,
   findScratchCheckTarget,
   isScratchStaticCheck,
 } from './checkDispatch.js'
-import { buildJsonSpriteWorkspaces } from './jsonWorkspace.js'
+import { buildJsonSpriteWorkspaces, parseScratchBlocksState } from './jsonWorkspace.js'
 
 // The stages worth checking: the task's Complete blocks, its starter (the first Starter stage's
 // blocks, else `starterBlocks` — what Reset loads) and each Complete-role code stage (legacy
@@ -97,6 +98,9 @@ function withoutFieldValues(check) {
  * always for block_count.
  */
 export function explainScratchCheck(check, spriteWorkspaces) {
+  if (isChildActionCheck(check)) {
+    return { result: 'skipped', reason: 'judged as the child does it, which the CLI never does' }
+  }
   if (!isScratchStaticCheck(check)) {
     const skipped = { result: 'skipped' }
     if (check.spriteName && spriteWorkspaces.length > 0) {
@@ -193,15 +197,17 @@ export function evaluateScratchStage(task, blocks) {
  * Grades a student's saved Scratch work without a run, for the auto-check when the teacher moves
  * the class on (the module's `checking.evaluateWithoutRun`). `workspaceStates` is the work the
  * workspace last reported (keyed by sprite id). The block checks (block_used, blocks_in_order,
- * block_count) are judged against the saved blocks; sprite-state, variable and block_run checks
- * need a run. Returns evaluateTaskWithoutRun's `{ result, suggestion }`, or null when there is
+ * block_count) are judged against the saved blocks and the child's own actions against their saved
+ * log; sprite-state, variable and block_run checks need a run. Returns evaluateTaskWithoutRun's `{ result, suggestion }`, or null when there is
  * no work or nothing to grade.
  */
 export function evaluateScratchWorkWithoutRun(task, workspaceStates) {
   if (workspaceStates == null) return null
   let spriteWorkspaces
+  let did
   try {
     spriteWorkspaces = buildJsonSpriteWorkspaces(task, workspaceStates)
+    did = readChildActions(parseScratchBlocksState(workspaceStates)?.__meta__, task?.id)
   } catch {
     return null
   }
@@ -209,11 +215,14 @@ export function evaluateScratchWorkWithoutRun(task, workspaceStates) {
     task,
     {},
     {
-      judgeCheck: (check) =>
-        isScratchStaticCheck(check)
-          ? spriteWorkspaces.length > 0 &&
-            evaluateScratchCheckForSprites(check, spriteWorkspaces, null)
-          : null,
+      judgeCheck: (check) => {
+        if (isChildActionCheck(check)) return childDidAction(check, did)
+        if (!isScratchStaticCheck(check)) return null
+        return (
+          spriteWorkspaces.length > 0 &&
+          evaluateScratchCheckForSprites(check, spriteWorkspaces, null)
+        )
+      },
     }
   )
 }

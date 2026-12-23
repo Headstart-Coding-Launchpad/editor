@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import OutputPanel, { outputPlaceholder, outputStatus, splitEmojiRuns } from '../OutputPanel'
@@ -231,21 +231,83 @@ describe('OutputPanel status and placeholder', () => {
     expect(outputPlaceholder({ runStatus: 'success' })).toMatch(/didn't print anything/)
   })
 
-  it('puts the plain-words help first and folds the raw Python message away', async () => {
+  // Ryan 16 Dec (sketch "error flow"): Python's own error first, then one question; the
+  // readable card and clue ladder only when the child says yes.
+  it("shows Python's own error, asks first, and opens the help under it on yes", async () => {
     const user = userEvent.setup()
-    render(
+    const props = {
+      runStatus: 'error',
+      errorHelp: true,
+      code: 'print("Hello!")\npritn("hi")',
+      collapsible: false,
+    }
+    const { rerender } = render(
       <OutputPanel
-        output={"Line 1: NameError: name 'pritn' is not defined. Did you mean: 'print'?"}
-        runStatus="error"
-        errorHelp
-        code="pritn('hi')"
-        collapsible={false}
+        {...props}
+        output={"Hello!\nLine 2: NameError: name 'pritn' is not defined. Did you mean: 'print'?"}
       />
     )
+    // The question waits until the error has been typed out in full.
+    expect(await screen.findByText('Want some help with this?')).toBeInTheDocument()
+    expect(screen.getByTestId('output-panel')).toHaveTextContent(
+      /Hello! Line 2: NameError: name 'pritn' is not defined.*Want some help with this\?/
+    )
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /What Python said/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Yes, help me' }))
+    expect(screen.getByTestId('error-help')).toHaveTextContent(/pritn/)
+    expect(screen.getByRole('button', { name: 'Give me a clue' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
+    expect(screen.getByText(/NameError: name 'pritn'/)).toBeInTheDocument()
+    expect(screen.getByTestId('output-panel')).toHaveClass('output-help-scroll')
+
+    // The next crash asks again.
+    rerender(<OutputPanel {...props} output={"Line 2: NameError: name 'x' is not defined"} />)
+    expect(await screen.findByRole('button', { name: 'Yes, help me' })).toBeInTheDocument()
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+  })
+
+  // Review 16 Dec: the same error again (a re-run) asks again; it never reopens the help and
+  // pulls focus from the editor to the clue button.
+  it('asks again when the same error comes back from a new run', async () => {
+    const output = "Line 1: NameError: name 'x' is not defined"
+    const props = { output, runStatus: 'error', errorHelp: true, collapsible: false }
+    const { rerender } = render(<OutputPanel {...props} typewriter={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, help me' }))
     expect(screen.getByTestId('error-help')).toBeInTheDocument()
-    expect(screen.queryByText(/NameError/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'What Python said' }))
-    expect(await screen.findByText(/NameError/)).toBeInTheDocument()
+    rerender(<OutputPanel {...props} typewriter={false} running />)
+    rerender(<OutputPanel {...props} typewriter={false} />)
+    expect(screen.getByRole('button', { name: 'Yes, help me' })).toBeInTheDocument()
+    expect(screen.queryByTestId('error-help')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Give me a clue' })).toBeNull()
+  })
+
+  // Review 16 Dec: a hidden tab (display: none) has no height; scroll once it is shown.
+  it('scrolls the question into view only while the panel is shown', () => {
+    const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(500)
+    const props = {
+      output: "Line 1: NameError: name 'x' is not defined",
+      runStatus: 'error',
+      errorHelp: true,
+      collapsible: false,
+      typewriter: false,
+    }
+    const { rerender } = render(<OutputPanel {...props} shown={false} />)
+    const panel = screen.getByTestId('output-panel')
+    expect(panel.scrollTop).toBe(0)
+    rerender(<OutputPanel {...props} shown />)
+    expect(panel.scrollTop).toBe(500)
+    height.mockRestore()
+  })
+
+  it('shows an error it cannot explain as today, with no question', async () => {
+    render(
+      <OutputPanel output="Line 1: OSError: odd" runStatus="error" errorHelp collapsible={false} />
+    )
+    expect(await screen.findByText(/OSError: odd/)).toBeInTheDocument()
+    expect(screen.queryByText('Want some help with this?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Yes, help me' })).not.toBeInTheDocument()
   })
 })
 

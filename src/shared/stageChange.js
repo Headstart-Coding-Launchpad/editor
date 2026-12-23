@@ -4,7 +4,7 @@
 // line" / "before this line"). Never line numbers: students add lines, so numbers shift.
 //
 // Worked out against the lesson's step before (stageChangeBases), never the student's code, and
-// never stored. Pure and Node-safe apart from taskStages.js (no imports of its own).
+// never stored. Pure and Node-safe apart from taskStages.js and copyYours.js.
 //
 // The steps: clean both sides (drop #@lock / #@slot / #> marker lines, trim trailing whitespace),
 // ignore blank lines, line-diff the trimmed text (LCS), then call a line whose text matches but
@@ -14,6 +14,7 @@
 // program with every changed line marked (`fullRows`), so no line a child must type is hidden.
 
 import { getCompleteStage, getStageRole, getStarterStage } from './taskStages.js'
+import { isYoursLine } from './copyYours.js'
 
 export const CHANGE_LIMITS = {
   // More than this share of the Complete's lines new or re-indented: show the whole program.
@@ -673,8 +674,10 @@ function shiftIndent(items, shift) {
  * new line like one of them, `colour = "pink"` under `colour = "orange"`, keeps it).
  * `swaps` (idea tabs): a one-line idea swapping a small piece of that starter line beside the
  * anchor replaces it, one 'change' row, and the starter line past it is `beside`.
+ * A `#@yours` line is a 'yours' row (its indent as `text`). `indent` (request 151, copyIndent):
+ * the starter lines the typed block line wraps; a line of them is then never an anchor row.
  */
-export function copyAnchorRows({ code, after, before, starter = '', swaps = false }) {
+export function copyAnchorRows({ code, after, before, starter = '', complete, swaps = false }) {
   const named = (value) => typeof value === 'string' && value.trim() !== ''
   const position = named(after) ? 'after' : named(before) ? 'before' : null
   if (!position) return null
@@ -686,7 +689,7 @@ export function copyAnchorRows({ code, after, before, starter = '', swaps = fals
   const [own, near, beyond] = extensionCandidates(starter, anchorText, position)
   const candidates = [own, near].filter((line) => line !== undefined)
   // Only a one-line idea swaps: in a longer one a line like its neighbour is a new branch.
-  const one = typed.filter((text) => text.trim()).length === 1
+  const one = typed.filter((text) => text.trim() && !isYoursLine(text)).length === 1
   const swapOf = (text) => (swaps && one && near ? inlineLineChange(near, text) : null)
   const swapAt = typed.findIndex((text) => swapOf(text)?.kind === 'change')
   const extension = (text) => {
@@ -702,13 +705,21 @@ export function copyAnchorRows({ code, after, before, starter = '', swaps = fals
     typed.some(
       (t) => t.trim() === line.trim() || inlineLineChange(line.trim(), t.trim())?.kind === 'insert'
     )
-  const beside =
+  let beside =
     swapAt >= 0
       ? beyond && !touches(beyond) && beyond
       : candidates.length === 2 && !candidates.some(touches) && near
+  const indent = copyIndent(typed, anchorText, position, starter, complete)
+  // With `before` and an indent note the place line is in the note: the line before it marks
+  // the place instead, none on the first line.
+  let anchor = { lines: [shown], position }
+  const above = beside || near
+  if (indent && position === 'before') anchor = above ? { lines: [above], position: 'after' } : null
+  if (indent) beside = false
   return {
-    anchor: { lines: [shown], position },
+    anchor,
     rows: typed.map((text, at) => {
+      if (isYoursLine(text)) return { type: 'yours', text: /^\s*/.exec(text)[0] }
       if (at === swapAt) return { type: 'change', text, inline: swapOf(text) }
       const inline = extension(text)
       return inline ? { type: 'add', text, inline } : { type: 'add', text }
@@ -716,7 +727,52 @@ export function copyAnchorRows({ code, after, before, starter = '', swaps = fals
     beside: beside
       ? { lines: [beside], position: position === 'after' ? 'before' : 'after' }
       : undefined,
+    ...(indent && { indent }),
   }
+}
+
+// A line's code without its comment.
+const codeOf = (line) => /^(?:[^#'"]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")*/.exec(line)[0].trim()
+
+// Request 151: when the last typed line opens a block (ends in ':'), the starter lines after the
+// place that the child pushes in with Tab, at their new indent, or null. Only the Complete stage
+// says which: a wrong instruction is worse than none. Its typed lines are found by those after
+// the last `#@yours` (the child's own lines can be anything).
+function copyIndent(typed, anchorText, position, starter, complete) {
+  const real = typed.filter((text) => text.trim())
+  if (!real.length || !codeOf(real.at(-1)).endsWith(':')) return null
+  const lines = cleanCodeLines(starter)
+  const key = anchorText.trim()
+  const hits = lines.flatMap((line, at) => (line.trim() === key ? [at] : []))
+  if (hits.length !== 1) return null
+  const next = lines.slice(hits[0] + (position === 'after' ? 1 : 0)).filter((line) => line.trim())
+  const full = cleanCodeLines(complete).filter((line) => line.trim())
+  const bare = (line = '') => codeOf(line) || line.trim()
+  const isKey = (line) => line?.trim() === key
+  const own = real.slice(real.map(isYoursLine).lastIndexOf(true) + 1).map(bare)
+  const ends = full.flatMap((_, from) => {
+    const end = from + own.length
+    const after = own.length < real.length ? full.slice(0, from).some(isKey) : isKey(full[from - 1])
+    const placed = position === 'after' ? after : isKey(full[end])
+    return placed && own.every((text, i) => bare(full[from + i]) === text) ? [end] : []
+  })
+  if (ends.length !== 1) return null
+  // The next starter lines inside the typed block, past any new lines there.
+  const header = indentWidth(full[ends[0] - 1])
+  const moved = []
+  let at = ends[0]
+  for (; at < full.length && indentWidth(full[at]) > header; at += 1) {
+    const line = next[moved.length]
+    if (line?.trim() === full[at].trim() && indentWidth(full[at]) === indentWidth(line) + 4) {
+      moved.push(full[at])
+    }
+  }
+  // The line after the block shows the list is whole.
+  const rest = next[moved.length]
+  const whole =
+    rest === undefined ||
+    (codeOf(rest) && full[at]?.trim() === rest.trim() && indentWidth(full[at]) <= indentWidth(rest))
+  return whole && moved.length ? { lines: moved, direction: 'tab' } : null
 }
 
 // The starter lines a typed line may extend: the anchor line (when its text names one line) and

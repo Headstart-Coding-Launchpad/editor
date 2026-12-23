@@ -3,7 +3,7 @@ import CopyCodePanel from '../CopyCodePanel'
 import SupportStagePanel from '../SupportStagePanel'
 import { stageChangeBases } from '../../../shared/stageChange'
 import { copyIdeasOf } from '../../../shared/copyIdeasOf'
-import { starterCodeOf } from '../../../modules/moduleContract'
+import { completeCodeOf, starterCodeOf } from '../../../modules/moduleContract'
 import { getModuleDefinition } from '../../../modules/definitions'
 import { useLatestRef } from '../../hooks/useLatestRef'
 import { formatCanSeeTime } from './studentCanSee'
@@ -162,6 +162,7 @@ export default function CanSeeStrip({
                 after={task?.copyAfter}
                 before={task?.copyBefore}
                 starter={starterCodeOf(task)}
+                complete={completeCodeOf(task)}
                 ideas={copyIdeasOf(task, lessonType)}
                 rememberAs={`${ideasKey}:preview`}
               />

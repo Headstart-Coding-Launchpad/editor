@@ -8,6 +8,7 @@ import { isStaffRoute } from './shared/staffRoute'
 
 const LessonRoute = lazy(() => import('./app/views/LessonRoute'))
 const LandingPage = lazy(() => import('./app/views/LandingPage'))
+const ShortSoloRoute = lazy(() => import('./app/views/ShortSoloRoute'))
 const RoomRoute = lazy(() => import('./app/views/RoomRoute'))
 const CodeFileWorkspace = lazy(() => import('./app/views/CodeFileWorkspace'))
 const PlaygroundView = lazy(() => import('./app/views/PlaygroundView'))
@@ -16,6 +17,7 @@ const LoginPage = lazy(() => import('./app/views/LoginPage'))
 const AdminPortal = lazy(() => import('./admin/AdminPortal'))
 const BuilderApp = lazy(() => import('./builder/App'))
 const AccountSettings = lazy(() => import('./auth/AccountSettings'))
+const RecordingControls = lazy(() => import('./app/recording/RecordingControls'))
 const ShotView = lazy(() => import('./app/views/ShotView'))
 
 export default function App() {
@@ -34,7 +36,16 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/recording/:lessonId"
+                element={
+                  <ProtectedRoute requiredRole="teacher">
+                    <RecordingControls />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/lesson/:lessonId" element={<LessonRoute />} />
+              <Route path="/go/:lessonId" element={<ShortSoloRoute />} />
               <Route path="/room/:handle" element={<RoomRoute />} />
               <Route path="/code" element={<CodeFileWorkspace />} />
               <Route path="/playground/:type" element={<PlaygroundView />} />

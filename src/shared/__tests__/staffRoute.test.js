@@ -3,7 +3,15 @@ import { isStaffRoute } from '../staffRoute'
 
 describe('isStaffRoute', () => {
   it('treats admin, builder, account, login and shot pages as staff', () => {
-    for (const path of ['/admin', '/admin/lessons', '/builder', '/account', '/login', '/shot']) {
+    for (const path of [
+      '/admin',
+      '/admin/lessons',
+      '/builder',
+      '/account',
+      '/login',
+      '/shot',
+      '/recording/abc',
+    ]) {
       expect(isStaffRoute(path, '')).toBe(true)
     }
   })

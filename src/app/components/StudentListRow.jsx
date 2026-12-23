@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import StudentCard from './StudentCard'
 import TipButton from './TipButton'
+import { SENT_KINDS, sentMarkShowing } from './TutorSentToast'
 import { ageWords, IDLE_AFTER_MS, outputStub, rowOutputText } from '../studentList.js'
 import { hintPlainText, readHintOffer, readStudentHint } from '../studentHints.js'
 import { exampleOpenCount } from '../../shared/exampleOpens'
@@ -18,6 +19,9 @@ import { useIsTouchDevice } from '../../shared/useIsTouchDevice'
 // row is open. A touch screen taps the row open and gets them full size in the opened row. The
 // status word stays beside them, so an open or focused row still says Away, Stuck or Finished.
 // Select mode hides the icons, so there (and only there) the ⋯ menu carries the three as well.
+// A help request is a card (sketch OK'd 17 Dec 2026): a big Help <name> that opens their screen
+// and a small I'm on it; after that it stays put saying You're helping, with Open. Under any row,
+// a marker for a hint, thumbs up or nudge just sent, until they react (TutorSentToast.jsx).
 
 // Whether focus arrived by keyboard (the browser's own rule). Older engines without the
 // selector count every focus as keyboard focus.
@@ -268,6 +272,8 @@ export default function StudentListRow({
   activityAt = null,
   helpAcked = false,
   onAckHelp,
+  // { kind, at, runAt }: a hint, thumbs up or nudge this tutor just sent (TutorSentToast.jsx).
+  sent = null,
   open = false,
   onToggleOpen,
   onOpenStudent,
@@ -369,6 +375,8 @@ export default function StudentListRow({
   // On a touch screen the opened row has them full size instead.
   const showIcons = !selectMode && !renaming && (open ? !touch : hover || keyFocus)
   const showPanelIcons = open && touch && !selectMode && !renaming
+  const helpCard = state.status === 'help' && !selectMode && !renaming
+  const sentShown = sentMarkShowing(sent, student, Math.max(now, sent?.at ?? 0))
 
   const glyphs = [
     shownHint || shownOffer
@@ -494,13 +502,15 @@ export default function StudentListRow({
           thumbsSent ? '✓' : '👍',
           thumbsSent ? { 'aria-disabled': true } : {}
         ),
-      make(
-        'open',
-        `Open ${name}`,
-        `Open ${name}: their screen, live`,
-        () => onOpenStudent?.(student),
-        '👁'
-      ),
+      // A help card has its own Help / Open button.
+      !helpCard &&
+        make(
+          'open',
+          `Open ${name}`,
+          `Open ${name}: their screen, live`,
+          () => onOpenStudent?.(student),
+          '👁'
+        ),
     ]
   }
 
@@ -698,12 +708,14 @@ export default function StudentListRow({
     />
   )
 
+  const openFromCard = (event) => (event.stopPropagation(), onOpenStudent?.(student))
   return (
     <div
       ref={rowRef}
       style={{
         ...s.row,
         ...(state.status === 'help' ? s.rowHelp : null),
+        ...(helpCard ? (helpAcked ? s.rowHelping : s.rowHelpCard) : null),
         ...(offline ? s.rowOffline : null),
         ...(open ? s.rowOpen : null),
         ...(selectMode && selected ? s.rowSelected : null),
@@ -824,22 +836,41 @@ export default function StudentListRow({
             {iconButtons('line')}
           </span>
         )}
-        {state.status === 'help' && !helpAcked && onAckHelp && (
-          <button
-            type="button"
-            className="btn-ghost-outline"
-            style={s.onIt}
-            title="Move this down the list until something changes for this student"
-            onClick={(event) => {
-              event.stopPropagation()
-              onAckHelp(id)
-            }}
-          >
-            I&apos;m on it
-          </button>
-        )}
         <RowMenu name={name} groups={menuGroups} onOpenChange={onMenuOpenChange} />
       </div>
+      {helpCard && (
+        <div style={s.helpActions}>
+          {helpAcked ? (
+            <span style={s.helping}>✓ You&apos;re helping</span>
+          ) : (
+            <button type="button" style={s.helpBtn} onClick={openFromCard}>
+              Help {name}
+            </button>
+          )}
+          {helpAcked ? (
+            <button
+              type="button"
+              style={s.helpOpen}
+              aria-label={`Open ${name}`}
+              onClick={openFromCard}
+            >
+              Open
+            </button>
+          ) : (
+            onAckHelp && (
+              <button
+                type="button"
+                className="btn-ghost-outline"
+                style={s.onIt}
+                title="Only on your screen: the card stays, saying You're helping"
+                onClick={(event) => (event.stopPropagation(), onAckHelp(id))}
+              >
+                I&apos;m on it
+              </button>
+            )
+          )}
+        </div>
+      )}
       {healthNote && !open && (
         <div
           style={{ ...s.note, ...s.noteHealth }}
@@ -852,6 +883,12 @@ export default function StudentListRow({
       {note && !open && (
         <div style={s.note} data-testid="row-note" title={note.text}>
           <span aria-hidden="true">{note.icon}</span> {note.text}
+        </div>
+      )}
+      {sentShown && (
+        <div style={s.noteSent} data-testid="row-sent">
+          <span aria-hidden="true">{SENT_KINDS[sent.kind].icon}</span> {SENT_KINDS[sent.kind].word}{' '}
+          sent · {ageWords(sent.at, Math.max(now, sent.at)).replace(/^now$/, 'just now')}
         </div>
       )}
       {showHover && output && !open && !menuOpen && (
@@ -1131,7 +1168,52 @@ const s = {
     fontSize: '1.15rem',
     lineHeight: 1,
   },
-  onIt: { fontSize: 11, padding: '2px 6px', height: 22, flexShrink: 0, whiteSpace: 'nowrap' },
+  rowHelpCard: { borderWidth: 2, borderColor: 'var(--colour-warning)', borderRadius: 10 },
+  rowHelping: { background: '#f3edff', borderColor: '#c4b5fd', borderWidth: 2, borderRadius: 10 },
+  helpActions: { display: 'flex', gap: 8, padding: '2px 8px 8px 4px' },
+  helpBtn: {
+    flex: 1,
+    height: 40,
+    border: 'none',
+    borderRadius: 10,
+    background: 'var(--colour-primary)',
+    color: '#fff',
+    fontFamily: 'var(--font-display, var(--font-body))',
+    fontWeight: 800,
+    fontSize: '1.05rem',
+    cursor: 'pointer',
+  },
+  helping: {
+    flex: 1,
+    height: 40,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    background: 'var(--colour-success-bg, #dcfce7)',
+    border: '1px solid #86efac',
+    color: 'var(--colour-success-text)',
+    fontWeight: 800,
+    fontSize: '0.95rem',
+  },
+  helpOpen: {
+    height: 40,
+    padding: '0 16px',
+    border: 'none',
+    borderRadius: 10,
+    background: 'var(--colour-primary)',
+    color: '#fff',
+    fontWeight: 800,
+    fontSize: '0.95rem',
+    cursor: 'pointer',
+  },
+  onIt: {
+    height: 40,
+    padding: '0 12px',
+    borderRadius: 10,
+    fontSize: '0.9rem',
+    whiteSpace: 'nowrap',
+  },
   kebab: {
     width: 22,
     height: 22,
@@ -1161,6 +1243,18 @@ const s = {
   },
   // A Python stuck / screen error line reads as a problem, not a passing note.
   noteHealth: { color: '#b45309', fontWeight: 700 },
+  noteSent: {
+    height: 20,
+    lineHeight: '20px',
+    margin: '0 6px 4px 2px',
+    padding: '0 8px',
+    borderRadius: 5,
+    background: '#f3edff',
+    color: 'var(--colour-primary-dark)',
+    fontSize: '0.74rem',
+    fontWeight: 700,
+    whiteSpace: 'nowrap',
+  },
   open: {
     display: 'flex',
     flexDirection: 'column',

@@ -10,6 +10,8 @@ import {
 } from '../../shared/scratchBlockCatalog'
 import { VALUE_INPUT_DEFAULTS, numberShadow } from './blockInputs.js'
 import { directionTowards, targetPosition } from './motionTargets.js'
+import { showBubble } from './bubbles.js'
+import { createThreads, isStopped } from './sharedRun.js'
 import {
   DEFAULT_SPRITE_SOUNDS,
   getSynthSound,
@@ -1793,15 +1795,15 @@ export function createRunSignal() {
     onCloneDeleted: null,
     deletedClones: new Set(),
     cloneCount: 0,
-    cloneSeq: 0,
     clones: new Map(),
+    threads: createThreads(),
   }
 }
 
 export async function runWorkspace(workspace, spriteState, onUpdate, signal) {
   const context = createRunContext(workspace, spriteState, onUpdate, signal, null, [], 'sprite')
   const hats = workspace.getBlocksByType('event_whenflagclicked', false)
-  await Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), context)))
+  await startHats(context, 'sprite', hats)
 }
 
 // Multi-sprite: run all green-flag hats across every sprite concurrently.
@@ -1820,7 +1822,7 @@ export async function runAllSprites(spriteWorkspaces, signal) {
         sp.id
       )
       const hats = sp.workspace.getBlocksByType('event_whenflagclicked', false)
-      return Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), context)))
+      return startHats(context, sp.id, hats)
     })
   )
 }
@@ -1853,7 +1855,8 @@ export async function runAllSpritesEvent(
           (hat) => String(hat.getFieldValue('BROADCAST_OPTION') ?? '') === String(option ?? '')
         )
       }
-      return Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), context)))
+      // Each key has its own threads, so an "any" key script runs once for each key held.
+      return startHats(context, sp.id, hats, option)
     })
   )
 }
@@ -1873,7 +1876,48 @@ export async function runBlockInContext(block, spriteWorkspaces, targetSpriteId,
     sp.costumes ?? [],
     sp.id
   )
-  await runChain(block, context)
+  await startThread(context, `${sp.id}:${block.id}`, block)
+}
+
+// Runs a script as a thread in the signal's registry, under the thread that waits for it.
+function startThread(context, key, block, parent = null) {
+  return context.signal.threads.start(key, parent, (thread) =>
+    runChain(block, { ...context, thread })
+  )
+}
+
+function startHats(context, spriteId, hats, option = null, parent = null) {
+  return Promise.all(
+    hats.map((hat) =>
+      startThread(context, `${spriteId}:${hat.id}:${option}`, hat.getNextBlock(), parent)
+    )
+  )
+}
+
+// Every sprite's hats of one kind that `matches` accepts, for a broadcast or a backdrop switch.
+function receive(context, eventType, matches, parent = null) {
+  const targets = context.allSprites ?? [
+    { workspace: context.workspace, state: context.state, onUpdate: context.onUpdate },
+  ]
+  return Promise.all(
+    targets.map((sp) => {
+      const ctx = createRunContext(
+        sp.workspace,
+        sp.state,
+        sp.onUpdate,
+        context.signal,
+        context.allSprites,
+        sp.costumes ?? []
+      )
+      const hats = sp.workspace.getBlocksByType(eventType, false).filter(matches)
+      return startHats(ctx, sp.id, hats, null, parent)
+    })
+  )
+}
+
+// For scripts nothing waits on, so a throw is still reported.
+function report(signal, scripts) {
+  scripts.catch((err) => signal.onError?.(err))
 }
 
 function createRunContext(
@@ -1886,6 +1930,7 @@ function createRunContext(
   spriteId = null
 ) {
   signal.variables ??= {}
+  signal.threads ??= createThreads()
   // Sounds come from the sprite entry for this workspace — clones share their parent's
   // workspace, so they find the parent's sounds too.
   const sounds = allSprites?.find((sp) => sp.workspace === workspace)?.sounds ?? null
@@ -1898,6 +1943,7 @@ function createRunContext(
 function isActive(context) {
   return (
     !context.signal.stopped &&
+    !isStopped(context.thread) &&
     !(context.spriteId && context.signal.deletedClones?.has(context.spriteId))
   )
 }
@@ -2006,13 +2052,13 @@ async function runBlockBody(block, context) {
       const secs = numberValue(block, 'SECS', context, 1)
       const targetX = numberValue(block, 'X', context, 0)
       const targetY = numberValue(block, 'Y', context, 0)
-      await glide(state, targetX, targetY, secs, onUpdate, signal)
+      await glide(state, targetX, targetY, secs, onUpdate, context)
       break
     }
     case 'motion_glideto': {
       const secs = numberValue(block, 'SECS', context, 1)
       const to = targetPosition(block.getFieldValue('TO'), context) ?? state
-      await glide(state, to.x, to.y, secs, onUpdate, signal)
+      await glide(state, to.x, to.y, secs, onUpdate, context)
       break
     }
     case 'motion_pointindirection':
@@ -2030,34 +2076,26 @@ async function runBlockBody(block, context) {
       break
     }
 
-    case 'looks_sayforsecs':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'say'
-      onUpdate({ ...state })
-      await sleep(numberValue(block, 'SECS', context, 2) * 1000, signal)
-      state.bubble = ''
-      onUpdate({ ...state })
+    case 'looks_sayforsecs': {
+      const hideSay = showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'say')
+      await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
+      hideSay()
       break
+    }
     case 'looks_say':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'say'
-      onUpdate({ ...state })
+      showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'say')
       await tick()
       break
     case 'looks_think':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'think'
-      onUpdate({ ...state })
+      showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'think')
       await tick()
       break
-    case 'looks_thinkforsecs':
-      state.bubble = stringValue(block, 'MESSAGE', context)
-      state.bubbleType = 'think'
-      onUpdate({ ...state })
-      await sleep(numberValue(block, 'SECS', context, 2) * 1000, signal)
-      state.bubble = ''
-      onUpdate({ ...state })
+    case 'looks_thinkforsecs': {
+      const hideThink = showBubble(state, onUpdate, stringValue(block, 'MESSAGE', context), 'think')
+      await sleep(numberValue(block, 'SECS', context, 2) * 1000, context)
+      hideThink()
       break
+    }
     case 'looks_show':
       state.visible = true
       onUpdate({ ...state })
@@ -2148,7 +2186,7 @@ async function runBlockBody(block, context) {
       break
 
     case 'control_wait':
-      await sleep(numberValue(block, 'DURATION', context, 1) * 1000, signal)
+      await sleep(numberValue(block, 'DURATION', context, 1) * 1000, context)
       break
     case 'control_wait_until':
       while (!booleanValue(block, 'CONDITION', context) && isActive(context)) await tick()
@@ -2189,6 +2227,7 @@ async function runBlockBody(block, context) {
       break
     case 'control_stop':
       signal.stopped = true
+      signal.onStopAll?.() // every other script too
       stopAllScratchSounds()
       break
 
@@ -2204,8 +2243,7 @@ async function runBlockBody(block, context) {
         signal.cloneCount = signal.cloneCount ?? 0
         if (signal.cloneCount < 300) {
           signal.cloneCount++
-          signal.cloneSeq = (signal.cloneSeq ?? 0) + 1
-          const cloneId = `${source.id}__clone${signal.cloneSeq}`
+          const cloneId = `${source.id}__clone${signal.threads.nextCloneSeq()}`
           const rootBaseId = source.id.includes('__clone')
             ? source.id.split('__clone')[0]
             : source.id
@@ -2235,11 +2273,7 @@ async function runBlockBody(block, context) {
           )
           const hats = source.workspace.getBlocksByType('control_start_as_clone', false)
           // fire-and-forget: the clone's scripts run concurrently, the creator continues immediately.
-          // A throw here would otherwise never reach the top-level run's try/catch at all
-          // (this promise chain isn't awaited by the creator), so it needs its own report.
-          Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), cloneContext))).catch((err) =>
-            signal.onError?.(err)
-          )
+          report(signal, startHats(cloneContext, cloneId, hats))
         }
       }
       break
@@ -2254,69 +2288,32 @@ async function runBlockBody(block, context) {
       break
     }
 
-    case 'event_broadcast': {
-      const msg = stringValue(block, 'BROADCAST_INPUT', context)
-      context.signal.onBroadcast?.(msg)
-      const targets = context.allSprites ?? [
-        { workspace: context.workspace, state: context.state, onUpdate: context.onUpdate },
-      ]
-      // fire-and-forget: receivers run concurrently, sender continues immediately. A throw
-      // here would otherwise never reach the top-level run's try/catch (see the matching
-      // comment on the control_start_as_clone case above).
-      Promise.all(
-        targets.map((sp) => {
-          const ctx = createRunContext(
-            sp.workspace,
-            sp.state,
-            sp.onUpdate,
-            context.signal,
-            context.allSprites,
-            sp.costumes ?? []
-          )
-          const hats = sp.workspace
-            .getBlocksByType('event_whenbroadcastreceived', false)
-            .filter(
-              (hat) => String(hat.getFieldValue('BROADCAST_OPTION') ?? '') === String(msg ?? '')
-            )
-          return Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), ctx)))
-        })
-      ).catch((err) => context.signal.onError?.(err))
-      break
-    }
+    case 'event_broadcast':
     case 'event_broadcastandwait': {
       const msg = stringValue(block, 'BROADCAST_INPUT', context)
-      context.signal.onBroadcast?.(msg)
-      const targets = context.allSprites ?? [
-        { workspace: context.workspace, state: context.state, onUpdate: context.onUpdate },
-      ]
-      await Promise.all(
-        targets.map((sp) => {
-          const ctx = createRunContext(
-            sp.workspace,
-            sp.state,
-            sp.onUpdate,
-            context.signal,
-            context.allSprites,
-            sp.costumes ?? []
-          )
-          const hats = sp.workspace
-            .getBlocksByType('event_whenbroadcastreceived', false)
-            .filter(
-              (hat) => String(hat.getFieldValue('BROADCAST_OPTION') ?? '') === String(msg ?? '')
-            )
-          return Promise.all(hats.map((hat) => runChain(hat.getNextBlock(), ctx)))
-        })
+      signal.onBroadcast?.(msg)
+      const wait = block.type === 'event_broadcastandwait'
+      const receivers = receive(
+        context,
+        'event_whenbroadcastreceived',
+        (hat) => String(hat.getFieldValue('BROADCAST_OPTION') ?? '') === String(msg ?? ''),
+        wait ? context.thread : null
       )
+      if (wait) await receivers
+      else report(signal, receivers) // fire-and-forget: the sender continues immediately
       break
     }
 
-    case 'sensing_askandwait':
-      state.bubble = stringValue(block, 'QUESTION', context)
-      onUpdate({ ...state })
-      signal.answer = await askQuestion(state.bubble, signal)
-      state.bubble = ''
-      onUpdate({ ...state })
+    case 'sensing_askandwait': {
+      const question = stringValue(block, 'QUESTION', context)
+      let hide
+      const show = () => (hide = showBubble(state, onUpdate, question))
+      const answer = await askQuestion(question, context, { show, hide: () => hide?.() })
+      if (answer === null) break // its script was stopped
+      signal.answer = answer
+      hide?.()
       break
+    }
 
     case 'data_setvariableto':
       setVariable(block, evaluateInput(block, 'VALUE', context), signal)
@@ -2569,8 +2566,10 @@ export function normalizeKey(key) {
   return String(key).toLowerCase()
 }
 
-function askQuestion(question, signal) {
-  if (signal.ask) return signal.ask(question)
+function askQuestion(question, context, bubble) {
+  const { ask } = context.signal
+  if (ask) return ask(question, { isAlive: () => isActive(context), ...bubble })
+  bubble.show()
   return Promise.resolve(window.prompt(question, '') ?? '')
 }
 
@@ -2586,43 +2585,26 @@ function soundForName(name, context) {
 function switchBackdrop(name, context) {
   context.signal.backdrop = name
   context.signal.onBackdropChange?.(name)
-  const targets = context.allSprites ?? [
-    { workspace: context.workspace, state: context.state, onUpdate: context.onUpdate },
-  ]
-  for (const sp of targets) {
-    const ctx = createRunContext(
-      sp.workspace,
-      sp.state,
-      sp.onUpdate,
-      context.signal,
-      context.allSprites,
-      sp.costumes ?? []
-    )
-    const hats = sp.workspace
-      .getBlocksByType('event_whenbackdropswitchesto', false)
-      .filter((hat) => hat.getFieldValue('BACKDROP') === name)
-    for (const hat of hats) {
-      runChain(hat.getNextBlock(), ctx).catch(() => {})
-    }
-  }
+  const matches = (hat) => hat.getFieldValue('BACKDROP') === name
+  report(context.signal, receive(context, 'event_whenbackdropswitchesto', matches))
 }
 
 function tick() {
   return new Promise((r) => requestAnimationFrame(r))
 }
 
-function sleep(ms, signal) {
+function sleep(ms, context) {
   return new Promise((r) => {
     const start = Date.now()
     function check() {
-      if (signal?.stopped || Date.now() - start >= ms) return r()
+      if (!isActive(context) || Date.now() - start >= ms) return r()
       requestAnimationFrame(check)
     }
     check()
   })
 }
 
-async function glide(state, targetX, targetY, secs, onUpdate, signal) {
+async function glide(state, targetX, targetY, secs, onUpdate, context) {
   const startX = state.x
   const startY = state.y
   const duration = Math.max(0, secs) * 1000
@@ -2635,7 +2617,7 @@ async function glide(state, targetX, targetY, secs, onUpdate, signal) {
     return
   }
   const start = Date.now()
-  while (!signal.stopped) {
+  while (isActive(context)) {
     const elapsed = Date.now() - start
     if (elapsed >= duration) break
     const t = elapsed / duration
@@ -2644,7 +2626,7 @@ async function glide(state, targetX, targetY, secs, onUpdate, signal) {
     onUpdate({ ...state })
     await tick()
   }
-  if (!signal.stopped) {
+  if (isActive(context)) {
     state.x = targetX
     state.y = targetY
     clampSprite(state)

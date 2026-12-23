@@ -4,8 +4,10 @@
 // shape the child sees (NOTE_SHAPES, drawn by teacherHighlightsEditor.js). Pure, writes nothing.
 
 // Child-side shapes, by emoji: a tag at the line's end, an arrow at the pin, or a dashed line.
+// `indent`: the line is shaded instead, neighbouring ones share one note (these words and their
+// number), and the child indenting the line clears its mark.
 export const NOTE_SHAPES = {
-  '➡️': { tag: 'move in →', pin: 'In' },
+  '➡️': { tag: 'move in →', indent: 'Indent these' },
   '⬅️': { tag: '← move back', pin: 'Out' },
   '⬆️': { tag: '↑ move up' },
   '⬇️': { tag: '↓ move down' },
@@ -103,4 +105,19 @@ export function placeQuickNote(text, { from, to }, { words, emoji, line }) {
   }
   if (at === null) return { from, to, emoji, note: words }
   return { from: at, to: at, kind: 'pin', emoji, note: words }
+}
+
+/** As placeQuickNote, but an indent message dragged over several lines marks each one with code. */
+export function quickNoteMarks(text, { from, to }, note) {
+  const marks = []
+  if (NOTE_SHAPES[note.emoji]?.indent) {
+    for (let at = from; at < to;) {
+      const next = text.indexOf('\n', at) + 1 || text.length
+      const mark = placeQuickNote(text, { from: at, to: at }, note)
+      // A drag that starts at the very end of a line takes none of that line.
+      if (text[at] !== '\n' && /\S/.test(text.slice(mark.from, next))) marks.push(mark)
+      at = next
+    }
+  }
+  return marks.length ? marks : [placeQuickNote(text, { from, to }, note)]
 }

@@ -2,7 +2,7 @@
 // that avoids the parts, avoids sitting on top of wires already routed, and bends as
 // little as possible. Scored by the penalties below and searched with Dijkstra over a
 // lane graph. Extracted from ElectronicsWorkspace.jsx unchanged.
-import { clamp } from './boardGeometry'
+import { boardMetrics, clamp, partPoint, pinPointOn, rotatedComponentRect } from './boardGeometry'
 
 // How far a route stays clear of a part, and what each undesirable trait costs when
 // routes are compared. Overlapping an existing wire is far worse than crossing one,
@@ -14,6 +14,26 @@ const WIRE_LANE_GAP = 10
 const WIRE_OVERLAP_PENALTY = 5000
 const WIRE_CROSSING_PENALTY = 900
 const WIRE_BEND_PENALTY = 70
+
+// Every wire's route in turn, each keeping off the ones before it: [{ wire, points, path }]
+// (`path` null when a pin is missing).
+export function routeBoardWires(circuit) {
+  const board = boardMetrics(circuit)
+  const rects = circuit.components.map((component) => ({
+    id: component.id,
+    type: component.type,
+    ...rotatedComponentRect(partPoint(component, board), component),
+  }))
+  const used = []
+  return circuit.wires.map((wire) => {
+    const from = pinPointOn(circuit, wire.from, board)
+    const to = pinPointOn(circuit, wire.to, board)
+    if (!from || !to) return { wire, points: [], path: null }
+    const points = wireRoutePoints(from, to, rects, wire.from, wire.to, board, used)
+    used.push(...segmentsFromPoints(points))
+    return { wire, points, path: pathFromPoints(points) }
+  })
+}
 
 export function wireRoutePoints(
   from,
@@ -433,11 +453,11 @@ function segmentsCross(a, b, c, d) {
   return false
 }
 
-function isHorizontalSegment(a, b) {
+export function isHorizontalSegment(a, b) {
   return Math.abs(a.y - b.y) < 0.5
 }
 
-function isVerticalSegment(a, b) {
+export function isVerticalSegment(a, b) {
   return Math.abs(a.x - b.x) < 0.5
 }
 

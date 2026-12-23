@@ -3,6 +3,7 @@ import { useParams, useSearchParams, useLocation, Navigate } from 'react-router-
 import { useAuth } from '../../auth/useAuth'
 import TeacherView from './TeacherView'
 import StudentView from './StudentView'
+import RecordingPreview from '../recording/RecordingPreview'
 import LoadingScreen from '../components/LoadingScreen'
 import { sessionKeyOf } from '../../shared/sessionKey'
 
@@ -35,16 +36,7 @@ export default function LessonRoute() {
       const redirect = encodeURIComponent(location.pathname + location.search)
       return <Navigate to={`/login?redirect=${redirect}`} replace />
     }
-    if (isPreview)
-      return (
-        <StudentView
-          key={lessonId}
-          lessonId={lessonId}
-          forceSolo
-          previewMode
-          allowUnrestrictedTaskNavigation
-        />
-      )
+    if (isPreview) return <RecordingPreview key={lessonId} lessonId={lessonId} />
     if (isPresent) {
       return (
         <StudentView

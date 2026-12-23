@@ -59,7 +59,15 @@ import {
 } from './graphicEffects.js'
 import { FEEDBACK_TIMING, evaluateCheckWithCustomFeedback } from '../checks'
 import {
+  forgetAddedTo,
+  isChildActionCheck,
+  logChildAction,
+  readChildActions,
+} from './childActions.js'
+import {
   evaluateScratchCheckForSprites,
+  isScratchAfterRunCheck,
+  isScratchAsYouGoCheck,
   isScratchRunAttemptedOnly,
   isScratchRunJudgedCheck,
   partialEvaluateScratchCheckForSprites,
@@ -68,6 +76,15 @@ import { useTypeAssets } from '../../shared/useTypeAssets'
 import PanelTabs from '../../app/components/PanelTabs'
 import { loadLayoutTab, saveLayoutTab } from '../../app/studentStorage'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
+import { createAskQueue } from './askQueue'
+import {
+  createThreads,
+  drawClones,
+  joinRun,
+  liveState,
+  replaceVariables,
+  shareStage,
+} from './sharedRun'
 import {
   createSpriteFromPreset,
   normalizeSpritePresets,
@@ -99,7 +116,8 @@ import {
   createCalmArrival,
   createCalmDragEndStep,
   calmStackedStageScale,
-  calmStackedStageMaxHeight,
+  calmStackedStageCell,
+  calmShortStageScale,
   calmStageScale,
   calmFullscreenStageScale,
   calmStageResolution,
@@ -119,6 +137,7 @@ import {
   CalmEnlargeButton,
   CalmRunButton,
   CalmSpriteSettings,
+  CalmStageControls,
   CalmStageShell,
   CalmStopButton,
 } from './calm/CalmStage.jsx'
@@ -731,14 +750,10 @@ function PropField({ label, value, onChange, readOnly, min, max }) {
 
 // ── Check helpers ─────────────────────────────────────────────────────────────
 
-function evalSingleCheck(check, spriteWorkspaces, signal, preRunSpriteStates = {}) {
-  return evaluateScratchCheckForSprites(check, spriteWorkspaces, signal, preRunSpriteStates)
-}
-
 // Returns 'pass', 'pending', or 'fail' — used for after_block_placed evaluation (see
 // checkDispatch.js for the any-sprite aggregation rule).
-export function evalSingleCheckPartial(check, spriteWorkspaces) {
-  return partialEvaluateScratchCheckForSprites(check, spriteWorkspaces)
+export function evalSingleCheckPartial(check, spriteWorkspaces, childActions) {
+  return partialEvaluateScratchCheckForSprites(check, spriteWorkspaces, childActions)
 }
 
 function normalizeScratchChecks(check) {
@@ -980,6 +995,10 @@ export default function ScratchWorkspace({
   // Whether the green flag has been pressed on this task (run_attempted checks). Stamped onto
   // every run signal; reset when the task changes.
   const greenFlagPressedRef = useRef(false)
+  // What the child has done on this task (childActions.js), when a check asks.
+  const childActionsRef = useRef([])
+  const evalSingleCheck = (check, sws, signal, preRun) =>
+    evaluateScratchCheckForSprites(check, sws, signal, preRun, childActionsRef.current)
   const syncTimerRef = useRef(null)
   const pendingSyncRef = useRef(false)
   const suppressChangeRef = useRef(false)
@@ -1004,9 +1023,9 @@ export default function ScratchWorkspace({
   const onCheckResultRef = useRef(onCheckResult)
   const onVisiblePanesChangeRef = useRef(onVisiblePanesChange)
   const draggingBlockRef = useRef(null)
-  const askResolveRef = useRef(null)
   const inputStateRef = useRef({ keysPressed: new Set(), mouseDown: false, mouseX: 0, mouseY: 0 })
   const keySignalsRef = useRef(new Map()) // normalizedKey → active signal (at most one per key)
+  const liveStatesRef = useRef(new Map()) // sprite id → the state object every script moves
   const isDraggingRef = useRef(false)
   const dragStartRef = useRef(null)
   const dragMovedRef = useRef(false)
@@ -1089,6 +1108,8 @@ export default function ScratchWorkspace({
   const [variableValues, setVariableValues] = useState({})
   const [askPrompt, setAskPrompt] = useState(null)
   const [askValue, setAskValue] = useState('')
+  const [asks] = useState(() => createAskQueue((q) => (setAskValue(''), setAskPrompt(q))))
+  const [threads] = useState(() => createThreads(asks.prune))
   const [broadcastToasts, setBroadcastToasts] = useState([])
   function pushToast(message, kind = 'broadcast', duration = 2000) {
     const id = Date.now() + Math.random()
@@ -1194,6 +1215,8 @@ export default function ScratchWorkspace({
   // a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
+  // A landscape phone (sketch 2): the stage a full-height column, `calm.result` under it.
+  const calmShort = calmStacked && !!calmStackedLayoutNow?.short
   const setRootNode = useCallback(
     (node) => {
       rootRef.current = node
@@ -1381,6 +1404,12 @@ export default function ScratchWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [respectStudentEditable, sprites, task?.enableStageCode])
 
+  // The calm hint puts "tap Cat" first while another sprite is picked (hintNudge.js).
+  useEffect(() => {
+    const picked = sprites.find((sp) => sp.id === selectedSpriteId)?.name
+    calmRef.current?.onPicked?.(selectedSpriteId === '__stage__' ? selectedSpriteId : picked)
+  }, [selectedSpriteId, sprites])
+
   // ── Draw stage ──────────────────────────────────────────────────────────────
   const drawStage = useCallback(
     (states, clones = {}, backdropOverride = null) => {
@@ -1518,6 +1547,14 @@ export default function ScratchWorkspace({
         }
       }
       if (stage) states.__meta__ = { ...states.__meta__, stage }
+      // The child's own log; a tutor's edit keeps theirs, less removed sprites; the Builder none.
+      const did = runtimeKeyRef.current
+        ? { taskId: taskRef.current?.id ?? null, actions: childActionsRef.current }
+        : normInitStatesRef.current?.__meta__?.did && {
+            ...normInitStatesRef.current.__meta__.did,
+            actions: childActionsRef.current,
+          }
+      if (did?.actions?.length) states.__meta__ = { ...states.__meta__, did }
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
       onStateChangeRef.current?.(states)
@@ -1546,6 +1583,32 @@ export default function ScratchWorkspace({
     if (statusRef.current !== 'ready' || pendingSyncRef.current) return
     pendingSyncRef.current = true
     syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+  }
+
+  // Notes something the child did (childActions.js): saved on the usual debounce, or at once by
+  // the add that made it, then judged. Each different action once, so never a write per click.
+  function noteChildAction(type, id, value, spriteName = sprites.find((sp) => sp.id === id)?.name) {
+    if (readOnly || !onCheckResultRef.current || !scratchChecks.some(isChildActionCheck)) return
+    const next = logChildAction(childActionsRef.current, { type, id, spriteName, value })
+    if (next === childActionsRef.current || statusRef.current !== 'ready') return
+    childActionsRef.current = next
+    pendingSyncRef.current = true
+    clearTimeout(syncTimerRef.current)
+    syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
+    scheduleAsYouGoChecks()
+  }
+
+  function scheduleAsYouGoChecks() {
+    clearTimeout(blockPlacedTimerRef.current)
+    blockPlacedTimerRef.current = setTimeout(
+      () => evaluateBlockPlacedChecksRef.current?.(),
+      BLOCK_PLACED_CHECK_DEBOUNCE
+    )
+  }
+
+  function pickSprite(id) {
+    setSelectedSpriteId(id)
+    noteChildAction('sprite_selected', id)
   }
 
   // Persists a student sprite/backdrop addition or variable creation immediately, rather than
@@ -1615,6 +1678,14 @@ export default function ScratchWorkspace({
     requestAnimationFrame(resizeBlocklyWorkspaces)
   }, [stagePanelCollapsed, resizeBlocklyWorkspaces])
 
+  // Landscape phone: Correct! leaving the card (and back) resizes the Blocks pane; Blockly follows.
+  const calmResultShown = calmShort && !!calm?.result
+  useEffect(() => {
+    if (!calmShort) return undefined
+    const frame = requestAnimationFrame(resizeBlocklyWorkspaces)
+    return () => cancelAnimationFrame(frame)
+  }, [calmShort, calmResultShown, resizeBlocklyWorkspaces])
+
   const buildSpriteWorkspaces = useCallback(() => {
     const result = sprites
       .map((sp) => ({
@@ -1622,7 +1693,7 @@ export default function ScratchWorkspace({
         name: sp.name,
         studentAdded: !!sp.studentAdded,
         workspace: workspaceRefs.current[sp.id] ?? NO_BLOCKS,
-        state: spriteStatesRef.current[sp.id],
+        state: liveSpriteState(sp.id),
         costumes: sp.costumes ?? [],
         sounds: soundsBySpriteId[sp.id] ?? DEFAULT_SPRITE_SOUNDS,
         onUpdate: (s) => {
@@ -1644,6 +1715,10 @@ export default function ScratchWorkspace({
     }
     return result
   }, [sprites, soundsBySpriteId, task?.enableStageCode])
+
+  function liveSpriteState(id) {
+    return liveState(liveStatesRef.current, id, spriteStatesRef.current[id])
+  }
 
   function commitSpriteStates(nextStates) {
     spriteStatesRef.current = nextStates
@@ -1791,6 +1866,7 @@ export default function ScratchWorkspace({
       ...spriteStatesRef.current,
       [newSprite.id]: defaultSpriteState(newSprite),
     })
+    noteChildAction('sprite_added', newSprite.id, undefined, preset.name)
     setSpritePickerOpen(false)
     requestAnimationFrame(persistMetaNow)
   }
@@ -1800,6 +1876,7 @@ export default function ScratchWorkspace({
     setBackdrops((prev) => [...prev, newBackdrop])
     backdropNameRef.current = newBackdrop.name
     setBackdropName(newBackdrop.name)
+    noteChildAction('backdrop_added', undefined, preset.name)
     setBackdropPickerOpen(false)
     requestAnimationFrame(persistMetaNow)
   }
@@ -1813,11 +1890,13 @@ export default function ScratchWorkspace({
     const { sprite: updated, costume: added } = addCostumeToSprite(sprite, costume)
     setSprites((prev) => prev.map((sp) => (sp.id === spriteId ? updated : sp)))
     updateSpriteStateOverride(spriteId, { costume: added.name })
+    noteChildAction('costume_added', spriteId, costume.name)
     requestAnimationFrame(persistMetaNow)
   }
 
   function handleAddSound(spriteId, sound) {
     setSprites((prev) => prev.map((sp) => (sp.id === spriteId ? addSoundToSprite(sp, sound) : sp)))
+    noteChildAction('sound_added', spriteId, sound.name)
     requestAnimationFrame(persistMetaNow)
   }
 
@@ -1829,6 +1908,7 @@ export default function ScratchWorkspace({
     workspaceRefs.current[spriteId]?.dispose?.()
     delete workspaceRefs.current[spriteId]
     delete blocksDivRefs.current[spriteId]
+    childActionsRef.current = forgetAddedTo(childActionsRef.current, spriteId)
     setSprites((prev) => prev.filter((sp) => sp.id !== spriteId))
     const nextStates = { ...spriteStatesRef.current }
     delete nextStates[spriteId]
@@ -1897,11 +1977,7 @@ export default function ScratchWorkspace({
           syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
         },
         scheduleChecks: () => {
-          clearTimeout(blockPlacedTimerRef.current)
-          blockPlacedTimerRef.current = setTimeout(
-            () => evaluateBlockPlacedChecksRef.current?.(),
-            BLOCK_PLACED_CHECK_DEBOUNCE
-          )
+          scheduleAsYouGoChecks()
           clearTimeout(idleFeedbackTimerRef.current)
           idleFeedbackTimerRef.current = setTimeout(
             () => evaluateIdleFeedbackRef.current?.(),
@@ -2062,6 +2138,7 @@ export default function ScratchWorkspace({
         // Restore the student's added sprites, backdrops, variables and costumes (`__meta__`)
         // BEFORE loading blocks: a dropdown swaps a value it cannot find for its first option.
         const meta = normInitStates?.__meta__ ?? null
+        childActionsRef.current = readChildActions(meta, task?.id)
         const own = !mirroredRef.current && runtimeKeyRef.current
         const seen = own ? recallRuntime(own, task) : null
         // The stage as saved with this task's work (a round trip's memory, fresher, wins).
@@ -2087,7 +2164,7 @@ export default function ScratchWorkspace({
           if (meta.addedBackdrops?.length) setBackdrops((prev) => [...prev, ...meta.addedBackdrops])
           if (meta.createdVariables?.length) setCreatedVariables(meta.createdVariables)
           if (meta.variableValues) {
-            variableRuntimeRef.current = { ...meta.variableValues }
+            replaceVariables(variableRuntimeRef.current, meta.variableValues)
             setVariableValues({ ...meta.variableValues })
           }
         })
@@ -2118,7 +2195,7 @@ export default function ScratchWorkspace({
           // The palette's go to / glide blocks were built from the starting positions.
           for (const id of Object.keys(seen.spriteStates)) refreshSpriteToolbox(id)
           setBackdropName(seen.backdropName)
-          variableRuntimeRef.current = { ...seen.variableValues }
+          replaceVariables(variableRuntimeRef.current, seen.variableValues)
           setVariableValues({ ...seen.variableValues })
         } else if (savedStage) {
           preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
@@ -2160,9 +2237,7 @@ export default function ScratchWorkspace({
       // the last SYNC_DEBOUNCE ms before a task change are silently lost and carry
       // picks up a stale (possibly empty) earlier save.
       if (pendingSyncRef.current) emitWorkspaceState()
-      if (signalRef.current) signalRef.current.stopped = true
-      for (const s of keySignalsRef.current.values()) s.stopped = true
-      keySignalsRef.current.clear()
+      stopAll()
       for (const ws of Object.values(workspaceRefs.current)) ws?.dispose?.()
       workspaceRefs.current = {}
     }
@@ -2348,7 +2423,7 @@ export default function ScratchWorkspace({
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
     if (newVariables.length) setCreatedVariables((prev) => [...prev, ...newVariables])
     if (meta.variableValues) {
-      variableRuntimeRef.current = { ...meta.variableValues }
+      replaceVariables(variableRuntimeRef.current, meta.variableValues)
       setVariableValues({ ...meta.variableValues })
     }
     return newAssets || newSprites.length + newBackdrops.length + newVariables.length > 0
@@ -2561,6 +2636,7 @@ export default function ScratchWorkspace({
     forceCompact,
     calmOn,
     calmStacked,
+    calmShort,
     calmBigStage,
     resizeBlocklyWorkspaces,
   ])
@@ -2569,7 +2645,9 @@ export default function ScratchWorkspace({
   // when the palette opens or closes (the palette overlays the script area), and in the stacked
   // (portrait) layout it is pinned at about 300px wide above the blocks.
   function stageScaleFor(w, h, isCompact) {
-    if (calmRef.current?.stacked) return calmStackedStageScale(w)
+    if (calmRef.current?.stacked) {
+      return calmRef.current.layout?.short ? calmShortStageScale(h, w) : calmStackedStageScale(w)
+    }
     if (calmRef.current && !calmRef.current.bigStage) {
       return calmStageScale(w, h, typeof window === 'undefined' ? Infinity : window.innerWidth)
     }
@@ -2655,54 +2733,36 @@ export default function ScratchWorkspace({
   const createSignal = useCallback(() => {
     const signal = createRunSignal()
     signal.greenFlagPressed = greenFlagPressedRef.current
-    signal.keysPressed = inputStateRef.current.keysPressed
-    signal.mouseDown = inputStateRef.current.mouseDown
-    signal.mouseX = inputStateRef.current.mouseX
-    signal.mouseY = inputStateRef.current.mouseY
-    signal.backdrop = backdropNameRef.current
+    shareStage(signal, threads, inputStateRef.current, backdropNameRef)
     signal.backdrops = backdrops
     signal.onBackdropChange = (name) => {
       backdropNameRef.current = name
       setBackdropName(name)
       scheduleStageSave() // a key script's change; a green-flag run's is saved as it ends
     }
-    signal.ask = (q) =>
-      new Promise((resolve) => {
-        askResolveRef.current = resolve
-        setAskValue('')
-        setAskPrompt(q)
-      })
-    signal.variables = { ...variableRuntimeRef.current }
-    signal.onVariablesChange = (vars) => {
-      variableRuntimeRef.current = { ...vars }
-      setVariableValues({ ...vars })
+    signal.ask = asks.ask
+    signal.variables = variableRuntimeRef.current // shared by every script, live
+    signal.onVariablesChange = (vars) => setVariableValues({ ...vars })
+    // The "stop all" block ends every script, not only the ones on this signal.
+    signal.onStopAll = () => {
+      stopAll()
+      slowMoRef.current?.finish()
+      runningRef.current = false
+      setRunning(false)
     }
     signal.onBroadcast = (msg) => pushToast(msg, 'broadcast')
     // A script that threw (a bad block combination, a missing sprite or variable) once did nothing
     // at all. Say so in a toast, in plain words: a raw error means little to a young learner.
     signal.onError = () => pushToast('This script ran into a problem and stopped.', 'error', 4000)
-    signal.onCloneCreated = (clone) => {
-      clonesRef.current = { ...clonesRef.current, [clone.id]: clone }
-      setCloneStates(clonesRef.current)
-    }
-    signal.onCloneUpdated = (id, state) => {
-      if (!clonesRef.current[id]) return
-      clonesRef.current = { ...clonesRef.current, [id]: { ...clonesRef.current[id], state } }
-      setCloneStates(clonesRef.current)
-    }
-    signal.onCloneDeleted = (id) => {
-      if (!clonesRef.current[id]) return
-      const next = { ...clonesRef.current }
-      delete next[id]
-      clonesRef.current = next
-      setCloneStates(next)
-    }
+    drawClones(signal, clonesRef, setCloneStates)
     // While a slow-mo run is going, every run (key presses, sprite clicks) goes slowly too.
     if (slowMoRef.current?.isRunning()) slowMoRef.current.attach(signal)
     return signal
   }, [backdrops])
 
   function clearClones() {
+    threads.clones.clear()
+    threads.deletedClones.clear()
     clonesRef.current = {}
     setCloneStates({})
   }
@@ -2711,9 +2771,7 @@ export default function ScratchWorkspace({
   const check = task?.check
   const scratchChecks = normalizeScratchChecks(check)
   // after_block_placed is handled via workspace change listener, not the run cycle.
-  const hasAfterRunCheck = scratchChecks.some(
-    (c) => c.evaluation !== 'manual' && c.evaluation !== 'after_block_placed'
-  )
+  const hasAfterRunCheck = scratchChecks.some(isScratchAfterRunCheck)
   const hasAfterBlockPlacedCheck = scratchChecks.some((c) => c.evaluation === 'after_block_placed')
   // Every run-judged check is a run_attempted: the task is decided the moment the green flag is
   // pressed, so it is judged then rather than when the scripts finish (a forever loop never
@@ -2732,6 +2790,10 @@ export default function ScratchWorkspace({
     try {
       if (BlocklyRef.current) {
         workspaceStates = {}
+        // What the child added is the work here, so the tutor's copy keeps it.
+        if (childActionsRef.current.length && pendingSyncRef.current) emitWorkspaceState()
+        const meta = lastEmittedStateRef.current?.__meta__
+        if (childActionsRef.current.length && meta) workspaceStates.__meta__ = meta
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
           workspaceStates[id] = saveWorkspace(BlocklyRef.current, ws)
         }
@@ -2773,10 +2835,12 @@ export default function ScratchWorkspace({
   // Called on every debounced workspace change when after_block_placed checks are present.
   function evaluateBlockPlacedChecks() {
     if (!BlocklyRef.current) return
-    const afterBlockChecks = scratchChecks.filter((c) => c.evaluation === 'after_block_placed')
+    const afterBlockChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     if (afterBlockChecks.length === 0) return
     const sws = filterCheckableSpriteWorkspaces(buildSpriteWorkspaces())
-    const results = afterBlockChecks.map((c) => evalSingleCheckPartial(c, sws))
+    const results = afterBlockChecks.map((c) =>
+      evalSingleCheckPartial(c, sws, childActionsRef.current)
+    )
     const completionPassed = results.every((r) => r === 'pass')
     if (completionPassed && hasAfterRunCheck) {
       // All block-placement checks pass, but there are also after_run checks (e.g. block_run)
@@ -2825,9 +2889,10 @@ export default function ScratchWorkspace({
     // Idle evaluation happens purely from editing, without a run — only after_block_placed
     // checks can be assessed here. after_run checks (e.g. block_run) need a real run and must
     // not be judged against a stale signalRef from a previous run.
-    const idleChecks = scratchChecks.filter((c) => c.evaluation === 'after_block_placed')
+    const idleChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     const completionPassed =
       idleChecks.length > 0 &&
+      !hasAfterRunCheck &&
       idleChecks.every((c) =>
         evalSingleCheck(c, sws, signalRef.current, preRunSpriteStatesRef.current)
       )
@@ -2871,9 +2936,21 @@ export default function ScratchWorkspace({
     if (!signal.stopped) {
       runningRef.current = false
       setRunning(false)
+      slowMoRef.current?.finish()
       if (scratchChecks.length > 0 && hasAfterRunCheck) evaluateAfterRunChecks(signal)
     }
     scheduleStageSave()
+  }
+
+  // A run lasts until the scripts that started it and every clicked script have ended.
+  async function trackRun(signal, scripts) {
+    signal.pending = (signal.pending ?? 0) + 1
+    try {
+      await scripts
+    } catch (err) {
+      signal.onError?.(err)
+    }
+    if (--signal.pending === 0) finishRun(signal)
   }
 
   // ── Stop all active runs (green flag + key events) ────────────────────────────
@@ -2881,6 +2958,9 @@ export default function ScratchWorkspace({
     if (signalRef.current) signalRef.current.stopped = true
     for (const s of keySignalsRef.current.values()) s.stopped = true
     keySignalsRef.current.clear()
+    threads.stopAll()
+    asks.clear()
+    liveStatesRef.current.clear()
   }
 
   useRemoteRunTrigger(runToken, () => handleRun(), {
@@ -2917,13 +2997,7 @@ export default function ScratchWorkspace({
     const signal = createSignal()
     signalRef.current = signal
     if (runAttemptedOnly) evaluateAfterRunChecks(signal)
-    try {
-      await runAllSprites(buildSpriteWorkspaces(), signal)
-    } catch (err) {
-      signal.onError?.(err)
-    }
-    if (slowMoStart && !signal.stopped) slowMoRef.current?.finish()
-    finishRun(signal)
+    await trackRun(signal, runAllSprites(buildSpriteWorkspaces(), signal))
   }
 
   // The slow-mo buttons (only shown when task.slowMo.enabled).
@@ -2975,31 +3049,31 @@ export default function ScratchWorkspace({
     const signal = createSignal()
     signalRef.current = signal
     const startBlock = block.type === 'event_whenflagclicked' ? block.getNextBlock() : block
-    try {
-      await runBlockInContext(startBlock, buildSpriteWorkspaces(), spriteId, signal)
-    } catch (err) {
-      signal.onError?.(err)
-    }
-    finishRun(signal)
+    await trackRun(signal, runBlockInContext(startBlock, buildSpriteWorkspaces(), spriteId, signal))
   }
 
-  // Fires key-press hats concurrently with any running green-flag script.
-  // At most one run per key at a time — a new keydown stops the previous run for that key.
+  // Fires key-press hats concurrently with any running green-flag script. Pressing the key again
+  // restarts them (see createThreads).
   async function fireKeyEvent(key) {
     if (statusRef.current !== 'ready') return
     const prev = keySignalsRef.current.get(key)
-    if (prev) prev.stopped = true
+    if (prev) prev.startedRun = false // judged with the new one
     const shouldFinishRun = !runningRef.current
     if (shouldFinishRun) preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
     const signal = createSignal()
-    keySignalsRef.current.set(key, signal)
-    try {
-      await runAllSpritesEvent(buildSpriteWorkspaces(), 'event_whenkeypressed', signal, key)
-    } catch (err) {
+    signal.startedRun = shouldFinishRun
+    const sws = buildSpriteWorkspaces()
+    signal.done = runAllSpritesEvent(sws, 'event_whenkeypressed', signal, key).catch((err) =>
       signal.onError?.(err)
+    )
+    keySignalsRef.current.set(key, signal)
+    // Restarted while part of a run: the run now waits for the new one.
+    if (prev?.run === signalRef.current && runningRef.current) {
+      trackRun(signalRef.current, joinRun(signalRef.current, signal))
     }
+    await signal.done
     if (keySignalsRef.current.get(key) === signal) keySignalsRef.current.delete(key)
-    if (shouldFinishRun) finishRun(signal)
+    if (signal.startedRun && !runningRef.current) finishRun(signal)
   }
 
   function handleStop() {
@@ -3010,9 +3084,6 @@ export default function ScratchWorkspace({
     clearClones()
     runningRef.current = false
     setRunning(false)
-    setAskPrompt(null)
-    askResolveRef.current?.('')
-    askResolveRef.current = null
     scheduleStageSave()
   }
 
@@ -3022,15 +3093,12 @@ export default function ScratchWorkspace({
     clearClones()
     runningRef.current = false
     setRunning(false)
-    setAskPrompt(null)
-    askResolveRef.current?.('')
-    askResolveRef.current = null
     const reset = initSpriteStates(sprites)
     commitSpriteStates(reset)
     const defaultBackdrop = getStartingBackdropName(backdrops)
     backdropNameRef.current = defaultBackdrop
     setBackdropName(defaultBackdrop)
-    variableRuntimeRef.current = {}
+    replaceVariables(variableRuntimeRef.current, {})
     setVariableValues({})
     lastCheckRef.current = null
     lastCheckSuggestionRef.current = ''
@@ -3058,7 +3126,6 @@ export default function ScratchWorkspace({
   // ── Pointer events on canvas ─────────────────────────────────────────────────
   function handleCanvasPointerDown(event) {
     inputStateRef.current.mouseDown = true
-    if (signalRef.current) signalRef.current.mouseDown = true
 
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) * (STAGE_W / rect.width)
@@ -3103,10 +3170,6 @@ export default function ScratchWorkspace({
     const scratchY = STAGE_H / 2 - y
     inputStateRef.current.mouseX = scratchX
     inputStateRef.current.mouseY = scratchY
-    if (signalRef.current) {
-      signalRef.current.mouseX = scratchX
-      signalRef.current.mouseY = scratchY
-    }
 
     // Sent unconditionally, including for the whole duration of a sprite drag below
     // (this used to sit after that drag's early `return`, so a watcher's cursor
@@ -3166,7 +3229,6 @@ export default function ScratchWorkspace({
 
   function handleCanvasPointerUp() {
     inputStateRef.current.mouseDown = false
-    if (signalRef.current) signalRef.current.mouseDown = false
 
     if (!readOnly && onCursorMoveRef.current) {
       lastCursorSentRef.current = Date.now()
@@ -3189,23 +3251,8 @@ export default function ScratchWorkspace({
     setStageCursor('default')
 
     if (wasDragging && !wasMoved && draggedId) {
-      // Click on sprite — fire event only for that sprite
-      if (statusRef.current === 'ready' && !runningRef.current) {
-        if (signalRef.current) signalRef.current.stopped = true
-        lastCheckRef.current = null
-        lastCheckSuggestionRef.current = ''
-        preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
-        runningRef.current = true
-        setRunning(true)
-        setCheckAttempted(false)
-        const signal = createSignal()
-        signalRef.current = signal
-        const allSws = buildSpriteWorkspaces()
-        const sws = allSws.filter((s) => s.id === draggedId)
-        runAllSpritesEvent(sws, 'event_whenthisspriteclicked', signal, null, allSws)
-          .then(() => finishRun(signal))
-          .catch(() => finishRun(signal))
-      }
+      noteChildAction('sprite_clicked', draggedId)
+      runClickScripts(draggedId)
     } else if (
       wasDragging &&
       wasMoved &&
@@ -3215,6 +3262,27 @@ export default function ScratchWorkspace({
     ) {
       refreshSpriteToolbox(draggedId)
     }
+  }
+
+  // As in Scratch: a clicked sprite's scripts start beside whatever is running, and clicking it
+  // again restarts them. Only a click while nothing runs starts (and is judged as) a new run.
+  function runClickScripts(spriteId) {
+    if (statusRef.current !== 'ready') return
+    if (!runningRef.current) {
+      lastCheckRef.current = null
+      lastCheckSuggestionRef.current = ''
+      const keys = [...keySignalsRef.current.values()].filter((key) => key.startedRun)
+      if (!keys.length) preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
+      runningRef.current = true
+      setRunning(true)
+      setCheckAttempted(false)
+      signalRef.current = createSignal()
+      for (const key of keys) trackRun(signalRef.current, joinRun(signalRef.current, key))
+    }
+    const signal = signalRef.current
+    const all = buildSpriteWorkspaces()
+    const own = all.filter((s) => s.id === spriteId)
+    trackRun(signal, runAllSpritesEvent(own, 'event_whenthisspriteclicked', signal, null, all))
   }
 
   function handleCanvasPointerLeave() {
@@ -3285,10 +3353,7 @@ export default function ScratchWorkspace({
 
   function handleAskSubmit(event) {
     event.preventDefault()
-    askResolveRef.current?.(askValue)
-    askResolveRef.current = null
-    setAskPrompt(null)
-    setAskValue('')
+    asks.answer(askValue)
   }
 
   // ── Key events ────────────────────────────────────────────────────────────────
@@ -3594,8 +3659,8 @@ export default function ScratchWorkspace({
           role="button"
           tabIndex={0}
           style={{ ...tileStyle, ...(sp.id === selectedSpriteId ? s.spriteTileActive : {}) }}
-          onClick={() => setSelectedSpriteId(sp.id)}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSelectedSpriteId(sp.id)}
+          onClick={() => pickSprite(sp.id)}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && pickSprite(sp.id)}
         >
           <div style={tileThumbStyle}>
             <SpriteThumb
@@ -3728,7 +3793,7 @@ export default function ScratchWorkspace({
               position: 'relative',
               ...(sp.id === selectedSpriteId ? s.spriteTileCompactActive : {}),
             }}
-            onClick={() => setSelectedSpriteId(sp.id)}
+            onClick={() => pickSprite(sp.id)}
           >
             <div style={s.spriteTileCompactThumb}>
               <SpriteThumb
@@ -4074,15 +4139,7 @@ export default function ScratchWorkspace({
                     // than widening the pane and squeezing the blocks.
                     width: STAGE_W * stageScale + 4,
                     ...(calmStacked
-                      ? {
-                          gridArea: 'stage',
-                          overflowX: 'visible',
-                          overflowY: 'auto',
-                          maxHeight: calmStackedStageMaxHeight(
-                            rootSize.height,
-                            calmStackedLayoutNow
-                          ),
-                        }
+                      ? calmStackedStageCell(rootSize.height, calmStackedLayoutNow)
                       : null),
                   }
                 : s.stagePane
@@ -4122,16 +4179,14 @@ export default function ScratchWorkspace({
                 />
               )}
               {calmOn ? (
-                <>
-                  <div style={s.calmRunRow}>
-                    <CalmRunButton onRun={handleRun} big />
-                    <CalmStopButton onStop={handleStop} big />
-                  </div>
-                  <div style={s.calmStageRow}>
-                    <CalmEnlargeButton onEnlarge={() => setStageFullscreen(true)} />
-                    {calmResetStage}
-                  </div>
-                </>
+                <CalmStageControls
+                  short={calmShort}
+                  onRun={handleRun}
+                  onStop={handleStop}
+                  onEnlarge={() => setStageFullscreen(true)}
+                  resetStage={calmResetStage}
+                  moreItems={calm.moreItems}
+                />
               ) : (
                 <>
                   <button
@@ -4289,6 +4344,9 @@ export default function ScratchWorkspace({
             </div>
           </CalmStageShell>
 
+          {/* Landscape phone: Correct! and Next straight under the stage (LessonTaskContent). */}
+          {calmShort && !showFullscreen && calm.result}
+
           {slowMoConfig && !readOnly && (
             <>
               <SlowMoControls
@@ -4379,14 +4437,6 @@ const s = {
     display: 'flex',
     flexDirection: 'column',
     gap: 8,
-  },
-  calmRunRow: { display: 'flex', gap: 8, alignItems: 'stretch' },
-  calmStageRow: {
-    display: 'flex',
-    gap: 8,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
   },
   calmResetStage: {
     display: 'inline-flex',

@@ -1,6 +1,22 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import { useIsMobile } from '../../shared/useIsMobile'
 import { usePassMoment } from '../../shared/motion'
+import { makeCompletionPseudoTask } from '../../shared/taskUtils'
+
+// The solo nav's tasks (StudentView). Solo only, the completion pseudo-task is appended once the
+// student has reached the last real task, so Next can step past it (a live session ends when the
+// tutor ends it). `index` points at that pseudo entry while the completion screen shows;
+// `displayTotal` keeps "Task X of Y" on the real count until then; `nextId` is where Next goes.
+export function soloNavTasks({ flatTasks, currentIndex, isSolo, onCompletionScreen }) {
+  const pseudo =
+    isSolo && (currentIndex === flatTasks.length - 1 || onCompletionScreen)
+      ? makeCompletionPseudoTask()
+      : null
+  const tasks = [...flatTasks, ...(pseudo ? [pseudo] : [])]
+  const index = onCompletionScreen ? tasks.length - 1 : currentIndex
+  const displayTotal = tasks.length - (pseudo && !onCompletionScreen ? 1 : 0)
+  return { tasks, index, displayTotal, nextId: tasks[index + 1]?.id }
+}
 
 export default function SoloNav({
   flatTasks,
@@ -48,7 +64,7 @@ export default function SoloNav({
     <div style={navStyle}>
       {!cs.inPersonalSandbox && (
         <button
-          className="btn-secondary"
+          className={compact ? 'btn-secondary tap-44' : 'btn-secondary'}
           style={btnStyle}
           disabled={currentIndex <= 0}
           onClick={() => onNavigate(flatTasks[currentIndex - 1]?.id)}
@@ -79,7 +95,7 @@ export default function SoloNav({
       {!cs.inPersonalSandbox && (
         <button
           ref={nextRef}
-          className={`btn-secondary${nextSuccess ? ' btn-next-success' : ''}`}
+          className={`btn-secondary${nextSuccess ? ' btn-next-success' : ''}${compact ? ' tap-44' : ''}`}
           style={{
             ...btnStyle,
             ...(!compact && canNavigateNextSolo && hasNextTask

@@ -8,6 +8,8 @@
 // per keystroke. Pastes and accepted autocomplete suggestions never count as typed characters
 // (pastes are reported separately as `pastes`).
 
+import { withoutYours } from './copyYours.js'
+
 /** A gap longer than this between two keystrokes ends a typing burst. */
 export const TYPING_BURST_GAP_MS = 5000
 
@@ -166,12 +168,12 @@ function workTexts(work) {
 
 /**
  * The edit distance between a task's `copyCode` and the student's work, ignoring trailing
- * whitespace. For multi-file work (html) it is the closest file. Null when the task has no
+ * whitespace and `#@yours` lines. For multi-file work (html) it is the closest file. Null when the task has no
  * copyCode, there is no work or the texts are too large.
  */
 export function copyDistanceFor(copyCode, work) {
   if (typeof copyCode !== 'string' || !copyCode.trim()) return null
-  const target = normalizeForCopyComparison(copyCode)
+  const target = normalizeForCopyComparison(withoutYours(copyCode))
   const distances = workTexts(work)
     .map((text) => editDistance(target, normalizeForCopyComparison(text)))
     .filter((distance) => distance != null)

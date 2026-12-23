@@ -170,8 +170,8 @@ export function defineActivity(def) {
     // quizzes: an option chosen, every tile placed). The host then never auto-submits on
     // change, and a teacher's edit is marked only on those submits.
     submitsAnswers: false,
-    // true when the first change after a submit makes the answer a draft again (the click-the-line
-    // quiz's Try again): the host clears the run status and check (useActivityState).
+    // true when the first change after a submit makes it a draft again (click the line's Try again):
+    // the host clears the run status and check, and ignores a repeat or an answer after a pass.
     retryClearsCheck: false,
     // What the teacher's own task panel shows: the answers ('solution') or the blank task
     // ('initial', for quizzes, whose teacher screen is often projected).

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import ElectronicsWorkspace from './ElectronicsWorkspace.jsx'
 import { taskShowsBlocks } from '../../shared/blockGuides'
+import { getTaskLockSets } from '../../shared/lockedLines'
 import { DEFAULT_CIRCUIT, parseCircuit, serializeCircuit } from './circuit'
 
 export default function ElectronicsTeacherLiveView({
@@ -19,6 +20,9 @@ export default function ElectronicsTeacherLiveView({
   lineHints = null,
   editorHighlights = null,
   onCodeShownChange,
+  // The task's locked lines on the MicroPython tab, as the student sees them; defaults to the
+  // task's own (src/shared/lockedLines.js). None in a sandbox.
+  lockedLines,
 }) {
   const watched = showOutput ? student : null
   const circuit = useMemo(() => parseCircuit(displayState, DEFAULT_CIRCUIT), [displayState])
@@ -36,6 +40,7 @@ export default function ElectronicsTeacherLiveView({
       onChange={(next) => onChange?.(serializeCircuit(next))}
       availableComponents={task?.availableComponents}
       readOnly={readOnly}
+      boardKey={`${student?.anonymousId}:${task?.id}`}
       showCodeTab={task?.microcontroller?.enabled === true}
       showBlocks={taskShowsBlocks(task)}
       code={task?.microcontroller?.starterCode ?? ''}
@@ -44,6 +49,7 @@ export default function ElectronicsTeacherLiveView({
       onActivity={onActivity}
       isInSandbox={isInSandbox}
       lineHints={lineHints}
+      lockedLines={isInSandbox ? null : (lockedLines ?? getTaskLockSets(task))}
       editorHighlights={editorHighlights}
       onCodeShownChange={onCodeShownChange}
       title="Electronics"

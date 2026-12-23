@@ -45,10 +45,10 @@ export function classifyStudentRow(student, { checkStatus = null, needs = null, 
 }
 
 // Which block of the list the row sits in. A help request beats offline, so it is never buried
-// at the bottom while the header counts it. "I'm on it" (`acked`) moves a help row down among
-// the rest (or the offline rows), still amber.
-export function rowGroup(state, { acked = false } = {}) {
-  if (state?.status === 'help' && !acked) return ROW_GROUP.help
+// at the bottom while the header counts it. After "I'm on it" its card stays at the top, saying
+// "You're helping" (sketch OK'd 17 Dec 2026).
+export function rowGroup(state) {
+  if (state?.status === 'help') return ROW_GROUP.help
   if (state?.presence === 'offline') return ROW_GROUP.offline
   return ROW_GROUP.rest
 }

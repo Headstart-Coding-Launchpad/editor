@@ -11,7 +11,7 @@ Testing strategy, tool choices, and conventions. Read this before writing or mod
 | Test runner | **Vitest** | Native Vite integration — zero config overhead, same transform pipeline as dev/build |
 | DOM environment | **jsdom** | `modules/checks.js` exercises `querySelectorAll` / CSS style reads; jsdom is more complete than happy-dom for this |
 | Component/hook testing | **@testing-library/react** | Tests behaviour not implementation; natural event simulation |
-| E2E | **Playwright** | The child's flows run on the no-session `#/shot` page (no Firebase), so they need no emulator and run in CI on every push |
+| E2E | **Playwright** | The child's flows run on the no-session `#/shot` page (no Firebase), so they need no emulator and run in CI on every push. The pretend class (a tutor and two students) runs on the local Firebase emulators: `npm run test:class` |
 | Coverage | **Vitest built-in (v8)** | No separate Istanbul setup needed |
 
 ---
@@ -164,13 +164,11 @@ blocks with `svg.blocklySvg g.<opcode>` (the palette is `svg.blocklyFlyout`).
 
 | Flow | Why critical |
 |---|---|
-| **Join a live lesson** (lesson code, name, wait screen) | Needs Firebase: anonymous auth, the lesson in Firestore and the session in the Realtime Database. Plan: the local emulators with a `demo-` project id, behind a dev-only switch in `src/shared/firebase.js` that a production build can't turn on |
-| **Tutor sees work** (a student types, the tutor's card and Student View show it before submit) | Same as above, plus a tutor signed in with the `teacher` claim on the Auth emulator; two browser contexts |
 | **Solo student, HTML lesson** | Edit files, Run, the iframe renders; verifies the virtual filesystem and Blob URL pipeline |
 | **Lesson builder, create and export** | Choose lesson type, add a task, add a check, validate, download JSON |
 
-**Firebase-dependent flows (need the emulators, as above):** live session full cycle (teacher and
-student), remote reset, `activeStudentView` streaming, session state transitions.
+**Firebase-dependent flows** go in the pretend class (next section). Still to cover there: remote
+reset, Go Live, ending a session and restarting it.
 
 **Placement:** `e2e/` at the project root; shared helpers and fixture lessons in `e2e/fixtures/`.
 
@@ -179,6 +177,76 @@ student), remote reset, `activeStudentView` streaming, session state transitions
 variables already in the environment over a `.env` file, so a run can never reach the live project
 or reuse someone else's dev server. Screenshots on failure, traces on the first retry, 1 retry
 locally and 2 in CI, Chromium only, one worker in CI.
+
+---
+
+### The pretend class (two-sided browser tests)
+
+`npm run test:class` runs a whole class in real Chromium: one tutor and two students, each in a
+browser of their own, on the local Firebase emulators with the real security rules. Use it for
+anything that needs both sides: what the tutor sees of a student, what reaches students when the
+tutor acts, and work that could be lost on the way.
+
+**Needs:** Java 21 on PATH (`java -version`), `firebase-tools` installed globally, and Chromium
+(`npx playwright install chromium`). The command starts the emulators (auth 9099, database 9000,
+firestore 8080, storage 9199) and its own Vite dev server (5180), and stops them afterwards. Don't
+run it with `npm run test:rules`: they use the same ports. The CLI may print "Your credentials are no
+longer valid"; a `demo-` project needs no login, so ignore it. Not in CI yet.
+
+One file or one test: `npm run test:class -- safety`, `npm run test:class -- -g "reload"`. On a
+failure, `test-results/` has a picture of each person's screen and a trace.
+
+| File | What it checks |
+|---|---|
+| `e2e/class/flows.class.js` | Both students join by the class link and the tutor sees them. Code shows in the Student View as it is typed, with nothing run, and only for the student being watched. A pass changes that student's status and nobody else's. The class moves on together and the first task keeps its code. A reload gives the student their own code back. |
+| `e2e/class/reload.class.js` | What a reload gives back by kind of task: quiz answers, Scratch blocks, and Turtle, Arcade and carried Python code typed on in this class. **Known bug:** an unsent short answer is not kept in the browser. |
+| `e2e/class/comeback.class.js` | Own code comes back after closing the tab and opening the class link, after Back then Forward, and when the class returns to a task worked on before a reload. |
+| `e2e/class/rejoin.class.js` | The class link after the tutor reloads (works). **Known bugs:** it stops working after the tutor's connection drops for a moment, after one of two dashboard tabs closes, and during the tutor's sandbox. |
+| `e2e/class/removed.class.js` | The same name on a second device (works). **Known bugs:** a removed student comes back with no name on the tutor's list; students stay on the end screen when an ended class is restarted. |
+| `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
+| `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
+| `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
+| `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
+
+**Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
+the emulators only when `VITE_FIREBASE_EMULATORS` is set on a dev server with a `demo-` project id;
+set anywhere else, `src/shared/firebase.js` throws before Firebase starts, and a production build
+without the flag has none of that code. Chromium is told it can look up no host but this machine and
+Pyodide's CDN, and every other request is refused, listed in `classroom.outside`, and fails the test.
+(Three known extras are stopped without failing it: the app's Google Fonts stylesheet, Blockly's
+default sounds and pictures, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
+emulated, so Admin > Accounts cannot be tested here.
+
+**Add a scenario:** write a test in a `*.class.js` file in `e2e/class/` (that ending keeps it out of
+`npm run test:e2e` and vitest).
+
+```js
+import { test, expect } from './classTest.js'
+
+test('a run still shows when the tutor opens the student later', async ({ classroom }) => {
+  const { tutor, one, two } = await classroom.start() // everyone on the first task
+  await one.typeCode('print("Hello")')
+  await one.run()
+  await tutor.openStudent('Student One')
+  await expect(tutor.studentCode).toContainText('print("Hello")')
+})
+```
+
+- Every test starts from empty emulators, one tutor account and the lesson in `e2e/class/lesson.js`.
+  For another lesson, pass it: `classroom.start(myLesson)`. For another order of arrival, use
+  `classroom.tutor()` and `classroom.student('Student One')` yourself.
+- `tutor`, `one` and `two` have what a person does (`typeCode`, `run`, `lookBackAt`, `moveClassTo`,
+  `openStudent`, `closeStudent`, `editCodeOf`, `removeStudent`, `endSession`, `restartSession`,
+  `reload`, `reopenLink`) and `page` for the rest. A lost connection is
+  `one.page.context().setOffline(true)`; a closed tab is `one.page.close()`.
+- To tell hidden work from lost work, compare the screen with `one.savedWork(lessonId, taskId)`,
+  what that browser has stored for the task.
+- Assert what is on a screen. Use `readDatabase(classroom.sessionPath + '/students')`
+  (`e2e/class/emulators.js`) only for what no screen shows. Wait on something visible, never a
+  fixed time. After a task change, call `expectTask(title)` first: the old task stays on the page
+  while the new one slides in.
+- A flow that shows a product bug keeps its real assertion, with `test.fail(true, 'why')` on the line
+  before it, until the bug is fixed. Its pictures are kept in `test-results/` like a failure's.
 
 ---
 
@@ -200,7 +268,7 @@ The pattern is in `src/activities/next_word/__tests__/studentView.test.jsx`. Ren
 ## File & Naming Conventions
 
 - Unit/component test files: `*.test.js` (or `*.test.jsx` for JSX)
-- E2E test files: `*.spec.js`
+- E2E test files: `*.spec.js`; pretend-class files: `*.class.js`
 - Test setup file: `src/test/setup.js`
 - All `__tests__` directories mirror the source directory they test
 - No co-located test files (keep test files in `__tests__/` subdirectories)
@@ -302,8 +370,9 @@ the generators (planning against the repo, applying in a temporary copy).
 
 ## Continuous Integration
 
-`.github/workflows/ci.yml` runs on every branch push (and by hand with `gh workflow run ci.yml --ref
-<branch>`). Pushing a branch never deploys; only a green run on `main` does. A tip: when one shard
+`.github/workflows/ci.yml` runs on pushes to `main` and by hand (`gh workflow run ci.yml --ref
+<branch>`); branches are checked by the laptop suite, so a work-in-progress push sends no failure
+email (Ryan 17 Dec 2026). Only a green run on `main` deploys. A tip: when one shard
 fails, rerun the whole run, not just the failed job, or `coverage` merges the old shard's report.
 Its jobs run in parallel:
 
@@ -353,4 +422,4 @@ test files; if a file fails under Node, leave it on jsdom.
 
 ---
 
-*Last updated: November 2026: browser flows for Python, task change, quiz, lesson complete and Scratch added to `e2e/` and CI (Deep Review T1); stale Builder and solo-student specs removed.*
+*Last updated: December 2026: the pretend class (`npm run test:class`), a tutor and two students on the local emulators (Deep Review T1, T6).*

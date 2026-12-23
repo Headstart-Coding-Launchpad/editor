@@ -78,9 +78,6 @@ const KNOWN_GAPS = {
     CopyCodePanel: 'Intentional: no code to copy.',
     'editorOptions getCodeBlockOptions': 'Intentional: no module language for code blocks.',
   },
-  electronics: {
-    CopyCodePanel: 'Drift: electronics does not declare or render a copy-code panel.',
-  },
 }
 
 // ─── Parity lists ─────────────────────────────────────────────────────────────

@@ -11,7 +11,7 @@ import CalmCodeRow, { ConsoleStrip } from '../../shared/calmCode/CalmCodeRow.jsx
 import { taskKeyCode } from '../python/keyRow.js'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
 import { playgroundFileItems, usePlaygroundFile } from '../python/PlaygroundFileButtons'
-import { starterCodeOf } from '../moduleContract'
+import { completeCodeOf, starterCodeOf } from '../moduleContract'
 // A course task (task.course) shows its map and vehicle; any other task the plain picture.
 import TurtlePicture from './CoursePicture.jsx'
 // Course mode's tap-to-paint map editor (course.studentMap, turtle.course_map).
@@ -285,6 +285,7 @@ export default function StudentWorkspace({
           after={task.copyAfter}
           before={task.copyBefore}
           starter={starterCodeOf(task)}
+          complete={completeCodeOf(task)}
           calm={!!whatToChange}
           folded={!!whatToChange?.folded}
           onToggleFolded={whatToChange?.onToggle}

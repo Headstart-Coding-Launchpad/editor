@@ -1,4 +1,5 @@
 import { copyIdeasCode } from '../../shared/copyIdeas.js'
+import { withoutYours } from '../../shared/copyYours.js'
 // The Python touch key row (request #125): symbols that are fiddly to reach on an on-screen
 // keyboard but come up constantly in Python source, most-used first (the colon leads).
 // One list for both the row PythonEditor draws and the `key:<symbol>` highlight targets a tutor
@@ -65,7 +66,6 @@ const KEY_DISPLAY_ORDER = Object.freeze([
   '_',
   '\\',
 ])
-const byDisplayOrder = (a, b) => KEY_DISPLAY_ORDER.indexOf(a) - KEY_DISPLAY_ORDER.indexOf(b)
 // The fewest main keys, however narrow the row.
 const MIN_MAIN_KEYS = 4
 
@@ -77,39 +77,49 @@ function keyUses(code, symbol) {
 
 /**
  * The text a task's key row is chosen from: its complete code, its code stages and its Type this
- * out text and idea tabs (the code the student is heading for), or '' without a task.
+ * out text and idea tabs (the code the student is heading for, no `#@yours` line), or ''.
  */
 export function taskKeyCode(task) {
   if (!task) return ''
   return [
     task.completeCode,
     ...(Array.isArray(task.codeStages) ? task.codeStages.map((stage) => stage?.code) : []),
-    task.copyCode,
-    ...copyIdeasCode(task),
+    withoutYours(task.copyCode),
+    ...copyIdeasCode(task).map(withoutYours),
   ]
     .filter((text) => typeof text === 'string')
     .join('\n')
 }
 
+// A calm key row's key list: its symbols, the common ones that fill the main row, and the order
+// both rows show in (HTML has its own, HtmlEditor.jsx).
+export const PYTHON_KEY_LIST = Object.freeze({
+  symbols: PYTHON_KEY_SYMBOLS,
+  common: PYTHON_COMMON_KEYS,
+  order: KEY_DISPLAY_ORDER,
+})
+
 /**
  * Splits the key row for a task: `main` holds the symbols `code` uses (most used first, when
  * there are more than fit), then the common keys, at most `capacity` of them; `more` holds every
- * other key. Both in KEY_DISPLAY_ORDER.
+ * other key. Both in the list's order (Python's by default).
  */
-export function pythonKeyRows(code, capacity) {
+export function pythonKeyRows(code, capacity, list = PYTHON_KEY_LIST) {
+  const byDisplayOrder = (a, b) => list.order.indexOf(a) - list.order.indexOf(b)
   const text = String(code ?? '')
   const size = Math.max(MIN_MAIN_KEYS, Math.floor(capacity) || 0)
-  const used = PYTHON_KEY_SYMBOLS.map((symbol) => ({ symbol, uses: keyUses(text, symbol) }))
+  const used = list.symbols
+    .map((symbol) => ({ symbol, uses: keyUses(text, symbol) }))
     .filter((key) => key.uses > 0)
     .sort((a, b) => b.uses - a.uses || byDisplayOrder(a.symbol, b.symbol))
     .map((key) => key.symbol)
   const main = used.slice(0, size)
-  for (const symbol of PYTHON_COMMON_KEYS) {
+  for (const symbol of list.common) {
     if (main.length >= size) break
     if (!main.includes(symbol)) main.push(symbol)
   }
   main.sort(byDisplayOrder)
-  const more = PYTHON_KEY_SYMBOLS.filter((symbol) => !main.includes(symbol)).sort(byDisplayOrder)
+  const more = list.symbols.filter((symbol) => !main.includes(symbol)).sort(byDisplayOrder)
   return { main, more }
 }
 

@@ -1,6 +1,8 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import InformationTask from '../InformationTask'
 import { resetFirstViews } from '../../../shared/motion'
 
@@ -39,6 +41,44 @@ describe('InformationTask', () => {
       const task = { informationType: 'standard', title: 'Read this', explainer: 'Hello world' }
       render(<InformationTask task={task} lesson={lesson} disableCopy />)
       expect(findUserSelectNoneAncestor(screen.getByText('Hello world'))).not.toBeNull()
+    })
+  })
+
+  // A wide picture used to take most of the row and cut off the code beside it: an inline
+  // max-width on the image beat the cap in index.css.
+  describe('a picture beside code', () => {
+    const explainer = '![A diagram](pic.png)\n\n```python\nprint("hi")\n```'
+
+    it.each([
+      ['standard', { informationType: 'standard', title: 'Read this', explainer }],
+      ['recap', { informationType: 'recap', title: 'Recap', leftContent: 'Recap', explainer }],
+    ])('leaves the picture width to the stylesheet on a %s task', (_type, task) => {
+      const { container } = render(<InformationTask task={task} lesson={lesson} />)
+      const img = screen.getByAltText('A diagram')
+      expect(img).toHaveClass('markdown-img--float')
+      expect(img.style.maxWidth).toBe('')
+      const root = img.closest('.md-float-layout')
+      expect(root).not.toBeNull()
+      expect(root).toContainElement(container.querySelector('pre'))
+    })
+
+    it('tells the stylesheet how many columns the longest code line needs', () => {
+      const code = '```python\nx = 1\nprint("hi 🎤")\n```'
+      const task = { informationType: 'standard', title: 'Read this', explainer: code }
+      const { container } = render(<InformationTask task={task} lesson={lesson} />)
+      const box = container.querySelector('pre')
+      expect(box).toHaveClass('md-code-box')
+      // 12 characters plus the emoji, which is two columns wide.
+      expect(box.style.getPropertyValue('--md-code-cols')).toBe('14')
+    })
+
+    it('caps the picture beside real code only, and keeps a long line inside the slide', () => {
+      const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+      // Not `:has(pre)`: a Scratch fence shows a <pre> only while its blocks load.
+      expect(css).toMatch(
+        /:where\(\.md-float-layout:has\(\.md-code-box\)\) \.markdown-img--float \{\s*clear: right;\s*max-width: 45%;/
+      )
+      expect(css).toMatch(/\.md-float-layout \.md-code-box \{\s*min-width: min\(100%,/)
     })
   })
 

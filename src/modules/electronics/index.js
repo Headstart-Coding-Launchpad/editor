@@ -142,6 +142,7 @@ const MICROPYTHON_SHIM = [
   'sys.modules["utime"] = utime',
 ].join('\n')
 
+export const MICROPYTHON_LINE_OFFSET = 2 // lines before the student's code, as Turtle's
 export function buildMicroPythonProgram(code) {
   return [`exec(${JSON.stringify(MICROPYTHON_SHIM)}, globals())`, '', code].join('\n')
 }
@@ -237,6 +238,7 @@ const electronicsModule = defineUiModule(definition, {
       }
       return runPython(buildMicroPythonProgram(getMicrocontrollerCode(circuit)), {
         ...callbacks,
+        capture: { lineOffset: MICROPYTHON_LINE_OFFSET },
         asyncNames: ['sleep', 'sleep_ms'],
         gpioInputs: getMicrocontrollerInputValues(currentCircuitWithOutputs()),
         getGpioInputs: () => getMicrocontrollerInputValues(currentCircuitWithOutputs()),

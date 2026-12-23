@@ -16,7 +16,6 @@ import {
   filterTasksByMode,
   findTaskById,
   getRevealableStages,
-  makeCompletionPseudoTask,
   isCompletionPseudoTaskId,
   isSharingAllowed,
 } from '../../shared/taskUtils'
@@ -42,6 +41,7 @@ import WaitingRoom from '../components/WaitingRoom'
 import ChoiceScreen from '../components/ChoiceScreen'
 import VideoCallPrompt from '../components/VideoCallPrompt'
 import RecordingWidget from '../components/RecordingWidget'
+import { wholeRecording } from '../../shared/recordingPart'
 import TaskProgressDots from '../components/TaskProgressDots'
 import TeacherMessageToast from '../components/TeacherMessageToast'
 import { NudgeBanner, NudgePermissionPrompt } from '../components/NudgeBanner'
@@ -87,7 +87,7 @@ import {
   useStudentControlHighlight,
 } from '../hooks/useStudentControlHighlight'
 import { usePreloadNeighbourImages } from '../../shared/preloadImages'
-import SoloNav from '../components/SoloNav'
+import SoloNav, { soloNavTasks } from '../components/SoloNav'
 import SharedWorkspacePanel from '../components/SharedWorkspacePanel'
 import StudentBarControls from '../components/StudentBarControls'
 import { applySharedWorkspaceCopy, describeShareError } from '../sharedWorkspacePayload'
@@ -137,9 +137,9 @@ export default function StudentView({
   lesson: lessonProp = null,
   teacherPresentation = false,
   allowUnrestrictedTaskNavigation = false,
+  // true, or 'recording' (src/app/recording): also saves nothing, but looks like a child's solo.
   previewMode = false,
-  // The screenshot page (ShotView) hides the "Live + Solo" preview banner so a capture shows
-  // the task exactly as a student sees it.
+  // The "Live + Solo" preview banner; off for the screenshot page (ShotView) and a recording.
   showPreviewBanner = true,
   initialTaskId = null,
   onTaskChange = null,
@@ -545,7 +545,7 @@ export default function StudentView({
     enabled:
       (phase === 'lesson' || phase === 'solo') &&
       !teacherPresentation &&
-      !previewMode &&
+      previewMode !== true &&
       !cs.inPersonalSandbox,
     passed: cs.checkPassed,
     // The task on screen: a live student looking back at an earlier task sees that task's result.
@@ -1004,13 +1004,8 @@ export default function StudentView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teacherPresentation, session?.teacherLive?.active, session?.teacherLive?.layout])
 
-  const taskDisplayMode = previewMode
-    ? null
-    : phase === 'solo'
-      ? 'solo'
-      : phase === 'lesson'
-        ? 'live'
-        : null
+  const taskDisplayMode =
+    previewMode === true ? null : phase === 'solo' ? 'solo' : phase === 'lesson' ? 'live' : null
 
   // Images for the tasks either side of this one load in the background, so Next / Back don't
   // show them popping in after the slide.
@@ -1026,7 +1021,7 @@ export default function StudentView({
 
   // "Keep playing with my code" (src/app/playgroundCarry.js): the lesson end's carry, worked out
   // once per end screen. "Session ended" uses the `live` tasks, as its Open Playground does below.
-  const atLessonEnd = phase === 'ended' || viewingCompletionScreen
+  const atLessonEnd = phase === 'ended' || (viewingCompletionScreen && previewMode !== 'recording')
   const endTaskMode = phase === 'ended' ? 'live' : taskDisplayMode
   const endCarry = useMemo(
     () =>
@@ -1193,9 +1188,9 @@ export default function StudentView({
   const isViewingPrev = viewingTaskId !== null && viewingTaskId !== currentTaskId
   const isSandbox = phase === 'sandbox'
   const isSolo = phase === 'solo'
-  // Need Help is a persistent, always-accessible control in the top bar whenever a teacher
-  // is on the other end — a live lesson or the sandbox they started. Solo and presentation
-  // have no teacher to help.
+  const soloRecordingUrl = isSolo && !teacherPresentation ? lesson?.recordingUrl : null
+  // Need Help is always in the top bar whenever a teacher is on the other end: a live lesson or
+  // the sandbox they started. Solo and presentation have no teacher to help.
   const canRequestHelp =
     (phase === 'lesson' || phase === 'sandbox') && !teacherPresentation && !!identity?.anonymousId
   const myNeedsHelp = !!session?.students?.[identity?.anonymousId]?.needsHelp
@@ -1390,18 +1385,13 @@ export default function StudentView({
   }
 
   const canNavigateNextSolo = allowUnrestrictedTaskNavigation || isSolo
-  // Solo mode only — a live/presentation session ends when the teacher ends it, not when
-  // the student runs out of tasks, so there's nothing to append there. Only present once
-  // the student has actually reached the last real task, so Next can step past it; SoloNav's
-  // displayTotal (below) keeps the "Task X of Y" label reading the real count until then.
-  const completionPseudoTask =
-    isSolo && (currentIndex === flatTasks.length - 1 || viewingCompletionScreen)
-      ? makeCompletionPseudoTask()
-      : null
-  const flatTasksForNav = [...flatTasks, ...(completionPseudoTask ? [completionPseudoTask] : [])]
-  // SoloNav's Previous/Next step relative to a single index, so while the completion screen is
-  // showing, that index must point at its pseudo entry (always last), not the real task's slot.
-  const currentIndexForNav = viewingCompletionScreen ? flatTasksForNav.length - 1 : currentIndex
+  // SoloNav's tasks, index and count (the completion pseudo-task in solo): soloNavTasks.
+  const soloNav = soloNavTasks({
+    flatTasks,
+    currentIndex,
+    isSolo,
+    onCompletionScreen: viewingCompletionScreen,
+  })
   // The playground is the last *code* task's module (composed lessons mix types; trailing
   // information/quiz tasks have none), not the lesson's `.type` or the current task's.
   const lastCodeTask = [...flatTasks].reverse().find(isCodeTask)
@@ -1524,6 +1514,11 @@ export default function StudentView({
 
   // A playground is one open coding space, not a lesson: no task dots and no "Task 1 of 1" nav.
   const isPlayground = !!(lessonProp?.isPlayground || lesson?.isPlayground)
+  // The header Next's step, for the landscape-phone Scratch pass strip (solo, where Next works).
+  const handleNextTask =
+    isSolo && !isPlayground && !cs.inPersonalSandbox && soloNav.nextId != null
+      ? () => handleSoloNavigate(soloNav.nextId)
+      : undefined
   const taskProgressControl =
     !isSandbox && !isPlayground ? (
       <TaskProgressDots
@@ -1638,7 +1633,7 @@ export default function StudentView({
         />
       }
       sounds={
-        !previewMode && (
+        previewMode !== true && (
           <SoundsToggleButton soundsOff={!!session?.badgeSettings?.soundsOff} labelled={isMobile} />
         )
       }
@@ -1727,11 +1722,9 @@ export default function StudentView({
         isSolo &&
         !isPlayground && (
           <SoloNav
-            flatTasks={flatTasksForNav}
-            currentIndex={currentIndexForNav}
-            displayTotal={
-              flatTasksForNav.length - (completionPseudoTask && !viewingCompletionScreen ? 1 : 0)
-            }
+            flatTasks={soloNav.tasks}
+            currentIndex={soloNav.index}
+            displayTotal={soloNav.displayTotal}
             cs={cs}
             canNavigateNextSolo={canNavigateNextSolo}
             onNavigate={handleSoloNavigate}
@@ -1942,9 +1935,7 @@ export default function StudentView({
         </div>
       )}
       {videoCallPrompt}
-      {isSolo && !teacherPresentation && lesson.recordingUrl && (
-        <RecordingWidget recordingUrl={lesson.recordingUrl} />
-      )}
+      {soloRecordingUrl && <RecordingWidget recordingUrl={wholeRecording(lesson)} />}
       {fullscreenPromptVisible && (
         <div style={s.consentOverlay}>
           <div style={s.consentModal}>
@@ -2287,6 +2278,8 @@ export default function StudentView({
                   forcedPaneCommand={forcedPaneCommand}
                   closePassBanner={sideQuestOfferUp}
                   onPassBannerChange={setPassBannerUp}
+                  onNextTask={handleNextTask}
+                  recordingUrl={soloRecordingUrl}
                 />
               </RenderErrorBoundary>
             </HelpRequestProvider>

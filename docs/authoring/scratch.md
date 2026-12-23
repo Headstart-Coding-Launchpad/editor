@@ -465,7 +465,7 @@ Three per-task toggles let students extend their own project beyond what the aut
 - `allowCreateVariable` — adds a "Make a Variable" button to the Variables toolbox flyout. The student is prompted for a name (must be non-empty and not collide, case-insensitively, with any existing variable name); the new variable becomes available immediately in every variable dropdown block (`data_variable`, `data_setvariableto`, etc.) for every sprite in the task.
 - `allowRemoveSprite` — shows a ✕ on each sprite's tile in the student's sprite panel. By default this only ever lets a student remove a sprite *they* added via the "Add sprite" picker above (`studentAdded: true`) — author-placed starter sprites always stay protected, even with this flag on. Set `allowRemoveStarterSprites: true` alongside it to lift that restriction and let removal target every sprite, author-placed or not (used by the freeform Scratch Playground, which has no starter code to protect). A workspace can never be emptied entirely — the ✕ is disabled once only one sprite remains — and removal asks the student to confirm first, since it deletes that sprite's code and costumes.
 
-**Checks never see these.** A student-added sprite, a student-added backdrop, or a student-created variable is decorative only:
+**Block, sprite and variable checks never see these** (to check that the child added something, use [`sprite_added` and its neighbours](#what-the-child-does-select-click-and-add)). A student-added sprite, a student-added backdrop, or a student-created variable is decorative only:
 
 - `sprite_property`, `sprite_property_delta`, `sprite_property_changed`, `block_used`, `blocks_in_order`, `block_count`, and `block_run` checks with no `spriteName` (or a `spriteName` that doesn't match) only ever consider author-authored sprites — a student-added sprite can never become the fallback target.
 - `variable_equals` / `variable_compare` checks reference a `variableName` your task authored; since a student cannot create a variable whose name collides with one that already exists, a student-created variable can never satisfy a check written against an author-defined name.
@@ -499,7 +499,8 @@ Students can add costumes and sounds to **any** sprite, including author-placed 
 entries are saved with the student's work (under `__meta__.addedCostumes` / `addedSounds`,
 keyed by sprite id) and show in the teacher's live view. A costume check
 (`sprite_property` `property: costume`) still works on author-named costumes; student-added
-costume names are whatever the student picked, so don't write checks that expect them. The
+costume names are whatever the student picked, so check them with
+[`costume_added`](#what-the-child-does-select-click-and-add) instead. The
 Scratch Playground turns all four toggles on.
 
 ---
@@ -529,7 +530,7 @@ Scratch tasks open on a calm screen, the same at every screen size:
   opens its card. There is no "Task N of N+1" explainer slide.
 - **The hint sits inside the card**, straight under the steps (the same hint box as the calm
   Python screen), and stays in view when the card is folded to its title: a nudge
-  to try the green flag before any run, then the check's hint in amber after a failed run (it
+  naming what finishes the task before any run (tap Run, or click the sprite), then the check's hint in amber after a failed run (it
   goes gentle blue, still readable, once the blocks change), green after a pass, blue for the
   tutor's sent hint (with "Got it"). "✋ Ask for help" shows only when a tutor is there (a live
   lesson or the tutor's sandbox), never in Solo; once asked it reads "✋ Help requested". In the
@@ -664,6 +665,22 @@ that isn't a positive number. It warns about a speed outside 0.25–4 (it's clam
 fields or keys, and a `slowMo` with no `enabled`.
 
 ---
+
+## Scripts running together
+
+- A clicked sprite starts its `when this sprite clicked` scripts beside whatever is running, such as
+  a `forever` loop.
+- Starting a script that is already running restarts it: clicking the sprite again, pressing the
+  same key, sending the same message or switching to the same backdrop. A restart also stops the
+  receivers the old script was waiting for in `broadcast and wait`. Clones are not restarted.
+- Every script reads and writes the same variables and sprite positions.
+- `ask` questions are asked one at a time, in order. Restarting or stopping a script drops its
+  own question and speech bubble only.
+- A click leaves loops started by `broadcast` or clones running.
+- `stop all`, the Stop button, the green flag and Reset Stage end every script.
+- A click during a run never judges it and never moves the "before the run" positions used by
+  `sprite_property_delta`. The run is judged once, when its scripts and any clicked ones have ended;
+  blocks a clicked script ran count for `block_run`. A click never counts for `run_attempted`.
 
 ## Scratch Check Types
 
@@ -886,6 +903,58 @@ check:
   type: run_attempted
   hint: Click the green flag to watch the cat dance.
 ```
+
+### What the child does: select, click and add
+
+Six checks tick the moment the child does something outside the blocks. No Run is needed.
+
+| Type | Passes when the child… | Optional fields | Task needs |
+| --- | --- | --- | --- |
+| `sprite_selected` | taps a sprite's tile under the stage | `spriteName` | nothing |
+| `sprite_clicked` | clicks a sprite on the stage (a drag doesn't count) | `spriteName` | nothing |
+| `sprite_added` | adds a sprite with **+ Add** | `spriteName` | `allowAddSprite: true` |
+| `costume_added` | adds a costume in the Costumes tab | `value` (costume), `spriteName` | `showCostumesTab: true`, `allowAddCostume: true` |
+| `sound_added` | adds a sound in the Sounds tab | `value` (sound), `spriteName` | `showSoundsTab: true`, `allowAddSound: true` |
+| `backdrop_added` | adds a backdrop with **+ Backdrop** | `value` (backdrop) | `allowAddBackdrop: true` |
+
+```yaml
+allowAddSprite: true
+showCostumesTab: true
+allowAddCostume: true
+check:
+  - type: sprite_added
+    spriteName: Dog        # leave out for any sprite
+  - type: costume_added
+    spriteName: Cat        # the sprite it goes on; leave out for any sprite
+    value: Party cat       # the costume; leave out for any costume
+```
+
+- **Only what the child does on this task counts.** Sprites, costumes, sounds and backdrops in your
+  starter don't, nor does work carried from an earlier task (`carryBlocksFrom`). The sprite that is
+  selected when the task opens doesn't count until the child taps it. Taking an added sprite away
+  again undoes `sprite_added` (and costumes or sounds added to it).
+- **Names** are the ones shown in the picker, so a second Cat (called "Cat 2" on its tile) still
+  matches `sprite_added` with `spriteName: Cat`. Case is ignored and `*` matches anything. Emoji
+  costumes are named after the emoji, so leave `value` out unless the child picks from the library.
+- **`sprite_clicked` or `block_run`?** Clicking a sprite already runs its `when this sprite clicked`
+  script, and `block_run` passes then too. When the child has built (or been given) such a script,
+  use `block_run` with a block from it: it shows the program works. Use `sprite_clicked` when the
+  click itself is the task ("click the Cat on the stage"), with no script needed. `sprite_clicked` also works on a sprite with `studentEditable: false`;
+  `sprite_selected` doesn't, as those have no tile. The Stage tile is not a sprite.
+- **No `evaluation`.** Validation rejects it, along with any other field the type doesn't take.
+  Until the child has done it nothing shows: there is no "not quite", so a `hint` here is only seen
+  if a Run is judged. They are completion checks only, never `feedbackChecks`.
+- **The blue hint says what to do**, for example "Click Cat on the stage." or "Tap + Add and pick
+  Dog.", from the check's names. With `sprite_selected` it says to tap the sprite before placing
+  blocks, while another sprite or the Stage is picked and the block checks name that sprite or none.
+  It says to click a sprite, not "tap Run", when a sprite the checks name has a
+  `when this sprite clicked` script and no check asks for its green flag script. If that sprite also
+  has a green flag script, a block the checks name must sit under the click and not the flag. With
+  no such sprite, it says so only when the blocks never use the green flag. It reads the complete
+  blocks, else the starter.
+- **In a list** every check must pass. Beside a check that needs a Run, the child presses Run last.
+- Half-done work is saved with the child's blocks, so a reload or coming back to the task keeps it.
+- `test-checks` reports them as skipped. Try them in the Builder's preview.
 
 ### Verifying Scratch checks
 

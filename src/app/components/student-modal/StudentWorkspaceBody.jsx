@@ -8,7 +8,7 @@ import { ActivityView } from '../../../activities/ActivityHost.jsx'
 import { getTaskActivity } from '../../../activities/registry.pure.js'
 import { getModuleHostedActivityUi } from '../../../activities/registry.js'
 import { readActivityAnswer, studentStateField } from '../../../activities/state.js'
-import { HIGHLIGHT_EMOJI_LABELS, HIGHLIGHT_EMOJI_OPTIONS } from './constants'
+import { HIGHLIGHT_EMOJI_LABELS, HIGHLIGHT_EMOJI_OPTIONS, HIGHLIGHT_EMOJI_WORDS } from './constants'
 import { PIN_NOTE_MAX } from '../../../shared/teacherHighlightsEditor'
 import QuickNoteMenus from './QuickNoteMenus'
 import { readAnswerDraft } from '../../../shared/answerDrafts'
@@ -203,10 +203,14 @@ export default function StudentWorkspaceBody({
               }}
               aria-pressed={emoji === highlightEmoji}
               aria-label={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
-              title={HIGHLIGHT_EMOJI_LABELS[emoji] ?? emoji}
+              className="hover-tip"
+              data-tip={`${HIGHLIGHT_EMOJI_WORDS[emoji]}: puts a ${emoji} on their code`}
               onClick={() => onHighlightEmojiChange(emoji)}
             >
               {emoji}
+              {emoji === highlightEmoji && (
+                <span style={s.highlightEmojiWord}>{HIGHLIGHT_EMOJI_WORDS[emoji]}</span>
+              )}
             </button>
           ))}
         </div>
@@ -783,6 +787,7 @@ const s = {
     cursor: 'pointer',
     lineHeight: 1,
   },
+  highlightEmojiWord: { marginLeft: 4, fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8' },
   highlightEmojiBtnActive: {
     border: '1px solid rgba(37,99,235,0.5)',
     background: 'rgba(37,99,235,0.1)',

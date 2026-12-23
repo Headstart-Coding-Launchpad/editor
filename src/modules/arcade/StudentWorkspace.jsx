@@ -11,7 +11,7 @@ import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
 import ArcadeDesignStudio from './ArcadeDesignStudio'
 import CopyCodePanel from '../../app/components/CopyCodePanel'
 import { playgroundFileItems, usePlaygroundFile } from '../python/PlaygroundFileButtons'
-import { starterCodeOf } from '../moduleContract'
+import { completeCodeOf, starterCodeOf } from '../moduleContract'
 import {
   allowsArcadeTool,
   cloneArcadeDesign,
@@ -257,6 +257,7 @@ export default function StudentWorkspace({
                 after={task.copyAfter}
                 before={task.copyBefore}
                 starter={starterCodeOf(task)}
+                complete={completeCodeOf(task)}
                 calm={!!whatToChange}
                 folded={!!whatToChange?.folded}
                 onToggleFolded={whatToChange?.onToggle}

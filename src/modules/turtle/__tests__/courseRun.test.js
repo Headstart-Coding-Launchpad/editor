@@ -55,7 +55,19 @@ describe('runTurtleTask', () => {
     )
     expect(runPython).toHaveBeenCalledTimes(1)
     expect(runPython.mock.calls[0][0]).toBe(buildTurtleProgram('turtle.forward(10)'))
-    expect(runPython.mock.calls[0][1]).toEqual({ onOutput, capture: { panel: true } })
+    expect(runPython.mock.calls[0][1]).toEqual({
+      onOutput,
+      capture: { panel: true, lineOffset: 2 },
+    })
+  })
+
+  it('tells every run how many lines come before the code, for error line numbers', async () => {
+    const runPython = vi.fn(async () => mapRun('success'))
+    const course = { type: 'grid', vehicle: 'rover', maps: [MAP_A, MAP_B] }
+    const firstRunOptions = { capture: null }
+    await runTurtleTask('turtle.forward()', { id: 1 }, { runPython, firstRunOptions })
+    await runTurtleTask('turtle.forward()', { id: 7, course }, { runPython, firstRunOptions })
+    expect(runPython.mock.calls.map((call) => call[1].capture?.lineOffset)).toEqual([2, 2, 2])
   })
 
   it('runs a course once per map, setting up each map on line 2, headed in the output', async () => {

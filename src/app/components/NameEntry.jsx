@@ -81,7 +81,11 @@ export default function NameEntry({
             <strong>{confirmed}</strong>.
           </p>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button className="btn-primary" disabled={submitting} onClick={() => submit(confirmed)}>
+            <button
+              className="btn-primary touch-44"
+              disabled={submitting}
+              onClick={() => submit(confirmed)}
+            >
               {submitting ? 'Joining…' : `Join as ${confirmed}`}
             </button>
             <button
@@ -117,7 +121,12 @@ export default function NameEntry({
               autoComplete="new-password"
             />
           </label>
-          <button className="btn-primary" type="submit" disabled={!value.trim() || submitting}>
+          <p className="entry-seen-note">Your tutor can see your work here, so they can help.</p>
+          <button
+            className="btn-primary touch-44"
+            type="submit"
+            disabled={!value.trim() || submitting}
+          >
             {submitting ? 'Joining…' : waitingForSession ? 'Join Waiting Room' : 'Join'}
           </button>
           {onGoSolo && (
@@ -138,8 +147,7 @@ export default function NameEntry({
 }
 
 const s = {
-  // NameEntry's title is a size up from the shared default, and its body keeps the
-  // default left-aligned layout with slightly tighter padding.
+  // The title is a size up from the shared default; the body is padded a little tighter.
   title: { fontSize: '1.6rem' },
   body: { padding: '24px 28px' },
   label: {

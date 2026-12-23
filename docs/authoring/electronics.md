@@ -38,6 +38,7 @@ tasks: []
 | `codeStages` | No | Array of hints/stages; each stage can contain `{ label, circuit, role? }`. See **Stage object** for role and reveal behaviour. |
 | `availableComponents` | No | Array of component types students can add from the palette. Omitted = all components, including `battery`. New starter boards begin empty, so add a battery to the starter circuit or keep it available in the palette when students need one. |
 | `carryCircuitFrom` | No | Task ID to carry a previous saved board into this task. |
+| `copyCode`, `copyAfter`, `copyBefore` | No | The MicroPython tab's "What to change" box: see [What to change box](#what-to-change-box-copycode). |
 | `microcontroller` | No | Legacy compatibility for older drafts. New lessons should add a `microcontroller` component; the MicroPython tab appears automatically when one is present. |
 
 Circuit objects contain `board`, `components`, `wires`, and `controls`. Component IDs are internal save-file references for wires and controls. Checks should usually target parts by type and optional label, so students can solve the circuit flexibly.
@@ -64,7 +65,7 @@ wires:
     color: '#ef4444'
 ```
 
-> **Wires are strings; check endpoints are objects.** A Checks endpoint selector further down uses `{ type, pin }` to match flexibly by component type, and a wire looks superficially similar but is not the same shape. Writing a wire as `from: { component: battery1, pin: positive }` produces **no error and no warning** — `lessons validate` still reports the lesson valid. The object is used directly as a graph key in `buildGraph` and stringified by `pinPoint`, so the wire connects nothing in the simulation *and* draws nothing on the board: the parts appear correctly placed but entirely unwired, and no check involving them can ever pass. If a starter board renders with its components but no wires between them, this is almost always the cause.
+> **Wires are strings; check endpoints are objects.** A Checks endpoint selector further down uses `{ type, pin }` to match flexibly by component type, and a wire looks superficially similar but is not the same shape. Writing a wire as `from: { component: battery1, pin: positive }` produces **no error**, only a warning — `lessons validate` and the Builder still report the lesson valid, and list `Task N starter board wire w1: "from" is written as an object…` among the warnings. The object is used directly as a graph key in `buildGraph` and stringified by `pinPoint`, so the wire connects nothing in the simulation *and* draws nothing on the board: the parts appear correctly placed but entirely unwired, and no check involving them can ever pass. If a starter board renders with its components but no wires between them, this is almost always the cause.
 
 `color` takes one of the palette values from `WIRE_COLORS` in `src/modules/electronics/circuit.js` — `#ef4444` (positive red), `#111827` (negative black), `#f59e0b` (signal amber), `#2563eb` (signal blue), `#16a34a` (signal green), or `#7c3aed` (signal purple). **Always set `color` on an authored wire**: a wire written without one is drawn red, whatever its pins. Automatic colours apply only to wires drawn in the Builder or by students with the toolbar's **Wire colour** on Auto. Auto looks at both ends' pin names together and takes the first rule that matches, in this order: a `green` pin gets green; `blue`, `wiper`, `signal`, `base` or a `GP*` pin gets blue; `positive`, `anode` or `red` gets red; `negative`, `cathode` or `emitter` gets black; anything else gets amber. So `battery1.positive` → `led1.cathode` is red. A CSS colour name such as `red` still strokes the wire, but it will not match any palette entry, so the builder's wire-colour dropdown shows no selection for it.
 
@@ -74,13 +75,13 @@ In the builder, available components can be toggled one at a time or by group: P
 
 Powered components and selected wires show estimated voltage and current. Parallel branches receive the same supply voltage and add to total battery current; series devices share the supply voltage and draw less current. This is a classroom DC estimate for simple breadboard circuits, not a SPICE-grade solver.
 
-Pin names by component type. These strings are the exact values a wire's `from`/`to` and a Checks endpoint selector must use; naming a pin that a component does not have produces a wire that silently never connects, not a validation error. The source of truth is `COMPONENT_PINS` in `src/modules/electronics/circuit.js`, which also drives the builder's Check Editor pin dropdowns.
+Pin names by component type. These strings are the exact values a wire's `from`/`to` and a Checks endpoint selector must use; naming a pin that a component does not have (or a component id not on the board) produces a wire that never connects. The validator warns about such a wire, and about a missing `from`/`to`, on the starter, stage and complete boards, but it is not an error, so read the warnings. The source of truth is `COMPONENT_PINS` in `src/modules/electronics/circuit.js`, which also drives the builder's Check Editor pin dropdowns.
 
 | Type | Pins | Notes |
 |---|---|---|
 | `battery` | `positive`, `negative` | The supply. `props.voltage` defaults to `5`; the inspector offers 1.5V, 3V, 5V, 9V, and 12V. |
 | `resistor` | `a`, `b` | Not polarised, so either pin can face the supply. `props.resistanceOhms` defaults to `330`; the inspector offers 100, 220, 330, 1k, 4.7k, and 10k ohm. |
-| `led` | `anode`, `cathode` | Wire `anode` towards positive and `cathode` towards negative. `props.color` defaults to `red`, and `green` and `blue` are also available. |
+| `led` | `anode`, `cathode` | Wire `anode` towards positive and `cathode` towards negative. `props.color` is `red` (the default), `green`, `blue`, `yellow`, `white` or `orange`; any other value is drawn red. |
 | `push_button` | `a`, `b` | A momentary switch, not polarised. `a` and `b` are joined only while the button is held, so a circuit through it is unpowered at rest. |
 | `slide_switch` | `a`, `b` | A latching switch, not polarised. `a` and `b` stay joined while the switch is on, so a circuit through it stays powered until it is switched off. |
 | `potentiometer` | `left`, `wiper`, `right` | A variable 10k ohm resistance. The `wiper` splits that resistance between `left` and `right`; `props.value` defaults to `50`. |
@@ -96,6 +97,28 @@ Pin names by component type. These strings are the exact values a wire's `from`/
 | `terminal` | `pin` | Shown to students as a junction. It has one shared pin, and any number of wires can attach to it. |
 
 To make a switch or button control something, put it in series between the supply and the load: wire `battery.positive` to one of the switch's pins, the switch's other pin to the load's `positive` (or an LED's `anode`), and the load's `negative` (or `cathode`) back to `battery.negative`. Because `a` and `b` are interchangeable, either pin can face the supply.
+
+## What the simulator does not model
+
+The simulator is forgiving in two ways that a real board is not. Neither shows a warning to the student, so if the lesson teaches the real rule, say it in the explainer and enforce it with a check.
+
+- **An LED needs no resistor.** An `led` (and each `rgb_led` channel) is modelled as a flat 330 ohm load, so an LED wired straight across a 5V battery lights normally at about 15 mA. There is no forward-voltage drop, no current limit, no warning and no burn-out. A resistor in series is therefore good practice, not something the simulator enforces. To require one, add a `circuit_path_includes` check:
+
+  ```yaml
+  check:
+    - type: circuit_component_powered
+      component: { type: led }
+    - type: circuit_path_includes
+      from: { type: battery, pin: positive }
+      to: { type: led, pin: anode }
+      includes: { type: resistor }
+      hint: Real LEDs need a resistor. Put one between the battery and the LED.
+  ```
+
+  This passes only when every path from battery positive to the LED's anode goes through a resistor, so it expects the resistor on the anode side. For a resistor on the cathode side, check `from: { type: led, pin: cathode }` to `to: { type: battery, pin: negative }` instead.
+
+  The path must also be closed: an open switch (or a button not held) between the battery and the LED breaks it, so this check fails a correctly wired board until the switch is on. On a board with a switch in that path, either tell the student to turn the switch on before Check Circuit, or check only the side of the circuit the switch is not on. If the resistor may go on either side, use [`circuit_same_loop`](#two-parts-in-the-same-loop) instead: it also counts the switch as closed.
+- **A GPIO pin drives anything.** A Micro Controller GPIO pin set high is a 3.3V source with no current limit, so it drives a `motor`, `buzzer` or `led` wired directly between the pin and `GND`. A real pin could not power a motor, and the simulator does not stop a student doing it; if the lesson is about driving a load through a `transistor`, say so in the explainer and check for the transistor.
 
 ## Controls
 
@@ -125,7 +148,7 @@ Add a `microcontroller` component to the starter board to enable the MicroPython
 
 ### Line hints
 
-The Micro Controller's code takes the same `#> …` line hints as Python (see [python.md](python.md#line-hints)): a marker line gives its text to the next line, shown as an amber 💡 row under that line on the MicroPython tab, and is never part of the student's code (not saved, run, checked, carried or mirrored). Write them in `props.code` on the starter board, a stage's board or the complete board (and in the legacy `microcontroller.starterCode` / `microcontroller.code`); the classroom strips them from every board. `#@lock`, `#@peek` and `#@count` marker lines are stripped too, but Electronics does not act on them yet (no locked lines, name-tag panel or run counts).
+The Micro Controller's code takes the same `#> …` line hints as Python (see [python.md](python.md#line-hints)): a marker line gives its text to the next line, shown as an amber 💡 row under that line on the MicroPython tab, and is never part of the student's code (not saved, run, checked, carried or mirrored). Write them in `props.code` on the starter board, a stage's board or the complete board (and in the legacy `microcontroller.starterCode` / `microcontroller.code`); the classroom strips them from every board. `#@peek` and `#@count` marker lines are stripped too, but Electronics does not act on them yet (no name-tag panel or run counts); `#@lock` does work (below).
 
 ```yaml
 starterCircuit:
@@ -156,6 +179,43 @@ When a student runs MicroPython, `Pin` output values are sent to the circuit thr
 
 `print()` and `input()` work as on the Python screen. Printed lines show in the Output beside the board (under it on a phone, so the typing box has the full width), which opens by itself when a run prints, crashes or asks. `input("Name? ")` shows the question with a typing box under it; the answer is echoed and handed back to the program, and Stop clears the box. A watching tutor sees the output, the question and what the student is typing, read only, and the student's card says "Waiting for input".
 
+### Locked lines
+
+`#@lock` works on the Micro Controller's code as it does in Python (see [python.md](python.md#locked-lines-lock)): a `#@lock` line locks the next non-blank line on the MicroPython tab, so a slip can't break the given set-up lines. The marker is stripped from every board. `#@lock-values`, `#@lock-first`, `#@lock-last` and `#@slot` work too. The tutor's view of the student (StudentModal) and Go Live show the same locks; a sandbox has none. A task's `puzzle.noNewLines` (see [python.md](python.md#puzzle-rules-puzzle-and-the-max_lines-check)) applies on the MicroPython tab too: `puzzle: { noNewLines: true }` on an Electronics task stops the student adding lines to the Micro Controller's code. `puzzle.onlyEdit` does not lock anything yet, because it reads a Python starter (`starterCode` or a stage's `code`) and an Electronics task keeps its code on the board; use `#@lock` lines instead. Not on Electronics yet: the validator's warning when the complete board's code drops a locked line (Python and Turtle only), so check the complete board by hand.
+
+```yaml
+starterCircuit:
+  components:
+    - id: mc
+      type: microcontroller
+      props:
+        code: |
+          from machine import Pin
+          #@lock
+          red = Pin("GP0", Pin.OUT)
+          #@lock
+          key = Pin("GP4", Pin.IN, Pin.PULL_DOWN)
+
+          red.on()
+```
+
+### What to change box (`copyCode`)
+
+`copyCode` shows a read-only "What to change" box above the editor on the MicroPython tab, as on Python and Turtle: the lines the student types, which they can't copy or select. `copyAfter` (or `copyBefore`) names the line of the starter board's Micro Controller code the lines go after (or before); the box shows that line dimmed above them. The box opens with the task, folds to one line on a tap, and folds by itself the first time the check passes; a tap opens it again. It shows only on the MicroPython tab, so say in the explainer to open it. The tutor sees the same text on the student's card and can change it for the class or one student (**Type this out**), as on Python. Idea tabs (`copyIdeas`) are Python only.
+
+```yaml
+copyCode: |
+  if key.value() == 1:
+      engine.on()
+  else:
+      print("Safety is on")
+copyAfter: green.on()
+```
+
+### Error help
+
+When a MicroPython run crashes, the Output asks "Want some help with this?" under the error, and explains it in plain words with a hint ladder, as on Python and Turtle (the error's line is the line in the student's code). As on Python, a crash that the help explains holds back the check's hint. Only on the student's own run: not on a tutor's view or a broadcast.
+
 ### 16×2 I²C LCD
 
 Add the **16×2 LCD (I²C)** from Outputs, then wire `VCC` to `3V3`, `GND` to `GND`, and `SDA`/`SCL` to two GPIO pins. The built-in `lcd1602` helper follows the familiar Arduino-style display calls while staying small enough for beginners:
@@ -177,7 +237,7 @@ lcd.print("Headstart")
 
 ## Checks
 
-Electronics checks evaluate from the current board state after circuit edits, simulation updates, or the Check Circuit action. The builder groups them as Safety, Part, Control, Connection, and Code checks, then stores the circuit-specific selector fields such as `component`, `control`, `from`, `to`, and `includes`. `feedbackChecks` use the same circuit check shapes and require a completion `check`. Use `show: on_idle` for guidance after a student pauses editing the circuit, or `show: after_attempt` for feedback after Check Circuit. `mode: nudge` shows guidance without failing; `incorrectChecks` is a legacy alias for blocking feedback.
+Electronics checks evaluate from the current board state after circuit edits, simulation updates, or the Check Circuit action. The builder groups them as Safety, Part, Control, Connection, and Code checks, then stores the circuit-specific selector fields such as `component`, `control`, `from`, `to`, `includes`, and `with`. `feedbackChecks` use the same circuit check shapes and require a completion `check`. Use `show: on_idle` for guidance after a student pauses editing the circuit, or `show: after_attempt` for feedback after Check Circuit. `mode: nudge` shows guidance without failing; `incorrectChecks` is a legacy alias for blocking feedback.
 
 ```yaml
 checks:
@@ -197,6 +257,34 @@ checks:
 | `circuit_control_affects_power` | `control` selector, `component` selector | Opening/closing a switch or button changes whether the target part is powered. |
 | `circuit_path_exists` | `from`, `to` endpoints | A closed connection path exists between matching part pins. |
 | `circuit_path_includes` | `from`, `to` endpoints, `includes` selector | A closed connection path exists and passes through a matching part. |
+| `circuit_same_loop` | `component` selector, `with` selector | Both parts are in one loop from the battery and back, in any order. Switches and buttons count as closed. |
+
+### Two parts in the same loop
+
+Use `circuit_same_loop` when a part may go on either side of another, such as a switch before or
+after the LED. The path checks follow the board from one pin to another, so they refuse a correct
+board that has the parts the other way round or a switch that is off.
+
+```yaml
+checks:
+  - type: circuit_same_loop
+    component: { type: led }
+    with: { type: slide_switch }
+    hint: Put the switch in the same loop as the LED.
+```
+
+- **Passes** when one loop leaves a battery's positive, goes through both parts and comes back to
+  its negative. A switch or button counts as closed whether or not it is on, and a transistor as
+  conducting, so the answer does not change as the student presses things.
+- **Fails** when the parts are on different parallel branches, when the loop is not finished, when a
+  wire goes straight across either part, and when the battery is shorted (or would be with every
+  switch on). A part shared by two branches is in a loop with the parts on each.
+- A Micro Controller loop counts too: from a `GP` pin or `3V3` to `GND`, or from `3V3` to a `GP`
+  pin. The program does not have to have run.
+- It reads the wiring only: a backwards LED still passes. Add `circuit_component_powered` if the LED
+  must light.
+- With `type` alone, any matching pair passes. Name a part with `id` or `label` when the board has
+  several. The two must be different parts.
 
 Electronics tasks with a `microcontroller` component can also use the shared generic code checks — `code`, `code_contains`, `code_equals`, `code_matches_regex`, and their negated variants (`code_not_contains`, `code_not_equals`, `code_not_matches_regex`) — the same check types Python, HTML, and Arcade Kit lessons use. These evaluate against the Micro Controller's MicroPython source (`props.code`), not the serialized circuit, so authors can check for specific code patterns alongside circuit-shape checks. The Builder's check editor exposes this as a **Code** subject (alongside Safety, Part, Control, and Connection) with the same contains/equals/matches regex operators and wording used for Python and HTML code checks, so authors do not need to hand-edit lesson JSON/YAML to add one:
 

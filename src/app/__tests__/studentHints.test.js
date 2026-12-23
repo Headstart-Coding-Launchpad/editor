@@ -82,6 +82,13 @@ describe('buildStudentHintState', () => {
     })
   })
 
+  it('keeps the fail streak when the failed check has no suggestion text (crashed code)', () => {
+    const { studentHint } = build({ checkSuggestion: '', checkFailCount: 3 })
+    expect(studentHint).toMatchObject({ failStreak: 3, taskId: 't1', text: '' })
+    // No words to show the tutor, so the hint views still read nothing.
+    expect(readStudentHint({ studentHint }, 't1')).toBeNull()
+  })
+
   it('clears both on a pass', () => {
     expect(build({ checkPassed: true, offeredSupportStageIndex: 1 })).toEqual({
       studentHint: null,
@@ -93,8 +100,8 @@ describe('buildStudentHintState', () => {
     expect(build({ checkAttempted: false, checkSuggestion: '' }).studentHint).toBeUndefined()
   })
 
-  it('clears the hint when a failed run shows no hint text', () => {
-    expect(build({ checkSuggestion: '  ' }).studentHint).toBeNull()
+  it('clears the hint when a first failed run shows no hint text', () => {
+    expect(build({ checkSuggestion: '  ', checkFailCount: 0 }).studentHint).toBeNull()
   })
 
   it('marks the teacher override hint as the source', () => {
