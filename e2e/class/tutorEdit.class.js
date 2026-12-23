@@ -1,7 +1,8 @@
 import { test, expect } from './classTest.js'
 
 // A tutor's finished "Edit their code" stays on the student's class record until the class moves
-// on (teacherEditApplyCode, teacherEditAppliedAt), and a fresh page applies it again.
+// on (teacherEditApplyCode, teacherEditAppliedAt). A device applies it once: a reload keeps it from
+// the student's own save (src/app/ownTyping.js), and never puts it back over newer work.
 
 test("a reload after a tutor's edit leaves the student's other tasks alone", async ({
   classroom,

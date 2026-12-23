@@ -109,7 +109,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
-import { forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
+import { editedFiles, forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -1556,6 +1556,7 @@ export function useStudentCodeState({
       const loaded = perFile
         ? selectHtmlTaskFiles({
             ...source,
+            readEditedFiles: (sourceTaskId) => editedFiles(myTyping(), sourceTaskId),
             readSavedFile: (sourceTaskId, filename) =>
               readStored(sourceTaskId, filename)?.work ?? null,
           })
@@ -2014,6 +2015,7 @@ export function useStudentCodeState({
     if (slotDefinition.workSlot.workspaceOwned && newCode !== undefined) {
       seenEditAtRef.current = editAt
     }
+    let editFiles
     if (isFilesWork(slotDefinition)) {
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
@@ -2029,6 +2031,7 @@ export function useStudentCodeState({
       clearRunOutput()
       resetCheckFeedback()
       if (actorId) persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
+      editFiles = nextFiles.map(({ name, type }) => ({ name, type }))
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
       // The teacher edited Scratch blocks: pushed to the workspace and saved, once per device
       // (the session keeps the edit, so a reload would put it back over newer work). A tutor
@@ -2066,9 +2069,12 @@ export function useStudentCodeState({
       }
     }
     const applied = isFilesWork(slotDefinition) ? newFiles : newCode !== undefined
-    if (applied && phase !== 'sandbox' && !slotDefinition.workSlot.workspaceOwned) {
+    // In My sandbox the save went to its record, not the task: the edit has still to land there.
+    const toTask = phase !== 'sandbox' && !inPersonalSandboxRef.current
+    if (applied && toTask && !slotDefinition.workSlot.workspaceOwned) {
       scratchStore.markEditApplied(editAt)
-      noteTyped(myTyping(), currentTaskId)
+      noteCodeEdit(lesson.type) // the newest code, as the child's own edit is
+      noteTyped(myTyping(), currentTaskId, editFiles)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myStudentData?.teacherEditAppliedAt, scratchEditReady, onClassTask])

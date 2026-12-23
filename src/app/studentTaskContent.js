@@ -180,17 +180,18 @@ export function selectHtmlTaskFiles({
   crossLesson = null,
   restoreOwn = false, // both as selectPythonTaskCode, per starter file
   revisitFrom = [],
+  readEditedFiles = () => [], // the tutor edit's files a task took ({ name, type })
 }) {
   const fileFallbacks = []
   const crossState = crossLessonState(crossLesson)
   const ownFirst = phase === 'solo' || crossState === 'own' || restoreOwn
   const ownIds = [...revisitFrom, ownFirst ? taskId : null]
+  const readOwn = (name) =>
+    ownIds.map((id) => id && readSavedFile(id, name)).find((saved) => saved != null)
   const starterFiles = getStarterStage(task)?.stage?.files ?? task.starterFiles ?? []
   const files = starterFiles.map((file) => {
-    for (const id of ownIds) {
-      const ownSaved = id == null ? null : readSavedFile(id, file.name)
-      if (ownSaved != null) return { ...file, content: ownSaved }
-    }
+    const ownSaved = readOwn(file.name)
+    if (ownSaved != null) return { ...file, content: ownSaved }
     // Each starter file by name, like in-lesson carry; a file the earlier lesson didn't have
     // keeps its starter content, and files not in this task's starter stay hidden.
     if (crossState === 'found' && Array.isArray(crossLesson.work?.files)) {
@@ -198,7 +199,6 @@ export function selectHtmlTaskFiles({
       return carried ? { ...file, content: String(carried.content ?? '') } : { ...file }
     }
 
-    let content = file.content
     const carried = resolveSavedCarrySource({
       tasks,
       taskId,
@@ -207,47 +207,34 @@ export function selectHtmlTaskFiles({
       readSavedState: (sourceTaskId) => readSavedFile(sourceTaskId, file.name),
       hasSavedState: (saved) => saved != null,
     })
-    if (carried.saved != null) {
-      content = carried.saved
-      if (carried.fallback) {
-        fileFallbacks.push({ filename: file.name, ...carried.fallback })
-      }
-    }
-    return { ...file, content }
+    if (carried.fallback) fileFallbacks.push({ filename: file.name, ...carried.fallback })
+    return { ...file, content: carried.saved ?? file.content }
   })
 
   // Files a stage or the solution added, only if named: else it may be from before a Reset.
+  // A file of the tutor edit the task took needs no name.
   const stages = ownIds
     .map((id) => findTaskById(tasks, id))
     .flatMap((from) => [...(from?.codeStages ?? []), { files: from?.completeFiles }])
-  for (const file of stages.flatMap((stage) => stage.files ?? [])) {
+  const edited = ownIds.flatMap((id) => readEditedFiles(id))
+  for (const file of [...stages.flatMap((stage) => stage.files ?? []), ...edited]) {
     if (files.some((own) => own.name === file.name)) continue
-    if (!files.some((own) => own.content?.includes(file.name))) continue
-    const saved = ownIds.map((id) => id && readSavedFile(id, file.name)).find((s) => s != null)
+    if (!edited.includes(file) && !files.some((own) => own.content?.includes(file.name))) continue
+    const saved = readOwn(file.name)
     if (saved != null) files.push({ ...file, content: saved })
   }
 
   if (fileFallbacks.length > 0) {
-    const resolvedSourceIds = [
-      ...new Set(fileFallbacks.map((fallback) => fallback.resolvedSourceTaskId)),
-    ]
-    const skippedIds = [
-      ...new Set(fileFallbacks.flatMap((fallback) => fallback.skippedSourceTaskIds ?? [])),
-    ]
+    const unique = (values) => [...new Set(values)]
+    const resolvedSourceIds = unique(fileFallbacks.map((item) => item.resolvedSourceTaskId))
+    const skippedIds = unique(fileFallbacks.flatMap((item) => item.skippedSourceTaskIds ?? []))
     onCarryFallback?.({
       taskId,
       field: 'carryCodeFrom',
       requestedSourceTaskId: task.carryCodeFrom,
       resolvedSourceTaskId: resolvedSourceIds.length === 1 ? resolvedSourceIds[0] : null,
       skippedSourceTaskIds: skippedIds,
-      files: fileFallbacks.map(
-        ({ filename, requestedSourceTaskId, resolvedSourceTaskId, skippedSourceTaskIds }) => ({
-          filename,
-          requestedSourceTaskId,
-          resolvedSourceTaskId,
-          skippedSourceTaskIds,
-        })
-      ),
+      files: fileFallbacks.map(({ taskId: _task, field: _field, ...file }) => file),
     })
   }
 

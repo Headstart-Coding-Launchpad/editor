@@ -252,6 +252,38 @@ describe('a live reload — html', () => {
       expect(page(h)['app.js']).toBe('go()')
     })
 
+    const tutorFiles = {
+      teacherEditApplyFiles: {
+        index__dot__html: '<p>tutor</p>',
+        style__dot__css: 'p {}',
+        app__dot__js: 'tutor()',
+      },
+      teacherEditAppliedAt: 5,
+    }
+    const edited = () => {
+      const h = shown()
+      h.updateStudent(tutorFiles)
+      return h
+    }
+    const back = (h) => {
+      const student = h.props().session.students[ANON]
+      h.unmount()
+      return open(lesson(), { student })
+    }
+
+    it('comes back when a tutor edit had it, though no page names it', () => {
+      const h = back(edited())
+      expect(page(h)['app.js']).toBe('tutor()')
+    })
+
+    it('from a tutor edit stays away after Reset', () => {
+      let h = edited()
+      actSync(() => h.result.current.handleResetCode())
+      edit(h, '<p>mine</p>')
+      h = back(h)
+      expect(Object.keys(page(h))).toEqual(['index.html', 'style.css'])
+    })
+
     it('stays away after Reset', () => {
       let h = shown()
       actSync(() => h.result.current.handleResetCode())
@@ -328,6 +360,40 @@ describe("a tutor's old edit and a reload", () => {
     actSync(() => h.result.current.handleResetCode())
     h = reload(h, pythonLesson(), { student: h.props().session.students[ANON] })
     expect(h.result.current.code).toBe(starter)
+  })
+
+  it.each([
+    ['python', pythonLesson, edit(5), (h) => h.result.current.code, 'tutor = 1'],
+    [
+      'html',
+      htmlLesson,
+      { teacherEditApplyFiles: { index__dot__html: '<p>tutor</p>' }, teacherEditAppliedAt: 5 },
+      (h) => h.result.current.files[0].content,
+      '<p>tutor</p>',
+    ],
+  ])('lands on the task after arriving in My sandbox (%s)', (_name, lesson, sent, shown, want) => {
+    let h = open(lesson())
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    h.updateStudent(sent)
+    actSync(() => h.result.current.handleLeavePersonalSandbox())
+    const student = h.props().session.students[ANON]
+    h.unmount()
+    h = open(lesson(), { student })
+    expect(shown(h)).toBe(want)
+  })
+
+  it('on a revisit is the newest code, not another task’s older code', () => {
+    const h = open(pythonLesson())
+    const moveTo = (currentTaskId) =>
+      h.update({ currentTaskId, session: { ...h.props().session, currentTaskId } })
+    moveTo('t2')
+    type(h, 'older = 1')
+    moveTo('t1')
+    expect(h.result.current.code).toBe('older = 1')
+    h.updateStudent(edit(5))
+    moveTo('t2')
+    moveTo('t1')
+    expect(h.result.current.code).toBe('tutor = 1')
   })
 
   it('still lands when the child was away for it', () => {

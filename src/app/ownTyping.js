@@ -1,7 +1,8 @@
 // Which code tasks the child typed on (or took a tutor edit on) in THIS class, so a live reload
 // gives their code back (restoreOwn). localStorage headstart_{lessonId}_typed_{anonymousId}:
 // { session: the class's createdAt, reset: the tutor's last remoteResetPushedAt seen,
-//   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 } }.
+//   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 },
+//   files: { taskId: the { name, type } of each file of the tutor edit that task took } }.
 const keyFor = ({ lessonId, actorId }) => `headstart_${lessonId}_typed_${actorId}`
 
 function readRecord(where) {
@@ -16,9 +17,12 @@ function readRecord(where) {
 
 const readTasks = (where) => readRecord(where)?.tasks ?? {}
 
-function writeTasks(where, tasks) {
+// A task's edit files go when its mark does.
+function writeTasks(where, tasks, files = readRecord(where)?.files) {
   const { session, reset } = where
-  localStorage.setItem(keyFor(where), JSON.stringify({ session, reset, tasks }))
+  const kept = Object.entries(files ?? {}).filter(([taskId]) => taskId in tasks)
+  const record = { session, reset, tasks, files: Object.fromEntries(kept) }
+  localStorage.setItem(keyFor(where), JSON.stringify(record))
 }
 
 // For a write that takes marks away.
@@ -37,10 +41,13 @@ function writeFewer(where, tasks) {
 
 export const typedEdit = (where, taskId) => readTasks(where)[taskId] ?? null
 
-export function noteTyped(where, taskId) {
+export const editedFiles = (where, taskId) => readRecord(where)?.files?.[taskId] ?? []
+
+export function noteTyped(where, taskId, editFiles) {
   if (where.session == null || where.actorId == null) return
   try {
-    writeTasks(where, { ...readTasks(where), [taskId]: where.edit })
+    const files = editFiles && { ...readRecord(where)?.files, [taskId]: editFiles }
+    writeTasks(where, { ...readTasks(where), [taskId]: where.edit }, files)
   } catch {
     // Storage full or blocked: the task then reloads as it would without a mark.
   }
