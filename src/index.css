@@ -569,6 +569,125 @@ section:has(> .ui-tabs--ideas) {
   }
 }
 
+/* The child's own cards on the tutor's screen (student-modal/StudentMirror.jsx): in the page, not
+   floating, and never clickable. The cards place themselves inline, so this has to win. */
+.student-mirror {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.student-mirror > *:not([aria-live]) {
+  position: static !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: 100% !important;
+  padding-inline: 0;
+}
+
+.student-mirror button:disabled {
+  cursor: default;
+}
+
+/* "Pip sees right now" (student-modal/StudentSeesStrip.jsx), above the Output or as a row. */
+.student-sees-slot {
+  flex-shrink: 0;
+  max-height: 60%;
+  overflow-y: auto;
+}
+
+.student-sees-slot:empty {
+  display: none;
+}
+
+.student-sees {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  font-family: var(--font-body);
+  background: #f0eafa;
+  border: 1px solid #cdbdec;
+  border-top: 3px solid var(--colour-primary);
+  border-radius: 8px;
+}
+
+.student-sees--row {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
+}
+
+.student-sees__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--colour-primary);
+}
+
+.student-sees__head span,
+.student-sees__note {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.student-sees__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.student-sees--row .student-sees__cards {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+
+/* The ghost Run and key a tutor made glow (student-modal/MirrorGlow.jsx): the child's amber. */
+.mirror-glow {
+  border-radius: 8px;
+  outline: 3px solid #f59e0b;
+  animation: control-highlight-pulse 1.2s ease-in-out 16;
+}
+
+.mirror-glow:disabled {
+  opacity: 1;
+}
+
+.ghost-run {
+  flex-shrink: 0;
+  margin: 0 8px;
+  padding: 3px 14px;
+  font-size: 13px;
+  cursor: default;
+}
+
+.ghost-keys {
+  flex-shrink: 0;
+  padding: 5px 6px;
+}
+
+.ghost-keys [role='toolbar'] {
+  overflow: visible !important;
+}
+
+.ghost-keys button {
+  min-width: 34px;
+  min-height: 30px !important;
+  height: 30px;
+  font-family: var(--font-code);
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirror-glow {
+    animation: none;
+  }
+}
+
 .ui-popover {
   border: 1px solid var(--ui-border) !important;
   border-radius: var(--ui-radius) !important;

@@ -133,6 +133,30 @@ export function readHintOffer(student, currentTaskId) {
   return offer
 }
 
+/**
+ * The check card on the student's screen (StudentHintPanel): { tone: 'tutor' | 'fail' | 'pass',
+ * text, at }, or null. The order is theirs: the tutor's sent hint shows over any result until the
+ * next Run. `checked`: a code task with a check, the only kind whose pass, or fail with no words,
+ * shows a card.
+ */
+export function readStudentFeedback(student, currentTaskId, { checked = false } = {}) {
+  const hint = onTask(student?.studentHint, currentTaskId) ? student.studentHint : null
+  const sent = onTask(student?.teacherHint, currentTaskId) ? student.teacherHint : null
+  const ranAt = student?.lastRunAt ?? 0
+  const overrideAt = student?.checkOverridePushedAt ?? 0
+  // The student publishes the sent hint as their studentHint while it shows (not over a pass).
+  const sentShows = hint ? hint.text === clip(sent?.text, HINT_TEXT_MAX) : sent?.at > ranAt
+  if (sent?.text && sentShows) return { tone: 'tutor', text: sent.text, at: sent.at }
+  // A Run after Mark Fail replaces it on the student's screen.
+  const markedFail = !!overrideAt && student.checkOverridePassed === false && ranAt <= overrideAt
+  if (hasPassed(student) || (student?.checkPassed === true && !markedFail)) {
+    return checked ? { tone: 'pass', text: '', at: Math.max(ranAt, overrideAt) } : null
+  }
+  const text = hint?.text || (markedFail && student.checkOverrideHint) || ''
+  if (!text && !(checked && (markedFail || hint?.failStreak > 0))) return null
+  return { tone: 'fail', text, at: hint?.at ?? overrideAt }
+}
+
 export function describeHintOffer(offer) {
   if (!offer) return ''
   const label = offer.label ? `“${offer.label}”` : 'a reference'

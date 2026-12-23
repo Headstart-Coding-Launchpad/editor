@@ -50,6 +50,7 @@ import {
 import { highlightScopeForTask } from '../../shared/controlHighlight'
 import StudentWorkspaceBody from './student-modal/StudentWorkspaceBody'
 import StudentHintPanel from './student-modal/StudentHintPanel'
+import StudentSeesStrip from './student-modal/StudentSeesStrip'
 import ShareRequestPanel from './student-modal/ShareRequestPanel'
 import StudentSideQuestView, { SideQuestViewToggle } from './student-modal/StudentSideQuestView'
 import { studentOpenSideQuest } from '../../shared/sideQuests'
@@ -1893,6 +1894,10 @@ export default function StudentModal({
             total={sideQuestInfo.total}
           />
         )}
+        {/* On the code mirror it sits above the Output instead (StudentWorkspaceBody). */}
+        {!(showLeftColumn && mirror === 'code' && teacherEditState !== 'editing') && (
+          <StudentSeesStrip key={student.anonymousId} row student={student} session={session} />
+        )}
         {/* A pending share takes over the body. Showing the frozen snapshot and the live
             workspace at once invited approving one while looking at the other — they are
             different content, and only the snapshot is what the class would actually receive. */}
@@ -1919,6 +1924,8 @@ export default function StudentModal({
               <StudentHintPanel
                 student={student}
                 session={session}
+                task={task}
+                lesson={taskLesson}
                 isSessionSandbox={isSessionSandbox}
               />
             )}
@@ -1939,6 +1946,7 @@ export default function StudentModal({
                   ideasKey={ideasKey}
                   task={copyTask}
                   lessonType={taskLesson?.type}
+                  lesson={taskLesson}
                   student={student}
                   session={session}
                   isSessionSandbox={isSessionSandbox}

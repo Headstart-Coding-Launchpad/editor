@@ -22,6 +22,9 @@ import { taskHistoryMode, typingHistoryForMode } from '../../../shared/typingHis
 import TypingHistoryPanel from './TypingHistoryPanel'
 import CodeStageSplit from './CodeStageSplit'
 import StageOutputColumn from './StageOutputColumn'
+import StudentSeesStrip from './StudentSeesStrip'
+import { GhostKeyRow, GhostRun, useMirrorGlow } from './MirrorGlow'
+import { mirroredErrorLine } from '../../mirroredRun'
 import { resolveAssetsPath } from '../../../shared/assetPaths'
 import { readStageResult } from '../../../shared/stage/sync.js'
 import StagePane from '../../../shared/stage/StagePane.jsx'
@@ -177,6 +180,8 @@ export default function StudentWorkspaceBody({
     { enabled: mirror === 'code' && !isSessionSandbox }
   )
 
+  // The Run button or key the tutor made glow, shown only while it glows on the child's screen.
+  const glow = useMirrorGlow(student, session, lesson?.type)
   // One bar, no Highlight / Pin switch (sketch OK'd 2 Dec 2026): a tapped spot is a pin, dragged
   // code a highlight. A ready message is sent at once; the tutor's own words need Send, and a pin
   // needs words. Two fixed-height rows, so the code never moves.
@@ -184,12 +189,15 @@ export default function StudentWorkspaceBody({
   const canSend = !!pendingHighlight && (!pinPending || !!highlightNote.trim())
   const highlightComposer = canHighlight && (
     <div style={s.highlightComposer} data-testid="highlight-composer">
-      <div style={{ ...s.composerRow, overflowX: 'auto' }}>
-        <QuickNoteMenus
-          language={codeLanguage}
-          canSend={!!pendingHighlight}
-          onPick={onSendQuickNote}
-        />
+      <div style={s.composerRow}>
+        <div style={s.quickNotes}>
+          <QuickNoteMenus
+            language={codeLanguage}
+            canSend={!!pendingHighlight}
+            onPick={onSendQuickNote}
+          />
+        </div>
+        {glow?.id === 'run' && <GhostRun />}
       </div>
       <div style={s.composerRow}>
         <div style={s.highlightEmojiRow} role="group" aria-label="Mark">
@@ -436,6 +444,7 @@ export default function StudentWorkspaceBody({
             lineHints={lineHints}
             lockedLines={lockedLines}
             mirror
+            errorLine={isSessionSandbox || !showMarks ? null : mirroredErrorLine(student, task?.id)}
             peekBand={peekBandFor(student.currentCode ?? '')}
             runCounts={runCountsFor(student.currentCode ?? '')}
             variableLinks={variableLinks.editor}
@@ -491,6 +500,7 @@ export default function StudentWorkspaceBody({
         <>
           <div style={s.codeColumn}>
             {highlightComposer}
+            {glow?.option && <GhostKeyRow task={task} target={glow} />}
             {split}
           </div>
           {/* One column element whether or not the last run drew, so the Output and the name
@@ -500,6 +510,9 @@ export default function StudentWorkspaceBody({
             stageKey={stageKey}
             style={s.outputColumn}
             stageResult={stageResult}
+            before={
+              <StudentSeesStrip key={student.anonymousId} student={student} session={session} />
+            }
             output={submitMode ? submitNotice : output(true)}
             after={variables}
           />
@@ -764,6 +777,7 @@ const s = {
   },
   composerBtn: { fontSize: 12, padding: '4px 10px', whiteSpace: 'nowrap' },
   composerRow: { display: 'flex', alignItems: 'center', gap: 8, height: 30, minWidth: 0 },
+  quickNotes: { flex: 1, minWidth: 0, overflowX: 'auto' },
   highlightComposer: {
     display: 'flex',
     flexDirection: 'column',

@@ -6,7 +6,7 @@ import { useHelpRequest } from './peerHelp/helpRequestContext'
 
 // Auto-dismiss delay for the popup — long enough to read, short enough not to linger
 // and block the workspace behind it once a student has moved on.
-const AUTO_DISMISS_MS = 45000
+export const AUTO_DISMISS_MS = 45000
 
 export default function CheckFeedbackBanner({
   passed,
