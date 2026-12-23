@@ -1393,6 +1393,12 @@ export default function ScratchWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [respectStudentEditable, sprites, task?.enableStageCode])
 
+  // The calm hint puts "tap Cat" first while another sprite is picked (hintNudge.js).
+  useEffect(() => {
+    const picked = sprites.find((sp) => sp.id === selectedSpriteId)?.name
+    calmRef.current?.onPicked?.(selectedSpriteId === '__stage__' ? selectedSpriteId : picked)
+  }, [selectedSpriteId, sprites])
+
   // ── Draw stage ──────────────────────────────────────────────────────────────
   const drawStage = useCallback(
     (states, clones = {}, backdropOverride = null) => {

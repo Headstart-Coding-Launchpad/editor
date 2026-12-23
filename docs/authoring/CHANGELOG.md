@@ -65,6 +65,12 @@ Entries written before 2026-09-29 are not tagged.
   `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
   [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
   - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: the blue hint sends the child to the right sprite.** With a `sprite_selected` check it
+  says to tap that sprite first, then place the blocks, while another sprite is picked. It also says
+  to click the sprite, not "tap Run", when the script of the sprite a check names starts with
+  `when this sprite clicked`, unless a check asks for a green flag script on it.
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 169
+
 - **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
   says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
   describes the action on tasks with the checks above.

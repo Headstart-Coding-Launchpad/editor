@@ -326,6 +326,7 @@ export default function LessonTaskContent({
       : null
   // The calm palette's last category, for this view (ScratchWorkspace `calm.categoryMemory`).
   const [paletteCategoryMemory] = useState(createPaletteCategoryMemory)
+  const [picked, setPicked] = useState() // the Scratch sprite picked, for the hint
 
   // The "What to change" box (calm screen) is open on a task's first view and folds to one line
   // ONCE per task view: on the first pass (a task with a check or tests: the check passing;
@@ -942,7 +943,7 @@ export default function LessonTaskContent({
   const hasGreenLine =
     anyChangeViewOnScreen || hasCopyText(task?.copyCode) || !!copyIdeasOf(task, lesson.type)
   const hintNudge = calmScratch
-    ? scratchHintNudge(task)
+    ? scratchHintNudge(task, picked)
     : task?.interactionMode === 'submit'
       ? 'Have a go, then tap Submit.'
       : hasGreenLine
@@ -1201,6 +1202,7 @@ export default function LessonTaskContent({
                   // student's own choice); the student's own view starts small with Enlarge.
                   bigStage: !!(isForcedTeacherLive || teacherPresentation),
                   onFullscreenChange: setCalmStageFullscreen,
+                  onPicked: setPicked,
                   fullscreenHint: calmFullscreenHint,
                   result: calmResultStrip,
                   moreItems: calmMoreItems,
