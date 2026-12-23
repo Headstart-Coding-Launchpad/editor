@@ -821,10 +821,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function pushSandboxCode(code) {
     const now = Date.now()
-    await update(ref(db, `sessions/${lessonId}`), {
-      sandboxCode: code,
-      sandboxCodePushedAt: now,
-    })
+    await update(ref(db, `sessions/${lessonId}`), { sandboxCode: code, sandboxCodePushedAt: now })
     await appendArchivePush(currentSandboxVisitId(), archiveWorkFields({ code }), now)
   }
 
@@ -840,9 +837,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function pushSandboxExplainer(text) {
     const now = Date.now()
-    await update(ref(db, `sessions/${lessonId}`), {
-      sandboxExplainer: text || null,
-    })
+    await update(ref(db, `sessions/${lessonId}`), { sandboxExplainer: text || null })
     const visitId = currentSandboxVisitId()
     if (visitId == null) return
     const fields = archiveExplainerFields(text || '')
@@ -1224,10 +1219,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
   }
 
   function encodeSnapshot(snapshot) {
-    return {
-      ...snapshot,
-      files: encodeFileKeys(snapshot.files ?? {}),
-    }
+    return { ...snapshot, files: encodeFileKeys(snapshot.files ?? {}) }
   }
 
   function decodeSnapshot(snapshot) {
@@ -1681,11 +1673,11 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function writeStudentRun(
     anonymousId,
-    { code, files, output, answer, status, checkPassed, errorText, scrubPassed }
+    { code, files, output, answer, status, checkPassed, errorText, scrubPassed, at = Date.now() }
   ) {
     const updates = {
       lastRunStatus: status,
-      lastRunAt: Date.now(),
+      lastRunAt: at,
       // The crashed run's error line for the teacher's "Error" chip (src/app/studentHints.js);
       // every run replaces it, so a later clean run clears it.
       lastRunError: status === 'error' ? clipRunError(errorText) : null,
@@ -1862,9 +1854,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     if (!cached?.key || !storedError(error)) return
     await update(
       ref(db, `sessions/${lessonId}/attemptLog/${anonymousId}/${taskId}/${cached.key}`),
-      {
-        error: storedError(error),
-      }
+      { error: storedError(error) }
     )
   }
 
@@ -1972,10 +1962,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
   // line (or a cleared run) and the prompt row change together on the
   // teacher's screen instead of in two separately-arriving writes.
   async function writeStudentInputState(anonymousId, { prompt, value, output } = {}) {
-    const updates = {
-      currentInputPrompt: prompt ?? null,
-      currentInput: value ?? '',
-    }
+    const updates = { currentInputPrompt: prompt ?? null, currentInput: value ?? '' }
     if (typeof output === 'string') updates.currentOutput = output
     await update(ref(db, `sessions/${lessonId}/students/${anonymousId}`), updates)
   }

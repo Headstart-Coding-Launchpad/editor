@@ -56,6 +56,7 @@ import { useCheckFeedback } from './useCheckFeedback'
 import { useLatestRef } from './useLatestRef'
 import { buildStudentHintState, lastErrorLine } from '../studentHints.js'
 import { useSandboxCodePush } from './useSandboxCodePush'
+import { undoSandboxRun } from './undoSandboxRun'
 import { useStudentPresenceReporting } from './useStudentPresenceReporting'
 import { createStudentPersistence } from './createStudentPersistence'
 import { createScratchStore } from './createScratchStore'
@@ -976,7 +977,7 @@ export function useStudentCodeState({
     const check = { checkPassed, checkAttempted, checkSuggestion, testResults }
     const override = myStudentData?.checkOverridePushedAt
     const kept = lastKeptRef.current
-    tutorSlotRef.current = { kept, reset, taskId: currentTaskId, override, check }
+    tutorSlotRef.current = { kept, myStudentData, reset, taskId: currentTaskId, override, check }
   }
   const storeOptions = {
     memorySandbox,
@@ -1291,11 +1292,7 @@ export function useStudentCodeState({
         options.feedbackFilter ? options.feedbackFilter(check, task) : true
       )
       if (feedbackChecks.length === 0) return
-      const feedbackTask = {
-        ...task,
-        feedbackChecks,
-        incorrectChecks: null,
-      }
+      const feedbackTask = { ...task, feedbackChecks, incorrectChecks: null }
       const context = contextBuilder()
       const completionPassed = task?.check ? evaluateCheck(task.check, null, context) : false
       const evaluation = evaluateCheckWithFeedback(feedbackTask, '', context, {
@@ -1412,12 +1409,16 @@ export function useStudentCodeState({
 
   // After a tutor sandbox: drop its run, put the task's work and check state back (unless moved on
   // or reset) and send that work to a watching tutor, who could otherwise commit the sandbox's.
-  function restoreAfterTutorSandbox({ kept, reset, taskId, override, check }) {
+  function restoreAfterTutorSandbox({ kept, reset, taskId, override, check, ...tutor }) {
+    if (running && tutor.ran) handleStop() // a sandbox program still waiting at input()
     clearRun()
-    if (taskId === currentTaskId && reset === myStudentData?.remoteResetPushedAt) {
+    const same = taskId === currentTaskId && reset === myStudentData?.remoteResetPushedAt
+    const [before, id] = [tutor.myStudentData, identity?.anonymousId]
+    undoSandboxRun(before, myStudentData, same, id, runWriters())
+    if (same) {
       if (override === myStudentData?.checkOverridePushedAt) restoreCheck(check)
-      const same = kept?.moduleType === lesson.type
-      if (same && !workSlotDefinition(kept.moduleType).workSlot.workspaceOwned)
+      const mine = kept?.moduleType === lesson.type
+      if (mine && !workSlotDefinition(kept.moduleType).workSlot.workspaceOwned)
         restoreWork(kept.moduleType, kept.value)
     }
     mirrorToWatcher('')
@@ -2191,6 +2192,7 @@ export function useStudentCodeState({
     })
 
     setRunning(true)
+    if (tutorSlotRef.current) tutorSlotRef.current.ran = true
     clearRunOutput()
     setTestResults(null)
     setErrorLine(null)
@@ -2943,10 +2945,7 @@ export function useStudentCodeState({
     if (!alreadySolved) {
       if (hasCheck) {
         // `ran`: this is a real run, so a run_attempted check passes (see checks.js).
-        const context = definition.checking.buildContext(runCode, {
-          status: 'success',
-          ran: true,
-        })
+        const context = definition.checking.buildContext(runCode, { status: 'success', ran: true })
         const evaluation = evaluateCheckWithFeedback(checkTask, '', context)
         passed = evaluation.passed
         suggestion = evaluation.suggestion
@@ -3651,10 +3650,7 @@ export function useStudentCodeState({
     }
     setLocalSupportStageReveals((prev) => ({
       ...prev,
-      [currentTaskId]: {
-        ...(prev[currentTaskId] ?? {}),
-        [stageIndex]: record,
-      },
+      [currentTaskId]: { ...(prev[currentTaskId] ?? {}), [stageIndex]: record },
     }))
     setOfferedStageIndex((prev) => Math.max(prev, stageIndex))
     setSupportStageVisibility((prev) => ({ ...prev, [currentTaskId]: stageIndex }))
@@ -3714,10 +3710,7 @@ export function useStudentCodeState({
         effectiveIdentity.anonymousId,
         currentTaskId,
         completeStage.index,
-        {
-          source: 'teacher-auto',
-          stageLabel: completeStage.stage.label || 'Complete',
-        }
+        { source: 'teacher-auto', stageLabel: completeStage.stage.label || 'Complete' }
       )
       setCompletePreviewShown('teacher')
       return
