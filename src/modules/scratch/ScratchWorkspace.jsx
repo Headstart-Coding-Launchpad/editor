@@ -115,6 +115,8 @@ import {
   calmStackedLayout,
   createCalmArrival,
   createCalmDragEndStep,
+  installPaletteSwipeScroll,
+  VARIABLE_MONITORS,
   calmStackedStageScale,
   calmStackedStageCell,
   calmShortStageScale,
@@ -1211,8 +1213,8 @@ export default function ScratchWorkspace({
   const rootRef = useRef(null)
   const [rootSizeRef, rootSize] = useElementSize()
   // The stacked layout's rows (calm, portrait): worked out once by LessonTaskContent
-  // (`calm.layout`), so the explainer cap here and its card's fold threshold are one number. Only
-  // a caller without it falls back to this workspace's own size.
+  // (`calm.layout`), so the explainer column has one cap (35% of the height, 48% on a sideways
+  // phone). Only a caller without it falls back to this workspace's own size.
   const calmStackedLayoutNow =
     calm?.layout ?? calmStackedLayout(rootSize.height, { width: rootSize.width })
   // A landscape phone (sketch 2): the stage a full-height column, `calm.result` under it.
@@ -2063,6 +2065,7 @@ export default function ScratchWorkspace({
       const sp = sprites.find((s) => s.id === spriteId)
       if (sp && !isSpriteStudentEditable(sp)) return null
     }
+    installPaletteSwipeScroll(Blockly.Gesture)
     const ws = Blockly.inject(div, {
       toolbox: buildToolboxForSprite(spriteId),
       renderer: 'zelos',
@@ -4123,6 +4126,7 @@ export default function ScratchWorkspace({
       {!hideStage && (compact || !stagePanelCollapsed) && (
         <div
           data-testid="scratch-stage"
+          data-calm-column={calmOn && !compact ? '' : undefined}
           style={
             compact
               ? {
@@ -4137,7 +4141,7 @@ export default function ScratchWorkspace({
                     ...s.stagePane,
                     // As wide as the stage: the toolbar and the property row wrap under it rather
                     // than widening the pane and squeezing the blocks.
-                    width: STAGE_W * stageScale + 4,
+                    width: `calc(${STAGE_W * stageScale + 4}px + var(--scratch-gutter, 0px))`,
                     ...(calmStacked
                       ? calmStackedStageCell(rootSize.height, calmStackedLayoutNow)
                       : null),
@@ -4878,16 +4882,7 @@ const s = {
     padding: '4px 8px 6px',
     borderTop: '1px solid var(--ui-border-neutral)',
   },
-  variableMonitors: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 3,
-    zIndex: 5,
-    pointerEvents: 'none',
-  },
+  variableMonitors: VARIABLE_MONITORS,
   variableMonitor: {
     display: 'flex',
     alignItems: 'center',

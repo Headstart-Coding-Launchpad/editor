@@ -3,9 +3,6 @@ import { MarkdownRenderer } from '../../shared/markdown'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import InkSurface from '../liveInk/InkSurface'
 
-// The longest the first-view auto-fold waits for the card's pictures (foldIfTallerThan).
-const AUTO_FOLD_SETTLE_MS = 1500
-
 export default function ExplainerPanel({
   title,
   content,
@@ -44,11 +41,6 @@ export default function ExplainerPanel({
   // Room (px) to keep clear at the right of the title bar for a control laid over it (the side
   // explainer's collapse arrow), so a long title wraps before it rather than running under it.
   titleEndInset = 0,
-  // A height (px) the card has room for: on its first view a card taller than this (all of it,
-  // decided once: at once, or when its pictures have loaded, at most AUTO_FOLD_SETTLE_MS later)
-  // starts folded to its title strip. Never once the student scrolls, taps or focuses inside it.
-  // Null never folds. (The calm Scratch screen, stacked beside the stage.)
-  foldIfTallerThan = null,
   // Shown inside the card under the text, folded or not (the calm Scratch screen's hint), so it
   // never scrolls away with the steps and stays when the card folds to its title.
   footer = null,
@@ -60,7 +52,6 @@ export default function ExplainerPanel({
     entranceKey == null ? null : firstViewKey('explainer', entranceKey)
   )
   const [collapsed, setCollapsed] = useState(false)
-  const footerRef = useRef(null)
   const [seenOpenRequest, setSeenOpenRequest] = useState(openRequest)
   if (seenOpenRequest !== openRequest) {
     setSeenOpenRequest(openRequest)
@@ -93,65 +84,6 @@ export default function ExplainerPanel({
   useEffect(() => {
     if (collapsible) onCollapsedChange?.(collapsed)
   }, [collapsible, collapsed, onCollapsedChange])
-
-  // The auto-fold decides ONCE, on the first view: measured as soon as there is a cap, and if the
-  // card fits then, once more when its pictures have loaded (or AUTO_FOLD_SETTLE_MS has passed),
-  // then never again. A scroll, tap, key or focus inside the card first means the student is
-  // reading it: no fold at all. 'idle' (no cap yet) | 'waiting' (pictures) | 'done'.
-  const autoFoldRef = useRef({ state: 'idle', deadline: 0 })
-  // The card's full height: what it takes on screen now (title, padding, border, the show-more
-  // bar), plus the text still scrolled out of view inside it.
-  const cardTooTall = useCallback(() => {
-    const panel = panelRef.current
-    const el = contentRef.current
-    if (!panel || !el) return false
-    const footerHeight = footerRef.current?.offsetHeight ?? 0
-    return panel.offsetHeight - footerHeight - el.clientHeight + el.scrollHeight > foldIfTallerThan
-  }, [foldIfTallerThan])
-  useLayoutEffect(() => {
-    const fold = autoFoldRef.current
-    if (fold.state === 'done' || isCollapsed || !collapsible || !(foldIfTallerThan > 0)) {
-      return undefined
-    }
-    const panel = panelRef.current
-    const el = contentRef.current
-    if (!panel || !el) return undefined
-    if (fold.state === 'idle') {
-      if (cardTooTall()) {
-        fold.state = 'done'
-        setCollapsed(true)
-        return undefined
-      }
-      fold.state = 'waiting'
-      fold.deadline = Date.now() + AUTO_FOLD_SETTLE_MS
-    }
-    const settle = () => {
-      if (fold.state !== 'waiting') return
-      fold.state = 'done'
-      if (cardTooTall()) setCollapsed(true)
-    }
-    // A picture loading makes the card taller (load does not bubble: heard in the capture phase).
-    const onPicture = () => {
-      if ([...el.querySelectorAll('img')].every((img) => img.complete)) settle()
-    }
-    const onRead = (event) => {
-      if (footerRef.current?.contains(event?.target)) return
-      fold.state = 'done'
-    }
-    const timer = setTimeout(settle, Math.max(0, fold.deadline - Date.now()))
-    el.addEventListener('load', onPicture, true)
-    el.addEventListener('error', onPicture, true)
-    el.addEventListener('scroll', onRead, true)
-    const readEvents = ['pointerdown', 'keydown', 'focusin', 'wheel']
-    for (const type of readEvents) panel.addEventListener(type, onRead, true)
-    return () => {
-      clearTimeout(timer)
-      el.removeEventListener('load', onPicture, true)
-      el.removeEventListener('error', onPicture, true)
-      el.removeEventListener('scroll', onRead, true)
-      for (const type of readEvents) panel.removeEventListener(type, onRead, true)
-    }
-  }, [cardTooTall, collapsible, foldIfTallerThan, isCollapsed])
 
   const updateScrollState = useCallback(() => {
     const el = contentRef.current
@@ -209,7 +141,6 @@ export default function ExplainerPanel({
           className={highlighted ? 'pane-highlight-pulse' : undefined}
           style={titleBarStyle}
           onClick={() => {
-            autoFoldRef.current.state = 'done'
             setEntrance((current) => ({ ...current, over: true }))
             setCollapsed((c) => !c)
           }}
@@ -231,6 +162,8 @@ export default function ExplainerPanel({
           style={{
             ...s.contentShell,
             ...(fill ? s.contentShellFill : {}),
+            // A tall footer (the calm hint on a sideways phone) leaves a line of the text.
+            ...(footer ? { minHeight: 38 } : {}),
           }}
         >
           <div
@@ -278,7 +211,10 @@ export default function ExplainerPanel({
         </div>
       )}
       {footer && (
-        <div ref={footerRef} style={isCollapsed ? { ...s.footer, paddingTop: 12 } : s.footer}>
+        <div
+          data-explainer-footer={isCollapsed ? 'folded' : 'open'}
+          style={isCollapsed ? s.footerAlone : s.footer}
+        >
           {footer}
         </div>
       )}
@@ -452,13 +388,24 @@ const s = {
     padding: '18px 22px 48px',
   },
   contentFillAboveFooter: { paddingBottom: 12 },
+  // Scrolls rather than clips; open, capped so a long hint leaves the steps their room.
   footer: {
-    flexShrink: 0,
+    flexShrink: 1,
     minHeight: 0,
     maxHeight: '45%',
+    overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
     padding: '0 12px 12px',
+  },
+  // Folded: the footer has all the room under the title.
+  footerAlone: {
+    flexShrink: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    display: 'flex',
+    flexDirection: 'column',
+    padding: 12,
   },
   contentExpanded: {
     flex: 1,
