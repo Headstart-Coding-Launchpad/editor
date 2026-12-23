@@ -977,7 +977,7 @@ export function useStudentCodeState({
     const check = { checkPassed, checkAttempted, checkSuggestion, testResults }
     const override = myStudentData?.checkOverridePushedAt
     const kept = lastKeptRef.current
-    tutorSlotRef.current = { kept, myStudentData, reset, taskId: currentTaskId, override, check }
+    tutorSlotRef.current = { kept, reset, taskId: currentTaskId, override, check }
   }
   const storeOptions = {
     memorySandbox,
@@ -1410,11 +1410,11 @@ export function useStudentCodeState({
   // After a tutor sandbox: drop its run, put the task's work and check state back (unless moved on
   // or reset) and send that work to a watching tutor, who could otherwise commit the sandbox's.
   function restoreAfterTutorSandbox({ kept, reset, taskId, override, check, ...tutor }) {
-    if (running && tutor.ran) handleStop() // a sandbox program still waiting at input()
+    if ((running || runningTests) && tutor.before) handleStop() // one waiting at input()
     clearRun()
     const same = taskId === currentTaskId && reset === myStudentData?.remoteResetPushedAt
-    const [before, id] = [tutor.myStudentData, identity?.anonymousId]
-    undoSandboxRun(before, myStudentData, same, id, runWriters())
+    const id = identity?.anonymousId
+    undoSandboxRun(tutor.before, myStudentData, same, id, runWriters())
     if (same) {
       if (override === myStudentData?.checkOverridePushedAt) restoreCheck(check)
       const mine = kept?.moduleType === lesson.type
@@ -1422,6 +1422,22 @@ export function useStudentCodeState({
         restoreWork(kept.moduleType, kept.value)
     }
     mirrorToWatcher('')
+  }
+
+  // Whether this screen's Run is written to the child's run record.
+  function writesRunRecord(isWatched) {
+    if (teacherPresentation) return false
+    const current = phaseRef.current
+    return (
+      current === 'lesson' || current === 'sandbox' || inPersonalSandboxRef.current || isWatched
+    )
+  }
+
+  // The child's run record as the tutor sandbox's first Run found it (a lesson Run may have
+  // finished since the sandbox opened).
+  function noteSandboxRun() {
+    const tutor = tutorSlotRef.current
+    if (tutor) tutor.before ??= sessionRef.current?.students?.[identity?.anonymousId] ?? {}
   }
 
   // ─── Task content loading ──────────────────────────────────────────────────
@@ -2192,7 +2208,7 @@ export function useStudentCodeState({
     })
 
     setRunning(true)
-    if (tutorSlotRef.current) tutorSlotRef.current.ran = true
+    noteSandboxRun()
     clearRunOutput()
     setTestResults(null)
     setErrorLine(null)
@@ -2333,13 +2349,7 @@ export function useStudentCodeState({
           files: wire.toFilesMap(nowFiles ?? currentFiles),
         })
       }
-      if (
-        !teacherPresentation &&
-        (phaseRef.current === 'lesson' ||
-          phaseRef.current === 'sandbox' ||
-          inPersonalSandboxRef.current ||
-          isWatched)
-      ) {
+      if (writesRunRecord(isWatched)) {
         if (taskIdAtRunTime === currentTaskIdRef.current) {
           // A runtime error the preview has already reported makes this an 'error' run for
           // the teacher's card; one reported later is written by handleHtmlRuntimeError.
@@ -2713,6 +2723,7 @@ export function useStudentCodeState({
       given: givenCodeOf(task, [session?.sandboxCode], lesson?.tasks),
     })
 
+    noteSandboxRun()
     setRunningTests(true)
     setOutput('')
     setTurtleResult(null)
@@ -2791,13 +2802,7 @@ export function useStudentCodeState({
       }
       const fields = { output: displayedOutput, runStatus: finalStatus }
       runSaveRecord(lesson.type, actor, newest)(currentTaskId, code, fields)
-      if (
-        !teacherPresentation &&
-        (phaseRef.current === 'lesson' ||
-          phaseRef.current === 'sandbox' ||
-          inPersonalSandboxRef.current ||
-          isWatched)
-      ) {
+      if (writesRunRecord(isWatched)) {
         await writeStudentRun(actor.anonymousId, {
           code: newest() ?? code, // as a Run: the tutor sees what was typed meanwhile
           output: displayedOutput,
@@ -2911,6 +2916,7 @@ export function useStudentCodeState({
   // checks and run_attempted (the run itself) can be evaluated; other check types saved on the
   // task are ignored here (the Builder warns about them) rather than failing every attempt.
   function handleWorkspaceRun(runCode) {
+    noteSandboxRun()
     const actor = effectiveIdentity
     const moduleType = lesson?.type
     const definition = workSlotDefinition(moduleType)
@@ -2970,13 +2976,7 @@ export function useStudentCodeState({
       ...storedWork(moduleType).meta,
     })
     const isWatched = session?.activeStudentView === actor.anonymousId
-    if (
-      !teacherPresentation &&
-      (phaseRef.current === 'lesson' ||
-        phaseRef.current === 'sandbox' ||
-        inPersonalSandboxRef.current ||
-        isWatched)
-    ) {
+    if (writesRunRecord(isWatched)) {
       writeStudentRun(actor.anonymousId, {
         code: runCode,
         output: '',
@@ -3003,16 +3003,11 @@ export function useStudentCodeState({
     const actor = effectiveIdentity
     if (!actor) return
     const error = runErrorName(message) ?? true
+    noteSandboxRun()
     setRunStatus('error')
     if (canPublishTeacherLive()) publishTeacherLive({ runStatus: 'error' })
     const isWatched = session?.activeStudentView === actor.anonymousId
-    if (
-      !teacherPresentation &&
-      (phaseRef.current === 'lesson' ||
-        phaseRef.current === 'sandbox' ||
-        inPersonalSandboxRef.current ||
-        isWatched)
-    ) {
+    if (writesRunRecord(isWatched)) {
       writeStudentRun(actor.anonymousId, { status: 'error', errorText: message })
     }
     if (!teacherPresentation && phaseRef.current === 'lesson' && !inPersonalSandboxRef.current) {
@@ -3199,6 +3194,7 @@ export function useStudentCodeState({
    * wire.toCode) and, in a live lesson while unsolved, the attempt (wire.submission).
    */
   function reportRun({ passed, suggestion: reportedSuggestion, work: reportedWork } = {}) {
+    noteSandboxRun()
     const task = checkedTask()
     const alreadySolved = isAlreadySolved()
     const effectivePassed = alreadySolved ? true : passed
@@ -3858,6 +3854,7 @@ export function useStudentCodeState({
   // ─── Submit (HTML / Python submit-mode) ──────────────────────────────────────
 
   async function handleSubmit() {
+    noteSandboxRun()
     const actor = effectiveIdentity
     if (!actor) return
     const task = checkedTask()

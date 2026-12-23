@@ -1889,11 +1889,11 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   // The Python Stage drawing of the student's last run (src/shared/stage/), compacted for sync
   // (compactStageForSync), or null when it drew nothing. Written with each run, like Turtle's.
-  async function writeStudentStageResult(anonymousId, stage) {
+  async function writeStudentStageResult(anonymousId, stage, { stored } = {}) {
     if (!anonymousId) return
     await set(
       ref(db, `sessions/${lessonId}/students/${anonymousId}/currentStageResult`),
-      compactStageForSync(stage)
+      stored ? stage : compactStageForSync(stage) // `stored`: read from the record
     )
   }
 

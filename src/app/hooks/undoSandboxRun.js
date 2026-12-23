@@ -15,5 +15,5 @@ export function undoSandboxRun(before, now, same, id, writers) {
     output: from.currentOutput ?? '',
   })
   writers.writeStudentTurtleResult?.(id, from.currentTurtleResult ?? null)
-  writers.writeStudentStageResult?.(id, from.currentStageResult ?? null)
+  writers.writeStudentStageResult?.(id, from.currentStageResult ?? null, { stored: true })
 }
