@@ -875,8 +875,11 @@ export default function ElectronicsWorkspace({
     updateSelectedWireLocked,
   }
 
+  // Classes for the upright-tablet layout in index.css; elec-frame: no Output column beside it.
+  const frame = hasCodeTab && showOutput && !stacked ? 'elec-shell' : 'elec-shell elec-frame'
+
   const breadboard = (
-    <div style={s.shell}>
+    <div style={s.shell} className={setupMode ? undefined : frame}>
       <div style={s.header} className="ui-tabs ui-tabs--editor">
         {/* A label, not a tab. Styled as a muted eyebrow with a divider so it stops
             reading as a third selectable tab beside Breadboard/MicroPython - the Builder
@@ -1027,7 +1030,7 @@ export default function ElectronicsWorkspace({
           {/* A task that supplies a pre-built board and no available components used to
               hold a 216px column open for a hint telling students to drag parts on. */}
           {hasPalette && (
-            <div style={s.palette}>
+            <div style={s.palette} className="elec-palette">
               <p style={s.paletteHint}>
                 Drag a part onto the board, then drag from one pin to another to wire them together.
               </p>
