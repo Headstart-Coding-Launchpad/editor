@@ -1,7 +1,7 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 5019,
+      "lines": 5013,
       "suppressions": 7,
       "inlineStyles": 20
     },
@@ -16,7 +16,7 @@
       "inlineStyles": 0
     },
     "modules/scratch/scratch.js": {
-      "lines": 2694,
+      "lines": 2676,
       "suppressions": 0,
       "inlineStyles": 0
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 222798,
+    "lines": 223055,
     "suppressions": 164,
     "inlineStyles": 1028
   }
