@@ -108,6 +108,7 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
 
 The tutor's views:
 
+- **The Student View copies the child's own cards** (`StudentSeesStrip`, `StudentHintPanel`, `MirrorGlow`, `mirroredErrorLine`) by rendering the child's components inside `StudentMirror` (disabled fieldset), from fields already in the session. Do not make a tutor version of a card, and do not add a saved field for a tap ("Got it", "I'm here", opened error help) without Ryan's OK.
 - The teacher dashboard's "watch one student" modal (`StudentModal` -> `StudentWorkspaceBody.jsx`)
   renders `scratch/TeacherLiveView.jsx`: read-only, not calm, always the compact Blocks/Stage tab
   layout (`forceCompact`) whatever the modal's width. Its Stage tab shows the stage at full width,

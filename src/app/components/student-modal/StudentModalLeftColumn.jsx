@@ -13,6 +13,7 @@ import { completeCodeOf, starterCodeOf } from '../../../modules/moduleContract'
 export default function StudentModalLeftColumn({
   task,
   lessonType,
+  lesson,
   student,
   session,
   isSessionSandbox,
@@ -70,6 +71,8 @@ export default function StudentModalLeftColumn({
       <StudentHintPanel
         student={student}
         session={session}
+        task={task}
+        lesson={lesson}
         isSessionSandbox={isSessionSandbox}
         tag="student is seeing this"
       />

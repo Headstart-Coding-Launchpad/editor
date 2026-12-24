@@ -1,17 +1,17 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 5008,
-      "suppressions": 7,
+      "lines": 5048,
+      "suppressions": 6,
       "inlineStyles": 20
     },
     "app/hooks/useStudentCodeState.js": {
-      "lines": 4169,
+      "lines": 4145,
       "suppressions": 19,
       "inlineStyles": 0
     },
     "app/hooks/useSession.js": {
-      "lines": 2728,
+      "lines": 2715,
       "suppressions": 0,
       "inlineStyles": 0
     },
@@ -21,7 +21,7 @@
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2553,
+      "lines": 2575,
       "suppressions": 3,
       "inlineStyles": 3
     },
@@ -52,8 +52,8 @@
     }
   },
   "totals": {
-    "lines": 223224,
-    "suppressions": 164,
-    "inlineStyles": 1028
+    "lines": 223728,
+    "suppressions": 163,
+    "inlineStyles": 1027
   }
 }

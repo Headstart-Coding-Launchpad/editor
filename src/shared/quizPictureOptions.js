@@ -3,7 +3,7 @@
 // `emoji`, with required `alt` text and an optional `text` caption. The stored answer is still
 // the option id. Pure and Node-safe: used by the quiz component, the tutor card, validation,
 // reports and print.
-import { hintPlainText } from '../app/studentHints.js'
+import { hintPlainText } from './hintPlainText.js'
 
 export const PICTURE_QUIZ_MAX_OPTIONS = 4
 export const PICTURE_ALT_MAX_LENGTH = 200

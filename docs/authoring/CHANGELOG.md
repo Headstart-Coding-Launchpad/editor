@@ -50,6 +50,12 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-23
 
+- **Scratch: category buttons.** On a laptop or tablet, buttons beside or above the block palette
+  jump it to Events, Motion, Looks and so on. They come from the task's `toolbox`: only categories
+  with blocks in them, and none when there is just one. Phones have none, so explainers should name
+  the category, not the button. See [scratch.md](scratch.md#calm-screen).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
 - **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**
   (`quiz_which_line_is_wrong`), as the Lesson Format Glossary lists it; validate no longer warns.
   - Affects: quiz, cli · Existing lessons: no changes needed · Resolves: none
