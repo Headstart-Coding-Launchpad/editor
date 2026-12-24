@@ -4,6 +4,7 @@ import {
   reviewNoteStatusLabel,
   reviewNoteTagLabel,
 } from '../../app/reviewNotes/reviewNotes'
+import { formatFeedbackDate } from '../../shared/feedbackDate'
 
 // `reviewNotes`: the admin's preview review notes on this task (read-only), newest first.
 export default function TaskFeedbackPanel({ feedback = [], reviewNotes = [] }) {
@@ -68,7 +69,7 @@ export default function TaskFeedbackPanel({ feedback = [], reviewNotes = [] }) {
                 <div key={i} style={s.feedbackItem}>
                   <div style={s.meta}>
                     <span style={s.email}>{item.teacherEmail}</span>
-                    <span style={s.date}>{new Date(item.submittedAt).toLocaleString()}</span>
+                    <span style={s.date}>{formatFeedbackDate(item.submittedAt)}</span>
                   </div>
                   <p style={s.text}>{item.text}</p>
                 </div>

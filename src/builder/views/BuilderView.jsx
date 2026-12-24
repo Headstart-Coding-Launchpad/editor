@@ -8,6 +8,7 @@ import TaskEditor from '../components/TaskEditor'
 import GroupEditor from '../components/GroupEditor'
 import ValidationPanel from '../components/ValidationPanel'
 import TaskFeedbackPanel from '../components/TaskFeedbackPanel'
+import { newestFeedbackFirst } from '../../shared/feedbackDate'
 import BuilderToolbar from '../components/BuilderToolbar'
 import PreviewView from './PreviewView'
 import { useBuilderState } from '../hooks/useBuilderState'
@@ -96,7 +97,7 @@ export default function BuilderView({
     )
       .then((snap) => {
         const items = snap.docs.map((d) => d.data())
-        items.sort((a, b) => (b.submittedAt ?? 0) - (a.submittedAt ?? 0))
+        items.sort(newestFeedbackFirst)
         setTaskFeedback(items)
       })
       .catch(() => setTaskFeedback([]))
