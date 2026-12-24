@@ -505,43 +505,54 @@ describe('"Use <stage>"', () => {
   const use = (lesson, stage) => {
     lesson.tasks[0].codeStages = [stage]
     const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    const before = JSON.stringify({ ...localStorage })
     actSync(() => h.result.current.handleAcceptGenericNextStage(0))
-    return h
+    return { ...h, before }
   }
 
-  it('of a complete stage counts as seeing the answer', () => {
-    const h = use(pythonLesson(), { role: 'complete', code: 'done' })
-    expect(h.writers.recordCompleteShownSignal).toHaveBeenCalledWith(ANON, 't1', 'show')
-    expect(h.result.current.code).toBe('done')
-  })
-
   it.each([
-    ['python', pythonLesson, 'complete', (lesson) => lesson.tasks[0].completeCode],
-    ['turtle', turtleLesson, 'starter', (lesson) => lesson.tasks[0].starterCode],
-    ['arcade', arcadeLesson, 'complete', (lesson) => lesson.tasks[0].completeCode],
-  ])('%s: a stage with no code of its own uses the task text', (type, make, role, text) => {
-    const h = use(make(), { role })
-    expect(h.result.current.code).toBe(text(make()))
-  })
-
-  it.each([
-    ['starter', 'starter'],
-    ['complete', 'complete'],
-  ])('scratch: a %s stage with no blocks of its own uses the task blocks', (role, blocks) => {
-    const h = use(scratchLesson(), { role, blocks: null })
+    ['authored stage', { role: 'complete', blocks: scratchBlocks('mine') }, 'mine'],
+    ['task field', { role: 'complete' }, 'complete'],
+  ])('scratch: complete blocks from the %s count as seeing the answer', (_, stage, blocks) => {
+    const h = use(scratchLesson(), stage)
     expect(h.result.current.scratchExternalState).toEqual(scratchBlocks(blocks))
+    expect(h.writers.recordCompleteShownSignal).toHaveBeenCalledWith(ANON, 't1', 'show')
   })
 
-  it('never blanks or saves over the work when there is nothing to put in place', () => {
-    const lesson = pythonLesson()
-    delete lesson.tasks[0].starterCode
-    lesson.tasks[0].codeStages = [{ role: 'starter' }]
-    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
-    actSync(() => h.result.current.handleCodeChange('mine'))
-    const saved = JSON.stringify({ ...localStorage })
-    actSync(() => h.result.current.handleAcceptGenericNextStage(0))
-    expect(h.result.current.code).toBe('mine')
-    expect(JSON.stringify({ ...localStorage })).toBe(saved)
+  it('scratch: a starter stage with no blocks uses the task blocks', () => {
+    const h = use(scratchLesson(), { role: 'starter' })
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('starter'))
+  })
+
+  it.each([
+    ['complete', undefined],
+    ['complete', {}],
+    ['starter', undefined],
+  ])(
+    'scratch: a %s stage with nothing to load (%j) changes and reports nothing',
+    (role, blocks) => {
+      const lesson = scratchLesson()
+      delete lesson.tasks[0].completeBlocks
+      if (role === 'starter') delete lesson.tasks[0].starterBlocks
+      const h = use(lesson, { role, blocks })
+      expect(h.result.current.scratchExternalState).toBeFalsy()
+      expect(JSON.stringify({ ...localStorage })).toBe(h.before)
+      expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    ['python', pythonLesson],
+    ['arcade', arcadeLesson],
+    ['electronics', electronicsLesson],
+    ['filesystem', filesystemLesson],
+    ['desktop', desktopLesson],
+  ])('%s: a starter or complete stage is left alone, as before', (_, make) => {
+    for (const role of ['starter', 'complete']) {
+      const h = use(make(), { role })
+      expect(JSON.stringify({ ...localStorage })).toBe(h.before)
+      expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+    }
   })
 })
 

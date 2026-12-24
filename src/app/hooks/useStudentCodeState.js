@@ -3592,22 +3592,6 @@ export function useStudentCodeState({
     if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
-  // A stage's work, else the task's; undefined when empty, so work is never blanked.
-  function stageWork({ workSlot }, task, stageIndex, complete) {
-    const empty = (value) => {
-      const { work } = workSlot.stored(value)
-      return !work || work.length === 0
-    }
-    let value = workSlot.stage(task, stageIndex)
-    if (empty(value) && complete) value = workSlot.complete(task)
-    if (empty(value)) {
-      const action = `stage_${stageIndex}`
-      const target = resolveRemoteResetTarget(task, action, lesson.type)
-      value = workSlot.fromResetTarget(target, task, action)
-    }
-    return empty(value) ? undefined : value
-  }
-
   function handleShowCodeStage(stageIndex) {
     if (!effectiveIdentity) return
     const task = findTaskById(lesson?.tasks, currentTaskId)
@@ -3616,11 +3600,14 @@ export function useStudentCodeState({
     if (!stage) return
 
     const slotDefinition = workSlotDefinition(lesson.type)
+    const scratch = slotDefinition?.workSlot.workspaceOwned // Scratch only
     const complete = getStageRole(stage) === 'complete'
-    const value = slotDefinition && stageWork(slotDefinition, task, stageIndex, complete)
-    if (value !== undefined && value !== null) {
+    let value = slotDefinition?.workSlot.stage(task, stageIndex)
+    // Scratch: a stage with no blocks takes the task's; with none, the work is left alone.
+    if (scratch) value ??= slotDefinition.workSlot[complete ? 'complete' : 'starter'](task)
+    if (slotDefinition && !(scratch && !Object.keys(value ?? {}).length)) {
       // The answer is put in front of the student: a pass after it is not a real pass.
-      if (complete) badgeSignals.reportCompleteShown(currentTaskId, 'show')
+      if (scratch && complete) badgeSignals.reportCompleteShown(currentTaskId, 'show')
       const restored = restoreWork(lesson.type, value, { stageIndex })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
@@ -3828,8 +3815,10 @@ export function useStudentCodeState({
 
   function handleAcceptGenericNextStage(stageIndex) {
     const stage = findTaskById(lesson?.tasks, currentTaskId)?.codeStages?.[stageIndex]
-    // Only a support stage is a reveal; "Use Starter" puts that stage's work in place.
-    ;(isRevealableStage(stage) ? handleRevealSupportStage : handleShowCodeStage)(stageIndex)
+    // Only a support stage is a reveal; Scratch's "Use Starter" puts that stage's work in place.
+    const use =
+      workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned && !isRevealableStage(stage)
+    ;(use ? handleShowCodeStage : handleRevealSupportStage)(stageIndex)
   }
 
   function handlePreviewCompleteCode() {
