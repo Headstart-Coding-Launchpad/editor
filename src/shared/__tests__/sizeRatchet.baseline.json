@@ -26,7 +26,7 @@
       "inlineStyles": 3
     },
     "app/views/StudentView.jsx": {
-      "lines": 2506,
+      "lines": 2508,
       "suppressions": 5,
       "inlineStyles": 12
     },
@@ -46,13 +46,13 @@
       "inlineStyles": 0
     },
     "app/components/LessonTaskContent.jsx": {
-      "lines": 1581,
+      "lines": 1583,
       "suppressions": 2,
       "inlineStyles": 2
     }
   },
   "totals": {
-    "lines": 223728,
+    "lines": 223845,
     "suppressions": 163,
     "inlineStyles": 1027
   }
