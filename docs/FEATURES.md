@@ -229,7 +229,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 ### Task Navigation
 - **Live mode**: teacher controls the current task; students cannot advance past it
 - **Solo mode**: free navigation; one task ahead unlocks after the check passes; previous tasks are viewable in read-only
-- **Video taster ending** (lesson setting, off by default): a ticked lesson done solo ends on one big "Book a free taster" link for the grown-up, instead of the playground, Solo Challenge and coding moments; never in a live class or going through again after one
+- **Video taster ending** (lesson setting, off by default): a ticked lesson done solo ends on one big "Book a free taster" link for the grown-up, instead of the playground, Solo Challenge and coding moments; never in a live class, and hidden after one until the page is reloaded
 
 ### Coding moments (live badges)
 - When the tutor awards a student a badge, a small card drops down top-centre, just under the top bar (emoji, title and blurb, with a flip and one shine sweep), for about 2.5 s, then docks into the compact **🎖️** moments button in the top bar (no count). Its popover lists their own badges and holds the speaker toggle. A subtle two-note chime plays; the speaker toggle is the same device-wide Sounds mute as the top-bar 🔊 button, and the tutor's **Sounds off** silences it for the class

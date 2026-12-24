@@ -84,8 +84,8 @@ export function applyLessonAuditMetadata(
   if (normalized.lessonNumber === undefined && baseline?.lessonNumber != null) {
     normalized.lessonNumber = baseline.lessonNumber
   }
-  // So does a Video taster tick made in the Builder; an explicit `videoTaster: false` clears it.
-  if (normalized.videoTaster === undefined && baseline?.videoTaster) normalized.videoTaster = true
+  // So does a Video taster tick made in the Builder (a blank field too); `false` clears it.
+  if (normalized.videoTaster == null && baseline?.videoTaster) normalized.videoTaster = true
   if (baseline && same(lessonWithoutAudit(baseline), lessonWithoutAudit(normalized))) {
     return { lesson: baseline, material: false }
   }

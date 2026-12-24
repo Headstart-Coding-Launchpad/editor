@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LessonRoute from '../LessonRoute'
+import { forgetClassEnded } from '../../hooks/useStudentPhase'
 
 // Ticket 2105 (sketch OK'd by Ryan 24 Dec 2026): a lesson with the "Video taster" box ticked, done
 // solo, ends on one big button for the grown-up beside the child: Book a free taster. A live class
@@ -121,6 +122,7 @@ const liveClass = (state) => {
 describe('the end of a video taster lesson', { timeout: 20000 }, () => {
   beforeEach(() => {
     localStorage.clear()
+    forgetClassEnded()
     mocks.auth = { user: null, role: null, loading: false }
     mocks.session = { session: null, loading: false, connected: true }
     mocks.videoTaster = true
@@ -181,6 +183,36 @@ describe('the end of a video taster lesson', { timeout: 20000 }, () => {
     await user.click(screen.getByRole('button', { name: /go through the lesson again/i }))
     await user.click(await screen.findByRole('button', { name: 'Next' }))
     await onTheEnd()
+    expectUsualEnd()
+  })
+
+  it.each(['waiting', 'active'])(
+    'is not there when a class (%s) ends before the child has named themselves',
+    async (state) => {
+      liveClass(state)
+      mocks.session.session.createdAt = 789
+      const { rerender } = render(appAt('/lesson/robot'))
+      expect(await screen.findByRole('textbox')).toBeInTheDocument()
+
+      liveClass('ended')
+      mocks.session.session.createdAt = 789
+      rerender(appAt('/lesson/robot'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
+      await onTheEnd()
+      expectUsualEnd()
+    }
+  )
+
+  it('is not there on the Solo Challenge opened from Session ended', async () => {
+    liveClass('active')
+    const first = render(appAt('/lesson/robot'))
+    await screen.findByTestId('task-instructions')
+    liveClass('ended')
+    first.rerender(appAt('/lesson/robot'))
+    await userEvent.click(await screen.findByRole('button', { name: /solo challenge/i }))
+    first.unmount()
+
+    await finishLesson('/lesson/robot-solo?solo=true')
     expectUsualEnd()
   })
 })

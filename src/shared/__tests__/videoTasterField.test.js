@@ -41,6 +41,12 @@ describe('videoTaster is kept', () => {
     expect('videoTaster' in buildLessonFork(ticked, { name: 'Maple' })).toBe(false)
   })
 
+  it('when a source file has a blank `videoTaster:` (null)', () => {
+    const stored = applyLessonAuditMetadata(null, ticked).lesson
+    const blank = applyLessonAuditMetadata(stored, { ...stored, videoTaster: null })
+    expect(blank).toMatchObject({ material: false, lesson: { videoTaster: true } })
+  })
+
   it('when a save leaves it out (a source file made before the tick)', () => {
     const stored = applyLessonAuditMetadata(null, ticked).lesson
     const { videoTaster: _omitted, ...source } = stored
