@@ -3392,8 +3392,7 @@ export default function ScratchWorkspace({
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly])
+  }) // every render: a key must see the sprites there are now
 
   // The sprite/backdrop add pickers close on an outside click or Escape inside
   // AddPickerPopover (they're portalled, so a containment check here would miss them).

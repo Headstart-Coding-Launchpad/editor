@@ -3506,10 +3506,8 @@ export function useStudentCodeState({
     )
   }
 
-  // Legacy per-module names the workspaces (and sharedWorkspacePayload) call. Interaction
-  // handlers stay memoised, as before, so workspace effects keyed on them don't re-fire.
-  // Both are only called by the workspace for the student's own actions (never on load), so each
-  // is a real edit for Ready to Code.
+  // Legacy per-module names workspaces (and sharedWorkspacePayload) call, only for the student's
+  // own actions (a real edit for Ready to Code). Interaction handlers stay memoised for effects.
   function handleFsChange(newFs) {
     badgeSignals.reportUserEdit('filesystem')
     handleWorkChange(newFs, { moduleType: 'filesystem' })
@@ -3821,7 +3819,9 @@ export function useStudentCodeState({
   }
 
   function handleAcceptGenericNextStage(stageIndex) {
-    handleRevealSupportStage(stageIndex)
+    const stage = findTaskById(lesson?.tasks, currentTaskId)?.codeStages?.[stageIndex]
+    // Only a support stage is a reveal; "Use Starter" puts that stage's work in place.
+    ;(isRevealableStage(stage) ? handleRevealSupportStage : handleShowCodeStage)(stageIndex)
   }
 
   function handlePreviewCompleteCode() {

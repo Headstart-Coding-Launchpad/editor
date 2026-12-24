@@ -65,7 +65,7 @@ const scripts = (...stacks) => ({
 
 const settle = (ms) => act(() => new Promise((r) => setTimeout(r, ms)))
 
-async function open(stacks, { check, backdrops } = {}) {
+async function open(stacks, { check, backdrops, states } = {}) {
   const onCheckResult = vi.fn()
   const onStateChange = vi.fn()
   const seen = { a: { x: 0, y: 0 } }
@@ -81,7 +81,7 @@ async function open(stacks, { check, backdrops } = {}) {
   }
   const props = {
     task,
-    initialStates: { a: scripts(...stacks) },
+    initialStates: { a: scripts(...stacks), ...states },
     onStateChange,
     onCheckResult,
     onSpriteStatesChange: (states) => Object.assign(seen, structuredClone(states)),
@@ -623,4 +623,17 @@ describe('runs, stops and resets', () => {
     expect(signals.at(-1).variables).toBe(signals[0].variables)
     expect(w.value('score')).toBe(1)
   }, 60000)
+})
+
+// A child's added sprite arrives after the key listener is set up.
+it("a key press runs an added sprite's script", { timeout: 40000 }, async () => {
+  const added = { id: 'b', name: 'Dog', type: 'cat', x: 0, y: 0, studentAdded: true }
+  const s = await open([], {
+    states: {
+      b: scripts([onKey('space'), change('score', 5)]),
+      __meta__: { addedSprites: [added] },
+    },
+  })
+  s.press(' ')
+  await waitFor(() => expect(s.value('score')).toBe(5))
 })

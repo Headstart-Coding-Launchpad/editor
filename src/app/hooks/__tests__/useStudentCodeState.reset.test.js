@@ -479,3 +479,24 @@ describe('handleShowCompleteCode', () => {
     expect(e.result.current.checkPassed).toBe(true)
   })
 })
+
+// Lessons that keep the starter only in the starter stage (no task.starterBlocks).
+describe('a starter kept only in the starter stage', () => {
+  const stageOnly = () => {
+    const lesson = scratchLesson()
+    delete lesson.tasks[0].starterBlocks
+    lesson.tasks[0].codeStages = [
+      { label: 'Starter', role: 'starter', blocks: scratchBlocks('starter') },
+    ]
+    return lesson
+  }
+
+  it.each([
+    ['Reset Blocks', (cs) => cs.handleResetCode()],
+    ['Use Starter', (cs) => cs.handleAcceptGenericNextStage(0)],
+  ])('%s puts it back', (name, act) => {
+    const h = renderStudentCodeState({ lesson: stageOnly(), currentTaskId: 't1' })
+    actSync(() => act(h.result.current))
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('starter'))
+  })
+})

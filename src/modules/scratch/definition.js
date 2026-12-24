@@ -343,9 +343,8 @@ export default defineModule({
   workSlot: {
     kind: 'state',
     workspaceOwned: true,
-    // The Reset button has always restored `starterBlocks` (the workspace's own loader prefers a
-    // starter stage's blocks).
-    starter: (task) => task?.starterBlocks ?? null,
+    // The Reset button restores `starterBlocks`; a lesson may keep them only in the starter stage.
+    starter: (task) => teacherStarter(task),
     teacherStarter,
     stage: (task, stageIndex) => task?.codeStages?.[stageIndex]?.blocks ?? null,
     complete: (task) => task?.completeBlocks ?? null,

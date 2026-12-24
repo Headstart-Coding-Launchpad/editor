@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -146,5 +146,17 @@ describe('soloNavTasks', () => {
 
   it('a live session never gets the completion entry', () => {
     expect(at(2, { isSolo: false })).toMatchObject({ displayTotal: 3, nextId: undefined })
+  })
+})
+
+// Space straight after clicking Next must not press Next again.
+describe('SoloNav focus after a press', () => {
+  it('lets go of the button after a mouse click, keeping it for a keyboard press', () => {
+    render(nav())
+    nextButton().focus()
+    fireEvent.click(nextButton(), { detail: 0 })
+    expect(nextButton()).toHaveFocus()
+    fireEvent.click(nextButton(), { detail: 1 })
+    expect(nextButton()).not.toHaveFocus()
   })
 })

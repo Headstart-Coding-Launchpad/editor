@@ -61,7 +61,8 @@ export default function SoloNav({
   }, [nextSpin, passMoment])
 
   return (
-    <div style={navStyle}>
+    // A clicked button lets go of focus, or the next Space (a Scratch key) presses it again.
+    <div style={navStyle} onClick={(e) => e.detail && e.target.closest('button')?.blur()}>
       {!cs.inPersonalSandbox && (
         <button
           className={compact ? 'btn-secondary tap-44' : 'btn-secondary'}
