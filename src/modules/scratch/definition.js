@@ -336,7 +336,6 @@ export default defineModule({
     kind: 'state',
     workspaceOwned: true,
     starter: teacherStarter,
-    teacherStarter,
     stage: (task, stageIndex) => task?.codeStages?.[stageIndex]?.blocks ?? null,
     complete: (task) => task?.completeBlocks ?? null,
     // The personal sandbox is read by the workspace itself; this is the lesson's starter.
