@@ -37,6 +37,14 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-24
+
+- **Links in video descriptions can name the video: `/#/go/<lessonId>?video=<name>`** (or
+  `/#/lesson/<lessonId>?solo=true&video=<name>`). The Lesson complete screen then shows a small
+  "For grown-ups" card with a "Book a free taster" link, tagged with that name. Use a short name
+  with hyphens, such as `talking-robot`. Links without `video` are unchanged.
+  - Affects: all · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-23
 
 - **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**

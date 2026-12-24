@@ -2843,7 +2843,6 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   padding: 14px 20px 16px;
   border-radius: 14px;
   background: #fff;
-  color: #2a1250;
 }
 
 .grown-ups-card h2 {
@@ -2858,6 +2857,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
 
 .lesson-complete__content .grown-ups-card p {
   margin: 6px 0 12px;
+  color: #2a1250;
   font-size: 1rem;
   line-height: 1.45;
 }
