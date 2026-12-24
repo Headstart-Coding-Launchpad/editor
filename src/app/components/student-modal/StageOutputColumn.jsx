@@ -34,16 +34,19 @@ function stop(watching) {
  * last run drew (`stageResult`): the "Bigger picture" toggle, the student's Stage drawing as a
  * square, then their Output, which takes the height left (at least OUTPUT_FLOOR) and scrolls
  * inside itself. With no drawing it is the Output only. The same element either way, so the
- * Output and the name tags (`after`) keep their state when a drawing comes or goes.
+ * Output and the name tags (`after`) keep their state when a drawing comes or goes. `before` (what
+ * the student sees right now) sits on top and takes its height from the rest.
  */
 export default function StageOutputColumn({
   stageResult = null,
   stageKey,
   output,
+  before = null,
   after = null,
   style,
 }) {
   const [sizeRef, size] = useElementSize()
+  const [beforeRef, beforeSize] = useElementSize()
   const [big, setBig] = useState(false)
   // The room in the ROW (code + this column), so both widths follow window resizes and the
   // instructions folding, big or small. Re-measured whenever the row or a child resizes, and
@@ -97,7 +100,7 @@ export default function StageOutputColumn({
   const measured = !!stageResult && size.height > 0 && free > 0
   const { stage, afterMax } = stageSizes({
     width: widths.small,
-    height: size.height,
+    height: size.height - (beforeSize.height ? beforeSize.height + GAP : 0),
     big,
     bigWidth: widths.big,
     after: after ? GAP + afterHeight : 0,
@@ -113,6 +116,9 @@ export default function StageOutputColumn({
       data-testid="student-modal-output-column"
       data-stage={stageResult ? 'above-output' : undefined}
     >
+      <div ref={beforeRef} className="student-sees-slot">
+        {before}
+      </div>
       {stageResult && (
         <div style={s.toggleRow}>
           <button
