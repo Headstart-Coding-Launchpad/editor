@@ -207,6 +207,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - Lesson title, level badge, "Lesson N" (when the lesson has a `lessonNumber`), and mode indicator (solo / live / sandbox)
 - Solo: a task with a `recordingPart` shows "▶ Watch this part of the lesson" docked with its task card (the first play opens it big): only that part of the lesson video, stopping with Watch again; with a `pause`, the intro stops for the child's go and "Watch how it's done" follows, big once their code passes (lessons with no parts keep the floating Class recording player)
 - Task progress dots — clickable for past tasks, locked for future tasks, current highlighted
+- Scratch block category buttons (laptop and tablet, not phones): one tap jumps the block palette to Events, Motion, Looks and so on; only the categories the task has
 - Collapsible explainer panel with Markdown formatting, inline topic definitions (not on Scratch lessons — the topic library is disabled there), and Scratch block visualisation
 - Numbered code blocks with marked lines (` ```python {lines=3} `, `{numbered}`): app-drawn line numbers, a band, bar and arrow on the marked line, plain copy; in explainers, quiz questions, tutor views and Builder preview
 - Explainer text is not selectable/copyable for students (teacher and builder previews are unaffected)

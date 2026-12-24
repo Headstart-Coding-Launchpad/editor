@@ -25,11 +25,8 @@ import { isBlocklyFieldIntermediateChange, isBlocklyUserEdit } from '../../badge
 import {
   loadBlocklyModules,
   INJECT_BASE,
-  DEFAULT_TOOLBOX,
-  STAGE_TOOLBOX,
   DEFAULT_SPRITES,
   buildAlwaysOpenToolbox,
-  addPrebuiltStacksToToolbox,
   createRunSignal,
   runAllSprites,
   runAllSpritesEvent,
@@ -43,7 +40,6 @@ import {
   setSoundContext,
   setVariableContext,
   setWorkspaceBlocklyContext,
-  addCreateVariableButtonToToolbox,
   CREATE_VARIABLE_CALLBACK_KEY,
 } from './scratch'
 import { resolveAssetFileUrl } from '../../shared/assetPaths'
@@ -105,7 +101,7 @@ import AddPickerPopover from './AddPickerPopover.jsx'
 import { getStartingBackdrop, getStartingBackdropName } from './startingBackdrop.js'
 import { firstSpriteWithBlocks, keyScratchSpriteStates } from './jsonWorkspace.js'
 import { isScratchStillBuilding } from './stillBuilding.js'
-import { useScratchCategoryReveal } from './scratchHighlight.js'
+import { scrollFlyoutToCategory, useScratchCategoryReveal } from './scratchHighlight.js'
 import {
   applyBlockScale,
   blockScaleRange,
@@ -136,6 +132,13 @@ import {
   withClosedPaletteScrollArea,
 } from './calm/calmPalette.js'
 import { CalmPaletteToggle } from './calm/CalmControls.jsx'
+import CategoryButtons from './calm/CategoryButtons.jsx'
+import {
+  categoryButtonsInset,
+  categoryButtonsPlace,
+  paletteCategories,
+  spriteToolbox,
+} from './calm/paletteCategories.js'
 import {
   CalmEnlargeButton,
   CalmRunButton,
@@ -1155,7 +1158,7 @@ export default function ScratchWorkspace({
     if (showFullscreen) canvasRef.current?.focus?.({ preventScroll: true })
   }, [showFullscreen])
   // Calm screen: the palette starts open unless the lesson opts into closed (scratchPaletteClosed;
-  // a read-only workspace has no palette at all). Only the Blocks button changes it.
+  // a read-only workspace has no palette at all). Only the Blocks and category buttons change it.
   const [flyoutCollapsed, setFlyoutCollapsed] = useState(
     () => !!calm && !calm.paletteStartsOpen && !readOnly
   )
@@ -1165,6 +1168,8 @@ export default function ScratchWorkspace({
   // The last palette category: the student view's own memory (calm.categoryMemory), else one
   // for this workspace.
   const ownPaletteMemoryRef = useRef(null)
+  // Set by a category button that opens the palette: that reveal puts its heading at the top.
+  const jumpToTopRef = useRef(false)
   function paletteMemory() {
     if (calmRef.current?.categoryMemory) return calmRef.current.categoryMemory
     if (!ownPaletteMemoryRef.current) ownPaletteMemoryRef.current = createPaletteCategoryMemory()
@@ -1736,23 +1741,15 @@ export default function ScratchWorkspace({
     if ('x' in updates || 'y' in updates) refreshSpriteToolbox(id)
   }
 
+  const toolbox = task?.toolbox
+  const toolboxParts = useMemo(
+    () => ({ unrestricted, toolbox, prebuiltStacks, predefinedBlocks, canCreateVariable }),
+    [unrestricted, toolbox, prebuiltStacks, predefinedBlocks, canCreateVariable]
+  )
   function buildToolboxForSprite(spriteId) {
     const state = spriteStatesRef.current[spriteId] ?? { x: 0, y: 0 }
-    const isStage = spriteId === '__stage__'
-    let baseToolbox
-    if (unrestricted) {
-      baseToolbox = isStage ? STAGE_TOOLBOX : DEFAULT_TOOLBOX
-    } else {
-      baseToolbox = isStage ? STAGE_TOOLBOX : (task?.toolbox ?? DEFAULT_TOOLBOX)
-    }
-    const withStacks =
-      prebuiltStacks?.length || predefinedBlocks?.length
-        ? addPrebuiltStacksToToolbox(baseToolbox, prebuiltStacks, predefinedBlocks)
-        : baseToolbox
-    const withCreateVariable = canCreateVariable
-      ? addCreateVariableButtonToToolbox(withStacks)
-      : withStacks
-    return buildAlwaysOpenToolbox(withCreateVariable, { position: { x: state.x, y: state.y } })
+    const base = spriteToolbox({ ...toolboxParts, isStage: spriteId === '__stage__' })
+    return buildAlwaysOpenToolbox(base, { position: { x: state.x, y: state.y } })
   }
 
   function refreshSpriteToolbox(spriteId, rebuild = true) {
@@ -2322,7 +2319,8 @@ export default function ScratchWorkspace({
     const ws = workspaceRefs.current[spriteId]
     if (!ws) return
     try {
-      restorePaletteCategory(ws, paletteMemory())
+      restorePaletteCategory(ws, paletteMemory(), { toTop: jumpToTopRef.current })
+      jumpToTopRef.current = false
     } catch {}
     const result = openPaletteReveal(ws, blocksDivRefs.current[spriteId], {
       dragging: blockDragActiveRef.current,
@@ -2368,7 +2366,8 @@ export default function ScratchWorkspace({
     else if (step === 'sync' && flyoutCollapsedRef.current) syncCalmClosedCanvas(selectedSpriteId)
   }
 
-  // Calm screen: the Blocks button, the only control that opens or closes the palette. Closing
+  // Calm screen: the Blocks button opens or closes the palette (a category button also opens
+  // it, jumpToCategory). Closing
   // remembers the category on screen (this page session only). The script does not move on
   // screen (applyBlockScale) unless the open palette would hide it.
   function toggleCalmPalette() {
@@ -2381,6 +2380,38 @@ export default function ScratchWorkspace({
     // palette opened at once) leaves it owed, so the close still places the script.
     calmArrival.toggled(selectedSpriteId)
     setFlyoutCollapsed((collapsed) => !collapsed)
+  }
+
+  // Category buttons (calm screen, laptop and tablet): a tap jumps the palette to that category,
+  // opening it first if it is closed.
+  const categoryPlace =
+    calmOn && !readOnly
+      ? categoryButtonsPlace({
+          short: calmShort,
+          stacked: calmStacked,
+          width: rootSize.width,
+          stageWidth: hideStage ? 0 : STAGE_W * stageScale,
+        })
+      : null
+  const isStageSelected = selectedSpriteId === '__stage__'
+  const categories = useMemo(
+    () => paletteCategories(spriteToolbox({ ...toolboxParts, isStage: isStageSelected })),
+    [toolboxParts, isStageSelected]
+  )
+  const blocksInset = categoryButtonsInset(categories.length ? categoryPlace : null)
+  useEffect(() => {
+    if (!blocksInset) return undefined
+    const frame = requestAnimationFrame(resizeBlocklyWorkspaces)
+    return () => cancelAnimationFrame(frame)
+  }, [blocksInset, resizeBlocklyWorkspaces])
+  function jumpToCategory(name) {
+    paletteMemory().remember(name)
+    if (!flyoutCollapsed) {
+      scrollFlyoutToCategory(workspaceRefs.current[selectedSpriteId], name, { toTop: true })
+      return
+    }
+    jumpToTopRef.current = true
+    toggleCalmPalette()
   }
 
   const toolboxBuiltRef = useRef(false)
@@ -4044,6 +4075,16 @@ export default function ScratchWorkspace({
         </div>
         <div style={s.editorPaneBody}>
           {waitingNote && <p style={s.waitingNote}>{waitingNote}</p>}
+          {!!blocksInset && assetTab === 'code' && (
+            <CategoryButtons
+              categories={categories}
+              place={categoryPlace}
+              paletteOpen={!flyoutCollapsed}
+              getWorkspace={() => workspaceRefs.current[selectedSpriteId]}
+              watchKey={`${selectedSpriteId}-${status}`}
+              onPick={jumpToCategory}
+            />
+          )}
           {assetTabsVisible && assetTab === 'costumes' && selectedSprite && (
             <CostumesTab
               key={selectedSprite.id}
@@ -4087,7 +4128,7 @@ export default function ScratchWorkspace({
               }}
               style={{
                 position: 'absolute',
-                inset: 0,
+                inset: blocksInset,
                 visibility: selectedSpriteId === '__stage__' ? 'visible' : 'hidden',
                 pointerEvents: selectedSpriteId === '__stage__' ? 'auto' : 'none',
               }}
@@ -4101,7 +4142,7 @@ export default function ScratchWorkspace({
               }}
               style={{
                 position: 'absolute',
-                inset: 0,
+                inset: blocksInset,
                 visibility: sp.id === selectedSpriteId ? 'visible' : 'hidden',
                 pointerEvents: sp.id === selectedSpriteId ? 'auto' : 'none',
               }}

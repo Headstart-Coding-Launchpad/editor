@@ -511,11 +511,16 @@ Scratch tasks open on a calm screen, the same at every screen size:
 
 - **The block palette starts open**, as it always has, unless the lesson sets
   `scratchPaletteClosed: true`; then it starts closed behind the 🧱 **Blocks** button above the
-  script area. Only that button opens or closes it: dropping blocks, tapping the stage or the script leaves it open.
+  script area. That button opens and closes it (a category button opens it too): dropping blocks, tapping the stage or the script leaves it open.
   Every time it opens, any block hidden under it is scrolled clear, and it goes back to the
   category the student last had (this page visit only). Opening or closing it never moves the
   script on screen unless the open palette would cover it. In a lesson with the palette closed,
   write "Tap **Blocks**, then drag…" when an explainer sends the student to the palette.
+- **Category buttons** (Events, Motion, Looks...) jump the palette to that category: a column beside
+  the palette on a laptop, a row above it on a tablet, none on a phone. Only the categories the
+  task's `toolbox` has blocks for get a button, and a toolbox with one category gets none. The
+  tutor's view of a student has no buttons. Because phones have none, write "find **move** in
+  **Motion**" rather than "tap the Motion button".
 - **Blocks are drawn at 65%** (60% at the smallest), smaller than the 75% elsewhere, so the open
   palette is narrower (about 306px instead of 350px at 1366) and leaves more script area.
 - **The explainer card stays in view** beside the blocks: a column on the left from a 1024px

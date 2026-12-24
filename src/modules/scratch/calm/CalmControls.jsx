@@ -1,8 +1,8 @@
 import React from 'react'
 
 /**
- * The calm Scratch screen's Blocks button (ScratchWorkspace): the only control that opens or
- * closes the block palette. A tap on the stage, the script or a dropped block never closes it.
+ * The calm Scratch screen's Blocks button (ScratchWorkspace): opens and closes the block palette
+ * (a category button, CategoryButtons.jsx, also opens it). A tap on the stage, the script or a dropped block never closes it.
  * While the palette is closed it carries `data-highlight-reveal="category"`, so a tutor's or a
  * task's category highlight pulses this button (src/shared/controlHighlight.js).
  */
