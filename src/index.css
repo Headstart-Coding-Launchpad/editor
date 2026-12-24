@@ -2834,6 +2834,50 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   text-decoration-thickness: 2px;
 }
 
+/* "For grown-ups" under the logo (GrownUpsCard.jsx), solo from a video only: quieter than the
+   child's amber button. */
+.grown-ups-card {
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  margin-top: 26px;
+  padding: 14px 20px 16px;
+  border-radius: 14px;
+  background: #fff;
+  color: #2a1250;
+}
+
+.grown-ups-card h2 {
+  margin: 0;
+  color: var(--colour-primary);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lesson-complete__content .grown-ups-card p {
+  margin: 6px 0 12px;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.grown-ups-card a {
+  display: inline-block;
+  padding: 9px 20px;
+  border: 2px solid var(--colour-primary);
+  border-radius: 10px;
+  color: var(--colour-primary);
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.grown-ups-card a:hover {
+  background: var(--ui-surface-tint);
+}
+
 /* "Your code from <lesson>" under the playground's top bar (PlaygroundView.jsx, lesson-end carry):
    one calm line, its choices as quiet links on the right. */
 .playground-carry {

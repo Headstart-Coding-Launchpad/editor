@@ -5,6 +5,7 @@ import TeacherView from './TeacherView'
 import StudentView from './StudentView'
 import RecordingPreview from '../recording/RecordingPreview'
 import LoadingScreen from '../components/LoadingScreen'
+import { SoloVideoContext } from '../components/GrownUpsCard'
 import { sessionKeyOf } from '../../shared/sessionKey'
 
 export default function LessonRoute() {
@@ -51,11 +52,13 @@ export default function LessonRoute() {
   }
 
   return (
-    <StudentView
-      key={studentSessionKey}
-      lessonId={lessonId}
-      sessionKey={studentSessionKey}
-      forceSolo={forceSolo}
-    />
+    <SoloVideoContext.Provider value={forceSolo ? searchParams.get('video') : null}>
+      <StudentView
+        key={studentSessionKey}
+        lessonId={lessonId}
+        sessionKey={studentSessionKey}
+        forceSolo={forceSolo}
+      />
+    </SoloVideoContext.Provider>
   )
 }

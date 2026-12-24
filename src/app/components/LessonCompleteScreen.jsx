@@ -1,6 +1,7 @@
 import React from 'react'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import BadgeStickerSheet from './badges/BadgeStickerSheet'
+import GrownUpsCard from './GrownUpsCard'
 import Logo from '../../shared/brand/Logo'
 
 const TITLE_WORDS = ['Lesson', 'complete!']
@@ -129,6 +130,7 @@ export default function LessonCompleteScreen({
         )}
         {/* Signs off the celebration, so a screenshot sent home carries the name. */}
         <Logo height={48} className="lesson-complete__sign-off" />
+        <GrownUpsCard />
       </div>
     </div>
   )
