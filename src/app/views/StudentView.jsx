@@ -816,6 +816,8 @@ export default function StudentView({
   // never touches currentTaskId (which stays pinned to the
   // real last task) so it can't interfere with persistence, Firebase, or checks.
   const [viewingCompletionScreen, setViewingCompletionScreen] = useState(false)
+  // Going through the lesson again after a live class: solo, but never the video taster ending.
+  const [afterClass, setAfterClass] = useState(false)
 
   // Looked up once per lesson so the completion screen can offer a linked solo
   // challenge lesson (see `companionOf` in the lesson schema) regardless of whether
@@ -1105,7 +1107,10 @@ export default function StudentView({
         savedCodeTaskCount={savedPythonTasks.length}
         savedOtherTaskCount={savedOtherTaskCount}
         onDownloadAllCode={handleDownloadAllCode}
-        onContinueSolo={() => setPhase('solo')}
+        onContinueSolo={() => {
+          setAfterClass(true)
+          setPhase('solo')
+        }}
         soloCompanion={soloCompanion}
         onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
         onOpenPlayground={canOpenPlaygroundAtEnd ? handleOpenPlaygroundAtEnd : undefined}
@@ -2228,6 +2233,7 @@ export default function StudentView({
                   onTrySoloChallenge={soloCompanion ? handleTrySoloChallenge : undefined}
                   onReplayLesson={handleReplayLesson}
                   completionMoments={endScreenMoments}
+                  videoTaster={isSolo && !afterClass && lesson.videoTaster === true}
                   isCodeArrangeTask={isCodeArrangeTask}
                   displayCode={displayCode}
                   displayArcadeDesign={displayArcadeDesign}

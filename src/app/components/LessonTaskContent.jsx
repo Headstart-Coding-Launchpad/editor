@@ -151,6 +151,7 @@ export default function LessonTaskContent({
   onTrySoloChallenge,
   onReplayLesson,
   completionMoments,
+  videoTaster,
   isCodeArrangeTask,
   displayCode,
   displayArcadeDesign,
@@ -1045,6 +1046,7 @@ export default function LessonTaskContent({
           onTrySoloChallenge={onTrySoloChallenge}
           onReplayLesson={onReplayLesson}
           moments={completionMoments}
+          videoTaster={videoTaster}
         />
       ) : !isSandbox && isInformationTask ? (
         <InformationTask

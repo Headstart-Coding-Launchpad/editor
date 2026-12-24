@@ -1,6 +1,7 @@
 import React from 'react'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import BadgeStickerSheet from './badges/BadgeStickerSheet'
+import VideoTasterInvite from './VideoTasterInvite'
 import Logo from '../../shared/brand/Logo'
 
 const TITLE_WORDS = ['Lesson', 'complete!']
@@ -43,6 +44,7 @@ const CONFETTI = (() => {
 // Calm layout (Ryan, 23 Nov): title, moments strip (newest 6, none: hidden), Open Playground +
 // Solo Challenge (with neither, replay is the button), quiet replay link. The party (option C)
 // plays once per lesson here (useFirstView), else a still picture. CSS: `.lesson-complete`.
+// `videoTaster` (Ryan, 24 Dec): the booking button takes the place of the strip and both choices.
 export default function LessonCompleteScreen({
   lessonId,
   lessonTitle,
@@ -52,14 +54,16 @@ export default function LessonCompleteScreen({
   onTrySoloChallenge,
   onReplayLesson,
   moments = [],
+  videoTaster = false,
 }) {
   const celebrate = useFirstView(firstViewKey('lesson-complete', lessonId ?? lessonTitle))
   const choices = [
-    onOpenPlayground && { label: playgroundLabel, onClick: onOpenPlayground },
-    soloCompanion &&
+    !videoTaster && onOpenPlayground && { label: playgroundLabel, onClick: onOpenPlayground },
+    !videoTaster &&
+      soloCompanion &&
       onTrySoloChallenge && { label: 'Try the Solo Challenge', onClick: onTrySoloChallenge },
   ].filter(Boolean)
-  const replayIsChoice = choices.length === 0 && !!onReplayLesson
+  const replayIsChoice = !videoTaster && choices.length === 0 && !!onReplayLesson
   if (replayIsChoice)
     choices.push({ label: 'Go through the lesson again', onClick: onReplayLesson })
   let letterIndex = 0
@@ -102,7 +106,8 @@ export default function LessonCompleteScreen({
           </span>
         </h1>
         <p>Well done finishing {lessonTitle ?? 'this lesson'}.</p>
-        {moments.length > 0 && (
+        {videoTaster && <VideoTasterInvite lessonTitle={lessonTitle} />}
+        {!videoTaster && moments.length > 0 && (
           <section className="lesson-complete__moments" aria-label="Your coding moments">
             <h2 className="lesson-complete__moments-label">Your coding moments</h2>
             <BadgeStickerSheet variant="strip" moments={moments} max={6} animate={celebrate} />

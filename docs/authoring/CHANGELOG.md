@@ -37,6 +37,17 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-24
+
+- **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,
+  **Video taster**). For a lesson linked from a video. Done solo, its Lesson complete screen has one
+  big "Book a free taster" link for the grown-up (tagged with the lesson title), and no playground
+  button, Solo Challenge or coding moments. Live classes never show it. A save or `lessons upsert`
+  that leaves the field out keeps a stored `true`; set `videoTaster: false` to turn it off. The
+  Builder warns when a ticked lesson has a Solo Challenge attached. See
+  [lesson-schema.md](lesson-schema.md).
+  - Affects: all, cli · Existing lessons: no changes needed (off unless set) · Resolves: none
+
 ## 2026-12-23
 
 - **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**

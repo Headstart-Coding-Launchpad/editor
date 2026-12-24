@@ -133,6 +133,9 @@ function validateLessonEnvelope(lesson, errors, extraRules) {
   if (lesson.scratchPaletteClosed != null && typeof lesson.scratchPaletteClosed !== 'boolean') {
     errors.push('scratchPaletteClosed must be true or false when provided')
   }
+  if (lesson.videoTaster != null && typeof lesson.videoTaster !== 'boolean') {
+    errors.push('videoTaster must be true or false when provided')
+  }
 }
 
 // Firestore rejects a document whose maps/arrays nest more than 20 levels deep. Measure the

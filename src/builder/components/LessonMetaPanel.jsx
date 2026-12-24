@@ -16,6 +16,7 @@ import AssetSummary from './lesson-meta/AssetSummary'
 import Field from './lesson-meta/Field'
 import SandboxStarterModal, { getSandboxStarterSummary } from './lesson-meta/SandboxStarterModal'
 import SharedAssetsSelector from './lesson-meta/SharedAssetsSelector'
+import VideoTasterField from './lesson-meta/VideoTasterField'
 import StorageAssetUploader from './lesson-meta/StorageAssetUploader'
 import { s } from './lesson-meta/styles'
 import { useLessonLevels } from './lesson-meta/useLessonLevels'
@@ -192,6 +193,8 @@ export default function LessonMetaPanel({
             {lesson.soloOnly ? '— live/wait option hidden' : '— live and solo both available'}
           </label>
         </Field>
+
+        <VideoTasterField lesson={lesson} onChange={(on) => set('videoTaster', on)} />
 
         {showsPaletteOption && (
           <Field

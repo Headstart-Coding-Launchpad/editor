@@ -28,6 +28,7 @@ type: composed               # required for new lessons; legacy types still load
 title: Python For Loops      # required
 draft: false                 # optional; true permits incomplete real tasks during authoring
 soloOnly: false               # optional; true hard-forces solo mode, hiding the live/wait choice
+videoTaster: false            # optional; true ends a solo run on "Book a free taster" (video lessons)
 # version: 3                 # managed by CLI/Builder on save — don't set it in source YAML
 description: Practise loops. # required — shown on the entry screen
 # level: Level 1             # legacy — publishing turns a plain level into a new level record; use levelId
@@ -64,6 +65,7 @@ tasks: []                     # required — ordered task list (see below)
 | `description` | Yes | string | Short entry screen summary. |
 | `draft` | No | boolean | Enables incomplete real tasks for authoring. Final publishing refuses `true`. |
 | `soloOnly` | No | boolean | Default `false`. When `true`, hard-forces solo mode always — the live/wait choice screen is never offered, regardless of URL or an existing live session. See `docs/authoring/lesson-schema.md` and `docs/agents/runtime-model.md`. |
+| `videoTaster` | No | boolean | Default `false`. When `true`, a solo child's Lesson complete screen ends on one big "Book a free taster" link. See `docs/authoring/lesson-schema.md`. |
 | `companionOf` | No | string | Set only on a `soloOnly` "solo challenge" lesson, to the `id` of the parent lesson it extends. Links the two in the Admin list and offers this lesson as a "Try the Solo Challenge" continuation when students finish the parent. See "Solo Companion Metadata" in `docs/authoring/lesson-schema.md`. |
 | `version` | No | positive integer | Current save version, managed by LaunchPad; callers must not set it. |
 | `level` | No | string/number | Legacy display fallback for the difficulty badge. Publishing migrates scalar values into reusable level records when no `levelId`/`levelRef` exists. |

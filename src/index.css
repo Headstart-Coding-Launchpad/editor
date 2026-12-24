@@ -2885,6 +2885,52 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   }
 }
 
+/* The video taster ending (VideoTasterInvite.jsx): one line to the child, one big link, one line to
+   the grown-up. */
+.lesson-complete__content .lesson-complete__invite {
+  margin: 34px 0 18px;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.55rem;
+  line-height: 1.35;
+}
+
+.lesson-complete__book {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  width: min(520px, 100%);
+  min-height: 88px;
+  padding: 12px 16px;
+  font-size: 2rem;
+  text-decoration: none;
+}
+
+.lesson-complete__content .lesson-complete__grown-ups {
+  max-width: 600px;
+  margin: 24px 0 0;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .lesson-complete__content .lesson-complete__invite {
+    margin-top: 28px;
+    font-size: 1.3rem;
+  }
+
+  .lesson-complete__book {
+    min-height: 80px;
+    font-size: 1.55rem;
+  }
+
+  .lesson-complete__content .lesson-complete__grown-ups {
+    font-size: 1rem;
+  }
+}
+
 /* Session ended (SessionEndedScreen.jsx) uses the same buttons on its light page: a little
    smaller, the outline and the quiet link in brand purple. */
 .session-ended .lesson-complete__actions {
