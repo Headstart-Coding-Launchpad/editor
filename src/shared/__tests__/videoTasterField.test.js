@@ -32,10 +32,13 @@ describe.each([
 })
 
 describe('videoTaster is kept', () => {
-  it('through Firestore, YAML and a class fork', () => {
+  it('through Firestore and YAML', () => {
     expect(decodeLessonFromFirestore(encodeLessonForFirestore(ticked)).videoTaster).toBe(true)
     expect(parseYamlLesson(lessonToYamlText(ticked)).videoTaster).toBe(true)
-    expect(buildLessonFork(ticked, { name: 'Maple' }).videoTaster).toBe(true)
+  })
+
+  it('is left off a class copy, which is for enrolled children', () => {
+    expect('videoTaster' in buildLessonFork(ticked, { name: 'Maple' })).toBe(false)
   })
 
   it('when a save leaves it out (a source file made before the tick)', () => {

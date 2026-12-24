@@ -78,7 +78,13 @@ export function buildLessonFork(sourceLesson, classRecord, now = Date.now()) {
   const cls = makeClassRecord(classRecord)
   const forkId = makeForkLessonId(sourceLesson.id, cls.id)
   const sourceCopy = JSON.parse(JSON.stringify(sourceLesson))
-  const { id: _sourceId, title: _sourceTitle, fork: _sourceFork, ...rest } = sourceCopy
+  const {
+    id: _sourceId,
+    title: _sourceTitle,
+    fork: _sourceFork,
+    videoTaster: _v,
+    ...rest
+  } = sourceCopy
   // Parts of the lesson video keep their times only while the fork keeps this video.
   const video = extractYouTubeId(rest.recordingUrl)
   for (const task of flattenLessonTasks(rest.tasks)) {

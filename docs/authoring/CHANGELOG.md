@@ -42,7 +42,7 @@ Entries written before 2026-09-29 are not tagged.
 - **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,
   **Video taster**). For a lesson linked from a video. Done solo, its Lesson complete screen has one
   big "Book a free taster" link for the grown-up (tagged with the lesson title), and no playground
-  button, Solo Challenge or coding moments. Live classes never show it. A save or `lessons upsert`
+  button, Solo Challenge or coding moments. Live classes never show it, and a class fork drops it. A save or `lessons upsert`
   that leaves the field out keeps a stored `true`; set `videoTaster: false` to turn it off. The
   Builder warns when a ticked lesson has a Solo Challenge attached. See
   [lesson-schema.md](lesson-schema.md).
