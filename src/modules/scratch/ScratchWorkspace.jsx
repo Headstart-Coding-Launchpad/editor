@@ -2084,7 +2084,7 @@ export default function ScratchWorkspace({
     })
     workspaceRefs.current[spriteId] = ws
     div.addEventListener('pointerdown', () => workspaceTouchedRef.current.add(spriteId), {
-      once: true,
+      capture: true,
     })
     setWorkspaceBlocklyContext(ws, () => blocklyContextForWorkspace(spriteId))
     // Calm screen: a palette that starts closed is never shown first (no flash, and the load-time

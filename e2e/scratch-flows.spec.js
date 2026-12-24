@@ -88,15 +88,53 @@ test('opening and closing the palette keeps the script still', async ({ page }) 
   expect(errors).toEqual([])
 })
 
+// The canvas itself: the script area also holds the category buttons, beside it or above it.
+const canvasBox = (page) =>
+  page
+    .getByTestId('scratch-blocks')
+    .locator('svg.blocklySvg')
+    .filter({ visible: true })
+    .boundingBox()
+
 test('a script dropped where the closed palette opens stays put', async ({ page }) => {
   const errors = await openScratch(page, 1)
   const hat = scriptBlock(page, 'event_whenflagclicked').first()
-  // Far left of the script area, low down: under the palette when it is open.
-  const area = await page.getByTestId('scratch-blocks').boundingBox()
-  const target = { x: Math.round(area.x) + 40, y: Math.round(area.y + area.height) - 120 }
+  // Far left of the canvas, low down: under the palette when it is open.
+  const canvas = await canvasBox(page)
+  const target = { x: Math.round(canvas.x) + 40, y: Math.round(canvas.y + canvas.height) - 120 }
 
   const landing = await dragBlock(page, hat, target)
   expectNear(await topLeft(hat), landing, 20, 'on drop')
+  await page.waitForTimeout(1500)
+  expectNear(await topLeft(hat), landing, 20, 'a moment later')
+  expect(errors).toEqual([])
+})
+
+test('a script dropped on the category buttons stays in sight', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+  const buttons = await page.getByRole('group', { name: 'Block categories' }).boundingBox()
+  const canvas = await canvasBox(page)
+
+  await dragBlock(page, hat, { x: buttons.x + 40, y: canvas.y + canvas.height - 120 })
+  await page.waitForTimeout(1500)
+  // Blockly brings it back to the canvas edge: not under the buttons, not across the script.
+  expect(Math.abs((await topLeft(hat)).x - canvas.x)).toBeLessThanOrEqual(20)
+  expect(errors).toEqual([])
+})
+
+// Blockly stops a press on a block from bubbling, so the canvas never counted as touched and the
+// script jumped to the left edge after the drop.
+test('a script dragged into the middle with the palette closed stays put', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+  const area = await page.getByTestId('scratch-blocks').boundingBox()
+  const target = {
+    x: Math.round(area.x + area.width / 2),
+    y: Math.round(area.y + area.height) - 120,
+  }
+
+  const landing = await dragBlock(page, hat, target)
   await page.waitForTimeout(1500)
   expectNear(await topLeft(hat), landing, 20, 'a moment later')
   expect(errors).toEqual([])
