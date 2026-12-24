@@ -2889,6 +2889,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
    the grown-up. */
 .lesson-complete__content .lesson-complete__invite {
   margin: 34px 0 18px;
+  color: #fff;
   font-family: var(--font-title);
   font-weight: 700;
   font-size: 1.55rem;
@@ -2911,6 +2912,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
 .lesson-complete__content .lesson-complete__grown-ups {
   max-width: 600px;
   margin: 24px 0 0;
+  color: #fff;
   font-size: 1.1rem;
   line-height: 1.5;
 }
