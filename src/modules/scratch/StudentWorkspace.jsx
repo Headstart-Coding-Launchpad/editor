@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { blurClickedButton } from '../../shared/blurClickedButton'
 import ScratchWorkspace from './ScratchWorkspace'
 import { resolveAssetsPath } from '../../shared/assetPaths'
 import * as storage from '../../app/studentStorage'
@@ -128,7 +129,7 @@ export default function StudentWorkspace({
     : null
 
   return (
-    <div style={s.scratchStudentWorkspace}>
+    <div style={s.scratchStudentWorkspace} onClick={blurClickedButton}>
       {showResetBlocks && !calm && (
         <div style={{ display: 'flex', flexShrink: 0, paddingBottom: 4 }}>
           <button

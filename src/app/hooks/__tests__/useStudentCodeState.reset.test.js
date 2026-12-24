@@ -500,3 +500,55 @@ describe('a starter kept only in the starter stage', () => {
     expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('starter'))
   })
 })
+
+describe('"Use <stage>"', () => {
+  const use = (lesson, stage) => {
+    lesson.tasks[0].codeStages = [stage]
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    actSync(() => h.result.current.handleAcceptGenericNextStage(0))
+    return h
+  }
+
+  it('of a complete stage counts as seeing the answer', () => {
+    const h = use(pythonLesson(), { role: 'complete', code: 'done' })
+    expect(h.writers.recordCompleteShownSignal).toHaveBeenCalledWith(ANON, 't1', 'show')
+    expect(h.result.current.code).toBe('done')
+  })
+
+  it.each([
+    ['python', pythonLesson, 'complete', (lesson) => lesson.tasks[0].completeCode],
+    ['turtle', turtleLesson, 'starter', (lesson) => lesson.tasks[0].starterCode],
+    ['arcade', arcadeLesson, 'complete', (lesson) => lesson.tasks[0].completeCode],
+  ])('%s: a stage with no code of its own uses the task text', (type, make, role, text) => {
+    const h = use(make(), { role })
+    expect(h.result.current.code).toBe(text(make()))
+  })
+
+  it.each([
+    ['starter', 'starter'],
+    ['complete', 'complete'],
+  ])('scratch: a %s stage with no blocks of its own uses the task blocks', (role, blocks) => {
+    const h = use(scratchLesson(), { role, blocks: null })
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks(blocks))
+  })
+
+  it('never blanks or saves over the work when there is nothing to put in place', () => {
+    const lesson = pythonLesson()
+    delete lesson.tasks[0].starterCode
+    lesson.tasks[0].codeStages = [{ role: 'starter' }]
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    actSync(() => h.result.current.handleCodeChange('mine'))
+    const saved = JSON.stringify({ ...localStorage })
+    actSync(() => h.result.current.handleAcceptGenericNextStage(0))
+    expect(h.result.current.code).toBe('mine')
+    expect(JSON.stringify({ ...localStorage })).toBe(saved)
+  })
+})
+
+it('Reset Blocks matches the first load when the task and starter stage differ', () => {
+  const lesson = scratchLesson()
+  lesson.tasks[0].codeStages = [{ role: 'starter', blocks: scratchBlocks('stage0') }]
+  const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+  actSync(() => h.result.current.handleResetCode())
+  expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('stage0'))
+})

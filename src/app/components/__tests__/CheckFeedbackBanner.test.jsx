@@ -416,3 +416,12 @@ describe('CheckFeedbackBanner: a hint the tutor sent', () => {
     expect(onPassShownChange).not.toHaveBeenCalledWith(true)
   })
 })
+
+it('a clicked stage offer lets go of focus, so Space does not press it again', async () => {
+  render(
+    <CheckFeedbackBanner passed={false} onShowCodeStage={() => {}} stageActionLabel="Use it" />
+  )
+  const button = screen.getByRole('button', { name: 'Use it' })
+  await userEvent.click(button)
+  expect(button).not.toHaveFocus()
+})

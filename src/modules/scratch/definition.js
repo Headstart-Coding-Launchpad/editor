@@ -28,8 +28,8 @@ import { never, noUpdates } from '../moduleAuthoring.js'
 import { createSpriteFromPreset } from '../../shared/spritePresets.js'
 import { printScratchTask } from './print.js'
 
-// A tutor's starter: lessons may keep it only in the starter stage.
-const teacherStarter = (task) => task?.starterBlocks ?? starterStageOf(task)?.blocks ?? null
+// The starter as the first load picks it: the starter stage's blocks, else `starterBlocks`.
+const teacherStarter = (task) => starterStageOf(task)?.blocks ?? task?.starterBlocks ?? null
 
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))
@@ -308,15 +308,10 @@ export default defineModule({
     // Only a stage reset leaves a stage active; starter and complete clear it.
     resetTarget: (task, action) => {
       if (action === 'complete') return { blocks: task.completeBlocks ?? null, stageIndex: null }
-      if (action === 'starter') {
-        return {
-          blocks: starterStageOf(task)?.blocks ?? task.starterBlocks ?? null,
-          stageIndex: null,
-        }
-      }
+      if (action === 'starter') return { blocks: teacherStarter(task), stageIndex: null }
       const { stage, stageIndex } = stageForAction(task, action)
       return {
-        blocks: stage?.blocks ?? task.starterBlocks ?? null,
+        blocks: stage?.blocks ?? teacherStarter(task),
         stageIndex: stage ? stageIndex : null,
       }
     },
@@ -332,19 +327,15 @@ export default defineModule({
   },
   storage: recordStorage({ workKey: 'state' }),
   wire: jsonWire(),
-  // Generic work slot (useStudentCodeState, plan step 4.5): the Blockly workspace states. The
-  // Scratch workspace owns them: it loads the task's own save, carry (carryBlocksFrom) or starter
-  // itself (selectScratchInitialProject), evaluates the checks on the stage and reports them
-  // (handleScratchCheck → reportRun). Restored blocks (reset, stage, complete, teacher edit) are
-  // pushed to it as external state; the slot holds what it last reported (null until then).
-  // `evaluateWithoutRun` grades the saved blocks when the teacher moves the class on before the
-  // student passed (block checks only; anything run-time is "not run").
+  // Generic work slot (useStudentCodeState): the Blockly workspace states, owned by the Scratch
+  // workspace (selectScratchInitialProject loads them; handleScratchCheck reports checks). Restored
+  // blocks are pushed to it; the slot holds what it last reported (null until then).
+  // `evaluateWithoutRun` grades saved blocks on a class move (block checks only).
   checking: { trigger: 'workspace', evaluateWithoutRun: evaluateScratchWorkWithoutRun },
   workSlot: {
     kind: 'state',
     workspaceOwned: true,
-    // The Reset button restores `starterBlocks`; a lesson may keep them only in the starter stage.
-    starter: (task) => teacherStarter(task),
+    starter: teacherStarter,
     teacherStarter,
     stage: (task, stageIndex) => task?.codeStages?.[stageIndex]?.blocks ?? null,
     complete: (task) => task?.completeBlocks ?? null,

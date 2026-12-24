@@ -497,10 +497,9 @@ export function useStudentCodeState({
     setWorkState(EMPTY_WORK)
   }
 
-  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) goes through the
-  // module's normalise; the student's own edits are stored as the workspace reported them. A
-  // workspace-owned module's restored work is pushed to its workspace (which reports it back as an
-  // edit), with its code stage when `stageIndex` is given (null: starter or complete). Returns it.
+  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) is normalised by
+  // the module (the student's own edits are stored as reported). A workspace-owned module's is
+  // pushed to its workspace, with its code stage when `stageIndex` is given (null: none). Returns it.
   function restoreWork(moduleType, value, { stageIndex } = {}) {
     const { workSlot } = getModuleDefinition(moduleType)
     const restored = workSlot.normalise(value)
@@ -558,10 +557,9 @@ export function useStudentCodeState({
     setRunStatus(null)
   }
 
-  // Saves restored work (show stage, show complete, a persisting remote reset, the Reset button of
-  // a state module): code-string modules save the cleared run with the code, the shape
-  // savePythonCode wrote; others (html's files, one record per file) save the work through their
-  // storage adapter. Nothing is saved for missing work (a Scratch stage without blocks).
+  // Saves restored work (show stage or complete, a persisting remote reset, a state module's Reset):
+  // code-string modules save the cleared run with the code; others (html: one record per file) the
+  // work through their storage adapter. Nothing is saved for missing work.
   function persistRestoredWork(moduleType, value) {
     const definition = getModuleDefinition(moduleType)
     const { workSlot } = definition
@@ -1890,11 +1888,9 @@ export function useStudentCodeState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myStudentData?.remoteResetPushedAt])
 
-  // A teacher reset of a code_arrange task also resets its tiles: 'starter' to an empty board,
-  // 'complete' to the authored solution, as a hosted activity's reset (useActivityState). The
-  // effect above resets the code slot; without this the board kept its tiles over an empty slot,
-  // so the next Run executed (and logged) an empty program. As in useActivityState, the reset
-  // already on the student record when this tab first sees it is history, never re-applied.
+  // A teacher reset of a code_arrange task also resets its tiles (empty, or the solution), or the
+  // board would keep them over an empty code slot and Run an empty program. As in useActivityState,
+  // a reset already on the student record when this tab first sees it is never re-applied.
   const seenCodeArrangeResetAtRef = useRef(undefined)
   const remoteResetPushedAt = myStudentData?.remoteResetPushedAt ?? null
   useEffect(() => {
@@ -1955,8 +1951,7 @@ export function useStudentCodeState({
     )
   }, [currentTaskId])
 
-  // Teacher pressed Run for this student (StudentModal). Consumed (cleared in
-  // Firebase) as soon as it's handed to the workspace, so it runs once.
+  // Teacher pressed Run (StudentModal): cleared in Firebase once handed over, so it runs once.
   useEffect(() => {
     const pushedAt = myStudentData?.remoteRunPushedAt
     if (!pushedAt || teacherPresentation || !lesson || !identity?.anonymousId) return
@@ -3557,14 +3552,10 @@ export function useStudentCodeState({
     // Filesystem and desktop (no workSlot.taskReset) only reset inside the personal sandbox.
   }
 
-  // The Reset button for a work-slot module outside the personal sandbox.
-  // - A workspace-owned module (scratch) has the starter pushed to its workspace, with no
-  //   active stage; the workspace reports (and so saves) the change itself.
-  // - 'code' modules restore the starter (in a teacher sandbox, a teacherSandboxReset module
-  //   restores the teacher's pushed code instead) without saving it, republish, and drop the
-  //   run (html: and the preview). Extras reset through their own pipeline first: Arcade's design
-  //   goes through handleArcadeDesignChange, which saves it with the code as it was before reset.
-  // - 'state' modules (electronics) restore and save the starter.
+  // The Reset button for a work-slot module outside the personal sandbox. A workspace-owned module
+  // (scratch) is pushed the starter and saves it itself; a 'state' module restores and saves it.
+  // 'code' modules restore it (or, in a teacher sandbox, the teacher's code) unsaved, republish and
+  // drop the run. Arcade's design resets first: handleArcadeDesignChange saves it with the old code.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
     const { workSlot } = definition
@@ -3601,6 +3592,22 @@ export function useStudentCodeState({
     if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
+  // A stage's work, else the task's; undefined when empty, so work is never blanked.
+  function stageWork({ workSlot }, task, stageIndex, complete) {
+    const empty = (value) => {
+      const { work } = workSlot.stored(value)
+      return !work || work.length === 0
+    }
+    let value = workSlot.stage(task, stageIndex)
+    if (empty(value) && complete) value = workSlot.complete(task)
+    if (empty(value)) {
+      const action = `stage_${stageIndex}`
+      const target = resolveRemoteResetTarget(task, action, lesson.type)
+      value = workSlot.fromResetTarget(target, task, action)
+    }
+    return empty(value) ? undefined : value
+  }
+
   function handleShowCodeStage(stageIndex) {
     if (!effectiveIdentity) return
     const task = findTaskById(lesson?.tasks, currentTaskId)
@@ -3609,10 +3616,12 @@ export function useStudentCodeState({
     if (!stage) return
 
     const slotDefinition = workSlotDefinition(lesson.type)
-    if (slotDefinition) {
-      const restored = restoreWork(lesson.type, slotDefinition.workSlot.stage(task, stageIndex), {
-        stageIndex,
-      })
+    const complete = getStageRole(stage) === 'complete'
+    const value = slotDefinition && stageWork(slotDefinition, task, stageIndex, complete)
+    if (value !== undefined && value !== null) {
+      // The answer is put in front of the student: a pass after it is not a real pass.
+      if (complete) badgeSignals.reportCompleteShown(currentTaskId, 'show')
+      const restored = restoreWork(lesson.type, value, { stageIndex })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
       forgetMark()
@@ -3715,8 +3724,7 @@ export function useStudentCodeState({
       .forEach(({ index }) => handleRevealSupportStage(index, 'teacher-auto', 0))
   }
 
-  // Large pastes into the editor are flagged to the teacher, not blocked. Text the
-  // student copied or cut from their own editor doesn't count.
+  // Large pastes are flagged to the teacher, not blocked, unless copied from their own editor.
   const ownClipboardRef = useRef('')
   function handleEditorCopy(text) {
     if (text) ownClipboardRef.current = text

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace'
 import { loadPersonalSandboxCode } from '../../../app/studentStorage'
@@ -333,5 +333,17 @@ describe('Scratch StudentWorkspace personal sandbox', () => {
     renderWorkspace({ cs: { ...cs, inPersonalSandbox: true, memorySandbox: true } })
     expect(workspacePropsSpy.mock.lastCall[0].initialState()).toBeNull()
     expect(loadPersonalSandboxCode).not.toHaveBeenCalled()
+  })
+})
+
+describe('a clicked button', () => {
+  it('lets go of focus, so Space does not press it again; a key press keeps it', () => {
+    const { getByRole } = renderWorkspace()
+    const button = getByRole('button', { name: 'Reset Blocks' })
+    button.focus()
+    fireEvent.click(button, { detail: 0 })
+    expect(button).toHaveFocus()
+    fireEvent.click(button, { detail: 1 })
+    expect(button).not.toHaveFocus()
   })
 })

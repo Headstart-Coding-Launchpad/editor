@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { blurClickedButton } from '../../shared/blurClickedButton'
 import { MarkdownRenderer } from '../../shared/markdown'
 import { GENERIC_FAIL_HINT } from '../../modules/checks.js'
 import { AskForHelpButton } from './peerHelp/AskForHelpButton'
@@ -83,6 +84,7 @@ export default function CheckFeedbackBanner({
         ...(passed ? s.pass : fromTutor || gentle ? s.tutor : s.fail),
       }}
       role="status"
+      onClick={blurClickedButton}
     >
       {!docked && (
         <button
@@ -153,11 +155,8 @@ export default function CheckFeedbackBanner({
           </button>
         </div>
       )}
-      {/* Help is offered for a failed check, never on the tutor's own hint (they are already
-          helping) or a pass. By design only where the top-bar ✋ Help exists (StudentView's
-          HelpRequestProvider): hosts outside it (solo, Builder preview, the shared-work viewer)
-          show no help pointer at all, and a popup's button goes with it at the 45s auto-dismiss,
-          as the top-bar button stays. */}
+      {/* Help is offered for a failed check, never on the tutor's own hint or a pass, and only
+          inside StudentView's HelpRequestProvider (not solo, preview or the shared-work viewer). */}
       {!passed && !fromTutor && help && <AskForHelpButton help={help} style={actionStyle} />}
       {docked && fromTutor && !passed && onDismiss && (
         <button type="button" style={actionStyle} onClick={onDismiss}>

@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import { blurClickedButton } from '../../shared/blurClickedButton'
 import { useIsMobile } from '../../shared/useIsMobile'
 import { usePassMoment } from '../../shared/motion'
 import { makeCompletionPseudoTask } from '../../shared/taskUtils'
@@ -61,8 +62,7 @@ export default function SoloNav({
   }, [nextSpin, passMoment])
 
   return (
-    // A clicked button lets go of focus, or the next Space (a Scratch key) presses it again.
-    <div style={navStyle} onClick={(e) => e.detail && e.target.closest('button')?.blur()}>
+    <div style={navStyle} onClick={blurClickedButton}>
       {!cs.inPersonalSandbox && (
         <button
           className={compact ? 'btn-secondary tap-44' : 'btn-secondary'}
