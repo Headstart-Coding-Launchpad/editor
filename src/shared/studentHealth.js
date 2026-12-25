@@ -15,6 +15,26 @@ export const STUDENT_HEALTH = Object.freeze({
 
 const VALUES = Object.values(STUDENT_HEALTH)
 
+// A whole-page crash (App.jsx's route boundary) takes the student's screen down with it, so
+// the screen registers its reporter here while mounted and the boundary calls them.
+const pageCrashReporters = new Set()
+
+// The hash route without its query: which page a screen is on.
+const currentPage = () => window.location.hash.split('?')[0]
+
+export function onPageCrash(report) {
+  // Only for the page it registered on: when the next page crashes as it opens, the screen
+  // being left is still registered.
+  const page = currentPage()
+  const entry = () => currentPage() === page && report()
+  pageCrashReporters.add(entry)
+  return () => pageCrashReporters.delete(entry)
+}
+
+export function reportPageCrash() {
+  pageCrashReporters.forEach((report) => report())
+}
+
 export function isStudentHealth(value) {
   return VALUES.includes(value)
 }
