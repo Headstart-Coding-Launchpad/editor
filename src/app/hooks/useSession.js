@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { withoutPresenter } from '../../shared/presenter.js'
+import { withoutLeftovers, withoutPresenter } from '../../shared/presenter.js'
 import {
   ref,
   onValue,
@@ -210,7 +210,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     const unsub = onValueWhenSignedIn(r, (snap) => {
       // Only the presentation window itself sees its own student node (TEACHER_PRESENTER_ID).
       const value = snap.exists() ? snap.val() : null
-      setSession(keepPresenter ? value : withoutPresenter(value))
+      setSession(withoutLeftovers(keepPresenter ? value : withoutPresenter(value)))
       setLoading(false)
     })
 

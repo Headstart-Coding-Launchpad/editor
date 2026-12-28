@@ -235,7 +235,13 @@ export function useStudentPhase({
       return
     }
 
-    if (!identity || !isReturning) {
+    // A reload after the tutor removed this child (while the tab was closed or offline).
+    const removed =
+      phaseRef.current === 'loading' &&
+      identity?.seenInClass === sessionTs &&
+      !session.students?.[identity.anonymousId]
+
+    if (!identity || !isReturning || removed) {
       setPhase('name-entry')
       return
     }
@@ -266,6 +272,35 @@ export function useStudentPhase({
     soloMode,
     teacherPresentation,
   ])
+
+  // The tutor removed this child: our node was there in this class and now is not. Back to name
+  // entry, and forget the join so a reload asks too. End, Restart (new createdAt) and a missing
+  // session are not removal. Their work stays saved on this device for when they join again.
+  const myId = identity?.anonymousId
+  const hasMyNode = !!session?.students?.[myId]
+  const seenNodeRef = useRef(null)
+  useEffect(() => {
+    if (soloMode || teacherPresentation || !myId) return
+    if (!session || session.state === 'ended') return
+    if (phase !== 'waiting' && phase !== 'lesson' && phase !== 'sandbox') return
+    const key = `${session.createdAt}:${myId}`
+    if (hasMyNode) {
+      seenNodeRef.current = key
+      // Remembered for a reload after a removal made while this tab was closed or offline.
+      if (identity.seenInClass !== session.createdAt)
+        updateTimestamp(session.createdAt, { seenInClass: session.createdAt })
+      return
+    }
+    if (seenNodeRef.current !== key) return
+    seenNodeRef.current = null
+    onPersonalSandboxExit?.()
+    onBeforeTaskChange?.()
+    onTaskReset?.()
+    updateTimestamp(null)
+    setViewingTaskId(null)
+    setPhase('name-entry')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMyNode, myId, phase, session?.createdAt, session?.state])
 
   // Close teacher presentation window when session ends
   useEffect(() => {

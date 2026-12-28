@@ -729,3 +729,61 @@ describe('useStudentPhase', () => {
     })
   })
 })
+
+// Ticket 1842: a tutor removes a child who is still on the page.
+describe('useStudentPhase removed by the tutor', () => {
+  const present = () => makeSession({ students: { 'anon-1': { displayName: 'Alice' } } })
+
+  async function inLesson(extra = {}) {
+    const props = defaultProps({ session: present(), identity: makeIdentity(), ...extra })
+    const view = renderHook((p) => useStudentPhase(p), { initialProps: props })
+    await waitFor(() => expect(view.result.current.phase).toBe('lesson'))
+    props.updateTimestamp.mockClear()
+    return { ...view, props }
+  }
+
+  it('sends the child back to name entry and forgets the join, keeping their work', async () => {
+    const { result, rerender, props } = await inLesson()
+    rerender({ ...props, session: makeSession() })
+    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+    expect(props.onBeforeTaskChange).toHaveBeenCalled()
+    expect(props.updateTimestamp).toHaveBeenCalledWith(null)
+  })
+
+  it('does the same from the waiting room', async () => {
+    const waiting = { ...present(), state: 'waiting' }
+    const props = defaultProps({ session: waiting, identity: makeIdentity() })
+    const { result, rerender } = renderHook((p) => useStudentPhase(p), { initialProps: props })
+    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+    await act(() => result.current.handleNameSubmit('Alice'))
+    expect(result.current.phase).toBe('waiting')
+    rerender({ ...props, session: { ...waiting, students: {} } })
+    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+  })
+
+  it('asks for a name on reload when the node was removed while the tab was away', async () => {
+    const recordStudentReturn = vi.fn()
+    const props = defaultProps({
+      session: makeSession(),
+      identity: makeIdentity({ seenInClass: 1000 }),
+      recordStudentReturn,
+    })
+    const { result } = renderHook(() => useStudentPhase(props))
+    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+    expect(recordStudentReturn).not.toHaveBeenCalled()
+  })
+
+  it('does not treat End, Restart or an empty snapshot as removal', async () => {
+    const ended = await inLesson()
+    ended.rerender({ ...ended.props, session: makeSession({ state: 'ended' }) })
+    await waitFor(() => expect(ended.result.current.phase).toBe('ended'))
+
+    const restarted = await inLesson()
+    restarted.rerender({ ...restarted.props, session: makeSession({ createdAt: 2000 }) })
+    expect(restarted.props.updateTimestamp).not.toHaveBeenCalledWith(null)
+
+    const blip = await inLesson()
+    blip.rerender({ ...blip.props, session: null })
+    expect(blip.props.updateTimestamp).not.toHaveBeenCalledWith(null)
+  })
+})

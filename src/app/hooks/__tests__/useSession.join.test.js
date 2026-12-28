@@ -193,3 +193,24 @@ describe('registerJoining', () => {
     expect(call[1]).toHaveProperty('joinedAt')
   })
 })
+
+// Ticket 1842: whatever a removed tab still writes (a queued or in-flight write, presence) leaves
+// a node with no name and no join time. It is never a student.
+describe('useSession nameless student leftovers', () => {
+  const students = {
+    [STUDENT]: { displayName: 'Ada', joinedAt: 1 },
+    gone: { online: true, currentCode: 'x = 1' },
+  }
+
+  it('leaves a removed child out of the session', () => {
+    const { result } = renderHook(() => useSession(LESSON))
+    fireSession({ state: 'active', students })
+    expect(Object.keys(result.current.session.students)).toEqual([STUDENT])
+  })
+
+  it("keeps the presentation window's own nameless node", () => {
+    const { result } = renderHook(() => useSession(LESSON, { keepPresenter: true }))
+    fireSession({ state: 'active', students: { 'teacher-presenter': { online: true } } })
+    expect(Object.keys(result.current.session.students)).toEqual(['teacher-presenter'])
+  })
+})

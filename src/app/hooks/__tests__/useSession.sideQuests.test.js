@@ -176,7 +176,7 @@ describe('side-quest status', () => {
     const { result } = renderSession({
       state: 'active',
       currentTaskId: 't2',
-      students: { [STUDENT]: { anonymousId: STUDENT, sideQuestOpen: 0 } },
+      students: { [STUDENT]: { joinedAt: 1, anonymousId: STUDENT, sideQuestOpen: 0 } },
     })
     await act(async () => {
       await result.current.setTaskId('t3')
