@@ -51,6 +51,7 @@ Entries written before 2026-09-29 are not tagged.
   unchanged, so a popped LED still counts as powered: add a `circuit_same_loop` check with a
   resistor (validation warns without one). Leave it off where an LED is wired straight to a
   Micro Controller pin. See [electronics.md](electronics.md#leds-that-pop-ledburnout).
+  - Affects: electronics, cli · Existing lessons: no changes needed (the pop is off unless set) · Resolves: none
 - **Electronics: tapping a dark LED shows the break, on every task.** The leg with no wire or the
   slide switch that is off glows, and a failed Check Circuit does the same. It does not say where
   the wire should go, so hints can still say it.
