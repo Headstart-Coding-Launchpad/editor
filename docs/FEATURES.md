@@ -294,7 +294,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - The tutor tapping the same LED on the student's board sees the same glow, on their own screen only
 
 ### Electronics: LEDs That Pop
-- Only where the lesson task turns it on (`ledBurnout`): an LED powered with no resistor in its loop puffs smoke once per pop and shows cracked while the power goes through it, with a card that says what to do and an **Undo that wire** button. With a resistor in its loop it mends by itself, and a green line says it is safe
+- Only where the lesson task turns it on (`ledBurnout`): an LED powered with no resistor in its loop puffs smoke once for each faulty wiring and shows cracked while the power goes through it, with a card that says what to do and an **Undo that wire** button. With a resistor in its loop it mends by itself, and a green line says it is safe
 - Nothing is saved or scored. The tutor sees the cracked LED and the message live, before any check, without the button; they help by hint, highlight or editing as usual
 - Tidy up waits while the card shows
 

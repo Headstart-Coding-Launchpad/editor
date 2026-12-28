@@ -31,6 +31,7 @@ const TEXT =
 const popped = () =>
   [...document.querySelectorAll('[data-led-popped]')].map((el) => el.dataset.ledPopped)
 const puff = () => document.querySelector('[data-led-puff]')
+const endPuff = () => fireEvent(puff(), new Event('webkitAnimationEnd', { bubbles: true })) // jsdom's name
 const card = () => document.querySelector('[data-pop-card]')
 const message = () => card()?.querySelector('p').textContent ?? null
 const undo = () => screen.queryByRole('button', { name: /Undo that wire/ })
@@ -59,7 +60,7 @@ describe('Electronics: an LED with no resistor goes pop', () => {
     expect(message()).toBe(TEXT)
     expect(lampLit()).toBe(false)
     expect(tidy()).toBeNull()
-    fireEvent(puff(), new Event('webkitAnimationEnd', { bubbles: true })) // its name in jsdom
+    endPuff()
     expect(puff()).toBeNull()
     expect(popped()).toEqual(['led'])
 
@@ -79,7 +80,7 @@ describe('Electronics: an LED with no resistor goes pop', () => {
     tapBoard()
     expect(screen.queryByText(/The resistor slows the power/)).toBeNull()
     expect(tidy()).not.toBeNull()
-  })
+  }, 15_000) // a long walk-through: over 5 s on a busy PC
 
   it('stays an ordinary lit LED when the task does not switch it on', () => {
     render(<Child ledBurnout={false} start={launchPad(STRAIGHT)} />)
@@ -102,13 +103,69 @@ describe('Electronics: an LED with no resistor goes pop', () => {
     expect(popped()).toEqual([])
     flipSwitch()
     expect(popped()).toEqual(['led'])
-    fireEvent(puff(), new Event('webkitAnimationEnd', { bubbles: true }))
+    endPuff()
     flipSwitch()
     expect(popped()).toEqual([])
-    expect(card()).toBeNull()
     flipSwitch()
     expect(popped()).toEqual(['led'])
+    expect(puff()).toBeNull() // the same faulty wiring puffs once
+  })
+
+  it('puffs again only after the faulty wiring has been taken out and made again', () => {
+    render(<Child start={launchPad(NOT_YET)} />)
+    drawWire('bat.positive', 'led.anode')
+    endPuff()
+    flipSwitch()
+    fireEvent.click(undo()) // still there with the switch off
+    expect(card()).toBeNull()
+    flipSwitch()
+    drawWire('bat.positive', 'led.anode')
     expect(puff()).not.toBeNull()
+  })
+
+  it('a button in the loop: one puff over many presses, and Undo stays after letting go', () => {
+    const extra = [{ ...makeComponent('led', 2, { row: 5, col: 17 }), id: 'led2', label: 'Lamp' }]
+    render(<Child start={launchPad([...LOOP, wire('x', 'btn.b', 'led2.anode')], { extra })} />)
+    const button = () => partEl('Horn button').querySelector('[data-control-action]')
+    const press = () => fireEvent.pointerDown(button(), { button: 0, pointerId: 1 })
+    const release = () => fireEvent.pointerUp(button(), { button: 0, pointerId: 1 })
+    drawWire('led2.cathode', 'bat.negative')
+    expect(card()).toBeNull() // nothing has popped yet
+
+    press()
+    expect(popped()).toEqual(['led2'])
+    expect(puff()).not.toBeNull()
+    endPuff()
+    release()
+    expect(popped()).toEqual([])
+    expect(undo()).not.toBeNull()
+
+    press()
+    expect(popped()).toEqual(['led2'])
+    expect(puff()).toBeNull()
+    release()
+    fireEvent.click(undo())
+    expect(card()).toBeNull()
+  })
+
+  it('a blinking pin puffs once', () => {
+    const mc = { ...makeComponent('microcontroller', 1, { row: 7, col: 12 }), id: 'mc' }
+    const wires = [wire('p', 'mc.GP0', 'led.anode'), wire('g', 'led.cathode', 'mc.GND')]
+    const blink = (GP0) => ({
+      ...launchPad(wires, { extra: [mc] }),
+      controls: { mc: { gpio: { GP0 } } },
+    })
+    const board = (GP0) => (
+      <ElectronicsWorkspace ledBurnout running circuit={blink(GP0)} onChange={vi.fn()} />
+    )
+    const { rerender } = render(board(0))
+    rerender(board(1))
+    expect(puff()).not.toBeNull()
+    endPuff()
+    rerender(board(0))
+    rerender(board(1))
+    expect(popped()).toEqual(['led'])
+    expect(puff()).toBeNull()
   })
 
   it('a popped LED never has the break glow too, tapped or after a failed Check', () => {

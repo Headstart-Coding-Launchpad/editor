@@ -278,7 +278,9 @@ export default function ElectronicsWorkspace({
     setCheckedBoard(null)
     pop.clearSafe()
   }
-  const showPop = pop.ids.length > 0 && (!follow || pop.ids.includes(followId))
+  // The card stays while there is a wire to undo: a button's loop is only live while it is held.
+  const showPop =
+    (pop.ids.length > 0 || Boolean(undoableWire)) && (!follow || pop.popped.includes(followId))
   const [litOn, setLitOn] = useState(boardKey)
   if (litOn !== boardKey) {
     setLitOn(boardKey)

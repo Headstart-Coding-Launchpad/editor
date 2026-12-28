@@ -123,7 +123,7 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
 
 ### LEDs that pop (`ledBurnout`)
 
-`ledBurnout: true` on a task makes the missing resistor visible. When power goes through an LED with no resistor in its loop, it puffs smoke for about a second, shows cracked and dark, and a card under the board says "Pop! Too much power for that LED. Give it a resistor in its loop to slow the power down." An **Undo that wire** button takes away the last wire the student drew in that loop.
+`ledBurnout: true` on a task makes the missing resistor visible. When power goes through an LED with no resistor in its loop, it puffs smoke for about a second, shows cracked and dark, and a card under the board says "Pop! Too much power for that LED. Give it a resistor in its loop to slow the power down." An **Undo that wire** button takes away the last wire the student drew in that loop; it stays while that wire can be undone, even once the power has stopped (a button let go). The smoke puffs once for each faulty wiring: pressing a button, a blinking pin or a switch turned off and on does not puff again until the faulty loop has been taken out and made again.
 
 ```yaml
 - title: Light the launch pad
