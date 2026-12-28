@@ -164,6 +164,12 @@ export default function BuilderWorkspace({
     if (activeStageIndex != null) replaceStage(activeStageIndex, { ...activeStage, code })
   }
 
+  // Off by default, so only the on state is stored.
+  function updateLedBurnout(enabled) {
+    const { ledBurnout: _ledBurnout, ...rest } = task
+    onUpdate(enabled ? { ...rest, ledBurnout: true } : rest)
+  }
+
   function updateBoardSize(sizeId) {
     const option = BOARD_SIZE_OPTIONS.find((item) => item.id === sizeId)
     if (!option) return
@@ -326,6 +332,14 @@ export default function BuilderWorkspace({
                 </option>
               ))}
             </select>
+          </label>
+          <label className="te-check-toggle" style={s.boardSizeField}>
+            <input
+              type="checkbox"
+              checked={task.ledBurnout === true}
+              onChange={(event) => updateLedBurnout(event.target.checked)}
+            />
+            LEDs pop without a resistor (add a check that needs one in the loop)
           </label>
           {activeMicrocontroller && (
             <section style={s.gpioPanel}>

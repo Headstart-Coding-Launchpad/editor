@@ -37,6 +37,20 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-28
+
+- **Electronics: LEDs that pop, new optional task field `ledBurnout: true`** (Builder: **LEDs pop
+  without a resistor**, under the board). An LED powered with no resistor in its loop puffs smoke
+  and shows cracked, with "Pop! Too much power for that LED. Give it a resistor in its loop to slow
+  the power down." and an Undo that wire button; with a resistor it mends by itself. Checks are
+  unchanged, so a popped LED still counts as powered: add a `circuit_same_loop` check with a
+  resistor (validation warns without one). Leave it off where an LED is wired straight to a
+  Micro Controller pin. See [electronics.md](electronics.md#leds-that-pop-ledburnout).
+- **Electronics: tapping a dark LED shows the break, on every task.** The leg with no wire or the
+  slide switch that is off glows, and a failed Check Circuit does the same. It does not say where
+  the wire should go, so hints can still say it.
+  - Affects: electronics, cli · Existing lessons: no changes needed (the pop is off unless set) · Resolves: none
+
 ## 2026-12-24
 
 - **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,

@@ -22,7 +22,7 @@ import {
 // it, wires it through the resistor instead, and the floodlight is whole again and lights. His
 // tutor sees the cracked LED too, with no button. Only where the lesson task switches it on.
 
-const [viaResistor, toLed, toSwitch, home] = LOOP
+const [, toLed, toSwitch, home] = LOOP
 const NOT_YET = [toSwitch, home] // the floodlight's + leg is still loose
 const STRAIGHT = [wire('d', 'bat.positive', 'led.anode'), toSwitch, home]
 const TEXT =
