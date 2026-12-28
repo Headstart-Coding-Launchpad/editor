@@ -10,7 +10,8 @@ function makeSession(overrides = {}) {
     state: 'active',
     createdAt: 1000,
     currentTaskId: 1,
-    students: {},
+    // A returning child's node: without one they are asked for their name again.
+    students: { 'anon-1': { displayName: 'Alice' } },
     ...overrides,
   }
 }
@@ -744,7 +745,7 @@ describe('useStudentPhase removed by the tutor', () => {
 
   it('sends the child back to name entry and forgets the join, keeping their work', async () => {
     const { result, rerender, props } = await inLesson()
-    rerender({ ...props, session: makeSession() })
+    rerender({ ...props, session: makeSession({ students: {} }) })
     await waitFor(() => expect(result.current.phase).toBe('name-entry'))
     expect(props.onBeforeTaskChange).toHaveBeenCalled()
     expect(props.updateTimestamp).toHaveBeenCalledWith(null)
@@ -764,8 +765,8 @@ describe('useStudentPhase removed by the tutor', () => {
   it('asks for a name on reload when the node was removed while the tab was away', async () => {
     const recordStudentReturn = vi.fn()
     const props = defaultProps({
-      session: makeSession(),
-      identity: makeIdentity({ seenInClass: 1000 }),
+      session: makeSession({ students: {} }),
+      identity: makeIdentity(),
       recordStudentReturn,
     })
     const { result } = renderHook(() => useStudentPhase(props))
@@ -785,5 +786,36 @@ describe('useStudentPhase removed by the tutor', () => {
     const blip = await inLesson()
     blip.rerender({ ...blip.props, session: null })
     expect(blip.props.updateTimestamp).not.toHaveBeenCalledWith(null)
+  })
+
+  // The join failed or hung after the identity was saved, or the removal came before this
+  // tab ever saw the node: either way the child must not walk in without one.
+  it('asks for a name when a returning child with no node arrives from the choice screen', async () => {
+    const props = defaultProps({ identity: makeIdentity() })
+    const { result, rerender } = renderHook((p) => useStudentPhase(p), { initialProps: props })
+    await waitFor(() => expect(result.current.phase).toBe('choice'))
+    rerender({ ...props, session: makeSession({ students: {} }) })
+    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+  })
+
+  it('notices a removal made while the join was still finishing', async () => {
+    let finishJoin
+    const joinSession = vi.fn(() => new Promise((resolve) => (finishJoin = resolve)))
+    const props = defaultProps({ session: makeSession({ students: {} }), joinSession })
+    const view = renderHook((p) => useStudentPhase(p), { initialProps: props })
+    await waitFor(() => expect(view.result.current.phase).toBe('name-entry'))
+    let submit
+    act(() => {
+      submit = view.result.current.handleNameSubmit('Alice')
+    })
+    const joined = { ...props, identity: makeIdentity() }
+    view.rerender({ ...joined, session: present() })
+    view.rerender({ ...joined, session: makeSession({ students: {} }) })
+    await act(async () => {
+      finishJoin()
+      await submit
+    })
+    await waitFor(() => expect(view.result.current.phase).toBe('name-entry'))
+    expect(props.updateTimestamp).toHaveBeenCalledWith(null)
   })
 })

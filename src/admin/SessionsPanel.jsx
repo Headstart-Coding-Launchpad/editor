@@ -4,6 +4,7 @@ import { db } from '../shared/firebase'
 import { getLessonLinks } from '../shared/lessonLinks'
 import { formatClock } from '../shared/timeAgo'
 import { isStaleSession } from '../shared/staleSessions'
+import { withoutLeftovers } from '../shared/presenter'
 import {
   AdminBadge,
   AdminCell,
@@ -66,7 +67,7 @@ export default function SessionsPanel() {
   const openSessions = useMemo(() => {
     return Object.entries(sessionsById)
       .map(([lessonId, session]) => {
-        const students = session.students || {}
+        const students = withoutLeftovers(session).students || {}
         const studentIds = Object.keys(students)
         return {
           lessonId,

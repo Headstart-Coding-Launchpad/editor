@@ -218,7 +218,15 @@ export function useStudentPhase({
 
     // Session is active or sandbox
     const sessionTs = session.createdAt
-    const isReturning = identity && identity.lastSessionTimestamp === sessionTs
+    // A child is back only while their node is: without one (removed while away, or a join that
+    // never landed) they give their name again, or the tutor would not see them. Once in the
+    // lesson, a node that goes is the removal effect's business.
+    const isReturning =
+      identity &&
+      identity.lastSessionTimestamp === sessionTs &&
+      (phaseRef.current === 'lesson' ||
+        phaseRef.current === 'sandbox' ||
+        !!session.students?.[identity.anonymousId])
 
     // Student was in the waiting room and the session just became active
     if (phaseRef.current === 'waiting') {
@@ -235,13 +243,7 @@ export function useStudentPhase({
       return
     }
 
-    // A reload after the tutor removed this child (while the tab was closed or offline).
-    const removed =
-      phaseRef.current === 'loading' &&
-      identity?.seenInClass === sessionTs &&
-      !session.students?.[identity.anonymousId]
-
-    if (!identity || !isReturning || removed) {
+    if (!identity || !isReturning) {
       setPhase('name-entry')
       return
     }
@@ -282,16 +284,14 @@ export function useStudentPhase({
   useEffect(() => {
     if (soloMode || teacherPresentation || !myId) return
     if (!session || session.state === 'ended') return
-    if (phase !== 'waiting' && phase !== 'lesson' && phase !== 'sandbox') return
     const key = `${session.createdAt}:${myId}`
+    // Noted in any phase: the node appears while a join is still finishing on name entry.
     if (hasMyNode) {
       seenNodeRef.current = key
-      // Remembered for a reload after a removal made while this tab was closed or offline.
-      if (identity.seenInClass !== session.createdAt)
-        updateTimestamp(session.createdAt, { seenInClass: session.createdAt })
       return
     }
     if (seenNodeRef.current !== key) return
+    if (phase !== 'waiting' && phase !== 'lesson' && phase !== 'sandbox') return
     seenNodeRef.current = null
     onPersonalSandboxExit?.()
     onBeforeTaskChange?.()

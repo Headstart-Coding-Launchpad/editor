@@ -113,9 +113,9 @@ export function useIdentity() {
   }
 
   /** Update only the session timestamp (called after joining an existing session). */
-  function updateTimestamp(sessionTimestamp, extra) {
+  function updateTimestamp(sessionTimestamp) {
     if (!identity) return
-    const updated = { ...identity, ...extra, lastSessionTimestamp: sessionTimestamp }
+    const updated = { ...identity, lastSessionTimestamp: sessionTimestamp }
     save(updated)
   }
 

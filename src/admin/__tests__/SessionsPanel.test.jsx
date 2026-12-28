@@ -107,8 +107,10 @@ describe('SessionsPanel', () => {
         state: 'active',
         createdAt: Date.now(),
         students: {
-          a: { online: true },
-          b: { online: false },
+          a: { displayName: 'Ada', online: true },
+          b: { displayName: 'Bo', online: false },
+          // What a removed child's tab left behind: not counted.
+          removed: { online: true },
         },
       },
     })

@@ -488,7 +488,7 @@ describe('StudentView', () => {
         state: 'active',
         createdAt: 456,
         currentTaskId: 2,
-        students: {},
+        students: { 'student-1': { displayName: 'Me' } },
       },
       loading: false,
       registerPresence: vi.fn(),
@@ -546,7 +546,7 @@ describe('StudentView', () => {
         state: 'active',
         createdAt: 456,
         currentTaskId: 1,
-        students: {},
+        students: { 'student-1': { displayName: 'Me' } },
         teacherLive: {
           active: true,
           source: 'teacher',
@@ -852,7 +852,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           ...sessionOverrides,
         },
         loading: false,
@@ -930,7 +930,12 @@ describe('StudentView', () => {
 
     it('does not show the prompt for a fullscreen request targeted at a different student', async () => {
       mocks.useSession.mockReturnValue(
-        mkLiveSession({ students: { 'someone-else': { fullscreenRequestedAt: 999 } } })
+        mkLiveSession({
+          students: {
+            'student-1': { displayName: 'Me' },
+            'someone-else': { fullscreenRequestedAt: 999 },
+          },
+        })
       )
       render(<StudentView lessonId="python-1-1" />)
       await waitFor(() => expect(screen.getByLabelText('code')).toBeInTheDocument())
@@ -972,7 +977,7 @@ describe('StudentView', () => {
           // Matches the identity's lastSessionTimestamp, so a named student goes on to the lesson.
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           videoCallLink: LINK,
           ...overrides,
         },
@@ -1076,7 +1081,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           ...overrides,
         },
         loading: false,
@@ -1365,7 +1370,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           ...sessionOverrides,
         },
         loading: false,
@@ -1517,7 +1522,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           teacherLive: {
             active: true,
             source: 'student',
@@ -1572,7 +1577,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           ...sessionOverrides,
         },
         loading: false,
@@ -2155,7 +2160,7 @@ describe('StudentView', () => {
           state: 'active',
           createdAt: 456,
           currentTaskId: 1,
-          students: {},
+          students: { 'student-1': { displayName: 'Me' } },
           activeStudentView,
         },
         loading: false,
