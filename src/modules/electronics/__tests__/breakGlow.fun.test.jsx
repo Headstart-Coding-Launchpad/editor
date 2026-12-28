@@ -85,16 +85,18 @@ describe('Electronics: tapping a dark lamp shows the break', () => {
     expect(line()).toBe('Floodlight has no wires yet.')
   })
 
-  it('ignores loose ends that are not the break, and anything but a dark lamp', () => {
+  it('ignores loose ends that are not the break', () => {
     // A spare switch hanging off the good side of the loop.
     const spare = { ...makeComponent('slide_switch', 2, { row: 5, col: 13 }), id: 'spare' }
     const wires = [...LOOSE, wire('s', 'res.b', 'spare.a')]
-    const { unmount } = show(launchPad(wires, { extra: [spare] }))
+    show(launchPad(wires, { extra: [spare] }))
     tap(partEl('Floodlight'))
     expect(ring()).toBe('sw.b')
     tap(partEl('Resistor'))
     expect(glow()).toBeNull()
-    unmount()
+  })
+
+  it('never on a lamp that is lit', () => {
     show(launchPad())
     tap(partEl('Floodlight'))
     expect(glow()).toBeNull()

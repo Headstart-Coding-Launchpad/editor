@@ -52,7 +52,7 @@ export function PopCard({ onUndo }) {
         </span>
       </p>
       {onUndo && (
-        <button type="button" className="btn-primary" onClick={onUndo}>
+        <button type="button" className="btn-secondary" onClick={onUndo}>
           <span aria-hidden="true">↶ </span>Undo that wire
         </button>
       )}
