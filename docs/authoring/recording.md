@@ -13,7 +13,7 @@ view; every control is in a separate pop-out window. Teachers and admins only.
    and the task on screen at that moment is the first (the lesson does not restart, and tasks looked
    at before are not listed). **Cancel** instead keeps nothing and gives the preview back.
 4. The pop-out then shows the recording time and the current task, with **Mark "your go"** (optional,
-   one per task; pressing again moves it) and **Stop**.
+   one per task; pressing again moves it), **Restart task** and **Stop**.
 5. After Stop it lists when each task started, with **Download for cutting**, **Copy list** and
    **Delete**. A recording never stopped ends, after 6 hours,
    a minute after its last task or "your go". **Recording times** in the preview opens the list again later.
@@ -24,6 +24,21 @@ reloads, it comes back on the same task (typed code is gone, as nothing is saved
 closed, open the preview again and press **Carry on recording** (up to 6 hours after the start).
 All three work before Start too, and the pop-out comes back still waiting. A recording never started
 is never listed: pressing Record lesson again replaces it, and after 6 hours it is forgotten.
+
+## Restart task
+
+For a take that went wrong. One press, no question asked, and OBS keeps recording:
+
+- The task on screen goes back to how it was on a first arrival: its starting or carried code,
+  blocks, page or answer, no output, no tick. A program still running is stopped. It works the same
+  for every module and activity. Work in the other tasks and in the personal sandbox stays.
+- The task now starts at the press and its "your go" is cleared.
+- Everything recorded on that task before the press is a bad take, listed to be cut: "Cut out (you
+  restarted the task)" under the finished times, and `cuts` in the download.
+
+Press it as often as needed. After going Back to a task it restarts that one, and cuts its earlier
+take too. The tasks after it keep the start they had, so press Restart task on each one you record
+again. If the lesson window was closed, the time still counts and the task opens clean anyway.
 
 ## Linking OBS (optional)
 
@@ -43,6 +58,8 @@ From then on the pop-out links by itself. The password is kept as plain text in 
 | When | What happens |
 |---|---|
 | OBS is closed, says no, or has not answered in 5 seconds | The pop-out says so. **Start without OBS** goes on with the lesson times only |
+| **Try again** after a problem | It links again from nothing and asks what OBS is doing |
+| Record lesson is pressed again while OBS still records an earlier one of this lesson | OBS keeps going in the same file, and the new recording's Stop (or Cancel) stops it |
 | OBS is already recording at Start | It is left alone, at Start and at Stop, and the pop-out says to stop it in OBS |
 | OBS stops or pauses, or the link drops, mid-recording | The pop-out says so. The lesson times keep going |
 | The pop-out is closed and brought back | It links again. OBS is never asked to record twice |
@@ -64,14 +81,15 @@ was closed, or the link was down, the path is not known.
 ## Start times
 
 Times count from **Start recording** (`recordPressedMs` in the download). A task starts the first
-time it is really landed on. Going back to it later does not move its start or add a second entry. A
+time it is really landed on. Going back to it later does not move its start or add a second entry;
+only **Restart task** does. A
 task on screen for under 3 seconds was only passed through, and does not count. "Your go" is the task on screen when it was pressed.
 
 ## The download
 
 The task times `rec-cut` reads (`{ lessonId, tasks: [{ taskId, title, startMs, endMs }] }`, epoch
-ms), in time order, each task ending where the next starts. The other fields are extra, and the
-cutter ignores them. `obsFile` is the path OBS says it saved; without OBS it is not there. Attach the
+ms), in time order, each task ending where the next starts, or where the bad take just before that
+starts. The other fields are extra. `obsFile` is the path OBS says it saved; without OBS it is not there. Attach the
 download with `recwatch.py --tasks "<recording name>" "<file>"`.
 
 ```json
@@ -82,9 +100,19 @@ download with `recwatch.py --tasks "<recording name>" "<file>"`.
   "tasks": [
     { "taskId": 1, "title": "Count to five", "startMs": 1798624800000, "endMs": 1798625162000,
       "startSeconds": 0, "startClock": "10:00:00", "yourGoMs": 1798624934000, "yourGoSeconds": 134 }
+  ],
+  "cuts": [
+    { "taskId": 2, "title": "Count in twos", "startMs": 1798625162000, "endMs": 1798625204000,
+      "startSeconds": 362, "endSeconds": 404 }
   ]
 }
 ```
+
+`cuts` is every bad take **Restart task** left, in time order (`[]` when there is none). Whatever
+cuts the video must drop these spans before anything else: one can be before the first task (that
+task was restarted), or inside another task's times (he went Back and restarted). A cutter that
+only reads `tasks`, or ends each task at the next one's `startMs` in place of `endMs`, would keep
+them.
 
 Recordings are kept only in this browser (`localStorage` `headstart_recordings_<lessonId>`, newest
 first) until deleted. Nothing goes to Firebase.

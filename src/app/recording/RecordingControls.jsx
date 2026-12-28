@@ -7,9 +7,12 @@ import {
   clockSince,
   copyList,
   currentTask,
+  cutSpans,
   cuttingFile,
   endStale,
+  lastRestart,
   markYourGo,
+  restartTask,
   startRecording,
   stopRecording,
   taskStarts,
@@ -129,6 +132,8 @@ function Going({ rec, obs, state }) {
   )
   const task = currentTask(rec)
   const goMs = rec.goes[task.taskId]
+  const restart = lastRestart(rec)
+  const again = restart?.taskId === task.taskId ? restart.at : null
   const change = (fn) => updateRecording(rec.lessonId, rec.id, fn)
 
   function stop() {
@@ -152,7 +157,15 @@ function Going({ rec, obs, state }) {
           ? `Marked at ${clockSince(rec, goMs)}. Press again to move it.`
           : 'Not marked on this task (optional).'}
       </p>
-      <button type="button" className="btn-danger" onClick={stop}>
+      <button type="button" className="btn-ghost-outline" onClick={() => change(restartTask)}>
+        Restart task
+      </button>
+      <p style={s.note}>
+        {again
+          ? `Started again at ${clockSince(rec, again)}. The take before that will be cut out.`
+          : 'Went wrong? This puts the task back to its start and marks the bad take to cut.'}
+      </p>
+      <button type="button" className="btn-danger" style={s.stop} onClick={stop}>
         Stop
       </button>
       <ObsNow obs={obs} state={state} ours={rec.obs} />
@@ -168,6 +181,7 @@ function Finished({ rec, state, onDelete }) {
       () => setCopied('Copied'),
       () => setCopied('Could not copy')
     )
+  const cuts = cutSpans(rec)
   const download = () => {
     const stamp = new Date(rec.startedAt).toLocaleString('sv-SE').replace(/:/g, '-')
     downloadFile(`${rec.lessonId} ${stamp} tasks.json`, cuttingFile(rec), 'application/json')
@@ -196,6 +210,16 @@ function Finished({ rec, state, onDelete }) {
           ))}
         </tbody>
       </table>
+      {cuts.length > 0 && (
+        <div style={s.cuts}>
+          <b>Cut out (you restarted the task)</b>
+          {cuts.map((c) => (
+            <div key={c.startMs}>
+              {`${c.number} · ${c.title}, ${clockSince(rec, c.startMs)} to ${clockSince(rec, c.endMs)}`}
+            </div>
+          ))}
+        </div>
+      )}
       <div style={s.row}>
         <button type="button" className="btn-primary" onClick={download}>
           ⬇ Download for cutting
@@ -226,6 +250,8 @@ const s = {
   start: { width: '100%', marginBottom: 14, padding: '36px 18px', fontSize: 28 },
   task: { margin: '4px 0 16px', fontSize: 18, fontWeight: 600 },
   go: { width: '100%', padding: 18, fontSize: 20 },
+  stop: { display: 'block', margin: '28px 0 0 auto' }, // well away from Restart task, which asks nothing
+  cuts: { marginTop: 14, fontSize: 14, lineHeight: 1.6 },
   note: { margin: '10px 0 16px', fontSize: 14, color: 'var(--colour-text-muted, #64748b)' },
   title: { margin: '0 0 12px', fontSize: 22 },
   table: { width: '100%', borderCollapse: 'collapse' },

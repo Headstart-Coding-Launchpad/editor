@@ -6,6 +6,7 @@ import {
   markYourGo,
   newRecording,
   reachTask,
+  restartTask,
   startRecording,
   stopRecording,
   taskStarts,
@@ -87,6 +88,75 @@ describe('recording times', () => {
       [1, 0],
       [3, 62],
     ])
+  })
+
+  describe('Restart task', () => {
+    const cuts = (rec) =>
+      JSON.parse(cuttingFile(rec)).cuts.map((c) => [c.taskId, c.startSeconds, c.endSeconds])
+    const ends = (rec) => taskStarts(rec).map((t) => (t.endMs - T0) / 1000)
+
+    it('starts the task again at the press, clears its "your go" and lists the span to cut', () => {
+      let rec = markYourGo(start(), sec(20))
+      rec = markYourGo(reachTask(rec, 3, sec(60)), sec(65))
+      rec = restartTask(rec, sec(70))
+      expect(currentTask(rec)).toMatchObject({ taskId: 3 })
+      expect(Object.keys(rec.goes)).toEqual(['1'])
+      rec = stopRecording(reachTask(rec, 4, sec(120)), sec(200))
+      expect(starts(rec)).toEqual([
+        [1, 0],
+        [3, 70],
+        [4, 120],
+      ])
+      // The bad take is not the end of the task before it.
+      expect(ends(rec)).toEqual([60, 120, 200])
+      expect(JSON.parse(cuttingFile(rec)).cuts).toEqual([
+        {
+          taskId: 3,
+          title: 'Count in twos',
+          startMs: sec(60),
+          endMs: sec(70),
+          startSeconds: 60,
+          endSeconds: 70,
+        },
+      ])
+      expect(copyList(rec)).toContain('\nCut (restarted): 2. Count in twos  1:00 to 1:10')
+    })
+
+    it('on the first task and pressed again and again is one cut, however quick the last press', () => {
+      let rec = restartTask(restartTask(start(), sec(30)), sec(45))
+      rec = restartTask(rec, sec(46))
+      rec = stopRecording(reachTask(rec, 3, sec(48)), sec(90))
+      expect(cuts(rec)).toEqual([[1, 0, 46]])
+      expect(starts(rec)).toEqual([
+        [1, 46],
+        [3, 48],
+      ])
+    })
+
+    it('after going Back cuts every earlier take of that task and nothing of the others', () => {
+      let rec = reachTask(reachTask(start(), 3, sec(60)), 4, sec(120))
+      rec = restartTask(reachTask(rec, 3, sec(130)), sec(140))
+      rec = stopRecording(rec, sec(200))
+      expect(cuts(rec)).toEqual([
+        [3, 60, 120],
+        [3, 130, 140],
+      ])
+      expect(starts(rec)).toEqual([
+        [1, 0],
+        [4, 120],
+        [3, 140],
+      ])
+      expect(ends(rec)).toEqual([60, 130, 200])
+    })
+
+    it('does nothing before Start or after Stop, and no restart leaves no cuts', () => {
+      const waiting = newRecording(lesson, 'loops-1', sec(-90))
+      expect(restartTask(waiting, sec(-5))).toBe(waiting)
+      const done = stopRecording(start(), sec(10))
+      expect(restartTask(done, sec(20))).toBe(done)
+      expect(cuts(done)).toEqual([])
+      expect(copyList(done)).not.toMatch(/Cut/)
+    })
   })
 
   it('ignores a repeat, an unknown task and anything after Stop', () => {

@@ -4,6 +4,7 @@ import { withoutYours } from '../../shared/copyYours'
 import { copyAnchorRows } from '../../shared/stageChange'
 import { ChangeHunk, CopyText } from './ChangeLines'
 import PanelTabs from './PanelTabs'
+import { pickedIdeas } from './pickedIdeas'
 import WhatToChangeBox from './WhatToChangeBox'
 import { firstAddedLine } from './whatToChange'
 
@@ -17,8 +18,6 @@ import { firstAddedLine } from './whatToChange'
 // (WhatToChangeBox), `folded` to one line after a passing Run, `onToggleFolded` on a tap.
 // `ideas` (copyIdeasOf, in place of `code`): a tab per idea. The open tab is never stored; it is
 // kept through a re-layout under `rememberAs` (lesson:task, and student for a tutor).
-const pickedIdeas = new Map()
-
 export default function CopyCodePanel({
   code,
   language = 'python',

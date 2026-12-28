@@ -1,11 +1,14 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { EditorView } from '@codemirror/view'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LessonRoute from '../../views/LessonRoute'
 import RecordingControls from '../RecordingControls'
 import ProtectedRoute from '../../../auth/ProtectedRoute'
 import { useAuth } from '../../../auth/useAuth'
+import { runPython, stopPython } from '../../../modules/python/pyodide'
+import { fetchLessonById } from '../../../shared/lessonService'
 import { cuttingFile, newRecording, reachTask, startRecording } from '../recording'
 import { readRecordings, writeRecordings } from '../recordingStore'
 
@@ -264,6 +267,114 @@ describe('recording mode', { timeout: 20000 }, () => {
   it('tells you Alt+Shift+R needs focus outside a preview or game', async () => {
     await record(userEvent.setup())
     expect(openPopout().getByText(/not inside a preview or game/)).toBeInTheDocument()
+  })
+
+  // The Fun moment of Restart task: a fluffed take, one press, and the task is as it was.
+  describe('Restart task', () => {
+    const TASKS = [
+      { id: 1, title: 'Hello', starterCode: 'print("hi")' },
+      { id: 11, title: 'Louder', carryCodeFrom: 1, starterCode: 'print("other")' },
+      info(3, 'The end'),
+    ]
+    const editor = () => EditorView.findFromDOM(document.querySelector('.cm-content'))
+    const shown = () => editor()?.state.doc.toString()
+    const type = (code) =>
+      act(async () => {
+        const view = editor()
+        const changes = { from: 0, to: view.state.doc.length, insert: code }
+        view.dispatch({ changes, userEvent: 'input.type' })
+      })
+    const showing = (code) => waitFor(() => expect(shown()).toBe(code))
+    const next = async (user, lesson, label) => {
+      await user.click(await lesson.findByRole('button', { name: 'Next' }))
+      await lesson.findByText(label)
+    }
+    const restart = { name: 'Restart task' }
+
+    it('puts the carried code back, keeps earlier work, and marks the take to cut', async () => {
+      mocks.lesson = { ...LESSON, tasks: TASKS }
+      const user = userEvent.setup()
+      const lesson = await record(user)
+      await showing('print("hi")')
+      await type('print("HI")')
+      await next(user, lesson, /Task 2 of 3/)
+      await showing('print("HI")')
+      fetchLessonById.mockClear()
+
+      let popout = page('/recording/loops-1')
+      const controls = () => within(popout.container)
+      await user.click(controls().getByRole('button', { name: /your go/ }))
+      for (const fluff of ['print("oops")', 'print("oops again")']) {
+        await type(fluff)
+        await user.click(controls().getByRole('button', restart))
+        await showing('print("HI")')
+      }
+      expect(window.confirm).not.toHaveBeenCalled()
+      expect(lesson.getByText(/Task 2 of 3/)).toBeInTheDocument()
+      expect(controls().getByRole('status')).toHaveTextContent(/Not marked on this task/)
+      expect(controls().getByText(/Started again at 0:/)).toBeInTheDocument()
+      expect(fetchLessonById).not.toHaveBeenCalled()
+
+      // The task before it keeps its own code; back on it, a reopened pop-out restarts that one.
+      await user.click(lesson.getByRole('button', { name: 'Previous' }))
+      await lesson.findByText(/Task 1 of 3/)
+      await showing('print("HI")')
+      popout.unmount()
+      popout = page('/recording/loops-1')
+      await user.click(controls().getByRole('button', restart))
+      await showing('print("hi")')
+      expect(lesson.getByText(/Task 1 of 3/)).toBeInTheDocument()
+
+      await user.click(controls().getByRole('button', { name: 'Stop' }))
+      expect(controls().getByText(/Cut out \(you restarted the task\)/)).toBeInTheDocument()
+      expect(controls().getAllByText(/^\d · (Hello|Louder), 0:\d\d to 0:\d\d$/)).toHaveLength(3)
+      const [rec] = readRecordings('loops-1')
+      expect(JSON.parse(cuttingFile(rec)).cuts.map((c) => c.taskId)).toEqual([1, 11, 1])
+      await showing('print("hi")') // Stop does not restart anything
+    })
+
+    it('puts an activity back to its start, and is not there before Start', async () => {
+      const quiz = {
+        id: 5,
+        title: 'Quick quiz',
+        taskType: 'quiz',
+        quizType: 'multiple_choice',
+        options: [
+          { id: 'a', text: 'Red' },
+          { id: 'b', text: 'Blue' },
+        ],
+        check: { type: 'answer_is', value: 'b' },
+      }
+      mocks.lesson = { ...LESSON, tasks: [quiz] }
+      const user = userEvent.setup()
+      const lesson = await setUp(user)
+      const popout = openPopout()
+      expect(popout.queryByRole('button', restart)).toBeNull()
+      await user.click(popout.getByRole('button', startButton))
+      const red = () => lesson.findByRole('radio', { name: /Red/ })
+      await user.click(await red())
+      await waitFor(async () => expect(await red()).toBeChecked())
+      await user.click(popout.getByRole('button', restart))
+      await waitFor(async () => expect(await red()).not.toBeChecked())
+    })
+
+    it('stops a program still running, and its late result never lands', async () => {
+      mocks.lesson = { ...LESSON, tasks: TASKS }
+      const user = userEvent.setup()
+      const lesson = await record(user)
+      await showing('print("hi")')
+      let finish
+      runPython.mockImplementation(() => new Promise((resolve) => (finish = resolve)))
+      await type('while True: pass')
+      await user.click(lesson.getByRole('button', { name: /Run/ }))
+      await waitFor(() => expect(runPython).toHaveBeenCalled())
+      stopPython.mockImplementation(() => finish({ status: 'stopped' }))
+      await user.click(openPopout().getByRole('button', restart))
+      await showing('print("hi")')
+      expect(stopPython).toHaveBeenCalled()
+      await next(user, lesson, /Task 2 of 3/)
+      await showing('print("hi")')
+    })
   })
 
   it('Record lesson in a second tab hands an OBS recording still going to the new one', async () => {

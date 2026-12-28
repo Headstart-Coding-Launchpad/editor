@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { resetTaskHighlightMemory } from '../../shared/controlHighlight'
+import { resetFirstViews } from '../../shared/motion'
+import LoadingScreen from '../components/LoadingScreen'
+import { forgetPickedIdeas } from '../components/pickedIdeas'
+import { clearEphemeralTask } from '../studentStorage'
 import StudentView from '../views/StudentView'
 import { RecorderContext } from './recorderContext'
-import { currentTask, newRecording, reachTask, stopRecording } from './recording'
+import { currentTask, lastRestart, newRecording, reachTask, stopRecording } from './recording'
 import {
   isGoing,
   readRecordings,
@@ -14,7 +19,8 @@ import {
 
 const BLOCKED =
   'Your browser blocked the recording window. Allow pop-ups for this site (the icon in the address bar), then press the button again.'
-const runOf = (rec) => rec && { id: rec.id, taskId: currentTask(rec).taskId }
+const runOf = (rec) =>
+  rec && { id: rec.id, taskId: currentTask(rec).taskId, restartAt: lastRestart(rec)?.at }
 
 // The pop-out has a fixed name, so opening it again brings back the same window.
 function openControls(lessonId) {
@@ -33,7 +39,24 @@ function openControls(lessonId) {
 export default function RecordingPreview({ lessonId }) {
   const list = useRecordings(lessonId)
   const [run, setRun] = useState(() => runOf(tabRecording(lessonId)))
-  const recording = list.some((rec) => rec.id === run?.id && !rec.stoppedAt)
+  const mine = list.find((rec) => rec.id === run?.id && !rec.stoppedAt)
+  const recording = !!mine
+  const lesson = useRef(null)
+
+  // Restart task pressed in the pop-out: StudentView goes (its program stops and nothing of it
+  // saves any more, useCleanPreviewStore), that task's work alone is forgotten, and it opens again
+  // there as on a first arrival. The same for every module and activity.
+  const restart = lastRestart(mine)
+  const restarting = !!restart && restart.at !== run.restartAt
+  useEffect(() => {
+    if (!restarting) return
+    const { taskId, at } = restart
+    clearEphemeralTask(lessonId, taskId)
+    resetFirstViews()
+    resetTaskHighlightMemory()
+    forgetPickedIdeas()
+    setRun({ id: run.id, taskId, restartAt: at, keepWork: true })
+  }, [restarting, restart, lessonId, run?.id])
 
   // The way back to a closed pop-out, as this window shows no button (the pop-out says so).
   useEffect(() => {
@@ -49,6 +72,7 @@ export default function RecordingPreview({ lessonId }) {
   }, [recording, lessonId])
 
   function show(rec) {
+    lesson.current = null // a new recording loads the lesson as it is now
     rememberTab(rec.id)
     setRun(runOf(rec))
   }
@@ -57,6 +81,8 @@ export default function RecordingPreview({ lessonId }) {
   const going = list.find(isGoing)
   const recorder = {
     recording,
+    lesson,
+    keepWork: !!run?.keepWork,
     going: !!going,
     past: list.length > 0,
     open: () => openControls(lessonId),
@@ -78,18 +104,23 @@ export default function RecordingPreview({ lessonId }) {
 
   return (
     <RecorderContext.Provider value={recorder}>
-      <StudentView
-        key={run?.id}
-        lessonId={lessonId}
-        forceSolo
-        previewMode={recording ? 'recording' : true}
-        allowUnrestrictedTaskNavigation={!recording}
-        showPreviewBanner={!recording}
-        initialTaskId={run?.taskId}
-        onTaskChange={(taskId) =>
-          recording && updateRecording(lessonId, run.id, (rec, now) => reachTask(rec, taskId, now))
-        }
-      />
+      {restarting ? (
+        <LoadingScreen message="Loading…" />
+      ) : (
+        <StudentView
+          key={run?.id}
+          lessonId={lessonId}
+          forceSolo
+          previewMode={recording ? 'recording' : true}
+          allowUnrestrictedTaskNavigation={!recording}
+          showPreviewBanner={!recording}
+          initialTaskId={run?.taskId}
+          onTaskChange={(taskId) =>
+            recording &&
+            updateRecording(lessonId, run.id, (rec, now) => reachTask(rec, taskId, now))
+          }
+        />
+      )}
     </RecorderContext.Provider>
   )
 }
