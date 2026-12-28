@@ -39,6 +39,14 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-28
 
+- **A script for recording: new optional task field `script: [{ say, add? }]`.** Recording mode now
+  has a strip above the lesson, in place of the pop-out window, that shows the script a line at a
+  time: the words to say, the next ones, and the code to type with its new part bold. `say` up to
+  220 characters, `add` up to 6 lines of 40 characters (validation warns above that). Students never
+  see it. A Builder save and a class fork keep it. With OBS linked, recording pauses between tasks,
+  and the times in the download are places in the OBS file. See
+  [recording.md](recording.md#the-script).
+  - Affects: all, cli · Existing lessons: no changes needed · Resolves: none
 - **New address: `https://launchpadcoding.com`** (from the day the site moves). Old
   `headstart-coding-launchpad.github.io/editor/` links are sent on to it. Give new links on the new
   address, with no `/editor`. `launchpadcoding.com/<lessonId>` is a short solo link, the same as

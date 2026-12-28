@@ -420,7 +420,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 ---
 
 ### Recording mode
-- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson window becomes exactly a child's solo view, on a clean start with nothing saved, while a pop-out window holds the recording time, the current task, Mark "your go", Stop, and afterwards each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
+- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson becomes exactly a child's solo view, on a clean start with nothing saved, under a strip of fixed height that is cropped off in OBS. The strip shows the task's `script` a line at a time (what to say, what comes next, the code to type), the recording time, Pause, Your go, Restart task and Stop, with keys that work while typing. With OBS linked it starts, pauses (by itself between tasks) and stops OBS and names the file. Afterwards: each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
 
 ## Feedback
 

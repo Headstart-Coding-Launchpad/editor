@@ -35,6 +35,13 @@ isn't listed here, so add a row whenever you add a message.
 | `Task … recordingPart pause must be after its start and before its end` | The pause is outside the part. | Move `pause` between `start` and `end`. |
 | `Task … recordingPart has unknown fields (…); they are ignored` (warning) | A key other than `start` / `pause` / `end`. | Remove it. |
 | `Task … has a recordingPart, but the lesson has no recordingUrl to play` (warning) | Nothing shows without the video. | Add the lesson's `recordingUrl`. |
+| `Task … script must be a list of { say, add? } lines` | `script` isn't a list. | Write `script: [{ say: "…", add: "…" }]`. |
+| `Task … script line … must be { say, add? }` | A line is text or a list. | Give each line `say`, and `add` if there is code to type. |
+| `Task … script line … needs say: the words to say, as text` | `say` is missing, empty or not text. | Write the words. |
+| `Task … script line … add must be text: the code to type` | `add` isn't text. | Write the code as text, or leave `add` out. |
+| `Task … script line … say is over 220 characters, so it may not all show: split it in two` (warning) | The strip shows it at its smallest size and may cut it off. | Split the line. |
+| `Task … script line … add is over 6 lines or 40 characters a line, so it may not all show: give only the part being typed` (warning) | The same, for the code. | Give only the lines being worked on. |
+| `Task … script line … has unknown fields (…); they are ignored` (warning) | A key other than `say` / `add`. | Remove it. |
 | `lessonNumber must be a positive whole number (1, 2, 3 …) when provided` | `lessonNumber` is `0`, negative, a decimal, or text (for example `"9"`). | Use a whole number from `1` up, or remove the field. |
 | `tasks is required and must be an array` | `tasks` is missing or not a list. | Add `tasks:` with at least one task. |
 | `tasks must contain at least one task or group` | `tasks` is empty. | Add a task. |
