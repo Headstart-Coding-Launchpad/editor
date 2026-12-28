@@ -63,10 +63,12 @@ Entries written before 2026-09-29 are not tagged.
   a variable of that name. A variable carried from an earlier task counts; Reset Blocks takes it away
   again. See [scratch.md](scratch.md#make-a-variable-variable_made), which also says how to list made
   variables in `completeBlocks` and later starters.
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
 - **Scratch: a variable the child made shows on the stage**, name and value at the top left, as in
   Scratch, on that task and any that carry from it. `show variable` / `hide variable` work on it.
   Authored variables are unchanged (`showOnStage` decides). See
   [scratch.md](scratch.md#student-added-sprites-backdrops-and-variables).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
 - **Scratch: variables the child made work everywhere without authoring them.** The palette's
   blocks now name a variable as soon as it is made (they said `score` whatever it was called), and
   `variable_compare` / `variable_equals` find it whatever case the child typed.
