@@ -96,15 +96,45 @@ describe('Electronics: an LED with no resistor goes pop', () => {
     expect(undo()).toBeNull()
   })
 
-  it('pops when the switch lets the power in, and stays cracked when it is flipped off', () => {
+  it('is cracked only while the power goes through: every screen reads it off the board', () => {
     render(<Child start={launchPad(NOT_YET, { closed: false })} />)
     drawWire('bat.positive', 'led.anode')
     expect(popped()).toEqual([])
     flipSwitch()
     expect(popped()).toEqual(['led'])
+    fireEvent(puff(), new Event('webkitAnimationEnd', { bubbles: true }))
+    flipSwitch()
+    expect(popped()).toEqual([])
+    expect(card()).toBeNull()
     flipSwitch()
     expect(popped()).toEqual(['led'])
-    fireEvent.click(undo())
+    expect(puff()).not.toBeNull()
+  })
+
+  it('a popped LED never has the break glow too, tapped or after a failed Check', () => {
+    render(<Child start={launchPad(NOT_YET)} onCheck={vi.fn()} checkFailed />)
+    drawWire('bat.positive', 'led.anode')
+    const noGlow = () => expect(document.querySelector('[data-break-glow]')).toBeNull()
+    tap(partEl('Floodlight'))
+    expect(popped()).toEqual(['led'])
+    noGlow()
+    fireEvent.click(screen.getByRole('button', { name: 'Check Circuit' }))
+    expect(popped()).toEqual(['led'])
+    noGlow()
+  })
+
+  it('a board that has been Reset shows nothing left over from the pop', () => {
+    const { rerender } = render(
+      <ElectronicsWorkspace ledBurnout circuit={launchPad(STRAIGHT)} onChange={vi.fn()} />
+    )
+    expect(popped()).toEqual(['led'])
+    rerender(
+      <ElectronicsWorkspace
+        ledBurnout
+        circuit={launchPad(STRAIGHT, { closed: false })}
+        onChange={vi.fn()}
+      />
+    )
     expect(popped()).toEqual([])
   })
 

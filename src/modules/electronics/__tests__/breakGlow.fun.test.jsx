@@ -96,6 +96,40 @@ describe('Electronics: tapping a dark lamp shows the break', () => {
     expect(glow()).toBeNull()
   })
 
+  it('never rings a leg that is meant to stay empty', () => {
+    const [first, toLed] = LOOP
+    // Two legs of each part are used; the third, a signal, or a data pin is rightly empty.
+    const spares = [
+      ['potentiometer', 'left', 'wiper', 'right'],
+      ['sensor', 'positive', 'negative', 'signal'],
+      ['rgb_led', 'red', 'cathode', 'green'],
+      ['lcd1602', 'VCC', 'GND', 'SDA'],
+    ]
+    for (const [type, into, out, empty] of spares) {
+      const spare = { ...makeComponent(type, 2, { row: 5, col: 13 }), id: 'x' }
+      // The lamp's far leg goes through the part to the switch, whose far leg is loose.
+      const wires = [
+        first,
+        toLed,
+        wire('i', 'led.cathode', `x.${into}`),
+        wire('o', `x.${out}`, 'sw.a'),
+      ]
+      const { unmount } = show(launchPad(wires, { extra: [spare] }))
+      tap(partEl('Floodlight'))
+      expect([type, ring()]).toEqual([type, 'sw.b'])
+      expect(ring()).not.toBe(`x.${empty}`)
+      unmount()
+    }
+  })
+
+  it('rings nothing when it cannot tell which leg the loop needs', () => {
+    const pot = { ...makeComponent('potentiometer', 2, { row: 5, col: 13 }), id: 'x' }
+    const wires = [...LOOP.slice(0, 2), wire('i', 'led.cathode', 'x.left')]
+    show(launchPad(wires, { extra: [pot] }))
+    tap(partEl('Floodlight'))
+    expect(glow()).toBeNull()
+  })
+
   it('never on a lamp that is lit', () => {
     show(launchPad())
     tap(partEl('Floodlight'))

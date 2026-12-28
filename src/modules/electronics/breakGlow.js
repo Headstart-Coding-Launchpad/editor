@@ -5,6 +5,13 @@ import { backwardsPart, findPaths, followPart, mapPins, nameOf } from './followP
 
 const LAMPS = ['led', 'rgb_led']
 
+// A leg that a finished circuit may well leave empty (a potentiometer's third leg, a sensor's
+// signal, an unused colour, an LCD's data pins): never ringed, as we cannot tell it is the break.
+const maybeSpare = ({ part, name }) =>
+  part.type === 'potentiometer' ||
+  ['signal', 'SDA', 'SCL'].includes(name) ||
+  (part.type === 'rgb_led' && name !== 'cathode')
+
 // The nearest leg with no wire on one side of the lamp, or null when that side does get to a
 // battery or Micro Controller (its loose ends are then not the break).
 function looseLeg(legs, lamp) {
@@ -13,7 +20,7 @@ function looseLeg(legs, lamp) {
   let loose = null
   for (const { pin, far } of queue) {
     if (pin.rank !== null) return null
-    if (!pin.wires.length) loose ??= { pin, far }
+    if (!pin.wires.length && (pin.part === lamp || !maybeSpare(pin))) loose ??= { pin, far }
     const next = [...pin.wires.map(({ to }) => to), ...(pin.part === lamp ? [] : pin.links)]
     next.forEach((to) => seen.has(to) || (seen.add(to) && queue.push({ pin: to, far: far + 1 })))
   }

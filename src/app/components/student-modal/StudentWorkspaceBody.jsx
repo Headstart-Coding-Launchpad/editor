@@ -581,7 +581,7 @@ export default function StudentWorkspaceBody({
           readOnly
           onChange={undefined}
           onActivity={undefined}
-          isInSandbox={false}
+          isInSandbox={isSessionSandbox || !!student.inPersonalSandbox}
           activeStage={null}
           resultOnly={resultOnly}
           showMarks={showMarks}

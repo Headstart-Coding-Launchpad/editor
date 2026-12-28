@@ -139,9 +139,9 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
       hint: Give the LED a resistor in its loop.
 ```
 
-- **Nothing breaks for good.** With a resistor in the loop, on either side of the LED, it mends by itself. Nothing is saved: the pop is worked out from the board each time.
+- **Nothing breaks for good.** It mends by itself once the power stops, or with a resistor in the loop, on either side of the LED. Nothing is saved: the pop is worked out from the board each time.
 - **It needs a resistor (or a potentiometer) on every way round.** A motor or buzzer in the loop does not count, and a wire round the resistor pops the LED. Two LEDs may share one resistor.
-- **Power has to reach it.** A switch that is off, a button not held or a program pin set low holds the pop back. Once popped, the LED stays cracked when the switch goes off again. RGB LEDs and LEDs driven from a Micro Controller pin pop too, so leave it off on boards that wire an LED straight to a pin.
+- **Power has to reach it.** A switch that is off, a button not held or a program pin set low holds the pop back. It is cracked only while power is going through it: with the switch off again it looks whole, and pops again when power returns. RGB LEDs and LEDs driven from a Micro Controller pin pop too, so leave it off on boards that wire an LED straight to a pin.
 - **Checks do not change.** A popped LED still counts as powered, so add a check that needs the resistor, as above; validation warns without one.
 - **Give them a resistor.** It has to be on the board or in `availableComponents`.
 - The tutor sees the same cracked LED and message live, without the button. It is off in sandboxes.
@@ -149,7 +149,7 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
 
 ### Dark lamps show the break
 
-On every Electronics task, tapping an LED that is not lit rings the place where its loop stops: a leg with no wire ("This end has no wire") or a slide switch that is off ("Off = a gap"). A **Check Circuit** that fails does the same for the first dark LED. It never says where the wire should go, so hints can still do that. There is no field to set.
+On every Electronics task, tapping an LED that is not lit rings the place where its loop stops: a leg with no wire ("This end has no wire") or a slide switch that is off ("Off = a gap"). A **Check Circuit** that fails does the same for the first dark LED. A leg that may rightly be empty (a potentiometer's, a sensor's signal, an RGB colour, an LCD's SDA or SCL on a part in the loop) is never ringed. It never says where the wire should go, so hints can still do that. There is no field to set.
 
 ## Controls
 
