@@ -83,6 +83,22 @@ export const COMMON_TASK_FIELDS = specs(
         "{ start, pause?, end }: this task's part of the lesson's recordingUrl video, played beside the task in solo mode. pause stops it for the child's go before the ending. Each is seconds (754) or a clock time in quotes (12:34).",
     },
     {
+      name: 'script',
+      type: 'array',
+      authored: true,
+      description:
+        "The tutor's words for recording this task, one line at a time, shown only in recording mode (docs/authoring/recording.md). Students never see it.",
+      itemFields: [
+        { name: 'say', type: 'string', required: true, authored: true },
+        {
+          name: 'add',
+          type: 'string',
+          authored: true,
+          description: 'The code as it stands once this line is typed (about 6 lines).',
+        },
+      ],
+    },
+    {
       name: 'peerHints',
       type: 'array',
       authored: true,

@@ -152,7 +152,14 @@ export function normalizeTasksForExport(tasks, { preserveIds = false } = {}) {
       if (task.leftContent) exported.leftContent = task.leftContent
       if (task.taskMode && task.taskMode !== 'both') exported.taskMode = task.taskMode
       // Authoring metadata is intentionally retained for all task formats.
-      for (const key of ['intent', 'taskActivity', 'badgeHints', 'imageExpected', 'recordingPart'])
+      for (const key of [
+        'intent',
+        'taskActivity',
+        'badgeHints',
+        'imageExpected',
+        'recordingPart',
+        'script',
+      ])
         if (task[key] != null) exported[key] = task[key]
       if (task.intentLastChangedAt != null) exported.intentLastChangedAt = task.intentLastChangedAt
       if (task.taskLastChangedAt != null) exported.taskLastChangedAt = task.taskLastChangedAt

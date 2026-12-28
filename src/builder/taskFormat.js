@@ -19,6 +19,7 @@ export const COMMON_TASK_FIELDS = Object.freeze([
   'taskLastChangedAt',
   'imageExpected',
   'recordingPart',
+  'script',
 ])
 
 export function commonTaskFields(task) {
