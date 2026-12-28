@@ -9,6 +9,7 @@ import {
   normalizeMicrocontrollerPins,
 } from './circuit'
 import { normalizeRotation } from './boardGeometry'
+import { CrackedLed } from './LedPop.jsx'
 import { formatCurrent, formatResistance, formatVoltage } from './format'
 import { s } from './workspaceStyles'
 
@@ -294,6 +295,7 @@ export function ComponentBody({
   rotation = 0,
   onControl,
   onSlideStart,
+  popped = false, // an LED drawn cracked (useLedPop.js)
 }) {
   const pressed = controls.pressed === true
   const closed = controls.closed === true
@@ -828,6 +830,7 @@ export function ComponentBody({
           <path d="M42 35h28M56 21v45" stroke="#64748b" strokeWidth="4" strokeLinecap="round" />
         </>
       )}
+      {popped && <CrackedLed type={component.type} />}
     </svg>
   )
 }

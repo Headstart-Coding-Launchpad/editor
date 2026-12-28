@@ -43,10 +43,13 @@ import {
   pinOffset,
   pinPointOn,
 } from './boardGeometry'
-import { FollowLine, FollowedWire } from './FollowOverlay.jsx'
-import { followPart, followPartStyle, followWireStyle } from './followPath'
+import { firstBrokenLamp, followToBreak } from './breakGlow'
+import { BreakGlow, FollowLine, FollowedWire } from './FollowOverlay.jsx'
+import { followPartStyle, followWireStyle } from './followPath'
 import Inspector from './Inspector.jsx'
+import { PopCard, PopPuff, SafeLine } from './LedPop.jsx'
 import TidyButton from './TidyButton.jsx'
+import { useLedPop } from './useLedPop'
 import { useTidyBoard } from './useTidyBoard'
 import { addWireHops } from './wireHops'
 import { directWirePath, routeBoardWires } from './wireRouting'
@@ -140,6 +143,12 @@ export default function ElectronicsWorkspace({
   // Above the MicroPython editor: the student's "What to change" box (the task's copyCode, a
   // CopyCodePanel from StudentWorkspace), or null.
   codeTop = null,
+  // The task's ledBurnout: an LED with no resistor in its loop goes pop (useLedPop.js). `popUndo`:
+  // the child's own screen, so its card has the "Undo that wire" button.
+  ledBurnout = false,
+  popUndo = false,
+  // The last Check Circuit did not pass: a press that fails shows where a dark lamp's loop stops.
+  checkFailed = false,
 }) {
   const boardRef = useRef(null)
   const boardWrapRef = useRef(null)
@@ -194,7 +203,6 @@ export default function ElectronicsWorkspace({
   // "Fixed" locks a part's structure for students; setup mode still edits it freely.
   const selectedStructureLocked = Boolean(selected?.locked) && !setupMode
   const selectedWire = circuit.wires.find((wire) => wire.id === selectedWireId) ?? null
-  const selectedWireState = selectedWire ? getWireState(circuit, selectedWire) : null
   const activeMicrocontroller =
     circuit.components.find((component) => component.type === 'microcontroller') ?? null
   const hasCodeTab = showCodeTab || Boolean(activeMicrocontroller)
@@ -215,13 +223,32 @@ export default function ElectronicsWorkspace({
   const clampComponentPosition = (position, part) => clampPartPosition(position, part, board)
   const componentPoint = (part) => partPoint(part, board)
   const pinPoint = (ref) => pinPointOn(circuit, ref, board)
+  // Popped LEDs. The board is drawn as if they were out of it: no light, and no moving dots.
+  const changedRef = useRef(null) // the board last changed by hand here
+  const pop = useLedPop(circuit, {
+    enabled: ledBurnout && !setupMode,
+    boardKey,
+    canPuff: readOnly || running || changedRef.current === boardKey,
+  })
+  const poppedKey = pop.ids.join()
+  const live = useMemo(() => {
+    const out = poppedKey.split(',')
+    return { ...circuit, components: circuit.components.filter(({ id }) => !out.includes(id)) }
+  }, [circuit, poppedKey])
+  const selectedWireState = selectedWire ? getWireState(live, selectedWire) : null
+  const [drawnWires, setDrawnWires] = useState([]) // by hand on this screen, oldest first
+  const undoableWire = popUndo && !readOnly && drawnWires.filter((id) => pop.wires.has(id)).at(-1)
+  function undoPoppedWire() {
+    setFollowId(null)
+    setSelectedWireId(null)
+    update({ ...circuit, wires: circuit.wires.filter(({ id }) => id !== undoableWire) })
+  }
   // The other device counts existed only for the status strip; the buzzer tone is the one
   // thing still driven by a live count.
   const buzzersOn = useMemo(
     () =>
-      circuit.components.filter((c) => c.type === 'buzzer' && getComponentState(circuit, c.id).on)
-        .length,
-    [circuit]
+      live.components.filter((c) => c.type === 'buzzer' && getComponentState(live, c.id).on).length,
+    [live]
   )
   const hasShort = useMemo(() => circuitHasShort(circuit), [circuit])
   // Only walked when there is actually a short, so the common case stays a cheap boolean.
@@ -234,11 +261,24 @@ export default function ElectronicsWorkspace({
 
   // A tapped part's wires and path light up and the rest fades (not on the Builder's setup board).
   // Apart from the selection: closing the panel leaves the path lit on the full-width board.
-  const [followId, setFollowId] = useState(null)
+  // A dark lamp shows where its loop stops: when tapped, or after a Check that failed on this board.
+  const [tappedId, setTappedId] = useState(null)
+  const [checkedBoard, setCheckedBoard] = useState(null)
+  const brokenLamp = useMemo(
+    () => (checkFailed && checkedBoard === circuit ? firstBrokenLamp(circuit) : null),
+    [checkFailed, checkedBoard, circuit]
+  )
+  const followId = tappedId ?? brokenLamp
   const follow = useMemo(
-    () => (setupMode ? null : followPart(circuit, followId)),
+    () => (setupMode ? null : followToBreak(circuit, followId)),
     [setupMode, circuit, followId]
   )
+  function setFollowId(id) {
+    setTappedId(id)
+    setCheckedBoard(null)
+    pop.clearSafe()
+  }
+  const showPop = pop.ids.length > 0 && (!follow || pop.ids.includes(followId))
   const [litOn, setLitOn] = useState(boardKey)
   if (litOn !== boardKey) {
     setLitOn(boardKey)
@@ -374,7 +414,9 @@ export default function ElectronicsWorkspace({
   }, [buzzersOn])
 
   function update(next) {
-    if (!readOnly) onChange?.(cloneCircuit(next))
+    if (readOnly) return
+    changedRef.current = boardKey
+    onChange?.(cloneCircuit(next))
   }
 
   function clampPosition(position) {
@@ -645,8 +687,10 @@ export default function ElectronicsWorkspace({
     if (readOnly) return
     if (from && to && from !== to) {
       const next = cloneCircuit(circuit)
+      const id = `wire${Date.now()}`
+      setDrawnWires((ids) => [...ids, id])
       next.wires.push({
-        id: `wire${Date.now()}`,
+        id,
         from,
         to,
         color: getWireColorForPins(from, to, wireColor),
@@ -683,7 +727,7 @@ export default function ElectronicsWorkspace({
   }
 
   function isWireEnergized(wire) {
-    return getWireState(circuit, wire).energized
+    return getWireState(live, wire).energized
   }
 
   function handleWorkspaceKeyDown(event) {
@@ -977,7 +1021,15 @@ export default function ElectronicsWorkspace({
             </button>
           )}
           {onCheck && (
-            <button className="btn-secondary" style={s.actionBtn} onClick={onCheck}>
+            <button
+              className="btn-secondary"
+              style={s.actionBtn}
+              onClick={() => {
+                setFollowId(null)
+                setCheckedBoard(circuit)
+                onCheck()
+              }}
+            >
               Check Circuit
             </button>
           )}
@@ -1234,7 +1286,8 @@ export default function ElectronicsWorkspace({
                   )}
                 </svg>
                 {circuit.components.map((component) => {
-                  const state = getComponentState(circuit, component.id)
+                  const popped = pop.ids.includes(component.id)
+                  const state = getComponentState(live, component.id)
                   const point = componentPoint(component)
                   // "Fixed" locks a part's *structure* for students - it cannot be dragged,
                   // rotated, reconfigured or deleted. It stays operable: pressing a fixed
@@ -1245,6 +1298,7 @@ export default function ElectronicsWorkspace({
                   return (
                     <div
                       data-component={innerHeight > innerWidth && selectedId === component.id}
+                      data-led-popped={popped ? component.id : undefined}
                       key={component.id}
                       role="button"
                       tabIndex={0}
@@ -1257,9 +1311,11 @@ export default function ElectronicsWorkspace({
                           ? SHORT_COLOUR
                           : selectedId === component.id
                             ? 'var(--colour-primary)'
-                            : state.on || state.powered || state.switched || state.conducting
-                              ? PART_LIVE
-                              : PART_BORDER,
+                            : popped
+                              ? '#f59e0b'
+                              : state.on || state.powered || state.switched || state.conducting
+                                ? PART_LIVE
+                                : PART_BORDER,
                         zIndex: selectedId === component.id ? 5 : 4,
                         cursor:
                           readOnly || structureLocked
@@ -1283,7 +1339,11 @@ export default function ElectronicsWorkspace({
                         onSlideStart={(event) => startControlSlide(event, component)}
                         rotation={component.rotation ?? 0}
                         onControl={(key, value) => updateControlFor(component.id, key, value)}
+                        popped={popped}
                       />
+                      {pop.puffs.includes(component.id) && (
+                        <PopPuff onEnd={() => pop.endPuff(component.id)} />
+                      )}
                       {component.pins.map((pin, pinIndex) => {
                         const ref = pinRef(component.id, pin)
                         const offset = pinOffset(component, pin, pinIndex)
@@ -1339,15 +1399,26 @@ export default function ElectronicsWorkspace({
                     </div>
                   )
                 })}
+                <BreakGlow gap={follow?.gap} circuit={circuit} board={board} scale={boardScale} />
               </div>
             </div>
-            {/* One or the other: they share the strip under the board. */}
-            {!follow && <TidyButton tidy={tidy} boardWidth={boardGridWidth * boardScale} />}
-            <FollowLine follow={follow} lift={(boardHeight - boardGridHeight) * boardScale} />
+            {/* One at a time: they share the strip under the board. */}
+            {showPop ? (
+              <PopCard onUndo={undoableWire ? undoPoppedWire : null} />
+            ) : follow ? (
+              <FollowLine follow={follow} lift={(boardHeight - boardGridHeight) * boardScale} />
+            ) : pop.safe ? (
+              <SafeLine
+                name={circuit.components.find(({ id }) => id === pop.safe)?.label}
+                onEnd={pop.clearSafe}
+              />
+            ) : (
+              <TidyButton tidy={tidy} boardWidth={boardGridWidth * boardScale} />
+            )}
           </div>
           {hasInspector && (
             <Inspector
-              circuit={circuit}
+              circuit={live}
               selected={selected}
               selectedWire={selectedWire}
               selectedWireState={selectedWireState}
