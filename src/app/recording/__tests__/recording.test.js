@@ -218,6 +218,11 @@ describe('recording times', () => {
       expect(had(first, middle, { id: 3, carryCodeFrom: 2, script: script() })).toBe('typed')
     })
 
+    it('follows Scratch’s carried blocks the same way', () => {
+      const first = { id: 1, script: script('when flag clicked') }
+      expect(had(first, { id: 2, carryBlocksFrom: 1, script: script() })).toBe('when flag clicked')
+    })
+
     it('carried with no script behind it, is the source’s complete code, then its starter', () => {
       const next = { id: 2, carryCodeFrom: 1, script: script(), starterCode: 'mine' }
       const codeStages = [stage('starter', 'begin'), stage('complete', 'done')]

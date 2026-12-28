@@ -45,9 +45,10 @@ export function newRecording(lesson, lessonId, now) {
 // line adds is worked out against this until the task has had an `add`.
 function codeAtStart(task, tasks) {
   const byId = (id) => tasks.find((t) => id != null && t.id === id)
-  const source = byId(task.carryCodeFrom)
+  const carriedFrom = (t) => byId(t.carryCodeFrom ?? t.carryBlocksFrom) // Scratch carries blocks
+  const source = carriedFrom(task)
   const seen = new Set() // a loop of carries must end
-  for (let from = source; from && !seen.has(from); from = byId(from.carryCodeFrom)) {
+  for (let from = source; from && !seen.has(from); from = carriedFrom(from)) {
     const added = getTaskScript(from).findLast((line) => line.add)?.add
     if (added) return added
     seen.add(from)

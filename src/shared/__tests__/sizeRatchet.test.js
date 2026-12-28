@@ -63,6 +63,7 @@
 // Ryan OK 28 Dec 2026 ('Yes merge recording', +599): feature/recording-start, 223942 -> 224541 (+599).
 // Ryan OK 28 Dec 2026 ('Yes merge pop', +369): feature/electronics-pop-glow, 224541 -> 224910 (+369).
 // Ryan OK 28 Dec 2026 ('Yes merge variable', +188): feature/variable-made, 224910 -> 225098 (+188).
+// Ryan OK 28 Dec 2026 ('Yes merge strip'): feature/recording-strip, the teleprompter strip, 225098 -> 225994 (+896).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
