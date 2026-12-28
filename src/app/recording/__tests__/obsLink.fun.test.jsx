@@ -1,0 +1,215 @@
+import { webcrypto } from 'node:crypto'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import RecordingControls from '../RecordingControls'
+import { cuttingFile, newRecording } from '../recording'
+import { readRecordings, writeRecordings } from '../recordingStore'
+import { fakeObs } from './fakeObs'
+
+// The optional OBS link in the pop-out: the real page against a pretend OBS (obs-websocket v5).
+
+const LESSON = { title: 'Loops', tasks: [{ id: 1, title: 'Count to five' }] }
+const KEY = 'headstart_obs_password'
+const FILE = 'C:/Videos/loops.mkv'
+
+let obs
+beforeEach(() => {
+  localStorage.clear()
+  obs = fakeObs()
+  vi.stubGlobal('WebSocket', obs.WebSocket)
+  if (!globalThis.crypto?.subtle) vi.stubGlobal('crypto', webcrypto)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(window, 'close').mockImplementation(() => {})
+  writeRecordings('loops-1', [newRecording(LESSON, 'loops-1', Date.now())])
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const open = () =>
+  render(
+    <MemoryRouter initialEntries={['/recording/loops-1']}>
+      <Routes>
+        <Route path="/recording/:lessonId" element={<RecordingControls />} />
+      </Routes>
+    </MemoryRouter>
+  )
+const button = (name) => screen.getByRole('button', { name })
+const click = (name) => userEvent.click(button(name))
+const rec = () => readRecordings('loops-1')[0]
+async function link(password = 'pw') {
+  await userEvent.type(screen.getByLabelText(/OBS password/), password)
+  await click('Link OBS')
+}
+async function openLinked() {
+  localStorage.setItem(KEY, 'pw')
+  const page = open()
+  await screen.findByText(/OBS linked/)
+  return page
+}
+
+describe('OBS link', () => {
+  it('links once, records with OBS from Start to Stop, and keeps the file OBS saved', async () => {
+    open()
+    await link()
+    await screen.findByText(/OBS linked/)
+    expect(localStorage.getItem(KEY)).toBe('pw')
+    expect(screen.queryByLabelText(/OBS password/)).toBeNull()
+    expect(obs.sent).toEqual([])
+
+    obs.hold = true // OBS has been asked but has not started yet
+    await click('Start recording')
+    await waitFor(() => expect(obs.sent).toEqual(['StartRecord']))
+    expect(rec().startedAt).toBeNull()
+    expect(button('Cancel')).toBeDisabled()
+    const started = Date.now()
+    act(() => obs.output('STARTED'))
+    await screen.findByText(/OBS recording/)
+    expect(rec().startedAt).toBeGreaterThanOrEqual(started)
+    expect(rec().visits).toEqual([{ taskId: 1, at: rec().startedAt }])
+
+    obs.hold = false
+    await click('Stop')
+    expect(await screen.findByText(new RegExp(FILE))).toBeInTheDocument()
+    expect(obs.sent).toEqual(['StartRecord', 'StopRecord'])
+    expect(JSON.parse(cuttingFile(rec())).obsFile).toBe(FILE)
+  })
+
+  it('a wrong password is said plainly and not kept', async () => {
+    open()
+    await link('nope')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong OBS password')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(screen.getByLabelText(/OBS password/)).toBeInTheDocument()
+  })
+
+  it('without a link, Start never touches OBS and the download has no obsFile', async () => {
+    open()
+    await click('Start recording')
+    expect(screen.getByRole('timer')).toBeInTheDocument()
+    expect(screen.queryByText(/OBS (is|recording|has|did)/)).toBeNull()
+    await click('Stop')
+    expect(obs.sockets).toHaveLength(0)
+    expect(JSON.parse(cuttingFile(rec()))).not.toHaveProperty('obsFile')
+  })
+
+  it('OBS not open: Start says so and offers to start without it', async () => {
+    localStorage.setItem(KEY, 'pw')
+    obs.closed = true
+    open()
+    await screen.findByRole('alert')
+    await click('Start recording')
+    await waitFor(() => expect(button('Start recording')).toBeEnabled())
+    expect(screen.getByRole('alert')).toHaveTextContent(/OBS did not answer/)
+    expect(rec().startedAt).toBeNull()
+    await click('Start without OBS')
+    expect(screen.getByRole('timer')).toBeInTheDocument()
+    expect(rec().startedAt).toBeTruthy()
+  })
+
+  it('OBS opened after the pop-out: Start links and records', async () => {
+    localStorage.setItem(KEY, 'pw')
+    obs.closed = true
+    open()
+    await screen.findByRole('alert')
+    obs.closed = false
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    expect(obs.sent).toEqual(['StartRecord'])
+  })
+
+  it('OBS never answering gives up in seconds; a late start still belongs to this recording', async () => {
+    await openLinked()
+    obs.hold = true
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 })
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(button('Start recording'))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    vi.useRealTimers()
+    expect(screen.getByRole('alert')).toHaveTextContent(/OBS did not answer/)
+    await click('Start without OBS')
+    act(() => obs.output('STARTED'))
+    await screen.findByText(/OBS recording/)
+    obs.hold = false
+    await click('Stop')
+    await waitFor(() => expect(obs.sent).toEqual(['StartRecord', 'StopRecord']))
+  })
+
+  it('says why when OBS refuses to start', async () => {
+    await openLinked()
+    obs.refuse = 'No disk space'
+    await click('Start recording')
+    expect(await screen.findByText(/No disk space/)).toBeInTheDocument()
+    expect(rec().startedAt).toBeNull()
+    expect(button('Start without OBS')).toBeEnabled()
+  })
+
+  it('OBS already recording is left alone at Start and at Stop, and he is told', async () => {
+    obs.state = 'STARTED'
+    localStorage.setItem(KEY, 'pw')
+    open()
+    expect(await screen.findByText(/OBS is already recording/)).toBeInTheDocument()
+    await click('Start recording')
+    expect(await screen.findByText(/already going/)).toBeInTheDocument()
+    await click('Stop')
+    expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
+    expect(obs.sent).toEqual([])
+    act(() => obs.output('STOPPED'))
+    expect(await screen.findByText(new RegExp(FILE))).toBeInTheDocument()
+    // His next OBS recording is nothing to do with this lesson.
+    act(() => obs.output('STARTED'))
+    act(() => obs.output('STOPPED', 'C:/Videos/other.mkv'))
+    expect(rec().obsFile).toBe(FILE)
+  })
+
+  it('shows OBS stopping, pausing or dropping mid-recording, and keeps the lesson times', async () => {
+    await openLinked()
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    act(() => obs.output('PAUSED'))
+    expect(screen.getByRole('alert')).toHaveTextContent('OBS is paused')
+    act(() => obs.output('RESUMED'))
+    await screen.findByText(/OBS recording/)
+    act(() => obs.output('STOPPED'))
+    expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped recording')
+    expect(rec().obsFile).toBe(FILE)
+    act(() => obs.drop())
+    expect(screen.getByRole('alert')).toHaveTextContent(/link to OBS dropped.*times keep going/)
+    expect(screen.getByRole('timer')).toBeInTheDocument()
+    expect(rec().stoppedAt).toBeNull()
+    await click('Try again')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped'))
+  })
+
+  it('a pop-out reopened mid-recording links again without a second OBS recording, and can stop it', async () => {
+    const page = await openLinked()
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    page.unmount()
+    open()
+    await screen.findByText(/OBS recording/)
+    expect(obs.sockets).toHaveLength(2)
+    expect(obs.sent).toEqual(['StartRecord'])
+    await click('Stop')
+    await waitFor(() => expect(obs.sent).toEqual(['StartRecord', 'StopRecord']))
+  })
+
+  it('Cancel before Start sends nothing to OBS; Forget removes the password', async () => {
+    await openLinked()
+    await click('Forget OBS')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(screen.getByLabelText(/OBS password/)).toBeInTheDocument()
+    await link()
+    await screen.findByText(/OBS linked/)
+    await click('Cancel')
+    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(readRecordings('loops-1')).toEqual([])
+    expect(obs.sent).toEqual([])
+  })
+})

@@ -3,6 +3,7 @@ import { formatClock } from '../timingRun/timingRun.js'
 
 // Recording mode: pure functions over one recording, { id, lessonId, lessonTitle, startedAt,
 // stoppedAt, tasks: [{ taskId, title }], visits: [{ taskId, at }], goes: { [taskId]: at } }.
+// With OBS linked: obs (Start asked OBS to record), obsFile (the file OBS says it saved).
 // Until Start recording is pressed, startedAt is null and the one visit is the task on screen.
 // Every time is epoch ms, so the cutter can line it up with the OBS file's clock time.
 
@@ -84,8 +85,9 @@ export function cuttingFile(rec) {
     yourGoMs: goMs,
     yourGoSeconds: seconds(rec, goMs),
   }))
-  const { lessonId, lessonTitle, startedAt: recordPressedMs, stoppedAt: stoppedMs } = rec
-  return JSON.stringify({ lessonId, lessonTitle, recordPressedMs, stoppedMs, tasks }, null, 2)
+  const { lessonId, lessonTitle, startedAt: recordPressedMs, stoppedAt: stoppedMs, obsFile } = rec
+  const file = { lessonId, lessonTitle, recordPressedMs, stoppedMs, obsFile, tasks }
+  return JSON.stringify(file, null, 2) // no obsFile without OBS
 }
 
 export const copyList = (rec) =>

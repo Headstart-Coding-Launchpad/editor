@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useParams } from 'react-router-dom'
 import { downloadFile } from '../../shared/exportWork/pictures'
+import { createObs } from './obs'
+import { ObsFile, ObsNow, ObsSetup } from './ObsLink'
 import {
   clockSince,
   copyList,
@@ -21,6 +23,7 @@ export default function RecordingControls() {
   const [chosenId, setChosenId] = useState(null)
   const going = list.find(isGoing)
   const shown = going ?? list.find((r) => r.id === chosenId) ?? list[0]
+  const obs = useObs(!!going)
   const rec = shown && !going ? endStale(shown) : shown
   const remove = () =>
     writeRecordings(
@@ -35,9 +38,9 @@ export default function RecordingControls() {
   return (
     <main style={s.page}>
       {!rec && <p>No recording yet. Press Record lesson in the lesson preview.</p>}
-      {going && !going.startedAt && <Waiting rec={going} onCancel={remove} />}
-      {going?.startedAt && <Going key={going.id} rec={going} />}
-      {rec && !going && <Finished key={rec.id} rec={rec} onDelete={remove} />}
+      {going && !going.startedAt && <Waiting rec={going} {...obs} onCancel={remove} />}
+      {going?.startedAt && <Going key={going.id} rec={going} {...obs} />}
+      {rec && !going && <Finished key={rec.id} rec={rec} state={obs.state} onDelete={remove} />}
       {!going && list.length > 1 && (
         <label style={s.note}>
           Recordings of this lesson{' '}
@@ -54,30 +57,60 @@ export default function RecordingControls() {
   )
 }
 
+/** This window's link to OBS, tried again on its own whenever there is a recording to work. */
+function useObs(needed) {
+  const [obs] = useState(createObs)
+  const state = useSyncExternalStore(obs.subscribe, obs.get)
+  useEffect(() => obs.close, [obs])
+  useEffect(() => {
+    if (needed && obs.get().saved && !obs.get().linked) obs.relink()
+  }, [needed, obs])
+  return { obs, state }
+}
+
 const WINDOW_TIPS =
   'In OBS, record the lesson window only (Window Capture), or keep this window on another screen. If you close this window, click the lesson window (not inside a preview or game) and press Alt + Shift + R to bring it back.'
 
-function Waiting({ rec, onCancel }) {
-  const start = () => updateRecording(rec.lessonId, rec.id, startRecording)
-  function cancel() {
+function Waiting({ rec, obs, state, onCancel }) {
+  const [starting, setStarting] = useState(false)
+  const change = (fn) => updateRecording(rec.lessonId, rec.id, fn)
+  const begin = () => change(startRecording)
+  // With OBS linked, time zero is when OBS says it is recording; if it can't, ObsSetup says why.
+  async function start() {
+    if (!state.saved) return begin()
+    setStarting(true)
+    const recording = await obs.start(() => change((r) => ({ ...r, obs: true })))
+    setStarting(false)
+    if (recording) begin()
+  }
+  async function cancel() {
+    // Only after a Start that OBS answered too late.
+    if (rec.obs && state.output !== 'off') await obs.stop()
     onCancel()
     window.close()
   }
   return (
     <>
-      <button type="button" className="btn-primary" style={s.start} onClick={start}>
-        Start recording
+      <button
+        type="button"
+        className="btn-primary"
+        style={s.start}
+        disabled={starting}
+        onClick={start}
+      >
+        {starting ? 'Starting OBS…' : 'Start recording'}
       </button>
       <p style={s.task}>Set up OBS, then press Start. Nothing is timed until you do.</p>
-      <button type="button" className="btn-ghost-outline" onClick={cancel}>
+      <button type="button" className="btn-ghost-outline" disabled={starting} onClick={cancel}>
         Cancel
       </button>
+      <ObsSetup obs={obs} state={state} ours={rec.obs} onStartWithout={begin} />
       <p style={s.note}>{WINDOW_TIPS}</p>
     </>
   )
 }
 
-function Going({ rec }) {
+function Going({ rec, obs, state }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500)
@@ -89,13 +122,20 @@ function Going({ rec }) {
       window.removeEventListener('beforeunload', ask)
     }
   }, [])
+  useEffect(
+    () =>
+      obs.follow((obsFile) => updateRecording(rec.lessonId, rec.id, (r) => ({ ...r, obsFile }))),
+    [obs, rec.lessonId, rec.id]
+  )
   const task = currentTask(rec)
   const goMs = rec.goes[task.taskId]
   const change = (fn) => updateRecording(rec.lessonId, rec.id, fn)
 
   function stop() {
     const at = Date.now()
-    if (window.confirm('Stop recording?')) change((r) => stopRecording(r, at))
+    if (!window.confirm('Stop recording?')) return
+    change((r) => stopRecording(r, at))
+    if (rec.obs) obs.stop()
   }
 
   return (
@@ -115,12 +155,13 @@ function Going({ rec }) {
       <button type="button" className="btn-danger" onClick={stop}>
         Stop
       </button>
+      <ObsNow obs={obs} state={state} ours={rec.obs} />
       <p style={s.note}>{WINDOW_TIPS} The times keep going.</p>
     </>
   )
 }
 
-function Finished({ rec, onDelete }) {
+function Finished({ rec, state, onDelete }) {
   const [copied, setCopied] = useState(null)
   const copy = () =>
     navigator.clipboard.writeText(copyList(rec)).then(
@@ -134,6 +175,7 @@ function Finished({ rec, onDelete }) {
   return (
     <>
       <h1 style={s.title}>Recording finished · {clockSince(rec, rec.stoppedAt)}</h1>
+      <ObsFile state={state} ours={rec.obs} file={rec.obsFile} />
       <table style={s.table}>
         <thead>
           <tr>

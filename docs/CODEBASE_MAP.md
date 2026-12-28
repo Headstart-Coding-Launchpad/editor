@@ -118,7 +118,9 @@ Docs: `docs/authoring/recording.md`.
 | File | What it does |
 |------|-------------|
 | `RecordingPreview.jsx` | What `LessonRoute` renders for `?preview=true`: `StudentView` as the preview or, while recording, as a child's solo (`previewMode='recording'`, no banner, first solo task or the one reached before a reload). Sets a recording up (not timed until Start), opens the pop-out, logs each task reached, Alt+Shift+R brings the pop-out back |
-| `RecordingControls.jsx` | `#/recording/:lessonId`, the pop-out: Start recording / Cancel; then time, task, Mark "your go", Stop; then the start times, Download, Copy, Delete |
+| `RecordingControls.jsx` | `#/recording/:lessonId`, the pop-out: Start recording / Cancel; then time, task, Mark "your go", Stop; then the start times, Download, Copy, Delete. Holds the OBS link (`useObs`) for as long as it is open |
+| `obs.js` | `createObs()`: the optional link to OBS on this computer (obs-websocket v5, `ws://127.0.0.1:4455`, no library): `link`, `relink`, `forget`, `start` (true once OBS says it is recording), `stop`, `follow` (the files it saves); state `{ saved, linked, busy, output, problem }` |
+| `ObsLink.jsx` | What the pop-out shows about OBS: `ObsSetup` (password, Start without OBS, Forget), `ObsNow` (while recording), `ObsFile` (after Stop) |
 | `RecordLessonButton.jsx` | Record lesson / Carry on recording / Recording times, inside `TimingRunControl`'s idle bar |
 | `recorderContext.js` | `RecorderContext`: the recorder those buttons use; `TimingRunControl` renders nothing while `recording` |
 | `recording.js` | Pure: `newRecording` (waiting, `startedAt: null`), `startRecording`, `currentTask`, `reachTask`, `markYourGo`, `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |

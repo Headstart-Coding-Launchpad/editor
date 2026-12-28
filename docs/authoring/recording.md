@@ -25,6 +25,32 @@ closed, open the preview again and press **Carry on recording** (up to 6 hours a
 All three work before Start too, and the pop-out comes back still waiting. A recording never started
 is never listed: pressing Record lesson again replaces it, and after 6 hours it is forgotten.
 
+## Linking OBS (optional)
+
+With OBS linked, **Start recording** and **Stop** work OBS too, and time zero is the moment OBS says
+it is recording.
+
+Set up once:
+
+1. In OBS: **Tools > WebSocket Server Settings**, tick **Enable WebSocket server** (port 4455), then
+   **Show Connect Info** and copy the password.
+2. In the pop-out, before Start: paste it under the Start button and press **Link OBS**. If Chrome
+   asks to allow local network access, press Allow.
+
+From then on the pop-out links by itself. The password is kept as plain text in this browser only
+(`localStorage` `headstart_obs_password`); **Forget OBS** removes it.
+
+| When | What happens |
+|---|---|
+| OBS is closed, says no, or has not answered in 5 seconds | The pop-out says so. **Start without OBS** goes on with the lesson times only |
+| OBS is already recording at Start | It is left alone, at Start and at Stop, and the pop-out says to stop it in OBS |
+| OBS stops or pauses, or the link drops, mid-recording | The pop-out says so. The lesson times keep going |
+| The pop-out is closed and brought back | It links again. OBS is never asked to record twice |
+| Cancel before Start | Nothing is sent to OBS |
+
+After Stop the pop-out shows where OBS saved the file. If OBS was stopped by hand while the pop-out
+was closed, or the link was down, the path is not known.
+
 ## What the lesson window does
 
 - Solo tasks only, the same filter as `?solo=true`. Next is never blocked.
@@ -45,12 +71,14 @@ task on screen for under 3 seconds was only passed through, and does not count. 
 
 The task times `rec-cut` reads (`{ lessonId, tasks: [{ taskId, title, startMs, endMs }] }`, epoch
 ms), in time order, each task ending where the next starts. The other fields are extra, and the
-cutter ignores them. Attach it with `recwatch.py --tasks "<recording name>" "<file>"`.
+cutter ignores them. `obsFile` is the path OBS says it saved; without OBS it is not there. Attach the
+download with `recwatch.py --tasks "<recording name>" "<file>"`.
 
 ```json
 {
   "lessonId": "loops-1", "lessonTitle": "Loops",
   "recordPressedMs": 1798624800000, "stoppedMs": 1798626592000,
+  "obsFile": "C:/Users/me/Videos/2026-12-30 10-00-00.mkv",
   "tasks": [
     { "taskId": 1, "title": "Count to five", "startMs": 1798624800000, "endMs": 1798625162000,
       "startSeconds": 0, "startClock": "10:00:00", "yourGoMs": 1798624934000, "yourGoSeconds": 134 }
