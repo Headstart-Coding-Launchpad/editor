@@ -1,6 +1,6 @@
 // The calm screen's blue hint before anything is judged: it names what finishes the task. Pure.
 import { normalizeChecks } from '../checks.js'
-import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
+import { childDidAction, isChildActionCheck, readChildDone } from './childActions.js'
 import {
   isScratchAfterRunCheck,
   isScratchStaticCheck,
@@ -30,6 +30,7 @@ const DO = {
     `open the Sounds tab and add ${called(c.value, 'a sound')} to ${called(c.spriteName, 'a sprite')}`,
   backdrop_added: (c) =>
     `open Sprite settings, tap + Backdrop and pick ${called(c.value, 'a backdrop')}`,
+  variable_made: (c) => `in Variables, tap Make a Variable and call it ${c.variableName}`,
 }
 
 // "click Cat on the stage" when what is checked, or else the whole program, starts that way.
@@ -75,15 +76,22 @@ export function scratchHintNudge(task, selected, work) {
   const opens = getScratchTaskSprites(task).find((sp) => sp.studentEditable !== false)?.name
   const isOn = (c, spriteName) => childDidAction(c, [{ type: c.type, spriteName }])
   const first = []
+  let naming = false
   const steps = []
   const actions = checks.filter(isChildActionCheck)
   const placing = checks.filter(
     (c) => c.evaluation === 'after_block_placed' && !isChildActionCheck(c)
   )
-  const did = readChildActions(work?.__meta__, task?.id)
+  const did = readChildDone(work?.__meta__, task?.id)
   for (const c of actions) {
     if (c.type !== 'sprite_selected' && childDidAction(c, did)) continue
     const step = DO[c.type](c)
+    // Made before the blocks that use it, and one variable at a time.
+    if (c.type === 'variable_made') {
+      if (!naming) first.push(step)
+      naming = true
+      continue
+    }
     if (c.type !== 'sprite_selected') steps.push(step)
     else if (!isOn(c, selected ?? opens)) {
       // Blocks go on whichever sprite is picked, so picking theirs comes before them.

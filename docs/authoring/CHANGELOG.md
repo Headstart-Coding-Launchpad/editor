@@ -45,6 +45,17 @@ Entries written before 2026-09-29 are not tagged.
   `/#/go/<lessonId>`.
 - Affects: all · Existing lessons: no changes needed · Resolves: none
 
+- **Scratch: check that the child made a variable.** `{ type: variable_made, variableName: score }`
+  ticks as soon as they make it with the Make a Variable button, with no Run (case ignored). The task
+  needs `allowCreateVariable: true`, or to carry blocks from a task that has it, and must not author
+  a variable of that name. A variable carried from an earlier task counts; Reset Blocks takes it away
+  again. See [scratch.md](scratch.md#make-a-variable-variable_made), which also says how to list made
+  variables in `completeBlocks` and later starters.
+- **Scratch: variables the child made work everywhere without authoring them.** The palette's
+  blocks now name a variable as soon as it is made (they said `score` whatever it was called), and
+  `variable_compare` / `variable_equals` find it whatever case the child typed.
+- Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-24
 
 - **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,

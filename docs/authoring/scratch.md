@@ -462,13 +462,13 @@ Three per-task toggles let students extend their own project beyond what the aut
 
 - `allowAddSprite` / `addSpritePresetIds` — shows an "Add sprite" picker in the student's sprite panel, sourced from the admin-curated `lessonTypeAssets/scratch.defaultSprites` library (managed in Admin → Shared Assets → Scratch, the same `DefaultSpritesEditor` used to seed the builder's own "Add sprite" picker). `addSpritePresetIds` optionally narrows the picker to a chosen subset of that library for this task; omitted or empty offers the whole library. The picker opens over the page (below the Add tile, or above it when there's no room) and is sized to the screen, so a student on a small laptop, a tablet or with the browser zoomed in can scroll to the last sprite.
 - `allowAddBackdrop` / `addBackdropPresetIds` — same pattern for backdrops, sourced from `lessonTypeAssets/scratch.defaultBackdrops` (`DefaultBackdropsEditor`).
-- `allowCreateVariable` — adds a "Make a Variable" button to the Variables toolbox flyout. The student is prompted for a name (must be non-empty and not collide, case-insensitively, with any existing variable name); the new variable becomes available immediately in every variable dropdown block (`data_variable`, `data_setvariableto`, etc.) for every sprite in the task.
+- `allowCreateVariable` — adds a "Make a Variable" button to the Variables toolbox flyout. The student is prompted for a name (must be non-empty and not collide, case-insensitively, with any existing variable name); the new variable becomes available immediately in every variable dropdown block (`data_variable`, `data_setvariableto`, etc.) for every sprite in the task, and the palette's blocks use it straight away. To check they made it, use [`variable_made`](#make-a-variable-variable_made). A variable the child made is **not** shown on the stage (only an authored one with `showOnStage: true` is); use a `say` block with the variable to show it.
 - `allowRemoveSprite` — shows a ✕ on each sprite's tile in the student's sprite panel. By default this only ever lets a student remove a sprite *they* added via the "Add sprite" picker above (`studentAdded: true`) — author-placed starter sprites always stay protected, even with this flag on. Set `allowRemoveStarterSprites: true` alongside it to lift that restriction and let removal target every sprite, author-placed or not (used by the freeform Scratch Playground, which has no starter code to protect). A workspace can never be emptied entirely — the ✕ is disabled once only one sprite remains — and removal asks the student to confirm first, since it deletes that sprite's code and costumes.
 
-**Block, sprite and variable checks never see these** (to check that the child added something, use [`sprite_added` and its neighbours](#what-the-child-does-select-click-and-add)). A student-added sprite, a student-added backdrop, or a student-created variable is decorative only:
+**Block, sprite and variable checks never see these** (to check that the child added something, use [`sprite_added` and its neighbours](#what-the-child-does-select-click-and-add)). A student-added sprite or backdrop is decorative only, and a student-created variable never stands in for an authored one:
 
 - `sprite_property`, `sprite_property_delta`, `sprite_property_changed`, `block_used`, `blocks_in_order`, `block_count`, and `block_run` checks with no `spriteName` (or a `spriteName` that doesn't match) only ever consider author-authored sprites — a student-added sprite can never become the fallback target.
-- `variable_equals` / `variable_compare` checks reference a `variableName` your task authored; since a student cannot create a variable whose name collides with one that already exists, a student-created variable can never satisfy a check written against an author-defined name.
+- `variable_equals` / `variable_compare` checks reference a `variableName` your task authored; since a student cannot create a variable whose name collides with one that already exists, a student-created variable can never satisfy a check written against an author-defined name. When the task authors no such variable, these checks do read the one the child made, whatever case they typed it in.
 
 Both are enforced structurally (author sprites/variables are always distinguishable from student-added ones), not by convention, so no extra authoring care is needed beyond picking `variableName`/`spriteName` values that match what you authored.
 
@@ -820,7 +820,7 @@ check:
   operator: greater_than   # equals | not_equals | greater_than | greater_than_or_equal | less_than | less_than_or_equal
   value: 5
 ```
-Use `variable_compare` for non-equality operators; `variable_equals` is legacy but still supported. The field is `variableName`: a `variable_compare` written with `name:` instead fails validation (it would otherwise never pass).
+Both also read a variable [the child made](#make-a-variable-variable_made), on that task or one it carries from: `variableName: score` finds `Score` when there is no exact `score`. Use `variable_compare` for non-equality operators; `variable_equals` is legacy but still supported. The field is `variableName`: a `variable_compare` written with `name:` instead fails validation (it would otherwise never pass).
 
 ### `blocks_in_order`
 ```yaml
@@ -958,6 +958,55 @@ check:
 - **In a list** every check must pass. Beside a check that needs a Run, the child presses Run last.
 - Half-done work is saved with the child's blocks, so a reload or coming back to the task keeps it.
 - `test-checks` reports them as skipped. Try them in the Builder's preview.
+
+### Make a variable: `variable_made`
+
+Passes as soon as the child has made a variable with that name, with no Run. Case and spaces round
+the name are ignored (`Score` counts); otherwise the whole name must match, with no `*` wildcard.
+
+```yaml
+allowCreateVariable: true      # the Make a Variable button
+variables: []                  # no score here: an authored one stops the child making theirs
+check:
+  - type: variable_made
+    variableName: score        # required
+  - type: variable_made
+    variableName: clicks
+```
+
+- **`variableName` is required, and the only field** besides `hint`. No `evaluation`, and never in
+  `feedbackChecks`. The blue hint says "In Variables, tap Make a Variable and call it score."
+- **Unlike the checks above, carried work counts.** A name can only be made once, so a variable made
+  on an earlier task (`carryBlocksFrom`) passes this check as soon as the task opens. Ask for each
+  variable once.
+- **It survives a reload. Reset Blocks takes it away** and the child makes it again, on a task with
+  `allowCreateVariable: true`. Without the button there it is kept, as the child couldn't. (Reset Blocks
+  does nothing on a task with no starter blocks, so give the task some.) Reset Stage only sets
+  values back to 0.
+- **Validation errors** when `variableName` is missing, when the task already has that variable
+  (`variables`, or the starter blocks' own list below), or when neither this task nor one it carries
+  from has `allowCreateVariable: true`.
+- **Using it afterwards** needs nothing authored. The variable is in every variable menu on this
+  task and on tasks that carry from it, and `variable_compare` / `variable_equals` read its value
+  after Run. Its value is carried too, so start the script with `set score to 0`, or a check for an
+  exact value can be out by what the last task left.
+- **List made variables in your own blocks.** `completeBlocks`, and the `starterBlocks` of later
+  tasks (what a child who skipped the step gets), must say which variables their blocks use, or a
+  menu that can't find its variable falls back to the first one:
+
+  ```yaml
+  completeBlocks:
+    __meta__:
+      createdVariables:
+        - name: score
+        - name: clicks
+    sprite1:
+      blocks: {}               # the blocks, as usual
+  ```
+
+  Don't do this in the starter of the task that asks for the variable, and don't author the same
+  name in a later task's `variables`: its menus would list it twice.
+- `test-checks` and `lessons ready` report it as skipped, so it never fails a solution.
 
 ### Verifying Scratch checks
 

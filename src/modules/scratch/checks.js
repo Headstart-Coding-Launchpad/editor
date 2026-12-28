@@ -3,6 +3,7 @@
 
 import { compareText, compareValues } from '../../shared/checkHelpers.js'
 import { CHILD_ACTIONS } from './childActions.js'
+import { readRunVariable } from './madeVariables.js'
 
 // The Scratch check types (plus the core run_attempted, registered in ../checks.js). They are
 // judged inside the Scratch workspace (evaluateScratchCheck needs the blocks and sprite state),
@@ -379,7 +380,7 @@ export function evaluateScratchCheck(
           : false
       case 'variable_equals':
         return compare(
-          runState?.variables?.[check.variableName ?? check.name ?? 'score'],
+          readRunVariable(runState?.variables, check.variableName ?? check.name ?? 'score'),
           'equals',
           check.value
         )
@@ -416,7 +417,11 @@ export function evaluateScratchCheck(
         return compare(count, check.operator, check.value)
       }
       case 'variable_compare':
-        return compare(runState?.variables?.[check.variableName], check.operator, check.value)
+        return compare(
+          readRunVariable(runState?.variables, check.variableName),
+          check.operator,
+          check.value
+        )
       case 'costume_is':
         return spriteState ? spriteState.costume === check.value : false
       case 'run_attempted':

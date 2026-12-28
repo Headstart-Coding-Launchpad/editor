@@ -895,7 +895,8 @@ function ScratchCheckEditor({
       return
     }
     if (nextType === 'run_attempted' || CHILD_ACTIONS[nextType]) {
-      onChange({ type: nextType, ...meta })
+      const named = nextType === 'variable_made' ? { variableName: 'score' } : {}
+      onChange({ type: nextType, ...named, ...meta })
       return
     }
     onChange({
@@ -961,7 +962,12 @@ function ScratchCheckEditor({
           </span>
         ) : CHILD_ACTIONS[type] ? (
           CHILD_ACTIONS[type].fields.map((field) => {
-            const label = field === 'value' ? `Any ${CHILD_ACTIONS[type].item}` : 'Any sprite'
+            const label =
+              field === 'variableName'
+                ? 'Variable name'
+                : field === 'value'
+                  ? `Any ${CHILD_ACTIONS[type].item}`
+                  : 'Any sprite'
             return (
               <input
                 key={field}
