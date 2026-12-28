@@ -11,6 +11,7 @@ Referenced from `AGENTS.md`. Use this as a navigation index: search headings or 
 | File | Role |
 |---|---|
 | `src/main.jsx` | App DOM entry — renders App into #root |
+| `public/404.html` | GitHub Pages' page for unknown addresses: `/<lesson-id>` opens `#/go/<lesson-id>`, an app path without its `#` opens that page, anything else goes home |
 | `src/App.jsx` | Root router (HashRouter): `/login`, `/lesson/:lessonId`, `/go/:lessonId` (short solo link), `/code`, `/playground/:type`, `/admin`, `/builder`, and fallback to LandingPage |
 | `src/index.css` | Global styles: brand CSS custom properties, button variants, status dots, animations, syntax highlight overrides |
 | `src/builder/App.jsx` | Builder route component: lesson lifecycle, localStorage auto-save, composed-lesson creation, restore/save dialogs; no start screen: with no lesson an admin is sent to Admin > Lessons (history replaced), a non-admin sees a one-line note with a home link; `?advanced=1` with no `load` (Admin's + New Lesson) opens a blank lesson; `?load=<id>&task=<taskId>` opens the lesson at that task (Admin's lesson check "Fix task N in Builder"); All lessons (admins only) goes to Admin > Lessons |
@@ -991,6 +992,7 @@ Live Student Badges (`docs/architecture/live-badges-plan.md`, authoring in `docs
 | `tutorRoom.js` | A tutor's permanent class link (#337): `roomPath(handle)`, `normaliseRoom`, `roomLessonHash` for `rooms/{handle}` |
 | `sessionKey.js` | Per-tutor live sessions (#337): `sessionKeyOf(lessonId, handle)` (the lesson id for a link with no tutor, `lessonId~handle` for a tutor's own), `lessonIdOfKey`, `handleOfKey`, `normaliseHandle`; the Realtime Database key of a live class (lesson content, reports and feedback stay on the real lesson id) |
 | `staffRoute.js` | `isStaffRoute(pathname, search)`: whether a URL is a staff page (admin, builder, account, login, shot, recording, or `?teacher=true` / `?preview=true`, which covers the tutor window and presentation), so `App.jsx`'s route error card is the plain tutor card there. `/room/:handle` is the student's class link, so it stays a child page |
+| `carryOver.js` | Saved work follows a child when their anonymous id changes: `rekeySavedWork(storage, fromId, toId)` and `adoptIdentity(storage, stored, id)`, used by `useIdentity`. Never overwrites work already there; a tutor's timing run stays put |
 | `lessonLinks.js` | `getLessonLinks(lessonId, handle)` — shared lesson URL builder, returns `{ join, solo, teacher, preview }` (smart-join URL, with `?t=handle` when the tutor has one, plus `?solo=true`, `?teacher=true` and `?preview=true` links); used by TeacherView, LessonPanel and SessionsPanel |
 | `lessonLevels.js` | Reusable level reference helpers: level Firestore collection name, scope derivation, legacy migration, display title resolution, and sorting |
 | `lessonCheck.js` | Pure, shared with the CLI: `LESSON_CHECKS_COLLECTION`, `lessonFingerprint(lesson)` (hash of the decoded lesson, keys sorted, timestamps as whole ms, ignoring `id`, `draft`, `level`, `levelId`, `levelRef`), `getLessonCheckState(lesson, record)` (null on a Draft; `checked`, `partly`, `byHand`, `failed`, `changed`, `never`, `unfinished`, with `flagged` and the row's reason), `formatCheckTime` ("today, 03:40") |
@@ -1262,7 +1264,7 @@ On tablets and small screens a Python or Turtle task shows the editor plus ONE r
 | `firestore.closed.rules` | Hub P24: rules for the old `(default)` database once the app moves to `eu` (no app reads or writes; the service account still reads it for rollback). Not deployed until the Runbook in `docs/architecture/firestore-europe-plan.md` |
 | `firestore.rules` | Firestore security rules: lessons public read; users admin/self read; all writes via Cloud Functions; `sharedWork` share links public-get only while live (not revoked, before `expiresAt`), teacher/admin create and revoke, admin list; `lessonChecks` tutor/admin read, admin delete, no client writes (the CLI's `lessons ready-all --write` writes them) |
 | `storage.rules` | Firebase Storage security rules: lesson assets public read; admin write only |
-| `storage.cors.json` | Storage bucket CORS rules (GET/HEAD from the Pages origin and local Vite ports) so the app can `fetch` assets such as Scratch audio; not deployed by `firebase deploy` — apply with `gcloud storage buckets update gs://headstartcoding-repl.firebasestorage.app --cors-file=storage.cors.json` |
+| `storage.cors.json` | Storage bucket CORS rules (GET/HEAD from `launchpadcoding.com`, the old Pages origin and local Vite ports) so the app can `fetch` assets such as Scratch audio; not deployed by `firebase deploy` — apply with `gcloud storage buckets update gs://headstartcoding-repl.firebasestorage.app --cors-file=storage.cors.json` |
 
 ---
 

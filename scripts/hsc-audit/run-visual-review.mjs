@@ -29,7 +29,7 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`)
   return i > 0 ? process.argv[i + 1] : fallback
 }
-const BASE = arg('base', 'https://headstart-coding-launchpad.github.io/editor/')
+const BASE = arg('base', 'https://launchpadcoding.com/')
 const OUT = resolve(arg('out', join(__dirname, '.out', 'Visual Review')))
 const ONLY = arg('only', null)
 const SCREENS = join(OUT, 'screens')

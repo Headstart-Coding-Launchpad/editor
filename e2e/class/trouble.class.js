@@ -72,7 +72,7 @@ test('signing in again or a new token, in this tab or another, leaves the dashbo
   // The app's own sign-in module, asked for a fresh token as it asks by itself every hour.
   const newToken = (page) =>
     page.evaluate(async () => {
-      const { auth } = await import('/editor/src/shared/firebase.js')
+      const { auth } = await import('/src/shared/firebase.js')
       await auth.currentUser.getIdToken(true)
     })
   await newToken(tutor.page)
