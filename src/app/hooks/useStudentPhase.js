@@ -281,6 +281,8 @@ export function useStudentPhase({
   const myId = identity?.anonymousId
   const hasMyNode = !!session?.students?.[myId]
   const seenNodeRef = useRef(null)
+  // Removed mid-typing, the keys still coming must not land in the name box.
+  const [wasRemoved, setWasRemoved] = useState(false)
   useEffect(() => {
     if (soloMode || teacherPresentation || !myId) return
     if (!session || session.state === 'ended') return
@@ -298,6 +300,7 @@ export function useStudentPhase({
     onTaskReset?.()
     updateTimestamp(null)
     setViewingTaskId(null)
+    setWasRemoved(true)
     setPhase('name-entry')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasMyNode, myId, phase, session?.createdAt, session?.state])
@@ -411,6 +414,7 @@ export function useStudentPhase({
     viewingTaskId,
     setViewingTaskId,
     joinError,
+    nameEntry: { joinError, autoFocus: !wasRemoved },
     handleNameSubmit,
     handleWaitForTeacher,
     handleGoSolo,

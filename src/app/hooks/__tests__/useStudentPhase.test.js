@@ -747,6 +747,8 @@ describe('useStudentPhase removed by the tutor', () => {
     const { result, rerender, props } = await inLesson()
     rerender({ ...props, session: makeSession({ students: {} }) })
     await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+    // Mid-typing when removed: the name box must not take the keys that follow.
+    expect(result.current.nameEntry.autoFocus).toBe(false)
     expect(props.onBeforeTaskChange).toHaveBeenCalled()
     expect(props.updateTimestamp).toHaveBeenCalledWith(null)
   })
@@ -771,6 +773,7 @@ describe('useStudentPhase removed by the tutor', () => {
     })
     const { result } = renderHook(() => useStudentPhase(props))
     await waitFor(() => expect(result.current.phase).toBe('name-entry'))
+    expect(result.current.nameEntry.autoFocus).toBe(true)
     expect(recordStudentReturn).not.toHaveBeenCalled()
   })
 

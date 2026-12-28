@@ -315,7 +315,7 @@ export default function StudentView({
     setCurrentTaskId,
     viewingTaskId,
     setViewingTaskId,
-    joinError,
+    nameEntry,
     handleNameSubmit,
     handleWaitForTeacher,
     handleGoSolo,
@@ -1085,7 +1085,7 @@ export default function StudentView({
         onNameTyping={reportTypedName}
         onGoSolo={handleGoSolo}
         waitingForSession={session?.state === 'waiting'}
-        joinError={joinError}
+        {...nameEntry}
       />
     )
   }
