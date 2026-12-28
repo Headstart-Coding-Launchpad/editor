@@ -61,7 +61,7 @@ students never see it, and it is stored sealed with the task's answers.
 - `say` (required): the words. The next line's words show under them after "Then:".
 - `add` (optional): the code as it should look once this line is typed. What is new since the last
   `add` is **bold**, the rest grey; the task's first one is compared with the code the task starts
-  with (`starterCode`, or the script's last `add` in the task it carries from with `carryCodeFrom`).
+  with (its starter stage, else `starterCode`; with `carryCodeFrom`, the last scripted `add` back along the carry chain, else the source task's complete code, else its starter).
   In a long program give only the lines being worked on. Without it the box says "Nothing to type".
 - **What fits** (nothing scrolls: the text shrinks to fit its box, down to 17 px for `say` and 14 px
   for `add`): `say` up to **220 characters**, `add` up to **6 lines of 40 characters**. Validation

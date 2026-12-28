@@ -302,3 +302,28 @@ it('forgets an unanswered Stop, so a later press on it cannot end the recording 
     vi.useRealTimers()
   }
 })
+
+it('keeps a press from taking the typing only until Stop, so the times can be selected', async () => {
+  open()
+  const press = (el) => fireEvent.mouseDown(el) // false: cancelled
+  expect(press(screen.getByRole('banner'))).toBe(false)
+  await click('Start recording')
+  expect(press(screen.getByRole('timer'))).toBe(false)
+  await click('■ Stop')
+  await click('Stop now')
+  expect(press(screen.getByRole('table'))).toBe(true)
+  expect(press(screen.getByText(/Times are places in the recording/))).toBe(true)
+})
+
+it.each([
+  ['Restart task', () => click('↺ Restart task')],
+  ['a task change', () => goTo(2)],
+])('takes %s while Stop is asking as Keep going', async (_, carryOn) => {
+  open()
+  await click('Start recording')
+  await click('■ Stop')
+  await carryOn()
+  expect(screen.queryByRole('button', { name: 'Stop now' })).toBeNull()
+  expect(button('■ Stop')).toBeInTheDocument()
+  expect(rec().stoppedAt ?? null).toBeNull()
+})

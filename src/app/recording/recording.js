@@ -1,3 +1,4 @@
+import { completeCodeOf, starterCodeOf } from '../../modules/moduleContract.js'
 import { filterTasksByMode, flattenTasks } from '../../shared/taskUtils.js'
 import { getTaskScript } from '../../shared/taskScript.js'
 import { formatClock } from '../timingRun/timingRun.js'
@@ -39,12 +40,19 @@ export function newRecording(lesson, lessonId, now) {
   }
 }
 
-// The code in the editor as a task opens: the carried task's as its script leaves it, or the
-// starter. What a script line adds is worked out against this until the task has had an `add`.
+// The code in the editor as a task opens: its starter, or, when it carries, the last thing a script
+// typed back along the chain, else the source task's complete code, else its starter. What a script
+// line adds is worked out against this until the task has had an `add`.
 function codeAtStart(task, tasks) {
-  const from = tasks.find((t) => task.carryCodeFrom != null && t.id === task.carryCodeFrom)
-  const added = getTaskScript(from).findLast((line) => line.add)?.add
-  const code = added ?? (from ?? task).starterCode
+  const byId = (id) => tasks.find((t) => id != null && t.id === id)
+  const source = byId(task.carryCodeFrom)
+  const seen = new Set() // a loop of carries must end
+  for (let from = source; from && !seen.has(from); from = byId(from.carryCodeFrom)) {
+    const added = getTaskScript(from).findLast((line) => line.add)?.add
+    if (added) return added
+    seen.add(from)
+  }
+  const code = source ? completeCodeOf(source) || starterCodeOf(source) : starterCodeOf(task)
   return typeof code === 'string' ? code : ''
 }
 

@@ -62,7 +62,8 @@ export default function RecordingStrip({ lessonId, recordingId, onClose }) {
     <section
       aria-label="Recording controls"
       style={{ ...s.strip, height: recordingId ? STRIP_HEIGHT : '100%' }}
-      onMouseDown={keepTyping}
+      // Not once it has finished: the times and the file's path are there to select and scroll.
+      onMouseDown={recordingId && going ? keepTyping : undefined}
     >
       {recordingId && going && !rec.startedAt && <Waiting {...common} onCancel={remove} />}
       {recordingId && going && rec.startedAt && <Going {...common} />}
@@ -200,10 +201,13 @@ function Waiting({ rec, change, width, obs, state, onCancel }) {
 
 function Going({ rec, change, width, obs, state }) {
   const now = useNow()
-  const [stopAt, setStopAt] = useState(null) // Stop pressed once: when
+  // Stop pressed once: when. Restart task or another task since then is carrying on, as Keep going
+  // is (both add a visit), so nothing is left to be stored after the stop time.
+  const [asked, setAsked] = useState(null)
+  const stopAt = asked?.visits === rec.visits.length ? asked.at : null
   useEffect(() => {
     if (!stopAt) return undefined
-    const id = setTimeout(() => setStopAt(null), STOP_ASK_MS) // not answered: he carried on
+    const id = setTimeout(() => setAsked(null), STOP_ASK_MS) // not answered: he carried on
     return () => clearTimeout(id)
   }, [stopAt])
   const [pauseBetween, setPauseBetween] = useState(readPauseBetween)
@@ -298,13 +302,13 @@ function Going({ rec, change, width, obs, state }) {
             <Button className="" style={{ ...s.farRight, ...s.stop, ...s.stopNow }} onClick={stop}>
               Stop now
             </Button>
-            <Button onClick={() => setStopAt(null)}>Keep going</Button>
+            <Button onClick={() => setAsked(null)}>Keep going</Button>
           </>
         ) : (
           <Button
             className=""
             style={{ ...s.farRight, ...s.stop }}
-            onClick={() => setStopAt(Date.now())}
+            onClick={() => setAsked({ at: Date.now(), visits: rec.visits.length })}
           >
             ■ Stop
           </Button>

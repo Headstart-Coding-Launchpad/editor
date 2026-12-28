@@ -200,6 +200,35 @@ describe('recording times', () => {
     })
   })
 
+  describe('the code a script starts from', () => {
+    const script = (add) => [{ say: 'Type this.', ...(add && { add }) }]
+    const had = (...tasks) => newRecording({ tasks }, 'l', T0).tasks.at(-1).had
+    const stage = (role, code) => ({ role, code })
+
+    it('is the editor’s starter: a starter stage first, then starterCode', () => {
+      const codeStages = [stage('starter', 'staged')]
+      expect(had({ id: 1, script: script(), codeStages, starterCode: 'old' })).toBe('staged')
+      expect(had({ id: 1, script: script(), codeStages })).toBe('staged')
+      expect(had({ id: 1, script: script(), starterCode: 'old' })).toBe('old')
+    })
+
+    it('carried, is the last scripted add back along the chain', () => {
+      const first = { id: 1, script: script('typed'), completeCode: 'done' }
+      const middle = { id: 2, carryCodeFrom: 1, completeCode: 'middle done' }
+      expect(had(first, middle, { id: 3, carryCodeFrom: 2, script: script() })).toBe('typed')
+    })
+
+    it('carried with no script behind it, is the source’s complete code, then its starter', () => {
+      const next = { id: 2, carryCodeFrom: 1, script: script(), starterCode: 'mine' }
+      const codeStages = [stage('starter', 'begin'), stage('complete', 'done')]
+      expect(had({ id: 1, codeStages }, next)).toBe('done')
+      expect(had({ id: 1, completeCode: 'done', starterCode: 'begin' }, next)).toBe('done')
+      expect(had({ id: 1, codeStages: codeStages.slice(0, 1) }, next)).toBe('begin')
+      // A loop of carries ends.
+      expect(had({ id: 1, carryCodeFrom: 2, completeCode: 'done' }, next)).toBe('done')
+    })
+  })
+
   it('ignores a repeat, an unknown task and anything after Stop', () => {
     const rec = start()
     expect(reachTask(rec, 1, sec(5))).toBe(rec)
