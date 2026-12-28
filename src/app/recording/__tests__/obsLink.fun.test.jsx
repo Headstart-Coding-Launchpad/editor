@@ -123,7 +123,7 @@ describe('OBS link', () => {
     expect(obs.sent).toEqual(['StartRecord'])
   })
 
-  it('OBS never answering gives up in seconds; a late start still belongs to this recording', async () => {
+  it('after Start without OBS a late OBS start is not ours: Stop leaves it and says so', async () => {
     await openLinked()
     obs.hold = true
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 })
@@ -134,11 +134,74 @@ describe('OBS link', () => {
     vi.useRealTimers()
     expect(screen.getByRole('alert')).toHaveTextContent(/OBS did not answer/)
     await click('Start without OBS')
+    expect(rec().obs).toBeFalsy()
     act(() => obs.output('STARTED'))
-    await screen.findByText(/OBS recording/)
+    expect(await screen.findByText(/stop it in OBS/)).toBeInTheDocument()
+    act(() => obs.output('STOPPED'))
+    expect(screen.queryByText(/OBS has stopped recording/)).toBeNull()
+    act(() => obs.output('STARTED'))
     obs.hold = false
     await click('Stop')
-    await waitFor(() => expect(obs.sent).toEqual(['StartRecord', 'StopRecord']))
+    expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
+    expect(obs.sent).toEqual(['StartRecord'])
+  })
+
+  it('OBS stopped and started again by hand is no longer ours: Stop leaves it', async () => {
+    await openLinked()
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    act(() => obs.output('STOPPED'))
+    expect(rec().obs).toBeFalsy()
+    expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped recording')
+    act(() => obs.output('STARTED'))
+    await screen.findByText(/stop it in OBS/)
+    await click('Stop')
+    expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
+    expect(obs.sent).toEqual(['StartRecord'])
+  })
+
+  it('a claim carried to a new recording is dropped when OBS is found off', async () => {
+    localStorage.setItem(KEY, 'pw')
+    writeRecordings('loops-1', [{ ...newRecording(LESSON, 'loops-1', Date.now()), obs: true }])
+    open()
+    await screen.findByText(/OBS linked/)
+    expect(rec().obs).toBeFalsy()
+    act(() => obs.output('STARTED'))
+    await click('Start recording')
+    await screen.findByText(/stop it in OBS/)
+    await click('Stop')
+    expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
+    expect(obs.sent).toEqual([])
+  })
+
+  it('Cancel with the link dropped links again and stops OBS before forgetting', async () => {
+    obs.state = 'STARTED'
+    localStorage.setItem(KEY, 'pw')
+    writeRecordings('loops-1', [{ ...newRecording(LESSON, 'loops-1', Date.now()), obs: true }])
+    open()
+    await screen.findByText(/OBS is already recording/)
+    act(() => obs.drop())
+    await click('Cancel')
+    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(obs.sent).toEqual(['StopRecord'])
+    expect(readRecordings('loops-1')).toEqual([])
+  })
+
+  it('Cancel that cannot confirm OBS stopped stays open; a second press cancels anyway', async () => {
+    obs.state = 'STARTED'
+    localStorage.setItem(KEY, 'pw')
+    writeRecordings('loops-1', [{ ...newRecording(LESSON, 'loops-1', Date.now()), obs: true }])
+    open()
+    await screen.findByText(/OBS is already recording/)
+    obs.closed = true
+    act(() => obs.drop())
+    await click('Cancel')
+    expect(await screen.findByText(/Could not check that OBS has stopped/)).toBeInTheDocument()
+    expect(window.close).not.toHaveBeenCalled()
+    expect(readRecordings('loops-1')).toHaveLength(1)
+    await click('Cancel anyway')
+    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    expect(readRecordings('loops-1')).toEqual([])
   })
 
   it('says why when OBS refuses to start', async () => {

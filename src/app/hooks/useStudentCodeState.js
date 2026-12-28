@@ -992,7 +992,7 @@ export function useStudentCodeState({
   // Never shut: for the lesson's own work that lands while a tutor sandbox is up.
   const lessonStore = createStudentPersistence(storeOptions)
   const scratchStore = createScratchStore({
-    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
+    options: storeOptions,
     inPersonalSandbox,
     phase,
     session,

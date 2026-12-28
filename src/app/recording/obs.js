@@ -28,6 +28,8 @@ export function createObs() {
   let jobs = 0
   let claim = null // set while OBS has been asked to record and has not said yes or no
   const listeners = new Set()
+  const offListeners = new Set()
+  const seenOff = () => offListeners.forEach((listener) => listener())
 
   function set(change) {
     state = { ...state, ...change }
@@ -67,6 +69,7 @@ export function createObs() {
     if (output === 'on' && state.output === 'off' && lastFile) onFile = null
     if (d.eventData.outputPath) onFile?.(d.eventData.outputPath)
     set({ output, problem: null })
+    if (output === 'off') seenOff()
   }
 
   function answered({ requestType, requestStatus, responseData }) {
@@ -81,6 +84,7 @@ export function createObs() {
       const { outputActive, outputPaused } = responseData
       const output = outputPaused ? 'paused' : outputActive ? 'on' : 'off'
       set({ saved: true, linked: true, output })
+      if (output === 'off') seenOff()
     } else if (responseData?.outputPath) onFile?.(responseData.outputPath)
   }
 
@@ -142,6 +146,11 @@ export function createObs() {
     subscribe,
     close,
     forget,
+    /** Calls `listener` each time OBS is found not recording. */
+    onOff(listener) {
+      offListeners.add(listener)
+      return () => offListeners.delete(listener)
+    },
     link(typed) {
       password = typed
       return busy(null, FIRST_LINK_MS)
@@ -166,13 +175,16 @@ export function createObs() {
       })
       return state.output !== 'off'
     },
-    stop: () =>
-      busy(async () => {
+    /** True only once OBS is known not to be recording, with no Start still unanswered. */
+    async stop() {
+      await busy(async () => {
         if (state.output === 'off') return
         set({ problem: null })
         request('StopRecord')
         await until(() => state.output === 'off')
-      }),
+      })
+      return state.linked && state.output === 'off' && !claim
+    },
     /** Gives `listener` each file OBS saves; once let go, only one already being recorded. */
     follow(listener) {
       onFile = listener

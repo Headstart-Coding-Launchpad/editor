@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 const GOES_ON = 'The lesson times keep going.'
-const LEFT_ALONE = 'It was already going, so Stop leaves it: stop it in OBS.'
+const LEFT_ALONE =
+  'This recording did not start it (it was already going, or started later), so Stop leaves it: stop it in OBS.'
 
 /** Under Start recording: link OBS with its password (kept in this browser), then what it says. */
 export function ObsSetup({ obs, state, ours, onStartWithout }) {
@@ -57,7 +58,7 @@ export function ObsSetup({ obs, state, ours, onStartWithout }) {
 }
 
 /** While recording: what OBS is doing. Nothing if it was never linked. */
-export function ObsNow({ obs, state, ours }) {
+export function ObsNow({ obs, state, ours, stopped }) {
   const { saved, linked, busy, output, problem } = state
   if (!saved && !problem) return null
   if (problem)
@@ -78,7 +79,7 @@ export function ObsNow({ obs, state, ours }) {
       </Line>
     )
   if (output === 'paused') return <Line role="alert">{`OBS is paused. ${GOES_ON}`}</Line>
-  if (ours) return <Line role="alert">{`OBS has stopped recording. ${GOES_ON}`}</Line>
+  if (ours || stopped) return <Line role="alert">{`OBS has stopped recording. ${GOES_ON}`}</Line>
   return <Line>OBS is not recording.</Line>
 }
 

@@ -38,6 +38,17 @@ export function updateRecording(lessonId, id, change) {
   if (next.some((rec, i) => rec !== list[i])) writeRecordings(lessonId, next)
 }
 
+/** OBS was found not recording: whatever it records next was not started by these. */
+export function dropObsClaims(lessonId) {
+  for (const { id, obs, stoppedAt } of readRecordings(lessonId))
+    if (obs && !stoppedAt)
+      updateRecording(lessonId, id, (rec) => ({
+        ...rec,
+        obs: false,
+        obsStopped: !!rec.startedAt, // so the pop-out still says OBS stopped
+      }))
+}
+
 function subscribe(onChange) {
   window.addEventListener('storage', onChange) // the other window
   window.addEventListener(CHANGED, onChange) // this one

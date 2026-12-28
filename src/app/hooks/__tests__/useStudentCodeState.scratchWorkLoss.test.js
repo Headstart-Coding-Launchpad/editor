@@ -1,7 +1,10 @@
 // Scratch work loss (tutor report, 1 Dec 2026): a tutor sandbox saved over the child's task
 // blocks, a pushed set of blocks came back over newer work, and a workspace's last save went to
 // whichever store the screen had just switched to.
+import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RecorderContext } from '../../recording/recorderContext'
+import { ephemeralStorage } from '../../studentStorage'
 import {
   ANON,
   LESSON_ID,
@@ -102,6 +105,22 @@ describe("a leaving workspace's last save goes where its blocks came from", () =
     actSync(() => flush(scratchBlocks('sandbox')))
     expect(read(personalKey)).toEqual({ state: scratchBlocks('sandbox') })
     expect(read(taskKey('t1'))).toEqual({ state: scratchBlocks('task') })
+  })
+})
+
+describe('a recorded view that has gone saves nothing more', () => {
+  it('a late Scratch save cannot bring back a take Restart task discarded', () => {
+    const wrapper = ({ children }) =>
+      createElement(RecorderContext.Provider, { value: { recording: true } }, children)
+    const h = render({ phase: 'solo', previewMode: 'recording', wrapper })
+    const flush = h.result.current.handleScratchChange
+    const saved = () => ephemeralStorage.loadSavedCode(LESSON_ID, 't1', ANON)
+    actSync(() => flush(scratchBlocks('take')))
+    expect(saved()).toEqual({ state: scratchBlocks('take') })
+    h.unmount()
+    ephemeralStorage.saveCode(LESSON_ID, 't1', ANON, { state: scratchBlocks('clean') })
+    flush(scratchBlocks('take'))
+    expect(saved()).toEqual({ state: scratchBlocks('clean') })
   })
 })
 

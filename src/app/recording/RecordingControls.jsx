@@ -17,7 +17,13 @@ import {
   stopRecording,
   taskStarts,
 } from './recording'
-import { isGoing, updateRecording, useRecordings, writeRecordings } from './recordingStore'
+import {
+  dropObsClaims,
+  isGoing,
+  updateRecording,
+  useRecordings,
+  writeRecordings,
+} from './recordingStore'
 
 /** `#/recording/:lessonId`: the pop-out window with every recording control (staff only, App.jsx). */
 export default function RecordingControls() {
@@ -26,7 +32,7 @@ export default function RecordingControls() {
   const [chosenId, setChosenId] = useState(null)
   const going = list.find(isGoing)
   const shown = going ?? list.find((r) => r.id === chosenId) ?? list[0]
-  const obs = useObs(!!going)
+  const obs = useObs(lessonId, !!going)
   const rec = shown && !going ? endStale(shown) : shown
   const remove = () =>
     writeRecordings(
@@ -61,10 +67,11 @@ export default function RecordingControls() {
 }
 
 /** This window's link to OBS, tried again on its own whenever there is a recording to work. */
-function useObs(needed) {
+function useObs(lessonId, needed) {
   const [obs] = useState(createObs)
   const state = useSyncExternalStore(obs.subscribe, obs.get)
   useEffect(() => obs.close, [obs])
+  useEffect(() => obs.onOff(() => dropObsClaims(lessonId)), [obs, lessonId])
   useEffect(() => {
     if (needed && obs.get().saved && !obs.get().linked) obs.relink()
   }, [needed, obs])
@@ -76,19 +83,30 @@ const WINDOW_TIPS =
 
 function Waiting({ rec, obs, state, onCancel }) {
   const [starting, setStarting] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [unsure, setUnsure] = useState(false)
   const change = (fn) => updateRecording(rec.lessonId, rec.id, fn)
   const begin = () => change(startRecording)
+  const beginWithoutObs = () =>
+    change((r, now) => startRecording({ ...r, obs: false, obsStopped: false }, now))
   // With OBS linked, time zero is when OBS says it is recording; if it can't, ObsSetup says why.
   async function start() {
     if (!state.saved) return begin()
     setStarting(true)
-    const recording = await obs.start((ours) => change((r) => ({ ...r, obs: ours })))
+    const recording = await obs.start((ours) =>
+      change((r) => ({ ...r, obs: ours, obsStopped: false }))
+    )
     setStarting(false)
     if (recording) begin()
   }
   async function cancel() {
-    // Only after a Start that OBS answered too late.
-    if (rec.obs && state.output !== 'off') await obs.stop()
+    // OBS may be recording for us (a Start it answered late, or an earlier recording's).
+    if (rec.obs) {
+      setCancelling(true)
+      const off = await obs.stop()
+      setCancelling(false)
+      if (!off && !unsure) return setUnsure(true) // a second press cancels all the same
+    }
     onCancel()
     window.close()
   }
@@ -98,16 +116,26 @@ function Waiting({ rec, obs, state, onCancel }) {
         type="button"
         className="btn-primary"
         style={s.start}
-        disabled={starting || (state.busy && !state.saved)} // the first Link OBS is still going
+        disabled={starting || cancelling || (state.busy && !state.saved)} // or first Link OBS
         onClick={start}
       >
         {starting ? 'Starting OBS…' : 'Start recording'}
       </button>
       <p style={s.task}>Set up OBS, then press Start. Nothing is timed until you do.</p>
-      <button type="button" className="btn-ghost-outline" disabled={starting} onClick={cancel}>
-        Cancel
+      <button
+        type="button"
+        className="btn-ghost-outline"
+        disabled={starting || cancelling}
+        onClick={cancel}
+      >
+        {unsure ? 'Cancel anyway' : 'Cancel'}
       </button>
-      <ObsSetup obs={obs} state={state} ours={rec.obs} onStartWithout={begin} />
+      {unsure && (
+        <p role="alert" style={s.alert}>
+          Could not check that OBS has stopped. Look at OBS, then press Cancel anyway.
+        </p>
+      )}
+      <ObsSetup obs={obs} state={state} ours={rec.obs} onStartWithout={beginWithoutObs} />
       <p style={s.note}>{WINDOW_TIPS}</p>
     </>
   )
@@ -168,7 +196,7 @@ function Going({ rec, obs, state }) {
       <button type="button" className="btn-danger" style={s.stop} onClick={stop}>
         Stop
       </button>
-      <ObsNow obs={obs} state={state} ours={rec.obs} />
+      <ObsNow obs={obs} state={state} ours={rec.obs} stopped={rec.obsStopped} />
       <p style={s.note}>{WINDOW_TIPS} The times keep going.</p>
     </>
   )
@@ -251,6 +279,7 @@ const s = {
   task: { margin: '4px 0 16px', fontSize: 18, fontWeight: 600 },
   go: { width: '100%', padding: 18, fontSize: 20 },
   stop: { display: 'block', margin: '28px 0 0 auto' }, // well away from Restart task, which asks nothing
+  alert: { margin: '8px 0', fontSize: 14, fontWeight: 700, color: 'var(--colour-error-text)' },
   cuts: { marginTop: 14, fontSize: 14, lineHeight: 1.6 },
   note: { margin: '10px 0 16px', fontSize: 14, color: 'var(--colour-text-muted, #64748b)' },
   title: { margin: '0 0 12px', fontSize: 22 },

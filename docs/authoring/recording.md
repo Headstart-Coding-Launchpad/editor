@@ -57,13 +57,14 @@ From then on the pop-out links by itself. The password is kept as plain text in 
 
 | When | What happens |
 |---|---|
-| OBS is closed, says no, or has not answered in 5 seconds | The pop-out says so. **Start without OBS** goes on with the lesson times only |
+| OBS is closed, says no, or has not answered in 5 seconds | The pop-out says so. **Start without OBS** goes on with the lesson times only, and Stop leaves OBS alone, even if it starts late |
 | **Try again** after a problem | It links again from nothing and asks what OBS is doing |
 | Record lesson is pressed again while OBS still records an earlier one of this lesson | OBS keeps going in the same file, and the new recording's Stop (or Cancel) stops it |
 | OBS is already recording at Start | It is left alone, at Start and at Stop, and the pop-out says to stop it in OBS |
 | OBS stops or pauses, or the link drops, mid-recording | The pop-out says so. The lesson times keep going |
+| The pop-out sees that OBS is not recording (stopped by hand, say) | This recording lets go of OBS: if it is started again by hand, Stop and Cancel leave it. A stop and restart while the pop-out is closed or unlinked is not seen |
 | The pop-out is closed and brought back | It links again. OBS is never asked to record twice |
-| Cancel before Start | Nothing is sent to OBS |
+| Cancel before Start | If this recording (or the earlier one it took over from) asked OBS to record, OBS is stopped first. If that cannot be checked, the pop-out stays open and says so; **Cancel anyway** then cancels. Otherwise nothing is sent to OBS |
 
 After Stop the pop-out shows where OBS saved the file. If OBS was stopped by hand while the pop-out
 was closed, or the link was down, the path is not known.
