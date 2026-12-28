@@ -57,6 +57,7 @@ Checks can verify:
 - **Desktop**: filesystem checks (as above) plus Recycle Bin membership, window open/closed/minimized/maximized state, a window moved into a screen zone or resized, two windows arranged side by side, simulated-browser page visits, and search-engine query matching
 - **Quiz**: correct answer match
 - **Demo tasks** (Python, Turtle, Arcade Kit, Electronics, HTML, Scratch): that the student pressed Run (Run game, or Scratch's green flag) at least once — `run_attempted`, optionally requiring a run without an error
+- **Scratch, what the child does**: selected a sprite, clicked one on the stage, or added a sprite, costume, sound or backdrop (a named one or any), ticked as they do it
 
 After the same hint appears twice in a row, solo students can optionally view the complete reference code (if defined on the task).
 
@@ -101,7 +102,8 @@ After the same hint appears twice in a row, solo students can optionally view th
 - Card status chips are single icons (✓ ✕ ⚠ 💬 ✋ 💤 📋 ⛶ 📤 💡 🪟 ✏️), with the words on hover
 - A run that crashed shows ⚠ Error (hover for the error line), separately from ✕ Failed (ran, but the check didn't pass); the grid header counts errored students on their own
 - A compact student list (8 Nov 2026): one slim row per student, so most of a class fits at 1366x768. Each row shows a plain status: Needs help, Stuck (failed the check 3 times in a row, or the same error 3 runs in a row), Failed, Error, Finished, Away or Offline, or a typing / idle cue, plus a short output stub. Help rows sit at the top as a card with a big "Help <name>" (opens their Student View) and "I'm on it", which keeps the card where it is, saying "You're helping" with Open (this tutor's screen only; 17 Dec 2026). After a Hint, Thumbs up or Nudge a 3-second toast says "Hint sent to Ben" and a small line stays under that row until the child reacts or 2 minutes pass (also this screen only); offline students sit at the bottom; rows only move when a state changes. "Finished (N)" filters to the students who finished; the header counts each state and says when several students show the same output. Hover for the row's icons (🔔 Nudge while Away, 👍 Thumbs up, 👁 Open) and the last output; the icons also show on keyboard focus and while the row is open (so a touch screen taps the row open); click a row to open it in place, with More for everything the old card showed; the ⋯ menu has every other action (award badge, hint, message, fullscreen, side-quest, rename, class list, remove). One home each (27 Nov 2026): each tutor action has one place on the dashboard and one in the student pop-up
-- See the hint each student is being shown: a 💬 chip on the card (hover for the hint, how many times in a row they've failed, and any "Want a hint?" offer they haven't opened; "Your hint" when it's your override), the same hint in a "Amy sees" panel at the top of the student's modal, and a "Common hints right now" list above the cards when two or more students are seeing the same hint (click to outline them). Live lesson tasks only; cleared when they pass or the task changes
+- See the hint each student is being shown: a 💬 chip on the card (hover for the hint, how many times in a row they've failed, and any "Want a hint?" offer they haven't opened; "Your hint" when it's your override), the same hint as the child's own card in the Student View, and a "Common hints right now" list above the cards when two or more students are seeing the same hint (click to outline them). Live lesson tasks only; cleared when they pass or the task changes
+- The Student View shows what the child sees (Dec 2026), read-only with their buttons greyed: an "Amy sees right now" strip with their message, nudge, thumbs up or badge card; their check card (your blue hint, "Not quite", "Correct!") bottom left; a ghost Run button or key row while you make one glow; and the red line where their Python code crashed. The child's tap on Got it or I'm here is not saved, so a message or nudge leaves the strip at their next Run or after 2 minutes. Whether they are on a tablet is not known, so a glowing key always shows the key row. Not shown: the error help steps they opened
 - **💡 Send hint** (StudentModal header): a small box; your text goes onto that student's hint banner for the current task, as the student sees any hint. It does not mark the task passed or failed and changes no check state (unlike Mark Fail). It shows on your card's 💬 chip and the "Your hint" panel, clears when their next check result lands, a run starts or the task changes. Information tasks and the session sandbox don't offer it
 
 ### Task Navigator
@@ -204,7 +206,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 ### Lesson UI
 - One-row top bar that never wraps or changes height: title and LIVE, the 🎖️ moments button, ✋ Help, 📤 Share, the task dots (they shrink, then scroll sideways, with 12+ tasks) and the student's name as a small chip; on a phone it is always two rows instead (the rocket, the title and the SOLO/LIVE dot on top; then ‹, N of M, ›, the countdown, ✋ Help and a ⋯ More menu holding Share, Not today, Shared work, Download code, Sound, Coding moments and the name, with a dot on More when something inside is new; no task circles), and on a tablet it shows the rocket alone so the task circles fit
 - Lesson title, level badge, "Lesson N" (when the lesson has a `lessonNumber`), and mode indicator (solo / live / sandbox)
+- Solo: a task with a `recordingPart` shows "▶ Watch this part of the lesson" docked with its task card (the first play opens it big): only that part of the lesson video, stopping with Watch again; with a `pause`, the intro stops for the child's go and "Watch how it's done" follows, big once their code passes (lessons with no parts keep the floating Class recording player)
 - Task progress dots — clickable for past tasks, locked for future tasks, current highlighted
+- Scratch block category buttons (laptop and tablet, not phones): one tap jumps the block palette to Events, Motion, Looks and so on; only the categories the task has
 - Collapsible explainer panel with Markdown formatting, inline topic definitions (not on Scratch lessons — the topic library is disabled there), and Scratch block visualisation
 - Numbered code blocks with marked lines (` ```python {lines=3} `, `{numbered}`): app-drawn line numbers, a band, bar and arrow on the marked line, plain copy; in explainers, quiz questions, tutor views and Builder preview
 - Explainer text is not selectable/copyable for students (teacher and builder previews are unaffected)
@@ -227,6 +231,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 ### Task Navigation
 - **Live mode**: teacher controls the current task; students cannot advance past it
 - **Solo mode**: free navigation; one task ahead unlocks after the check passes; previous tasks are viewable in read-only
+- **Video taster ending** (lesson setting, off by default): a ticked lesson done solo ends on one big "Book a free taster" link for the grown-up, instead of the playground, Solo Challenge and coding moments; never in a live class, and hidden after one until the page is reloaded
 
 ### Coding moments (live badges)
 - When the tutor awards a student a badge, a small card drops down top-centre, just under the top bar (emoji, title and blurb, with a flip and one shine sweep), for about 2.5 s, then docks into the compact **🎖️** moments button in the top bar (no count). Its popover lists their own badges and holds the speaker toggle. A subtle two-note chime plays; the speaker toggle is the same device-wide Sounds mute as the top-bar 🔊 button, and the tutor's **Sounds off** silences it for the class
@@ -268,6 +273,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - `runOnOpen` (Python, Turtle; default on with `scrub`) runs the code once as a preview when the task opens, so the picture shows straight away: no checks, no attempt, not a Run; never for `input()` programs
 - When the drag or popover ends the value is one real edit (saved, sent to a watching tutor, one Undo step), counted as an edit rather than typed characters. Per-line slider ranges via `scrub.ranges`; the session report counts each student's scrubs per task
 - Builder: Task options → Live scrubbing (numbers, colours, True / False, ranges by line)
+- The Python playground (every kit) and the Turtle playground have scrubbing on (`playgroundScrub`): Turtle redraws live, Python live for a Stage program; no checks on release and no run on open. Only a drag, colour pick or True / False flip redraws: typing never runs the code by itself (`typedRedraw: false`; a lesson's scrub task still redraws as you type), so a typed change waits for Run / Draw. Solo and local, so nothing is sent or counted for a tutor
 
 ### Locked Lines, Hidden Setup and Puzzles (Python, Turtle)
 - `#@lock-values` locks a line except its values (plain string contents, empty strings too, and numbers): the values get a dashed "you can change this" box, the cursor snaps into them, and anything else on the line is read-only ("Only the values on this line can change")
@@ -275,6 +281,19 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - `setupCode` runs before the student's code on every Run in the same program, never shown; its variables show in the name-tag panel and checks see them; student line numbers are unchanged and a setup error shows only "This task's setup has a problem — tell your tutor." `setupNote` is a line above the editor
 - `puzzle.maxLines` shows a live "3 / 4 lines" counter and the `max_lines` check enforces it; `puzzle.par` shows "Solved at par ⭐" / "Solved in 2 changes (par 1)" after a pass. The tutor's card shows "Solved at par" / "Over line limit"; the session report adds `linesUsed` and `changesFromStarter`
 - Builder: `max_lines` checks show as their own row in the check editor; the fields are authored in lesson YAML
+
+### Electronics: Follow the Wires
+- Tap a part on the breadboard and the wires and parts on its path light up blue, the rest fades, and one line under the board reads the path: "Battery + → Horn button → Launch horn → Battery −". Tap the part again, or the empty board, to clear it (adding a part, starting a wire, deleting the part and Reset clear it too); Close on the part's panel keeps the path lit
+- It follows what is really wired. With an open end, several paths, a short circuit, an LED or diode the wrong way round, or no wires it lights what is joined and says so in words instead of reading a path
+- Pressing a button, flipping a switch, dragging a part and tapping a wire work as before
+- The tutor gets the same on the student's board in the student modal; it stays on the tutor's own screen, and goes when they move to another student or task
+
+### Electronics: Little Hops and Tidy Up
+- Where two wires cross without being joined, one is drawn with a small hop over the other, on every board (student, tutor, Builder). Wires that are joined, or only touch at a pin, get no hop. A wire is still pressed, deleted and followed as before
+- **✨ Tidy up**, under the board, moves the parts into neat rows, one per circuit, with the battery or Micro Controller on the left. The wiring and each part's turn stay the same, and locked parts do not move. Parts not wired yet go in the last row; two circuits share a row only when there is no room for one each
+- The button then says **Undo tidy**, which puts every part back exactly where it was. It lasts until the student moves, adds, deletes or wires a part (pressing buttons and switches keeps it), and does not outlive a page reload
+- When the parts do not fit in rows, or no layout is clearly easier to read, the board is left alone and the button says "As neat as it gets"
+- The tutor sees the tidied board live, as when a part is dragged, before any check. Tutors can tidy the board themselves only while editing the student's work; a watched (read-only) board and the Builder have no Tidy up
 
 ### Scratch Slow-mo
 - On Scratch tasks with `slowMo` enabled, four big buttons under the stage (icon + word, 44 px+ for tablets): **Slow-mo** (run at the speed slider's blocks a second), **Pause**, **Step** (one block) and **Restart**
@@ -311,7 +330,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - At the end of a live session, learners who edited Python tasks are reminded to download all of their saved code tasks in one `.launchpad` file
 - Download current Python code from personal or teacher-managed lesson sandboxes
 - Open a `.launchpad` file or choose a sandbox type from the landing page (Python currently); both use the same focused Python editor with Run and Download controls
-- Python playground (`/playground/python`, every Python kit): **Open file** and **Save file** in the code row, before Blocks. Save downloads the code as a `.py` file; Open picks a `.py` file from the device (browser upload only, nothing is sent anywhere) and, when the page holds code other than the kit's starter, asks first: Cancel, Save mine first, or Open the file. Opening clears the old output and stage; Reset Code forgets the opened file's name. Other files, binary files, unreadable files and files over 200 KB get a kind note and leave the code alone; a file that is not UTF-8 is read as Windows text; Windows line endings become plain ones, a BOM is dropped, emoji and tabs are kept. On a phone-width code row the two become one File button (Save works while a program runs; Open waits). Blocks (the brackets) works on opened code as on typed code. The Turtle and Game kits have their own playgrounds and no Open file yet. The playground is private and local, so there is no tutor view of it
+- Python playground (`/playground/python`, every Python kit): **Open file** and **Save file** in the code row, before Blocks. Save downloads the code as a `.py` file; Open picks a `.py` file from the device (browser upload only, nothing is sent anywhere) and, when the page holds code other than the kit's starter, asks first: Cancel, Save mine first, or Open the file. Opening clears the old output and stage; Reset Code forgets the opened file's name. Other files, binary files, unreadable files and files over 200 KB get a kind note and leave the code alone; a file that is not UTF-8 is read as Windows text; Windows line endings become plain ones, a BOM is dropped, emoji and tabs are kept. On a phone-width code row the two become one File button (Save works while a program runs; Open waits). Blocks (the brackets) works on opened code as on typed code. The Turtle and Arcade (Game kit) playgrounds have the same Open file and Save file at the top of their **More** menu (the code row is unchanged); Arcade saves and opens the code only, its sprites stay as they are, and Open waits while the game plays. The playground is private and local, so there is no tutor view of it
 
 ---
 
@@ -389,6 +408,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - **Version footer**: the bottom of every Admin tab shows `LaunchPad vMAJOR.MINOR.BUILD · commit · built date` (BUILD rises on every merge to `main`), with a Copy button for bug reports; clicking the version opens "What's new" milestone release notes
 
 ---
+
+### Recording mode
+- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson window becomes exactly a child's solo view, on a clean start with nothing saved, while a pop-out window holds the recording time, the current task, Mark "your go", Stop, and afterwards each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
 
 ## Feedback
 

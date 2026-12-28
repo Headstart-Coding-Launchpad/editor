@@ -32,10 +32,11 @@ if (typeof window !== 'undefined') {
   // Blockly.inject preloads its click sounds from the internet with Node's real fetch. When
   // that fails the rejection is unhandled and the suite exits 1 with every test passing.
   // Arcade's ArcadePreview preloads Pyodide the same way. Answer those with an empty file;
-  // every other request goes through unchanged.
+  // every other request goes through unchanged. The app's own /blockly-media/ sounds are
+  // relative addresses, which Node's fetch cannot parse, so they are answered too.
   const realFetch = globalThis.fetch
   globalThis.fetch = (input, init) =>
-    /^https:\/\/(blockly-demo\.appspot\.com|cdn\.jsdelivr\.net\/pyodide)\//.test(
+    /^(https:\/\/(blockly-demo\.appspot\.com|cdn\.jsdelivr\.net\/pyodide)|\/blockly-media)\//.test(
       String(input?.url ?? input)
     )
       ? Promise.resolve(new Response(new ArrayBuffer(0)))

@@ -1,26 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { extractYouTubeId } from '../../shared/youtube'
-
-// Loaded once per page and cached, since YouTube's IFrame API script defines a single
-// global callback (window.onYouTubeIframeAPIReady) that every player instance shares.
-let youTubeApiPromise = null
-function loadYouTubeIframeApi() {
-  if (typeof window === 'undefined') return Promise.resolve(null)
-  if (window.YT?.Player) return Promise.resolve(window.YT)
-  if (youTubeApiPromise) return youTubeApiPromise
-  youTubeApiPromise = new Promise((resolve) => {
-    const previous = window.onYouTubeIframeAPIReady
-    window.onYouTubeIframeAPIReady = () => {
-      if (typeof previous === 'function') previous()
-      resolve(window.YT)
-    }
-    const script = document.createElement('script')
-    script.src = 'https://www.youtube.com/iframe_api'
-    script.async = true
-    document.head.appendChild(script)
-  })
-  return youTubeApiPromise
-}
+import { loadYouTubeIframeApi } from './youTubeIframeApi'
 
 // Small fixed-corner pop-out for a class's recorded session (solo mode only — see
 // lesson-schema.md `recordingUrl`). Hiding pauses playback via the IFrame Player API;

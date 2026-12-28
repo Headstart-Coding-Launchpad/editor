@@ -479,3 +479,87 @@ describe('handleShowCompleteCode', () => {
     expect(e.result.current.checkPassed).toBe(true)
   })
 })
+
+// Lessons that keep the starter only in the starter stage (no task.starterBlocks).
+describe('a starter kept only in the starter stage', () => {
+  const stageOnly = () => {
+    const lesson = scratchLesson()
+    delete lesson.tasks[0].starterBlocks
+    lesson.tasks[0].codeStages = [
+      { label: 'Starter', role: 'starter', blocks: scratchBlocks('starter') },
+    ]
+    return lesson
+  }
+
+  it.each([
+    ['Reset Blocks', (cs) => cs.handleResetCode()],
+    ['Use Starter', (cs) => cs.handleAcceptGenericNextStage(0)],
+  ])('%s puts it back', (name, act) => {
+    const h = renderStudentCodeState({ lesson: stageOnly(), currentTaskId: 't1' })
+    actSync(() => act(h.result.current))
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('starter'))
+  })
+})
+
+describe('"Use <stage>"', () => {
+  const use = (lesson, stage) => {
+    lesson.tasks[0].codeStages = [stage]
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    const before = JSON.stringify({ ...localStorage })
+    actSync(() => h.result.current.handleAcceptGenericNextStage(0))
+    return { ...h, before }
+  }
+
+  it.each([
+    ['authored stage', { role: 'complete', blocks: scratchBlocks('mine') }, 'mine'],
+    ['task field', { role: 'complete' }, 'complete'],
+  ])('scratch: complete blocks from the %s count as seeing the answer', (_, stage, blocks) => {
+    const h = use(scratchLesson(), stage)
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks(blocks))
+    expect(h.writers.recordCompleteShownSignal).toHaveBeenCalledWith(ANON, 't1', 'show')
+  })
+
+  it('scratch: a starter stage with no blocks uses the task blocks', () => {
+    const h = use(scratchLesson(), { role: 'starter' })
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('starter'))
+  })
+
+  it.each([
+    ['complete', undefined],
+    ['complete', {}],
+    ['starter', undefined],
+  ])(
+    'scratch: a %s stage with nothing to load (%j) changes and reports nothing',
+    (role, blocks) => {
+      const lesson = scratchLesson()
+      delete lesson.tasks[0].completeBlocks
+      if (role === 'starter') delete lesson.tasks[0].starterBlocks
+      const h = use(lesson, { role, blocks })
+      expect(h.result.current.scratchExternalState).toBeFalsy()
+      expect(JSON.stringify({ ...localStorage })).toBe(h.before)
+      expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
+    ['python', pythonLesson],
+    ['arcade', arcadeLesson],
+    ['electronics', electronicsLesson],
+    ['filesystem', filesystemLesson],
+    ['desktop', desktopLesson],
+  ])('%s: a starter or complete stage is left alone, as before', (_, make) => {
+    for (const role of ['starter', 'complete']) {
+      const h = use(make(), { role })
+      expect(JSON.stringify({ ...localStorage })).toBe(h.before)
+      expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+    }
+  })
+})
+
+it('Reset Blocks matches the first load when the task and starter stage differ', () => {
+  const lesson = scratchLesson()
+  lesson.tasks[0].codeStages = [{ role: 'starter', blocks: scratchBlocks('stage0') }]
+  const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+  actSync(() => h.result.current.handleResetCode())
+  expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('stage0'))
+})

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ref, set } from 'firebase/database'
 import { db } from '../../shared/firebase'
 import * as hb from '../../shared/healthBeacon'
+import { onPageCrash } from '../../shared/studentHealth'
 const MIN_MS = hb.HEALTH_BEACON_MIN_INTERVAL_MS
 
 /** Writes the beacon to the student's own node; never recreates a missing one (resolves false). */
@@ -15,6 +16,10 @@ export function useStudentBeacon({ sessionKey, session, identity, cs, connected,
   const sessionRef = useRef(session)
   sessionRef.current = session
   const id = identity?.anonymousId ?? null
+  // A whole-page crash flags the card like a pane's (cs.setScreenError: own live screen only).
+  // React runs this cleanup only after the route boundary has reported.
+  const setScreenError = cs?.setScreenError
+  useEffect(() => onPageCrash(() => setScreenError?.('page', true)), [sessionKey, setScreenError])
   useHealthBeacon({
     enabled: !!rest.live && !!session?.students?.[id],
     anonymousId: id,

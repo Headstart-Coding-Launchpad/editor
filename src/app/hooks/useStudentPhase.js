@@ -21,6 +21,13 @@ function isRecentEndScreenReload(session, identity, now = Date.now()) {
   return session.endedAt != null && now - session.endedAt < END_SCREEN_RESTORE_MS
 }
 
+// A class has ended under this child during this page load. Memory only, so it outlives the
+// StudentView remount a Solo Challenge link causes; a reload forgets it.
+let classEnded = false
+export function forgetClassEnded() {
+  classEnded = false
+}
+
 export function useStudentPhase({
   session,
   sessionLoading,
@@ -51,6 +58,8 @@ export function useStudentPhase({
 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
+  // Session ended, and so everything offered on it, is after a class.
+  if (phase === 'ended') classEnded = true
 
   // Stable refs for joining callbacks so the effect dep array stays on `phase` only
   const registerJoiningRef = useRef(registerJoining)
@@ -174,6 +183,8 @@ export function useStudentPhase({
         setPhase('choice')
         return
       }
+      // The class ended while this child was waiting or typing their name.
+      if (phaseRef.current === 'waiting' || phaseRef.current === 'name-entry') classEnded = true
       if (!identity) createIdentity('Solo', Date.now())
       setPhase('solo')
       return
@@ -357,6 +368,7 @@ export function useStudentPhase({
   }
 
   return {
+    afterClass: classEnded,
     phase,
     setPhase,
     currentTaskId,

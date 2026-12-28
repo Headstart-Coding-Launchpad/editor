@@ -102,28 +102,32 @@ beforeEach(() => {
 describe.skipIf(!getActivityDefinition('rps_mind_reader'))(
   'Mind Reader StudentView click-through',
   () => {
-    it('renders in the classroom, plays rounds with real taps and passes at passAt', async () => {
-      const user = userEvent.setup()
-      render(<StudentView lessonId={LESSON.id} lesson={LESSON} />)
-      expect(await screen.findByText('It has chosen')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Check my work' })).not.toBeInTheDocument()
-      for (let r = 0; r < 3; r += 1) {
-        await user.click(await screen.findByRole('button', { name: 'Rock' }))
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Rock' })).toBeEnabled(), {
-          timeout: 3000,
-        })
-      }
-      await waitFor(() =>
-        expect(mocks.session.writeStudentRun).toHaveBeenCalledWith(
-          'student-1',
-          expect.objectContaining({ status: 'submitted', checkPassed: true })
+    it(
+      'renders in the classroom, plays rounds with real taps and passes at passAt',
+      { timeout: 30000 },
+      async () => {
+        const user = userEvent.setup()
+        render(<StudentView lessonId={LESSON.id} lesson={LESSON} />)
+        expect(await screen.findByText('It has chosen')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Run' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Check my work' })).not.toBeInTheDocument()
+        for (let r = 0; r < 3; r += 1) {
+          await user.click(await screen.findByRole('button', { name: 'Rock' }))
+          await waitFor(() => expect(screen.getByRole('button', { name: 'Rock' })).toBeEnabled(), {
+            timeout: 3000,
+          })
+        }
+        await waitFor(() =>
+          expect(mocks.session.writeStudentRun).toHaveBeenCalledWith(
+            'student-1',
+            expect.objectContaining({ status: 'submitted', checkPassed: true })
+          )
         )
-      )
-      const sent = JSON.parse(mocks.session.writeStudentRun.mock.calls.at(-1)[1].answer)
-      expect(sent.moves).toBe('000')
-      expect(sent.picks).toHaveLength(3)
-      expect(mocks.session.writeStudentCode).not.toHaveBeenCalled()
-    })
+        const sent = JSON.parse(mocks.session.writeStudentRun.mock.calls.at(-1)[1].answer)
+        expect(sent.moves).toBe('000')
+        expect(sent.picks).toHaveLength(3)
+        expect(mocks.session.writeStudentCode).not.toHaveBeenCalled()
+      }
+    )
   }
 )

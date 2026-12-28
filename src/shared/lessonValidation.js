@@ -30,6 +30,7 @@ import {
 } from './taskUtils.js'
 import { isPlainObject } from './textUtils.js'
 import { validateSideQuests } from './sideQuests.js'
+import { validateRecordingPart } from './recordingPart.js'
 import {
   EXAMPLE_LANGUAGES,
   findExampleFenceProblems,
@@ -131,6 +132,9 @@ function validateLessonEnvelope(lesson, errors, extraRules) {
   // The calm Scratch screen's opt-out: the block palette starts open (src/modules/scratch/calm/).
   if (lesson.scratchPaletteClosed != null && typeof lesson.scratchPaletteClosed !== 'boolean') {
     errors.push('scratchPaletteClosed must be true or false when provided')
+  }
+  if (lesson.videoTaster != null && typeof lesson.videoTaster !== 'boolean') {
+    errors.push('videoTaster must be true or false when provided')
   }
 }
 
@@ -436,6 +440,9 @@ export function validateLessonTask(task, { n, lesson, flat, errors, warnings }) 
   // highlight: a control to pulse when the task opens (./controlHighlight.js), checked against
   // the task's effective module.
   validateTaskHighlight(task, { n, moduleType, isModuleTask: kind === 'module' }, errors, warnings)
+
+  // recordingPart: this task's part of the lesson's recordingUrl video, for solo students.
+  validateRecordingPart(task, { n, lesson }, errors, warnings)
 
   // inspector: the HTML Inspector (src/modules/html/inspector); the html module validates its shape.
   if (

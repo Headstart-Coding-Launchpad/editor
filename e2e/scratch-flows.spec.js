@@ -88,15 +88,53 @@ test('opening and closing the palette keeps the script still', async ({ page }) 
   expect(errors).toEqual([])
 })
 
+// The canvas itself: the script area also holds the category buttons, beside it or above it.
+const canvasBox = (page) =>
+  page
+    .getByTestId('scratch-blocks')
+    .locator('svg.blocklySvg')
+    .filter({ visible: true })
+    .boundingBox()
+
 test('a script dropped where the closed palette opens stays put', async ({ page }) => {
   const errors = await openScratch(page, 1)
   const hat = scriptBlock(page, 'event_whenflagclicked').first()
-  // Far left of the script area, low down: under the palette when it is open.
-  const area = await page.getByTestId('scratch-blocks').boundingBox()
-  const target = { x: Math.round(area.x) + 40, y: Math.round(area.y + area.height) - 120 }
+  // Far left of the canvas, low down: under the palette when it is open.
+  const canvas = await canvasBox(page)
+  const target = { x: Math.round(canvas.x) + 40, y: Math.round(canvas.y + canvas.height) - 120 }
 
   const landing = await dragBlock(page, hat, target)
   expectNear(await topLeft(hat), landing, 20, 'on drop')
+  await page.waitForTimeout(1500)
+  expectNear(await topLeft(hat), landing, 20, 'a moment later')
+  expect(errors).toEqual([])
+})
+
+test('a script dropped on the category buttons stays in sight', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+  const buttons = await page.getByRole('group', { name: 'Block categories' }).boundingBox()
+  const canvas = await canvasBox(page)
+
+  await dragBlock(page, hat, { x: buttons.x + 40, y: canvas.y + canvas.height - 120 })
+  await page.waitForTimeout(1500)
+  // Blockly brings it back to the canvas edge: not under the buttons, not across the script.
+  expect(Math.abs((await topLeft(hat)).x - canvas.x)).toBeLessThanOrEqual(20)
+  expect(errors).toEqual([])
+})
+
+// Blockly stops a press on a block from bubbling, so the canvas never counted as touched and the
+// script jumped to the left edge after the drop.
+test('a script dragged into the middle with the palette closed stays put', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  const hat = scriptBlock(page, 'event_whenflagclicked').first()
+  const area = await page.getByTestId('scratch-blocks').boundingBox()
+  const target = {
+    x: Math.round(area.x + area.width / 2),
+    y: Math.round(area.y + area.height) - 120,
+  }
+
+  const landing = await dragBlock(page, hat, target)
   await page.waitForTimeout(1500)
   expectNear(await topLeft(hat), landing, 20, 'a moment later')
   expect(errors).toEqual([])
@@ -122,4 +160,40 @@ test('Next and Previous between Scratch tasks keep the explainer in view', async
   await expect(column(SCRATCH_EXPLAINERS[0])).toBeVisible()
   await expect(column(SCRATCH_EXPLAINERS[1])).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test.describe('sideways phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+
+  const withVideoPart = (task) => ({
+    ...SCRATCH_LESSON,
+    recordingUrl: 'https://youtu.be/aaaaaaaaaaa',
+    tasks: [{ ...task, recordingPart: { start: 10, end: 40 } }],
+  })
+
+  // The video is folded to its button here, and the dock turns into a column: the card went 0px.
+  // The card's blue hint sits at its foot, so it is the first thing a squeezed card loses.
+  test('a task with a video part still shows its task card and blue hint', async ({ page }) => {
+    await openShot(page, withVideoPart(SCRATCH_LESSON.tasks[0]))
+    await expect(page.getByRole('button', { name: /Watch this part/ })).toBeVisible()
+    const hint = page.getByTestId('task-hint')
+    await expect.poll(() => hint.evaluate((el) => el.clientHeight)).toBeGreaterThan(30)
+    // Compact: a taller card leaves too little of the blocks to work in.
+    const card = await page.getByTestId('task-instructions').boundingBox()
+    expect(card.height).toBeLessThanOrEqual(120)
+  })
+
+  // A failed check's hint is taller than the nudge: the card grows rather than clipping it.
+  test('a failed Run beside a video part shows its whole hint', async ({ page }) => {
+    await openShot(page, withVideoPart(SCRATCH_LESSON.tasks[1]))
+    await page.getByRole('button', { name: /Run/ }).click()
+    const hint = page.getByTestId('task-hint')
+    await expect(hint).toHaveAttribute('data-tone', 'fail')
+    await expect(hint.getByRole('status')).toBeInViewport({ ratio: 1 })
+    // In the viewport is not enough: neither the hint box nor the card's foot may scroll.
+    for (const box of [hint, page.locator('[data-explainer-footer]')])
+      await expect
+        .poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeLessThanOrEqual(1)
+  })
 })

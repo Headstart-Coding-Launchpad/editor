@@ -2,6 +2,7 @@
 // No Blockly dependency — all inputs are plain JS values or workspace references.
 
 import { compareText, compareValues } from '../../shared/checkHelpers.js'
+import { CHILD_ACTIONS } from './childActions.js'
 
 // The Scratch check types (plus the core run_attempted, registered in ../checks.js). They are
 // judged inside the Scratch workspace (evaluateScratchCheck needs the blocks and sprite state),
@@ -90,6 +91,13 @@ export const SCRATCH_CHECK_CATALOG = Object.freeze(
       operators: NUMBER_OPERATORS,
       fields: ['variableName', 'operator', 'value', EVALUATION],
     },
+    // What the child does outside the blocks (childActions.js), judged as they do it.
+    ...Object.entries(CHILD_ACTIONS).map(([type, { item = 'sprite', fields }]) => ({
+      type,
+      subject: item,
+      timing: 'on_change',
+      fields,
+    })),
   ].map((def) =>
     Object.freeze({
       owner: 'module:scratch',

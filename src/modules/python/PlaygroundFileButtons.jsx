@@ -8,6 +8,43 @@ import { pyFileName, readPyFile } from './playgroundFile'
 // .py file", Ryan OK 3 Dec 2026). Opening over the child's code asks first, and clears the old
 // run. Save keeps the opened name. A phone row has one File button, its choices in a dialog.
 export default function PlaygroundFileButtons({ cs, task, short, tight }) {
+  const file = usePlaygroundFile({ cs, task })
+  const rowButtons = tight
+    ? [['File', 'File', file.openMenu]]
+    : [
+        ['Open file', short ? 'Open' : 'Open file', file.pick],
+        ['Save file', short ? 'Save' : 'Save file', file.save],
+      ]
+  return (
+    <>
+      {file.element}
+      {rowButtons.map(([name, label, onClick]) => (
+        <button
+          key={name}
+          type="button"
+          className="calm-row-btn"
+          aria-label={name}
+          onClick={onClick}
+          disabled={cs.running && name === 'Open file'}
+        >
+          {label}
+        </button>
+      ))}
+    </>
+  )
+}
+
+// CalmCodeRow's More items for a usePlaygroundFile (Turtle and Arcade playgrounds, Ryan OK 11 Dec).
+export function playgroundFileItems(file, running) {
+  return [
+    { id: 'open-file', icon: '📂', label: 'Open file', onClick: file.pick, disabled: running },
+    { id: 'save-file', icon: '💾', label: 'Save file', onClick: file.save },
+  ]
+}
+
+// `pick` (the device's file picker), `save` (a .py download), `openMenu` (the phone's File dialog)
+// and `element` (the hidden picker and dialog, rendered once). `running`: Arcade's game, not cs's.
+export function usePlaygroundFile({ cs, task, running = cs.running }) {
   const inputRef = useRef(null)
   const panelRef = useRef(null)
   const [fileName, setFileName] = useState(null)
@@ -61,7 +98,7 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
   const choices = ask?.menu
     ? [
         ['Cancel', close],
-        ['Open file', fromMenu(pick), false, cs.running],
+        ['Open file', fromMenu(pick), false, running],
         ['Save file', fromMenu(save), true],
       ]
     : ask?.error
@@ -76,14 +113,9 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
     : ask?.error
       ? `Can't open ${ask.name}`
       : `Open ${ask?.name}?`
-  const rowButtons = tight
-    ? [['File', 'File', () => setAsk({ menu: true, opener: document.activeElement })]]
-    : [
-        ['Open file', short ? 'Open' : 'Open file', pick],
-        ['Save file', short ? 'Save' : 'Save file', save],
-      ]
+  const openMenu = () => setAsk({ menu: true, opener: document.activeElement })
 
-  return (
+  const element = (
     <>
       <input
         ref={inputRef}
@@ -93,18 +125,6 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
         data-testid="playground-open-file-input"
         onChange={handlePick}
       />
-      {rowButtons.map(([name, label, onClick]) => (
-        <button
-          key={name}
-          type="button"
-          className="calm-row-btn"
-          aria-label={name}
-          onClick={onClick}
-          disabled={cs.running && name === 'Open file'}
-        >
-          {label}
-        </button>
-      ))}
       {ask &&
         createPortal(
           <div
@@ -142,6 +162,7 @@ export default function PlaygroundFileButtons({ cs, task, short, tight }) {
         )}
     </>
   )
+  return { pick, save, openMenu, element }
 }
 
 const REPLACE_NOTE =

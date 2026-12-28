@@ -36,6 +36,8 @@ export default defineModule({
     playground: false,
   },
   capabilities: {
+    // Never sets `runStatus` (the recording player's ending has no Run to wait for).
+    noRunSignal: true,
     stageReveal: 'offer',
     teacherStageReveal: false,
     highlights: false,

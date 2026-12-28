@@ -47,6 +47,18 @@
 // Ryan OK 17 Dec 2026 (handoff 499, 'Yes merge tutor work', second branch of +870 in all): feature/tutor-view-falling-words-clicked-in, 219658 -> 219976 (+318 lines)
 // Ryan OK 19 Dec 2026 ('yes slide code size'): fix/info-slide-code-width, 219976 -> 219988 (+12).
 // Ryan OK 21 Dec 2026 ('Yes merge electronics'): feature/electronics-parity, locked lines, What to change box, error help and the part panel fix, 219988 -> 220183 (+195).
+// Ryan OK 22 Dec 2026 ('Yes merge short links', up to +12): feature/short-solo-links, 220183 -> 220195 (+12).
+// Ryan OK 22 Dec 2026 ('Yes merge code fix', about +120): fix/live-code-loss-small, 220195 -> 220316 (+121), useStudentCodeState.js 4044 -> 4084.
+// Ryan OK 22 Dec 2026 ('All three'): feature/recording-mode, feature/electronics-wire-tidy and feature/scratch-add-select-checks, 220316 -> 222130 (+1814), ScratchWorkspace.jsx 4963 -> 5013 (+50), LessonTaskContent.jsx 1589 -> 1590 (+1).
+// Ryan OK 23 Dec 2026 ('Yes merge video player'): feature/solo-recording-parts, 222130 -> 222748 (+618).
+// Ryan OK 23 Dec 2026 ('Merge all, merge bing fix , merge join line'): fix/scratch-hint-order, 222748 -> 222798 (+50), ScratchWorkspace.jsx 5013 -> 5019, LessonTaskContent.jsx 1590 -> 1592.
+// Ryan OK 23 Dec 2026 ('yes merge indent fix', +123; 'Yes merge click fix', +133; python bar fix): batch 2, totals in sizeRatchet.baseline.json.
+// Ryan OK 23 Dec 2026 ('yes playground drag only, size 55'): feature/playground-scrub-files, 223055 -> 223110 (+55).
+// Ryan OK 23 Dec 2026 ('Yes merge sandbox', +100; 'Yes merge scratch fixes'): batch 3, 223110 -> 223185 (+75 net).
+// Ryan OK 23 Dec 2026 ('yes merge sound hint', +39): fix/scratch-sound-hint, 223185 -> 223224, useStudentCodeState.js 4168 -> 4169.
+// Ryan OK 24 Dec 2026 ('yes category buttons live yes modal live', +193 and +317): 223224 -> 223728 (+504).
+// Ryan OK 24 Dec 2026 ('yes video taster live', about +120): feature/video-taster, 223728 -> 223845 (+117).
+// Ryan OK 26 Dec 2026 ('yes merge crash flag', +28): fix/crash-flag, 223845 -> 223873 (+28).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

@@ -244,6 +244,23 @@ export const ephemeralStorage = {
     ephemeralGet(studentTaskStorageKey(lessonId, taskId, anonymousId))?.desktop ?? null,
   saveDesktopState: (lessonId, taskId, anonymousId, desktop) =>
     ephemeralSet(studentTaskStorageKey(lessonId, taskId, anonymousId), { desktop }),
+  // The personal sandbox of a recording (createStudentPersistence), named as its saved twins.
+  loadPersonalSandboxCode: (lessonId, anonymousId, moduleId) =>
+    ephemeralGet(personalSandboxStorageKey(lessonId, anonymousId, moduleId)),
+  savePersonalSandboxCode: (lessonId, anonymousId, data, moduleId) =>
+    ephemeralSet(personalSandboxStorageKey(lessonId, anonymousId, moduleId), data),
+  savePersonalSandboxFs: (lessonId, anonymousId, fs, moduleId) =>
+    ephemeralSet(personalSandboxStorageKey(lessonId, anonymousId, moduleId), { fs }),
+  savePersonalSandboxDesktop: (lessonId, anonymousId, desktop, moduleId) =>
+    ephemeralSet(personalSandboxStorageKey(lessonId, anonymousId, moduleId), { desktop }),
+  loadPersonalSandboxFileRecord: (lessonId, filename, anonymousId, moduleId) =>
+    ephemeralGet(personalSandboxFileStorageKey(lessonId, filename, anonymousId, moduleId)),
+  savePersonalSandboxFileRecord: (lessonId, filename, anonymousId, record, moduleId) =>
+    ephemeralSet(personalSandboxFileStorageKey(lessonId, filename, anonymousId, moduleId), record),
+  savePersonalSandboxFile: (lessonId, filename, anonymousId, content, moduleId) =>
+    ephemeralSet(personalSandboxFileStorageKey(lessonId, filename, anonymousId, moduleId), {
+      content,
+    }),
 }
 
 // In-progress tutor timing run (admin preview only), so a reload does not lose it.

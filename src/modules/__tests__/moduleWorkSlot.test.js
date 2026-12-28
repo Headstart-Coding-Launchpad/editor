@@ -348,8 +348,9 @@ describe('html and scratch work slots (plan step 4.5)', () => {
       completeBlocks: blocks('complete'),
       codeStages: [{ role: 'starter', blocks: blocks('stage') }],
     }
-    // The Reset button's starter has always been starterBlocks.
-    expect(workSlot.starter(task)).toEqual(blocks('starter'))
+    // The Reset button's starter is the one the first load picks: the starter stage's.
+    expect(workSlot.starter(task)).toEqual(blocks('stage'))
+    expect(workSlot.starter({ starterBlocks: blocks('starter') })).toEqual(blocks('starter'))
     expect(workSlot.stage(task, 0)).toEqual(blocks('stage'))
     expect(workSlot.stage(task, 3)).toBe(null)
     expect(workSlot.complete(task)).toEqual(blocks('complete'))

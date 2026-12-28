@@ -271,10 +271,19 @@ async function runOne(page, base, key, { expectVerdict, inputs = [], press = nul
 }
 
 /**
- * Makes every planned run that isn't skipped, one at a time in one browser. Returns
+ * Makes every planned run that isn't skipped, one at a time in one browser, each in its own page:
+ * a page kept for the whole lesson can crash part-way, and then every later run fails. A crashed
+ * run is tried once more. `launch` and `runOne` are for tests. Returns
  * `{ results: { [taskId]: { [runKey]: result } }, network: { blocked }, run }`.
  */
-export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
+export async function runPlannedTasks({
+  lesson,
+  plans,
+  base,
+  log = () => {},
+  launch = launchBrowser,
+  runOne: runIn = runOne,
+}) {
   const jobs = []
   const variants = {}
   for (const plan of plans) {
@@ -291,19 +300,43 @@ export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
   const results = {}
   const blocked = []
   const started = Date.now()
-  const browser = await launchBrowser()
+  let browser
+  let context
+  const newPage = async () => {
+    if (!browser?.isConnected()) {
+      browser = await launch()
+      context = await browser.newContext({ viewport: READY_VIEWPORT })
+      await guardNetwork(context, blocked)
+      await context.addInitScript(installShot, [SHOT_GLOBAL, { lesson, variants }])
+    }
+    return context.newPage()
+  }
   try {
-    const context = await browser.newContext({ viewport: READY_VIEWPORT })
-    await guardNetwork(context, blocked)
-    await context.addInitScript(installShot, [SHOT_GLOBAL, { lesson, variants }])
-    const page = await context.newPage()
     for (const [i, { plan, run, key }] of jobs.entries()) {
-      const result = await runOne(page, base, key, {
-        expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
-        inputs: run.inputs ?? [],
-        press: run.press ?? null,
-        tests: variants[key].task.tests?.length,
-      })
+      let result
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        let page
+        let crashed = false
+        try {
+          page = await newPage()
+          // The waits inside a run replace the error's text, so the crash is noted here.
+          page.on?.('crash', () => (crashed = true))
+          result = await runIn(page, base, key, {
+            expectVerdict: run.expect === 'pass' || run.expect === 'not_pass',
+            inputs: run.inputs ?? [],
+            press: run.press ?? null,
+            tests: variants[key].task.tests?.length,
+          })
+        } catch (e) {
+          crashed = true
+          result = {
+            status: 'not_checked',
+            reason: `the run could not be made: ${e.message.split('\n')[0]}`,
+          }
+        }
+        await page?.close().catch(() => {})
+        if (!crashed && !/crashed|has been closed/i.test(result.reason ?? '')) break
+      }
       ;(results[plan.id] ??= {})[runKey(run)] = result
       const said =
         result.status !== 'done'
@@ -311,9 +344,8 @@ export async function runPlannedTasks({ lesson, plans, base, log = () => {} }) {
           : `${result.verdict ?? 'no check result'}${result.runError ? ', error in output' : ''}`
       log(`[${i + 1}/${jobs.length}] task ${plan.id} ${runKey(run)}: ${said}`)
     }
-    await context.close()
   } finally {
-    await browser.close()
+    await browser?.close()
   }
   return {
     results,

@@ -9,6 +9,7 @@ const snapshotErrors = { current: null }
 const platformDocs = { current: null }
 const limitMock = vi.fn((n) => ({ limit: n }))
 const platformListeners = { current: [] }
+const lessonDocs = { current: [] }
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({ kind: 'platform' })),
@@ -23,7 +24,7 @@ vi.mock('firebase/firestore', () => ({
     if (snapshotErrors.current) {
       onError?.(new Error(snapshotErrors.current))
     } else if (q?.kind === 'lessonFeedback') {
-      next({ docs: [] })
+      next({ docs: lessonDocs.current })
     } else if (platformDocs.current) {
       next({ docs: platformDocs.current })
     } else {
@@ -152,5 +153,28 @@ describe('FeedbackPanel — reads a page at a time', () => {
   it('offers no Load more when everything fits', () => {
     render(<FeedbackPanel subtab="platform" onSubtabChange={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Load more feedback' })).not.toBeInTheDocument()
+  })
+})
+
+describe('FeedbackPanel — submittedAt shapes', () => {
+  afterEach(() => {
+    resetAdminSnapshots()
+    lessonDocs.current = []
+  })
+
+  const when = Date.UTC(2026, 5, 1, 12)
+  const entry = (id, submittedAt) => ({
+    id,
+    ref: { parent: { parent: { id: 'lesson1' } } },
+    data: () => ({ teacherEmail: 't@example.com', text: id, submittedAt }),
+  })
+
+  it('shows "No date", not "Invalid Date", when submittedAt is missing', () => {
+    lessonDocs.current = [entry('dated', when), entry('missing', undefined)]
+    render(<FeedbackPanel subtab="lesson" onSubtabChange={vi.fn()} />)
+
+    expect(screen.queryByText('Invalid Date')).not.toBeInTheDocument()
+    expect(screen.getByText(new Date(when).toLocaleString())).toBeInTheDocument()
+    expect(screen.getByText('No date')).toBeInTheDocument()
   })
 })

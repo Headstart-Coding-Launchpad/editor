@@ -293,6 +293,11 @@ Tutor timing runs: the admin-preview stopwatch that records seconds per task, th
 
 **Load when:** reading tutor timings to set `estimatedMinutes`, or changing the timing run.
 
+### [authoring/recording.md](authoring/recording.md)
+Recording mode: filming a solo lesson from the admin preview with the controls in a pop-out window, how task start times are worked out, and the download the video cutter reads.
+
+**Load when:** recording a lesson, or changing recording mode or its download.
+
 ### [authoring/session-reports.md](authoring/session-reports.md)
 Field reference for session report YAML: every top-level, per-student, per-task and task-summary field with its meaning, units, when it's present and the date it was added; how attempts, retries, overrides (including class-advance overrides) and support reveals are derived; and the two kinds of teacher feedback (`teacherFeedback`, `teacherRating`).
 

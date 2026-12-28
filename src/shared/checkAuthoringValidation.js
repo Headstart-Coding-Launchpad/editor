@@ -101,6 +101,15 @@ export function validateElectronicsChecks(checks, n, errors, kind = 'completion'
   ) {
     errors.push(`Task ${n} has a circuit connection-includes ${label} but no required part`)
   }
+  if (
+    normalized.some(
+      (c) =>
+        c.type === 'circuit_same_loop' &&
+        (!hasCircuitSelectorTarget(c.component) || !hasCircuitSelectorTarget(c.with))
+    )
+  ) {
+    errors.push(`Task ${n} has a same-loop ${label} but needs two parts`)
+  }
 }
 
 // Generic code checks mixed into a module's own checks (Turtle, Electronics) are validated

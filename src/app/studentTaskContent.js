@@ -4,6 +4,7 @@ import { stripLessonLineHints } from '../shared/lineHints'
 import { resolveLessonPuzzleChecks } from '../shared/puzzle/puzzle.js'
 import { isModuleHostedActivityTask } from '../activities/registry.pure.js'
 import { getModuleDefinition } from '../modules/definitions.js'
+import { dropChildActions } from '../modules/scratch/childActions.js'
 
 // The lesson as the classroom uses it: line-hint markers (#> … / <!--> … -->, src/shared/
 // lineHints.js) stripped from every starter, stage and complete solution, so the student never
@@ -177,11 +178,13 @@ export function selectHtmlTaskFiles({
   readSavedFile,
   onCarryFallback,
   crossLesson = null,
-  revisitFrom = [], // as selectPythonTaskCode, per starter file
+  restoreOwn = false, // both as selectPythonTaskCode, per starter file
+  revisitFrom = [],
 }) {
   const fileFallbacks = []
   const crossState = crossLessonState(crossLesson)
-  const ownIds = [...revisitFrom, phase === 'solo' || crossState === 'own' ? taskId : null]
+  const ownFirst = phase === 'solo' || crossState === 'own' || restoreOwn
+  const ownIds = [...revisitFrom, ownFirst ? taskId : null]
   const starterFiles = getStarterStage(task)?.stage?.files ?? task.starterFiles ?? []
   const files = starterFiles.map((file) => {
     for (const id of ownIds) {
@@ -212,6 +215,15 @@ export function selectHtmlTaskFiles({
     }
     return { ...file, content }
   })
+
+  // Files a stage or the solution added, only if named: else it may be from before a Reset.
+  const stages = restoreOwn ? [...(task.codeStages ?? []), { files: task.completeFiles }] : []
+  for (const file of stages.flatMap((stage) => stage.files ?? [])) {
+    if (files.some((own) => own.name === file.name)) continue
+    if (!files.some((own) => own.content?.includes(file.name))) continue
+    const saved = readSavedFile(taskId, file.name)
+    if (saved != null) files.push({ ...file, content: saved })
+  }
 
   if (fileFallbacks.length > 0) {
     const resolvedSourceIds = [
@@ -251,7 +263,8 @@ export function selectScratchInitialProject({
   const saved = readSavedCode(taskId)
   if (saved != null && hasOwn(saved, 'state')) return saved.state ?? null
   const crossScratchState = crossLesson?.work?.scratchState
-  if (crossLessonState(crossLesson) === 'found' && crossScratchState) return crossScratchState
+  if (crossLessonState(crossLesson) === 'found' && crossScratchState)
+    return dropChildActions(crossScratchState)
 
   let initialProject = null
   if (!tasks && task?.carryBlocksFrom) {

@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react'
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace'
+import { loadPersonalSandboxCode } from '../../../app/studentStorage'
 import TaskSlideTransition from '../../../app/components/TaskSlideTransition'
 
 const mountCount = vi.fn()
@@ -34,6 +35,7 @@ vi.mock('../../../app/studentTaskContent', () => ({
 }))
 vi.mock('../../../app/studentStorage', () => ({
   loadPersonalSandboxCode: vi.fn(() => null),
+  ephemeralStorage: { loadPersonalSandboxCode: vi.fn(() => null) },
 }))
 
 const lesson = { tasks: [], assetsPath: null }
@@ -320,5 +322,28 @@ describe('Scratch personal sandbox starter (audit #28)', () => {
     renderWorkspace({ cs: sandboxCs }).unmount()
     expect(lastProps().task).toBeNull()
     expect(lastProps().unrestricted).toBe(true)
+  })
+})
+
+describe('Scratch StudentWorkspace personal sandbox', () => {
+  it('does not open the saved blocks while recording', () => {
+    vi.mocked(loadPersonalSandboxCode)
+      .mockReset()
+      .mockReturnValue({ state: { saved: true } })
+    renderWorkspace({ cs: { ...cs, inPersonalSandbox: true, memorySandbox: true } })
+    expect(workspacePropsSpy.mock.lastCall[0].initialState()).toBeNull()
+    expect(loadPersonalSandboxCode).not.toHaveBeenCalled()
+  })
+})
+
+describe('a clicked button', () => {
+  it('lets go of focus, so Space does not press it again; a key press keeps it', () => {
+    const { getByRole } = renderWorkspace()
+    const button = getByRole('button', { name: 'Reset Blocks' })
+    button.focus()
+    fireEvent.click(button, { detail: 0 })
+    expect(button).toHaveFocus()
+    fireEvent.click(button, { detail: 1 })
+    expect(button).not.toHaveFocus()
   })
 })

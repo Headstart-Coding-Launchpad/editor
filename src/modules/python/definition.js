@@ -41,7 +41,7 @@ import {
 } from '../../shared/puzzle/setupCode.js'
 import { STAGE_TARGET_TASK_FIELD, validateStageTarget } from '../../shared/stage/validation.js'
 import { compactStageForSync } from '../../shared/stage/sync.js'
-import { SCRUB_TASK_FIELD, validateScrub } from '../../shared/scrub/scrubConfig.js'
+import { playgroundScrub, SCRUB_TASK_FIELD, validateScrub } from '../../shared/scrub/scrubConfig.js'
 import { RUN_ON_OPEN_TASK_FIELD, validateRunOnOpen } from '../../shared/scrub/runOnOpen.js'
 import {
   codeCopyStarterToComplete,
@@ -296,7 +296,13 @@ export default defineModule({
 
   // ── Contract v2 (see ../moduleContract.js) ───────────────────────────────────
   lifecycle: {
-    playgroundTask: () => ({ id: 1, title: 'Python playground', starterCode: '' }),
+    // Scrub on: a Stage program redraws live as a value is dragged.
+    playgroundTask: () => ({
+      id: 1,
+      title: 'Python playground',
+      starterCode: '',
+      ...playgroundScrub(),
+    }),
     hasPersonalSandbox: alwaysPersonalSandbox,
     resetTarget: codeResetTarget,
     hasComplete: codeHasComplete,

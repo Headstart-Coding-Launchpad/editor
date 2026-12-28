@@ -5,6 +5,7 @@ import ProtectedRoute from './auth/ProtectedRoute'
 import LoadingScreen from './app/components/LoadingScreen'
 import RenderErrorBoundary from './app/components/RenderErrorBoundary'
 import { isStaffRoute } from './shared/staffRoute'
+import { reportPageCrash } from './shared/studentHealth'
 
 const LessonRoute = lazy(() => import('./app/views/LessonRoute'))
 const LandingPage = lazy(() => import('./app/views/LandingPage'))
@@ -17,6 +18,7 @@ const LoginPage = lazy(() => import('./app/views/LoginPage'))
 const AdminPortal = lazy(() => import('./admin/AdminPortal'))
 const BuilderApp = lazy(() => import('./builder/App'))
 const AccountSettings = lazy(() => import('./auth/AccountSettings'))
+const RecordingControls = lazy(() => import('./app/recording/RecordingControls'))
 const ShotView = lazy(() => import('./app/views/ShotView'))
 
 export default function App() {
@@ -32,6 +34,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRole="teacher">
                     <AccountSettings />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/recording/:lessonId"
+                element={
+                  <ProtectedRoute requiredRole="teacher">
+                    <RecordingControls />
                   </ProtectedRoute>
                 }
               />
@@ -71,6 +81,8 @@ function RouteErrorBoundary({ children }) {
       label="This page"
       variant={isStaffRoute(pathname, search) ? 'tutor' : 'child'}
       resetKey={pathname}
+      // A child's page in a live class tells the tutor's card "Screen error" (R3).
+      onError={reportPageCrash}
     >
       {children}
     </RenderErrorBoundary>

@@ -18,6 +18,7 @@ export const COMMON_TASK_FIELDS = Object.freeze([
   'intentLastChangedAt',
   'taskLastChangedAt',
   'imageExpected',
+  'recordingPart',
 ])
 
 export function commonTaskFields(task) {

@@ -11,9 +11,10 @@ const SCROLL_MARGIN = 8
 /**
  * Scrolls a Blockly workspace's flyout (the always-open palette) so the label `name` is in view.
  * Returns true when the label is (now) in view, false when there is no such label or no
- * visible flyout. Never throws: a Blockly API change only loses the scroll.
+ * visible flyout. `toTop`: puts it at the top even when it is already in view (a category button).
+ * Never throws: a Blockly API change only loses the scroll.
  */
-export function scrollFlyoutToCategory(workspace, name) {
+export function scrollFlyoutToCategory(workspace, name, { toTop = false } = {}) {
   try {
     const flyout = workspace?.getFlyout?.()
     if (!flyout || (flyout.isVisible && !flyout.isVisible())) return false
@@ -31,7 +32,7 @@ export function scrollFlyoutToCategory(workspace, name) {
     const view = metrics.getViewMetrics()
     const y = label.getPosition().y * flyoutWorkspace.scale
     const inView = y >= view.top && y + 24 <= view.top + view.height
-    if (inView) return true
+    if (inView && !toTop) return true
     flyoutWorkspace.scrollbar?.setY(Math.max(0, y - scroll.top - SCROLL_MARGIN))
     return true
   } catch {

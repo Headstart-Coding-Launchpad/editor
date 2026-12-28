@@ -45,12 +45,12 @@ export function isPythonStuck() {
 }
 
 function setLevel(next) {
-  if (next === level) return
+  if (next === level && next !== 'ok') return
   level = next
   for (const listener of [...listeners]) listener(level !== 'ok', level)
 }
 
-/** true: really stuck; false: fine again. */
+/** true: really stuck; false: ready, told to listeners even after a plain load error. */
 export function setPythonStuck(value) {
   setLevel(value ? 'stuck' : 'ok')
 }

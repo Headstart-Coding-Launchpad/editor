@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createSpriteFromPreset,
+  createStudentSprite,
   normalizeSpritePresets,
   createBackdropFromPreset,
   normalizeBackdropPresets,
@@ -110,5 +111,33 @@ describe('resolvePresetLibrary', () => {
 
   it('handles a missing library gracefully', () => {
     expect(resolvePresetLibrary(undefined, ['b'])).toEqual([])
+  })
+})
+
+describe('createStudentSprite', () => {
+  // Chatty Animals (ticket 2255): an added Fox landed partly over the Cat.
+  const cat = { id: 'sprite1', name: 'Cat', x: 0, y: -70, size: 150 }
+  const fox = { id: 'fox', name: 'Fox', x: 0, y: 0, size: 100 }
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+
+  it('moves a new sprite clear of the ones on the stage', () => {
+    const added = createStudentSprite([cat], fox, {})
+    expect(added.studentAdded).toBe(true)
+    expect(apart(added, cat)).toBeGreaterThanOrEqual(84)
+  })
+
+  it('goes by where the sprites are now, and keeps added sprites apart', () => {
+    const states = { sprite1: { x: 0, y: 80, size: 150 } }
+    const first = createStudentSprite([cat], fox, states)
+    expect(apart(first, states.sprite1)).toBeGreaterThanOrEqual(84)
+    const second = createStudentSprite([cat, first], fox, states)
+    expect(apart(second, states.sprite1)).toBeGreaterThanOrEqual(84)
+    expect(apart(second, first)).toBeGreaterThanOrEqual(67)
+  })
+
+  it('keeps the preset spot when it is free, a hidden sprite included', () => {
+    expect(createStudentSprite([], fox, {})).toMatchObject({ x: 0, y: 0 })
+    const hidden = { sprite1: { x: 0, y: 0, size: 150, visible: false } }
+    expect(createStudentSprite([cat], fox, hidden)).toMatchObject({ x: 0, y: 0 })
   })
 })

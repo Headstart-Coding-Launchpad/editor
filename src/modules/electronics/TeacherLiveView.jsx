@@ -40,6 +40,7 @@ export default function ElectronicsTeacherLiveView({
       onChange={(next) => onChange?.(serializeCircuit(next))}
       availableComponents={task?.availableComponents}
       readOnly={readOnly}
+      boardKey={`${student?.anonymousId}:${task?.id}`}
       showCodeTab={task?.microcontroller?.enabled === true}
       showBlocks={taskShowsBlocks(task)}
       code={task?.microcontroller?.starterCode ?? ''}

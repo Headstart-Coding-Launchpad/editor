@@ -13,6 +13,7 @@ import {
 
 const task = {
   id: 't1',
+  check: { type: 'output', value: 'Hi' },
   codeStages: [{ label: 'Starter' }, { label: 'Hint: the loop' }, { label: 'Complete' }],
 }
 

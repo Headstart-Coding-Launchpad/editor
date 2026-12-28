@@ -41,11 +41,7 @@ import { makeDefaultDesktop } from '../../modules/desktop/desktopState'
 import { decodeFileKey } from '../../shared/fileKeys'
 import { teacherHighlightsFor } from '../../shared/teacherHighlightsEditor'
 import { AUTO_CHECK_LEAVE, isAutoAttempt } from '../../shared/autoCheck'
-import {
-  savePersonalSandboxCode,
-  savePersonalSandboxFileRecord,
-  clearEphemeralStorage,
-} from '../studentStorage'
+import { clearEphemeralStorage } from '../studentStorage'
 import {
   resolveRemoteResetTarget,
   resolveSavedCarrySource,
@@ -60,6 +56,7 @@ import { useCheckFeedback } from './useCheckFeedback'
 import { useLatestRef } from './useLatestRef'
 import { buildStudentHintState, lastErrorLine } from '../studentHints.js'
 import { useSandboxCodePush } from './useSandboxCodePush'
+import { undoSandboxRun } from './undoSandboxRun'
 import { useStudentPresenceReporting } from './useStudentPresenceReporting'
 import { createStudentPersistence } from './createStudentPersistence'
 import { createScratchStore } from './createScratchStore'
@@ -112,6 +109,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
+import { forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -437,6 +435,7 @@ export function useStudentCodeState({
   // handleDesktopChange then handleDesktopInteraction, or a MicroPython run rewriting the
   // circuit — sees the work it just set.
   const workRef = useRef(work)
+  const taskWorkRef = useRef(work) // the task's work, kept while the personal sandbox has the slot
   const interactionsRef = useRef(interactions)
   // The old `codeRef`, now read through the slot (always as fresh as workRef): handed to
   // useTeacherLivePublish and read by handlers that still speak in code strings.
@@ -498,10 +497,9 @@ export function useStudentCodeState({
     setWorkState(EMPTY_WORK)
   }
 
-  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) goes through the
-  // module's normalise; the student's own edits are stored as the workspace reported them. A
-  // workspace-owned module's restored work is pushed to its workspace (which reports it back as an
-  // edit), with its code stage when `stageIndex` is given (null: starter or complete). Returns it.
+  // Restored work (load, reset, stage, complete, sandbox, teacher edit and push) is normalised by
+  // the module (the student's own edits are stored as reported). A workspace-owned module's is
+  // pushed to its workspace, with its code stage when `stageIndex` is given (null: none). Returns it.
   function restoreWork(moduleType, value, { stageIndex } = {}) {
     const { workSlot } = getModuleDefinition(moduleType)
     const restored = workSlot.normalise(value)
@@ -545,19 +543,23 @@ export function useStudentCodeState({
   // Code modules treat the run as part of the code: restoring their work clears it (and html's
   // preview).
   function clearRunFor(moduleType) {
-    if (getModuleDefinition(moduleType).workSlot.kind !== 'code') return
+    if (getModuleDefinition(moduleType).workSlot.kind === 'code') clearRun()
+  }
+  function clearRun() {
+    clearRunOutput()
+    setIframeSrc(null)
+  }
+  function clearRunOutput() {
     setOutput('')
     setTurtleResult(null)
     variablesPanel.clear()
     setStageResult(null)
     setRunStatus(null)
-    setIframeSrc(null)
   }
 
-  // Saves restored work (show stage, show complete, a persisting remote reset, the Reset button of
-  // a state module): code-string modules save the cleared run with the code, the shape
-  // savePythonCode wrote; others (html's files, one record per file) save the work through their
-  // storage adapter. Nothing is saved for missing work (a Scratch stage without blocks).
+  // Saves restored work (show stage or complete, a persisting remote reset, a state module's Reset):
+  // code-string modules save the cleared run with the code; others (html: one record per file) the
+  // work through their storage adapter. Nothing is saved for missing work.
   function persistRestoredWork(moduleType, value) {
     const definition = getModuleDefinition(moduleType)
     const { workSlot } = definition
@@ -898,6 +900,7 @@ export function useStudentCodeState({
     resetRunFeedback,
     resetCheckFeedback,
     applyCheckFeedback,
+    restoreCheck,
   } = useCheckFeedback({ myStudentData, currentTaskId })
 
   // Mirror the hint on this student's check-feedback banner (and any unopened "Want a hint?"
@@ -958,15 +961,35 @@ export function useStudentCodeState({
 
   const sandboxModuleId = lesson?.lessonModule?.id ?? null
   const activityLivePayloadRef = useRef(null)
-  const persistence = createStudentPersistence({
+  const recordedRef = useRef(false) // Stop does not remount: once recorded, stays in memory
+  const memorySandbox = (recordedRef.current ||= previewMode === 'recording')
+  // Ryan, 23 Dec: tutor-sandbox work is scratch. Set from the sandbox opening until task work is
+  // restored; `kept` is the task's work as the sandbox found it.
+  const tutorSlotRef = useRef(null)
+  const lastKeptRef = useRef(null)
+  if (phase === 'sandbox' && !tutorSlotRef.current) {
+    const held = inPersonalSandbox ? taskWorkRef.current : workRef.current
+    const mine = held.taskId === currentTaskId && held.moduleType === lesson?.type
+    lastKeptRef.current = mine ? { ...held } : null
+    const reset = myStudentData?.remoteResetPushedAt
+    const check = { checkPassed, checkAttempted, checkSuggestion, testResults }
+    const override = myStudentData?.checkOverridePushedAt
+    const kept = lastKeptRef.current
+    tutorSlotRef.current = { kept, reset, taskId: currentTaskId, override, check }
+  }
+  const storeOptions = {
+    memorySandbox,
     lessonId,
     teacherPresentation,
     previewMode,
     inPersonalSandboxRef,
     sandboxModuleId,
-  })
+  }
+  const persistence = createStudentPersistence({ ...storeOptions, tutorSlotRef })
+  // Never shut: for the lesson's own work that lands while a tutor sandbox is up.
+  const lessonStore = createStudentPersistence(storeOptions)
   const scratchStore = createScratchStore({
-    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId },
+    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
     inPersonalSandbox,
     phase,
     session,
@@ -1241,7 +1264,11 @@ export function useStudentCodeState({
     crossLessonCarry,
   })
 
-  const isAlreadySolved = () => checkPassedRef.current && !inPersonalSandboxRef.current
+  const isAlreadySolved = () =>
+    checkPassedRef.current && !inPersonalSandboxRef.current && phaseRef.current !== 'sandbox'
+  // Ryan, 23 Dec: none in a tutor sandbox, so nothing there is checked against the task.
+  const checkedTask = () =>
+    phaseRef.current === 'sandbox' ? null : findTaskById(lesson?.tasks, currentTaskId)
 
   function clearIdleFeedbackTimer() {
     if (idleFeedbackTimerRef.current !== null) {
@@ -1263,11 +1290,7 @@ export function useStudentCodeState({
         options.feedbackFilter ? options.feedbackFilter(check, task) : true
       )
       if (feedbackChecks.length === 0) return
-      const feedbackTask = {
-        ...task,
-        feedbackChecks,
-        incorrectChecks: null,
-      }
+      const feedbackTask = { ...task, feedbackChecks, incorrectChecks: null }
       const context = contextBuilder()
       const completionPassed = task?.check ? evaluateCheck(task.check, null, context) : false
       const evaluation = evaluateCheckWithFeedback(feedbackTask, '', context, {
@@ -1350,7 +1373,7 @@ export function useStudentCodeState({
     const moduleId = currentLesson.lessonModule?.id ?? null
     if (storage.layout === 'perFile') {
       for (const file of stored) {
-        savePersonalSandboxFileRecord(
+        persistence.sandbox.savePersonalSandboxFileRecord(
           lessonId,
           file.name,
           id.anonymousId,
@@ -1359,7 +1382,7 @@ export function useStudentCodeState({
         )
       }
     } else {
-      savePersonalSandboxCode(
+      persistence.sandbox.savePersonalSandboxCode(
         lessonId,
         id.anonymousId,
         storage.toSandboxRecord(stored, meta),
@@ -1380,6 +1403,39 @@ export function useStudentCodeState({
       return
     if (sessionRef.current?.carryFallbackLog?.[id.anonymousId]?.[fallback.taskId]) return
     recordStudentCarryFallback?.(id.anonymousId, fallback.taskId, fallback)
+  }
+
+  // After a tutor sandbox: drop its run, put the task's work and check state back (unless moved on
+  // or reset) and send that work to a watching tutor, who could otherwise commit the sandbox's.
+  function restoreAfterTutorSandbox({ kept, reset, taskId, override, check, ...tutor }) {
+    if ((running || runningTests) && tutor.before) handleStop() // one waiting at input()
+    clearRun()
+    const same = taskId === currentTaskId && reset === myStudentData?.remoteResetPushedAt
+    const id = identity?.anonymousId
+    undoSandboxRun(tutor.before, myStudentData, same, id, runWriters())
+    if (same) {
+      if (override === myStudentData?.checkOverridePushedAt) restoreCheck(check)
+      const mine = kept?.moduleType === lesson.type
+      if (mine && !workSlotDefinition(kept.moduleType).workSlot.workspaceOwned)
+        restoreWork(kept.moduleType, kept.value)
+    }
+    mirrorToWatcher('')
+  }
+
+  // Whether this screen's Run is written to the child's run record.
+  function writesRunRecord(isWatched) {
+    if (teacherPresentation) return false
+    const current = phaseRef.current
+    return (
+      current === 'lesson' || current === 'sandbox' || inPersonalSandboxRef.current || isWatched
+    )
+  }
+
+  // The child's run record as the tutor sandbox's first Run found it (a lesson Run may have
+  // finished since the sandbox opened).
+  function noteSandboxRun() {
+    const tutor = tutorSlotRef.current
+    if (tutor) tutor.before ??= sessionRef.current?.students?.[identity?.anonymousId] ?? {}
   }
 
   // ─── Task content loading ──────────────────────────────────────────────────
@@ -1417,6 +1473,16 @@ export function useStudentCodeState({
   const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
   // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
   const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
+  // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back.
+  const myTyping = () => {
+    const actorId = effectiveIdentity?.anonymousId
+    const { createdAt: session, students } = sessionRef.current ?? {}
+    const reset = students?.[actorId]?.remoteResetPushedAt ?? null
+    const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
+    return { lessonId, actorId, session, reset, edit }
+  }
+  // For code replaced by anything else.
+  const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
   // The child's own edit in a live lesson: this task's save now holds the newest code.
   function noteCodeEdit(moduleType) {
     const trail = codeTrailRef.current
@@ -1425,6 +1491,7 @@ export function useStudentCodeState({
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
     trail.last[moduleType] = taskId
     trail.borrowed = null
+    noteTyped(myTyping(), taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
@@ -1459,30 +1526,41 @@ export function useStudentCodeState({
       const revisitFrom = seen ? [from ?? taskId, taskId] : []
       const borrowed = seen && from != null && String(from) !== String(taskId)
       codeTrailRef.current.borrowed = borrowed ? String(taskId) : null
+      // A reset made while away, since the class's task started, took it (not a reveal). One made
+      // earlier may have been of another task: keep the work.
+      if (
+        phase === 'lesson' &&
+        myStudentData &&
+        String(session?.currentTaskId) === String(taskId)
+      ) {
+        const reveal = myStudentData.remoteResetAction?.startsWith('reveal_')
+        const since = session.currentTaskStartedAt ?? Infinity
+        const took = !reveal && myStudentData.remoteResetPushedAt >= since
+        noteReset(myTyping(), took ? taskId : undefined)
+      }
+      const source = {
+        tasks: lesson.tasks,
+        task,
+        taskId,
+        phase,
+        onCarryFallback: recordCarryFallback,
+        crossLesson: crossLessonCarryFor(taskId),
+        // Typed on in this class, or reloaded from "Python fell asleep" (R3): the own save.
+        restoreOwn:
+          phase === 'lesson' &&
+          (isReloadResume(lesson.id ?? lessonId, taskId) || typedEdit(myTyping(), taskId) != null),
+        revisitFrom,
+      }
       const loaded = perFile
         ? selectHtmlTaskFiles({
-            tasks: lesson.tasks,
-            task,
-            taskId,
-            phase,
+            ...source,
             readSavedFile: (sourceTaskId, filename) =>
               readStored(sourceTaskId, filename)?.work ?? null,
-            onCarryFallback: recordCarryFallback,
-            crossLesson: crossLessonCarryFor(taskId),
-            revisitFrom,
           })
         : selectPythonTaskCode({
-            tasks: lesson.tasks,
-            task,
-            taskId,
-            phase,
+            ...source,
             readSavedCode: (sourceTaskId) =>
               persistence.readSavedCode(activeIdentity.anonymousId, sourceTaskId),
-            onCarryFallback: recordCarryFallback,
-            crossLesson: crossLessonCarryFor(taskId),
-            // Reloaded from "Python fell asleep" a moment ago: the own save comes back (R3).
-            restoreOwn: phase === 'lesson' && isReloadResume(lesson.id ?? lessonId, taskId),
-            revisitFrom,
           })
       // A revisit's extras (Arcade's design) go with its code (selectTaskMeta's `revisit`).
       const revisitId = perFile ? null : revisitFrom.find((id) => readStored(id)?.work != null)
@@ -1534,18 +1612,13 @@ export function useStudentCodeState({
     }
     setRunning(false)
     setRunningTests(false)
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
+    clearRun()
     setErrorLine(null)
     setHtmlErrorLocation(null)
     resetCheckFeedback()
     setTargetedStageOffer(null)
     setTargetedPreviewStageIndex(null)
     targetedStageOfferMatchCountsRef.current = {}
-    setIframeSrc(null)
     // Clear any work pushed to a workspace-owned module (reset/stage/solution/teacher edit) so
     // it can't overwrite the next task's initial blocks after the workspace remounts.
     setPushedWork(null)
@@ -1596,6 +1669,9 @@ export function useStudentCodeState({
     savePersonalSandboxSnapshot()
     inPersonalSandboxRef.current = false
     setInPersonalSandbox(false)
+    // Before anything saves "the current work": the sandbox's must never land on the task.
+    workRef.current = taskWorkRef.current
+    setWorkState(workRef.current)
     const id = identityRef.current
     if (id?.anonymousId) writeStudentPersonalSandbox(id.anonymousId, false)
   }
@@ -1614,7 +1690,10 @@ export function useStudentCodeState({
   // lesson reference but should not reload the student's current work mid-task.
   useEffect(() => {
     if ((phase === 'lesson' || phase === 'solo') && effectiveIdentity && lesson) {
+      const tutor = tutorSlotRef.current
+      tutorSlotRef.current = null
       loadTaskContent(currentTaskId)
+      if (tutor) restoreAfterTutorSandbox(tutor)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, currentTaskId, effectiveIdentity?.anonymousId])
@@ -1641,11 +1720,7 @@ export function useStudentCodeState({
 
   // When phase leaves lesson/solo, exit personal sandbox silently
   useEffect(() => {
-    if (phase === 'lesson' || phase === 'solo') return
-    if (!inPersonalSandboxRef.current) return
-    savePersonalSandboxSnapshot()
-    setInPersonalSandbox(false)
-    if (identity?.anonymousId) writeStudentPersonalSandbox(identity.anonymousId, false)
+    if (phase !== 'lesson' && phase !== 'solo') exitPersonalSandbox()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
 
@@ -1684,6 +1759,11 @@ export function useStudentCodeState({
 
   // When teacher starts live-viewing this student, publish the current in-memory editor state
   useEffect(() => {
+    mirrorToWatcher()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.activeStudentView])
+
+  function mirrorToWatcher(shownOutput = output) {
     if (teacherPresentation) return
     if (!identity?.anonymousId || session?.activeStudentView !== identity.anonymousId) return
     if (phase !== 'lesson' && phase !== 'sandbox') return
@@ -1716,7 +1796,7 @@ export function useStudentCodeState({
       // Modules checked on Run also mirror the run: its output and any pending input() prompt.
       // Modules checked on every change (filesystem, desktop) have no run to mirror.
       if (slotDefinition.checking.trigger !== 'change') {
-        writeStudentOutput(identity.anonymousId, output)
+        writeStudentOutput(identity.anonymousId, shownOutput)
         writeStudentInputState(identity.anonymousId, {
           prompt: inputPromptRef.current,
           value: inputPromptRef.current !== null ? inputValueRef.current : '',
@@ -1732,14 +1812,15 @@ export function useStudentCodeState({
     }
     writeStudentInteraction(identity.anonymousId, {
       selection: editorSelectionRef.current,
-      activeFile: isFilesWork(slotDefinition) ? activeFile : undefined,
+      activeFile: isFilesWork(slotDefinition) ? workValueFor(lesson.type).activeFile : undefined,
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.activeStudentView])
+  }
 
   // React to teacher remotely resetting or completing this student's code. Which content
   // the action maps to is resolveRemoteResetTarget's job; this only applies the result.
   useEffect(() => {
+    // Seen here, so no later load takes it for a missed one.
+    if (phase === 'lesson' || phase === 'sandbox') noteReset(myTyping())
     if (!myStudentData?.remoteResetPushedAt || (phase !== 'lesson' && phase !== 'solo')) return
     const action = myStudentData.remoteResetAction
     const task = findTaskById(lesson?.tasks, currentTaskId)
@@ -1800,17 +1881,16 @@ export function useStudentCodeState({
         mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
+      forgetMark()
       // A workspace-owned module's feedback stays until its workspace reports its next check.
       if (!slotDefinition.workSlot.workspaceOwned) resetCheckFeedback()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myStudentData?.remoteResetPushedAt])
 
-  // A teacher reset of a code_arrange task also resets its tiles: 'starter' to an empty board,
-  // 'complete' to the authored solution, as a hosted activity's reset (useActivityState). The
-  // effect above resets the code slot; without this the board kept its tiles over an empty slot,
-  // so the next Run executed (and logged) an empty program. As in useActivityState, the reset
-  // already on the student record when this tab first sees it is history, never re-applied.
+  // A teacher reset of a code_arrange task also resets its tiles (empty, or the solution), or the
+  // board would keep them over an empty code slot and Run an empty program. As in useActivityState,
+  // a reset already on the student record when this tab first sees it is never re-applied.
   const seenCodeArrangeResetAtRef = useRef(undefined)
   const remoteResetPushedAt = myStudentData?.remoteResetPushedAt ?? null
   useEffect(() => {
@@ -1871,8 +1951,7 @@ export function useStudentCodeState({
     )
   }, [currentTaskId])
 
-  // Teacher pressed Run for this student (StudentModal). Consumed (cleared in
-  // Firebase) as soon as it's handed to the workspace, so it runs once.
+  // Teacher pressed Run (StudentModal): cleared in Firebase once handed over, so it runs once.
   useEffect(() => {
     const pushedAt = myStudentData?.remoteRunPushedAt
     if (!pushedAt || teacherPresentation || !lesson || !identity?.anonymousId) return
@@ -1890,14 +1969,17 @@ export function useStudentCodeState({
     clearTeacherAnswerEdit?.(identity.anonymousId)
   }
 
-  // Scratch saves a tutor's edit to the task on screen: not before that is the class's task.
+  // A tutor's edit is saved to the task on screen: not before that is the class's task (a
+  // reloaded page is on the lesson's first task for a moment, before and as the lesson opens).
+  const onClassTask =
+    phase === 'solo' ||
+    phase === 'sandbox' ||
+    (phase === 'lesson' &&
+      String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId))
   const scratchEditReady =
     !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
     !!effectiveIdentity?.anonymousId &&
-    (phase === 'solo' ||
-      phase === 'sandbox' ||
-      (phase === 'lesson' &&
-        String(session?.currentTaskId ?? currentTaskId) === String(currentTaskId)))
+    onClassTask
 
   // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
   // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
@@ -1915,15 +1997,21 @@ export function useStudentCodeState({
     if (!slotDefinition?.workSlot.teacherEdit) return
     const actorId = effectiveIdentity?.anonymousId
     const fresh = seenEditAtRef.current !== editAt
+    // Code and files: one seen in a tutor sandbox never goes over task work, reload or not.
+    if (!slotDefinition.workSlot.workspaceOwned) {
+      if (phase === 'sandbox') scratchStore.markEditApplied(editAt)
+      else if (scratchStore.editApplied(editAt)) return
+    }
     if (slotDefinition.workSlot.workspaceOwned && newCode !== undefined) {
       seenEditAtRef.current = editAt
     }
     if (isFilesWork(slotDefinition)) {
-      if (!fresh) return
+      if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
       // A files module (html) takes the teacher's files, keeping the active file while it
       // still exists; a teacher code edit means nothing to it.
-      if (!newFiles) return
+      if (!newFiles || typedEdit(myTyping(), currentTaskId) === editAt) return
+      if (phase !== 'sandbox') forgetMark()
       const nextFiles = decodeSessionFiles(newFiles, decodeFileKey, slotDefinition.meta.language)
       const { activeFile: current } = workValueFor(lesson.type)
       restoreWork(lesson.type, {
@@ -1932,11 +2020,7 @@ export function useStudentCodeState({
           ? current
           : (nextFiles[0]?.name ?? ''),
       })
-      setOutput('')
-      setTurtleResult(null)
-      variablesPanel.clear()
-      setStageResult(null)
-      setRunStatus(null)
+      clearRunOutput()
       resetCheckFeedback()
       if (actorId) persistence.saveWork(lesson.type, actorId, currentTaskId, nextFiles)
     } else if (newCode !== undefined && slotDefinition.workSlot.workspaceOwned) {
@@ -1956,8 +2040,11 @@ export function useStudentCodeState({
     } else if (newCode !== undefined) {
       // The teacher edited code: a code module takes it (Arcade also the design the teacher
       // sent, else keeps its own).
-      if (!fresh) return
+      if (!fresh || !onClassTask) return
       seenEditAtRef.current = editAt
+      // Typed on since seeing this edit (a reload finds it again): the child's code is newer.
+      if (typedEdit(myTyping(), currentTaskId) === editAt) return
+      if (phase !== 'sandbox') forgetMark()
       const { workSlot } = slotDefinition
       const restored = restoreWork(
         lesson.type,
@@ -1966,11 +2053,7 @@ export function useStudentCodeState({
           workValueFor(lesson.type)
         )
       )
-      setOutput('')
-      setTurtleResult(null)
-      variablesPanel.clear()
-      setStageResult(null)
-      setRunStatus(null)
+      clearRun()
       resetCheckFeedback()
       if (actorId) {
         const { work: stored, meta } = storedWork(lesson.type, restored)
@@ -1982,7 +2065,7 @@ export function useStudentCodeState({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady])
+  }, [myStudentData?.teacherEditAppliedAt, scratchEditReady, onClassTask])
 
   // ─── Personal sandbox ──────────────────────────────────────────────────────
 
@@ -1990,16 +2073,12 @@ export function useStudentCodeState({
     if (!identity || teacherPresentation || !lesson) return
     const id = identity.anonymousId
     const slotDefinition = workSlotDefinition(lesson.type)
+    taskWorkRef.current = workRef.current
     // A workspace-owned module's workspace (Scratch) reads its own sandbox work.
     if (slotDefinition && !slotDefinition.workSlot.workspaceOwned) {
       restoreWork(lesson.type, readPersonalSandboxWork(slotDefinition, id))
     }
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
-    setIframeSrc(null)
+    clearRun()
     resetCheckFeedback()
     setInPersonalSandbox(true)
     if (session) writeStudentPersonalSandbox(id, true)
@@ -2026,12 +2105,7 @@ export function useStudentCodeState({
     savePersonalSandboxSnapshot()
     setInPersonalSandbox(false)
     if (session) writeStudentPersonalSandbox(identity.anonymousId, false)
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
-    setIframeSrc(null)
+    clearRun()
     resetCheckFeedback()
     loadTaskContent(currentTaskId)
   }
@@ -2129,11 +2203,8 @@ export function useStudentCodeState({
     })
 
     setRunning(true)
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
+    noteSandboxRun()
+    clearRunOutput()
     setTestResults(null)
     setErrorLine(null)
     setHtmlErrorLocation(null)
@@ -2225,7 +2296,11 @@ export function useStudentCodeState({
     setRunStatus('success')
 
     const taskIdAtRunTime = currentTaskIdRef.current
+    const newestFiles = workSinceRun(moduleType)
+    const sandboxed = phaseRef.current === 'sandbox' // then the task is not checked
     mod.runtime.waitForPreviewText().then((text) => {
+      // Its sandbox closed first: it counts for nothing.
+      if (sandboxed && phaseRef.current !== 'sandbox') return setRunning(false)
       let passed,
         suggestion = '',
         scrubPassed = null
@@ -2237,7 +2312,7 @@ export function useStudentCodeState({
           definition.checking.buildContext(currentFiles, { iframeDoc, ran: true })
         ).passed
       }
-      if (!alreadySolved) {
+      if (!alreadySolved && !sandboxed) {
         const iframeDoc = getPreviewDoc(src)
         const evaluation = evaluateCheckWithFeedback(
           task,
@@ -2256,31 +2331,26 @@ export function useStudentCodeState({
           supportAttempt.passed = supportPassed
         }
         if (!(scrubRun && !supportPassed)) updateSupportStageForAttempt(supportPassed)
-      } else {
+      } else if (!sandboxed) {
         passed = true
       }
+      const nowFiles = newestFiles() // edited while the preview loaded
       if (canPublishTeacherLive()) {
         publishTeacherLive({
           runStatus: 'success',
-          checkPassed: passed,
-          checkAttempted: !alreadySolved && !!task?.check,
+          checkPassed: passed ?? false,
+          checkAttempted: !sandboxed && !alreadySolved && !!task?.check,
           checkSuggestion: suggestion,
-          files: wire.toFilesMap(currentFiles),
+          files: wire.toFilesMap(nowFiles ?? currentFiles),
         })
       }
-      if (
-        !teacherPresentation &&
-        (phaseRef.current === 'lesson' ||
-          phaseRef.current === 'sandbox' ||
-          inPersonalSandboxRef.current ||
-          isWatched)
-      ) {
+      if (writesRunRecord(isWatched)) {
         if (taskIdAtRunTime === currentTaskIdRef.current) {
           // A runtime error the preview has already reported makes this an 'error' run for
           // the teacher's card; one reported later is written by handleHtmlRuntimeError.
           const attemptNow = htmlSupportAttemptsRef.current.get(src)
           writeStudentRun(actor.anonymousId, {
-            files: wire.toFilesMap(currentFiles),
+            files: wire.toFilesMap(nowFiles ?? currentFiles),
             status: attemptNow?.hasError ? 'error' : 'success',
             checkPassed: passed,
             ...(typeof scrubPassed === 'boolean' ? { scrubPassed } : {}),
@@ -2318,7 +2388,8 @@ export function useStudentCodeState({
           submission: wire.submission(currentFiles),
         })
       }
-      persistence.saveWork(moduleType, actor.anonymousId, taskIdAtRunTime, currentFiles)
+      const save = newestFiles.toSave(currentFiles, taskIdAtRunTime)
+      save?.store.saveWork(moduleType, actor.anonymousId, taskIdAtRunTime, save.work)
       setRunning(false)
     })
   }
@@ -2347,9 +2418,38 @@ export function useStudentCodeState({
       publishTeacherLive,
     }
   }
-  function runSaveRecord(moduleType, actor) {
-    return (taskId, runCode, fields) =>
-      persistence.saveRunRecord(moduleType, actor.anonymousId, taskId, runCode, fields)
+  // Tutor sandboxes seen: after one, the screen may hold the tutor's code.
+  const tutorSandboxesRef = useRef(0)
+  useEffect(() => {
+    if (phase === 'sandbox') tutorSandboxesRef.current += 1
+  }, [phase])
+  // At a Run's end: the child's code now, or null if the screen moved (`orRan`: saves, below).
+  function workSinceRun(moduleType) {
+    const startedInTutorSandbox = !!tutorSlotRef.current
+    const at = () =>
+      `${runEpochRef.current}|${currentTaskIdRef.current}|${inPersonalSandboxRef.current}|${tutorSandboxesRef.current}|${lessonRef.current?.type}`
+    const from = at()
+    const seen = inPersonalSandboxRef.current ? Infinity : tutorSandboxesRef.current
+    const newest = () => (at() === from ? storedWork(moduleType).work : null)
+    // A Run's save: none if it started in a tutor sandbox; after one, the lesson's work.
+    newest.toSave = (ran, taskId) => {
+      if (startedInTutorSandbox) return null
+      if (!(tutorSandboxesRef.current > seen)) {
+        const now = newest()
+        return now == null ? null : { store: persistence, work: now }
+      }
+      const same = (slot) => slot?.taskId === taskId && slot.moduleType === moduleType
+      const held = [!tutorSlotRef.current && workRef.current, lastKeptRef.current].find(same)
+      return { store: lessonStore, work: held ? storedWork(moduleType, held.value).work : ran }
+    }
+    return newest
+  }
+  // A Run's record never saves the older copy it started with.
+  function runSaveRecord(moduleType, actor, newest) {
+    return (taskId, ranCode, fields) => {
+      const save = newest.toSave(ranCode, taskId)
+      save?.store.saveRunRecord(moduleType, actor.anonymousId, taskId, save.work, fields)
+    }
   }
 
   // Every field recordRun reads (runRecord.js RECORD_RUN_CTX_FIELDS), for a Run (runTask, which
@@ -2364,6 +2464,7 @@ export function useStudentCodeState({
     isWatched,
     alreadySolved,
   }) {
+    const newestCode = workSinceRun(moduleType)
     return {
       actor,
       definition,
@@ -2374,7 +2475,8 @@ export function useStudentCodeState({
       refs: { phaseRef, inPersonalSandboxRef, teacherAssistedTaskIdsRef },
       writers: runWriters(),
       live: runLive(),
-      saveRunRecord: runSaveRecord(moduleType, actor),
+      newestCode,
+      saveRunRecord: runSaveRecord(moduleType, actor, newestCode),
       confirmsLivePass:
         alreadySolved &&
         livePassTaskRef.current != null &&
@@ -2607,6 +2709,8 @@ export function useStudentCodeState({
     if (!task?.tests?.length) return
     const isWatched = session?.activeStudentView === actor.anonymousId
     if (isAlreadySolved()) return
+    const sandboxed = phaseRef.current === 'sandbox' // then no result counts for the task
+    const newest = workSinceRun(lesson?.type)
     await scrubPreview.settleScrubPreview()
     badgeSignals.reportRunCode({
       work: code,
@@ -2614,6 +2718,7 @@ export function useStudentCodeState({
       given: givenCodeOf(task, [session?.sandboxCode], lesson?.tasks),
     })
 
+    noteSandboxRun()
     setRunningTests(true)
     setOutput('')
     setTurtleResult(null)
@@ -2671,6 +2776,7 @@ export function useStudentCodeState({
           : 'success'
       const displayedOutput =
         results.find((r) => !r.passed)?.output ?? results[results.length - 1]?.output ?? ''
+      if (sandboxed && phaseRef.current !== 'sandbox') return
       // A stop triggered by navigating away must not overwrite the freshly reset
       // state for the task the student moved to.
       if (finalStatus !== 'stopped' || currentTaskId === currentTaskIdRef.current) {
@@ -2678,34 +2784,25 @@ export function useStudentCodeState({
         setOutput(displayedOutput)
         setRunStatus(finalStatus)
       }
-      if (finalStatus !== 'stopped') applyCheckFeedback(allPassed)
+      if (finalStatus !== 'stopped' && !sandboxed) applyCheckFeedback(allPassed)
       if (finalStatus !== 'stopped') updateSupportStageForAttempt(allPassed)
 
       if (canPublishTeacherLive()) {
         publishTeacherLive({
           output: displayedOutput,
           runStatus: finalStatus,
-          checkPassed: allPassed,
-          checkAttempted: true,
+          checkPassed: allPassed && !sandboxed,
+          checkAttempted: !sandboxed,
         })
       }
-      persistence.savePythonCode(actor.anonymousId, currentTaskId, {
-        code,
-        output: displayedOutput,
-        runStatus: finalStatus,
-      })
-      if (
-        !teacherPresentation &&
-        (phaseRef.current === 'lesson' ||
-          phaseRef.current === 'sandbox' ||
-          inPersonalSandboxRef.current ||
-          isWatched)
-      ) {
+      const fields = { output: displayedOutput, runStatus: finalStatus }
+      runSaveRecord(lesson.type, actor, newest)(currentTaskId, code, fields)
+      if (writesRunRecord(isWatched)) {
         await writeStudentRun(actor.anonymousId, {
-          code,
+          code: newest() ?? code, // as a Run: the tutor sees what was typed meanwhile
           output: displayedOutput,
           status: finalStatus,
-          checkPassed: allPassed,
+          checkPassed: sandboxed ? undefined : allPassed,
           errorText: finalStatus === 'error' ? lastErrorLine(displayedOutput) : undefined,
         })
       }
@@ -2765,7 +2862,7 @@ export function useStudentCodeState({
   // Arcade's sprite/sound design editor. The design is part of Arcade's work; it is saved with
   // the code and published at once, but mirrored to a watching teacher on its own debounced
   // channel (writeStudentArcadeDesign) rather than with the code.
-  function handleArcadeDesignChange(nextDesign) {
+  function handleArcadeDesignChange(nextDesign, { reset = false } = {}) {
     badgeSignals.reportUserEdit('arcade_design')
     const next = cloneArcadeDesign(nextDesign)
     const value = { ...workValueFor('arcade'), arcadeDesign: next }
@@ -2777,6 +2874,25 @@ export function useStudentCodeState({
         output: outputRef.current,
         runStatus: runStatusRef.current,
         ...meta,
+      })
+    }
+    // The child keeps a design made in a tutor sandbox (not after its Reset: the starter's).
+    const tutor = tutorSlotRef.current
+    if (tutor && reset) tutor.kept = null
+    const kept = tutor?.kept
+    if (
+      kept &&
+      effectiveIdentity &&
+      'arcadeDesign' in storedWork(kept.moduleType, kept.value).meta
+    ) {
+      kept.value = { ...kept.value, arcadeDesign: next }
+      const actorId = effectiveIdentity.anonymousId
+      // Borrowed code (a revisit): the design goes with the task that code came from.
+      const target = isBorrowed(kept.taskId) ? codeTrailRef.current.last.arcade : kept.taskId
+      const saved = persistence.readSavedCode(actorId, target)
+      lessonStore.saveRunRecord('arcade', actorId, target, saved?.code ?? kept.value.code, {
+        ...saved,
+        arcadeDesign: next,
       })
     }
     if (canPublishTeacherLive()) publishTeacherLive({ arcadeDesign: next })
@@ -2795,6 +2911,7 @@ export function useStudentCodeState({
   // checks and run_attempted (the run itself) can be evaluated; other check types saved on the
   // task are ignored here (the Builder warns about them) rather than failing every attempt.
   function handleWorkspaceRun(runCode) {
+    noteSandboxRun()
     const actor = effectiveIdentity
     const moduleType = lesson?.type
     const definition = workSlotDefinition(moduleType)
@@ -2806,7 +2923,7 @@ export function useStudentCodeState({
       definition.checking.trigger !== 'run'
     )
       return
-    const task = findTaskById(lesson?.tasks, currentTaskId)
+    const task = checkedTask()
     const alreadySolved = isAlreadySolved()
     const runChecks = normalizeChecks(task?.check).filter(
       (check) => isCodeCheck(check) || isRunAttemptedCheck(check)
@@ -2829,10 +2946,7 @@ export function useStudentCodeState({
     if (!alreadySolved) {
       if (hasCheck) {
         // `ran`: this is a real run, so a run_attempted check passes (see checks.js).
-        const context = definition.checking.buildContext(runCode, {
-          status: 'success',
-          ran: true,
-        })
+        const context = definition.checking.buildContext(runCode, { status: 'success', ran: true })
         const evaluation = evaluateCheckWithFeedback(checkTask, '', context)
         passed = evaluation.passed
         suggestion = evaluation.suggestion
@@ -2857,18 +2971,12 @@ export function useStudentCodeState({
       ...storedWork(moduleType).meta,
     })
     const isWatched = session?.activeStudentView === actor.anonymousId
-    if (
-      !teacherPresentation &&
-      (phaseRef.current === 'lesson' ||
-        phaseRef.current === 'sandbox' ||
-        inPersonalSandboxRef.current ||
-        isWatched)
-    ) {
+    if (writesRunRecord(isWatched)) {
       writeStudentRun(actor.anonymousId, {
         code: runCode,
         output: '',
         status: 'success',
-        checkPassed: passed,
+        checkPassed: task ? passed : undefined,
       })
     }
     if (!teacherPresentation && phaseRef.current === 'lesson' && !alreadySolved && hasCheck) {
@@ -2890,16 +2998,11 @@ export function useStudentCodeState({
     const actor = effectiveIdentity
     if (!actor) return
     const error = runErrorName(message) ?? true
+    noteSandboxRun()
     setRunStatus('error')
     if (canPublishTeacherLive()) publishTeacherLive({ runStatus: 'error' })
     const isWatched = session?.activeStudentView === actor.anonymousId
-    if (
-      !teacherPresentation &&
-      (phaseRef.current === 'lesson' ||
-        phaseRef.current === 'sandbox' ||
-        inPersonalSandboxRef.current ||
-        isWatched)
-    ) {
+    if (writesRunRecord(isWatched)) {
       writeStudentRun(actor.anonymousId, { status: 'error', errorText: message })
     }
     if (!teacherPresentation && phaseRef.current === 'lesson' && !inPersonalSandboxRef.current) {
@@ -2954,8 +3057,9 @@ export function useStudentCodeState({
   }
 
   // A files module's (html) editor change to one file, through the files pipeline (see
-  // handleFilesWorkChange): only that file is saved. The file need not be one of the work's
-  // files (code_arrange saves its assembled entry file this way).
+  // handleFilesWorkChange): a real edit saves every file (the typed mark vouches for all of them),
+  // unless the slot still holds another task's (a code_arrange board syncs before the task loads).
+  // The file need not be one of the work's (code_arrange saves its assembled entry file this way).
   function handleFileChange(filename, content) {
     const definition = workSlotDefinition(lesson?.type)
     if (!isFilesWork(definition)) return
@@ -2966,12 +3070,13 @@ export function useStudentCodeState({
       ? current.files.map((f) => (f.name === filename ? { ...f, content } : f))
       : [...current.files, { name: filename, type: getFileType(filename, 'html'), content }]
     if (htmlErrorLocation?.file === filename) setHtmlErrorLocation(null)
-    if (current.files.find((f) => f.name === filename)?.content !== content)
-      noteCodeEdit(definition.type)
+    const own = workRef.current.taskId === currentTaskIdRef.current
+    const edited = own && current.files.find((f) => f.name === filename)?.content !== content
+    if (edited) noteCodeEdit(definition.type)
     handleFilesWorkChange(
       definition,
       { ...current, files: nextFiles },
-      { changed: [{ name: filename, content }], editedFile: filename }
+      { changed: edited ? nextFiles : [{ name: filename, content }], editedFile: filename }
     )
   }
 
@@ -3084,7 +3189,8 @@ export function useStudentCodeState({
    * wire.toCode) and, in a live lesson while unsolved, the attempt (wire.submission).
    */
   function reportRun({ passed, suggestion: reportedSuggestion, work: reportedWork } = {}) {
-    const task = findTaskById(lesson?.tasks, currentTaskId)
+    noteSandboxRun()
+    const task = checkedTask()
     const alreadySolved = isAlreadySolved()
     const effectivePassed = alreadySolved ? true : passed
     // The workspace already applied the shared hint rule (checks.js buildCheckFeedbackResult);
@@ -3106,7 +3212,7 @@ export function useStudentCodeState({
       writeStudentRun(identity.anonymousId, {
         code: checkedWork ? wire.toCode(checkedWork) : undefined,
         status: 'success',
-        checkPassed: effectivePassed,
+        checkPassed: task ? effectivePassed : undefined,
       })
       if (!teacherPresentation && phase === 'lesson' && !alreadySolved && task?.check) {
         // Scratch has no console: its runs never carry an error.
@@ -3137,7 +3243,7 @@ export function useStudentCodeState({
     const { suppressFailFeedback = false } = opts
     const { wire } = getModuleDefinition(moduleType)
     const alreadySolved = isAlreadySolved()
-    const task = findTaskById(lesson?.tasks, currentTaskId)
+    const task = checkedTask()
     const completionPassed = task?.check ? evaluateCheck(task.check, null, context) : false
     const evaluation = task?.check
       ? evaluateCheckWithFeedback(task, '', context, {
@@ -3185,6 +3291,7 @@ export function useStudentCodeState({
     const slot = workRef.current
     if (
       !inPersonalSandboxRef.current &&
+      !tutorSlotRef.current &&
       slot.moduleType === moduleType &&
       (slot.taskId == null || slot.taskId === taskId) &&
       slot.value != null
@@ -3394,10 +3501,8 @@ export function useStudentCodeState({
     )
   }
 
-  // Legacy per-module names the workspaces (and sharedWorkspacePayload) call. Interaction
-  // handlers stay memoised, as before, so workspace effects keyed on them don't re-fire.
-  // Both are only called by the workspace for the student's own actions (never on load), so each
-  // is a real edit for Ready to Code.
+  // Legacy per-module names workspaces (and sharedWorkspacePayload) call, only for the student's
+  // own actions (a real edit for Ready to Code). Interaction handlers stay memoised for effects.
   function handleFsChange(newFs) {
     badgeSignals.reportUserEdit('filesystem')
     handleWorkChange(newFs, { moduleType: 'filesystem' })
@@ -3433,12 +3538,7 @@ export function useStudentCodeState({
         // As before: modules checked on Run drop their run (and html its preview); state
         // modules reset feedback.
         if (slotDefinition.checking.trigger !== 'change') {
-          setOutput('')
-          setTurtleResult(null)
-          variablesPanel.clear()
-          setStageResult(null)
-          setRunStatus(null)
-          setIframeSrc(null)
+          clearRun()
         }
         if (slotDefinition.workSlot.kind === 'state') resetCheckFeedback()
       }
@@ -3452,14 +3552,10 @@ export function useStudentCodeState({
     // Filesystem and desktop (no workSlot.taskReset) only reset inside the personal sandbox.
   }
 
-  // The Reset button for a work-slot module outside the personal sandbox.
-  // - A workspace-owned module (scratch) has the starter pushed to its workspace, with no
-  //   active stage; the workspace reports (and so saves) the change itself.
-  // - 'code' modules restore the starter (in a teacher sandbox, a teacherSandboxReset module
-  //   restores the teacher's pushed code instead) without saving it, republish, and drop the
-  //   run (html: and the preview). Extras reset through their own pipeline first: Arcade's design
-  //   goes through handleArcadeDesignChange, which saves it with the code as it was before reset.
-  // - 'state' modules (electronics) restore and save the starter.
+  // The Reset button for a work-slot module outside the personal sandbox. A workspace-owned module
+  // (scratch) is pushed the starter and saves it itself; a 'state' module restores and saves it.
+  // 'code' modules restore it (or, in a teacher sandbox, the teacher's code) unsaved, republish and
+  // drop the run. Arcade's design resets first: handleArcadeDesignChange saves it with the old code.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
     const { workSlot } = definition
@@ -3479,7 +3575,8 @@ export function useStudentCodeState({
         ? workSlot.fromStored({ work: session?.sandboxCode, meta: {} }, workSlot.sandbox(lesson))
         : workSlot.starter(task)
     const { work: starterWork, meta } = workSlot.stored(starter)
-    if (Object.hasOwn(meta, 'arcadeDesign')) handleArcadeDesignChange(meta.arcadeDesign)
+    if (Object.hasOwn(meta, 'arcadeDesign'))
+      handleArcadeDesignChange(meta.arcadeDesign, { reset: phaseRef.current === 'sandbox' })
     restoreWork(moduleType, starter)
     if (canPublishTeacherLive())
       publishTeacherLive({
@@ -3489,13 +3586,10 @@ export function useStudentCodeState({
         checkPassed: false,
         checkAttempted: false,
       })
-    setOutput('')
-    setTurtleResult(null)
-    variablesPanel.clear()
-    setStageResult(null)
-    setRunStatus(null)
-    setIframeSrc(null)
+    clearRun()
     resetCheckFeedback()
+    // A tutor sandbox's Reset leaves the task's own work, and so its mark.
+    if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
   function handleShowCodeStage(stageIndex) {
@@ -3506,12 +3600,18 @@ export function useStudentCodeState({
     if (!stage) return
 
     const slotDefinition = workSlotDefinition(lesson.type)
-    if (slotDefinition) {
-      const restored = restoreWork(lesson.type, slotDefinition.workSlot.stage(task, stageIndex), {
-        stageIndex,
-      })
+    const scratch = slotDefinition?.workSlot.workspaceOwned // Scratch only
+    const complete = getStageRole(stage) === 'complete'
+    let value = slotDefinition?.workSlot.stage(task, stageIndex)
+    // Scratch: a stage with no blocks takes the task's; with none, the work is left alone.
+    if (scratch) value ??= slotDefinition.workSlot[complete ? 'complete' : 'starter'](task)
+    if (slotDefinition && !(scratch && !Object.keys(value ?? {}).length)) {
+      // The answer is put in front of the student: a pass after it is not a real pass.
+      if (scratch && complete) badgeSignals.reportCompleteShown(currentTaskId, 'show')
+      const restored = restoreWork(lesson.type, value, { stageIndex })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
     setOfferedStageIndex(stageIndex)
   }
@@ -3540,10 +3640,7 @@ export function useStudentCodeState({
     }
     setLocalSupportStageReveals((prev) => ({
       ...prev,
-      [currentTaskId]: {
-        ...(prev[currentTaskId] ?? {}),
-        [stageIndex]: record,
-      },
+      [currentTaskId]: { ...(prev[currentTaskId] ?? {}), [stageIndex]: record },
     }))
     setOfferedStageIndex((prev) => Math.max(prev, stageIndex))
     setSupportStageVisibility((prev) => ({ ...prev, [currentTaskId]: stageIndex }))
@@ -3603,10 +3700,7 @@ export function useStudentCodeState({
         effectiveIdentity.anonymousId,
         currentTaskId,
         completeStage.index,
-        {
-          source: 'teacher-auto',
-          stageLabel: completeStage.stage.label || 'Complete',
-        }
+        { source: 'teacher-auto', stageLabel: completeStage.stage.label || 'Complete' }
       )
       setCompletePreviewShown('teacher')
       return
@@ -3617,8 +3711,7 @@ export function useStudentCodeState({
       .forEach(({ index }) => handleRevealSupportStage(index, 'teacher-auto', 0))
   }
 
-  // Large pastes into the editor are flagged to the teacher, not blocked. Text the
-  // student copied or cut from their own editor doesn't count.
+  // Large pastes are flagged to the teacher, not blocked, unless copied from their own editor.
   const ownClipboardRef = useRef('')
   function handleEditorCopy(text) {
     if (text) ownClipboardRef.current = text
@@ -3721,7 +3814,11 @@ export function useStudentCodeState({
   }
 
   function handleAcceptGenericNextStage(stageIndex) {
-    handleRevealSupportStage(stageIndex)
+    const stage = findTaskById(lesson?.tasks, currentTaskId)?.codeStages?.[stageIndex]
+    // Only a support stage is a reveal; Scratch's "Use Starter" puts that stage's work in place.
+    const use =
+      workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned && !isRevealableStage(stage)
+    ;(use ? handleShowCodeStage : handleRevealSupportStage)(stageIndex)
   }
 
   function handlePreviewCompleteCode() {
@@ -3747,15 +3844,17 @@ export function useStudentCodeState({
       clearRunFor(lesson.type)
       applyCheckFeedback(true, '', { skipLog: true })
       persistRestoredWork(lesson.type, restored)
+      forgetMark()
     }
   }
 
   // ─── Submit (HTML / Python submit-mode) ──────────────────────────────────────
 
   async function handleSubmit() {
+    noteSandboxRun()
     const actor = effectiveIdentity
     if (!actor) return
-    const task = findTaskById(lesson?.tasks, currentTaskId)
+    const task = checkedTask()
     // A files module (html) submits its files as a filename → content map, checked against
     // their joined contents; a code module its code.
     const definition = workSlotDefinition(lesson?.type)
@@ -3811,7 +3910,7 @@ export function useStudentCodeState({
         files: filesMap,
         output: isFiles ? undefined : '',
         status: 'submitted',
-        checkPassed: passed,
+        checkPassed: task ? passed : undefined,
       })
     }
     if (!teacherPresentation && phase === 'lesson' && !alreadySolved && task?.check) {
@@ -3930,6 +4029,7 @@ export function useStudentCodeState({
     // A workspace-owned module's (Scratch's) pushed work, under its old names.
     scratchSandboxProject: sandboxPushedWork,
     scratchExternalState: pushedWork,
+    scratchWork: renderedWorkFor('scratch'),
     scratchActiveStageIndex: pushedStageIndex,
     // Generic work slot, and the per-module names the workspaces read (thin aliases).
     work,
@@ -3974,6 +4074,7 @@ export function useStudentCodeState({
     recordCodeArrangeTileMiss,
     handleScratchChange,
     readTeacherSandboxWork: () => scratchStore.readSandbox(),
+    memorySandbox,
     consumePushedWork: (sandbox) => (sandbox ? setSandboxPushedWork : setPushedWork)(null),
     handleScratchCheck,
     reportRun,

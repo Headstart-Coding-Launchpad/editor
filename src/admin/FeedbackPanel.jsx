@@ -27,6 +27,7 @@ const mapLessonFeedback = (snap) =>
     .map((d) => ({ id: d.id, lessonId: d.ref.parent.parent?.id ?? null, ...d.data() }))
     .sort((a, b) => (b.submittedAt ?? 0) - (a.submittedAt ?? 0))
 
+const when = (ms) => (ms ? new Date(ms).toLocaleString() : 'No date')
 function builderUrl(lessonId) {
   return `${window.location.origin}${window.location.pathname}#/builder?load=${lessonId}`
 }
@@ -36,7 +37,7 @@ function PlatformCard({ item, onDelete }) {
     <div style={s.card}>
       <div style={s.cardTop}>
         <span style={s.email}>{item.teacherEmail}</span>
-        <span style={s.date}>{new Date(item.submittedAt).toLocaleString()}</span>
+        <span style={s.date}>{when(item.submittedAt)}</span>
         <button style={s.deleteBtn} title="Archive feedback" onClick={() => onDelete(item.id)}>
           ×
         </button>
@@ -57,7 +58,7 @@ function LessonCard({ item, onDelete }) {
     <div style={s.card}>
       <div style={s.cardTop}>
         <span style={s.email}>{item.teacherEmail}</span>
-        <span style={s.date}>{new Date(item.submittedAt).toLocaleString()}</span>
+        <span style={s.date}>{when(item.submittedAt)}</span>
         <button style={s.deleteBtn} title="Archive feedback" onClick={() => onDelete(item)}>
           ×
         </button>

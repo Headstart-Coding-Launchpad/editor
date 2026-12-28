@@ -536,16 +536,19 @@ describe('core-surface capabilities (plan step 4.8)', () => {
       id: 1,
       title: 'Python playground',
       starterCode: '',
+      // Scrub on in the playground (Ryan OK 11 Dec 2026).
+      scrub: { enabled: true, checkOnRelease: false, typedRedraw: false },
+      runOnOpen: false,
     })
     expect(getModuleDefinition('turtle').lifecycle.playgroundTask().starterCode).toMatch(
       /^import turtle\n[\s\S]*for side in range\(4\):/
     )
   })
 
-  it('workSlot.teacherStarter defaults to starter (electronics and scratch override it)', () => {
+  it('workSlot.teacherStarter defaults to starter (electronics overrides it)', () => {
     for (const definition of getModuleDefinitions()) {
       const { workSlot } = definition
-      if (['electronics', 'scratch'].includes(definition.type)) {
+      if (definition.type === 'electronics') {
         expect(workSlot.teacherStarter).not.toBe(workSlot.starter)
       } else {
         expect(workSlot.teacherStarter).toBe(workSlot.starter)

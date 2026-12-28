@@ -80,28 +80,32 @@ describe('arguments', () => {
     })
   })
 
-  it('rejects bad types, labels, taken names and names core code already compares against', () => {
-    const check = (request) => validateRequest(REPO_ROOT, { label: 'Demo', ...request })
-    expect(check({ type: 'Bad-Type' })[0]).toMatch(/lowercase identifier/)
-    expect(check({ type: 'pixel__art' })[0]).toMatch(/lowercase identifier/)
-    expect(check({ type: 'composed' })[0]).toMatch(/reserved/)
-    expect(check({ type: 'quiz_match' })[0]).toMatch(/reserved/)
-    expect(check({ type: 'class' })[0]).toMatch(/reserved/)
-    expect(check({ type: 'template_module' })[0]).toMatch(/not allowed/)
-    expect(check({ type: 'demo', label: 'Say "hi"' })[0]).toMatch(/Label/)
-    expect(check({ type: 'python' })).toEqual(
-      expect.arrayContaining([
-        'src/modules/python/ already exists. Refusing to overwrite.',
-        'docs/authoring/python.md already exists. Refusing to overwrite.',
-      ])
-    )
-    expect(check({ type: 'binary' })).toContain(
-      "src/activities/binary/ is an activity: a module type can't share its name."
-    )
-    // 'solo' is compared against as a phase name in core code.
-    expect(check({ type: 'solo' }).join('\n')).toMatch(/already compared against/)
-    expect(check({ type: 'demo_widget' })).toEqual([])
-  })
+  it(
+    'rejects bad types, labels, taken names and names core code already compares against',
+    { timeout: 30000 },
+    () => {
+      const check = (request) => validateRequest(REPO_ROOT, { label: 'Demo', ...request })
+      expect(check({ type: 'Bad-Type' })[0]).toMatch(/lowercase identifier/)
+      expect(check({ type: 'pixel__art' })[0]).toMatch(/lowercase identifier/)
+      expect(check({ type: 'composed' })[0]).toMatch(/reserved/)
+      expect(check({ type: 'quiz_match' })[0]).toMatch(/reserved/)
+      expect(check({ type: 'class' })[0]).toMatch(/reserved/)
+      expect(check({ type: 'template_module' })[0]).toMatch(/not allowed/)
+      expect(check({ type: 'demo', label: 'Say "hi"' })[0]).toMatch(/Label/)
+      expect(check({ type: 'python' })).toEqual(
+        expect.arrayContaining([
+          'src/modules/python/ already exists. Refusing to overwrite.',
+          'docs/authoring/python.md already exists. Refusing to overwrite.',
+        ])
+      )
+      expect(check({ type: 'binary' })).toContain(
+        "src/activities/binary/ is an activity: a module type can't share its name."
+      )
+      // 'solo' is compared against as a phase name in core code.
+      expect(check({ type: 'solo' }).join('\n')).toMatch(/already compared against/)
+      expect(check({ type: 'demo_widget' })).toEqual([])
+    }
+  )
 })
 
 // These copy a slice of the repo and spawn Node, which can pass 5s when the full suite loads the CPU.

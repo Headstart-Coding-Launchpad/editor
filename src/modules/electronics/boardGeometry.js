@@ -147,3 +147,80 @@ export function pinHandleStyle(pin) {
     return { background: '#2563eb', borderColor: '#bfdbfe' }
   return { background: '#f59e0b', borderColor: '#fde68a' }
 }
+
+// The board's size in px: its grid of holes, and the whole drawing (a part's width and height
+// more, so a wire can go round the outside).
+export function boardMetrics(circuit) {
+  const rows = Number(circuit.board?.rows ?? 14)
+  const cols = Number(circuit.board?.cols ?? 20)
+  const gridWidth = BOARD_PAD * 2 + (cols - 1) * GRID_X
+  const gridHeight = BOARD_PAD * 2 + (rows - 1) * GRID_Y
+  const sizes = circuit.components.map(componentDimensions)
+  const width = gridWidth + Math.max(PART_W, ...sizes.map((size) => size.width)) + 24
+  const height = gridHeight + Math.max(PART_H, ...sizes.map((size) => size.height)) + 24
+  return { rows, cols, gridWidth, gridHeight, width, height }
+}
+
+// The nearest hole a part can sit on with all of it on the board.
+export function clampPartPosition(position, component, board) {
+  const { rows: boardRows, cols: boardCols } = board
+  const { gridWidth: boardGridWidth, gridHeight: boardGridHeight } = board
+  const { width, height } = componentDimensions(component)
+  const anchor = componentAnchorOffset(component)
+  const offsets = (component.pins?.length ? component.pins : ['a']).map((pin, index) =>
+    pinOffset(component, pin, index)
+  )
+  const lastHoleX = BOARD_PAD + (boardCols - 1) * GRID_X
+  const lastHoleY = BOARD_PAD + (boardRows - 1) * GRID_Y
+  let minCol = Math.ceil((anchor.x - BOARD_PAD) / GRID_X) + 1
+  let maxCol = Math.floor((boardGridWidth - width + anchor.x - BOARD_PAD) / GRID_X) + 1
+  let minRow = Math.ceil((anchor.y - BOARD_PAD) / GRID_Y) + 1
+  let maxRow = Math.floor((boardGridHeight - height + anchor.y - BOARD_PAD) / GRID_Y) + 1
+
+  offsets.forEach((offset) => {
+    minCol = Math.max(minCol, Math.ceil((anchor.x - offset.x) / GRID_X) + 1)
+    maxCol = Math.min(
+      maxCol,
+      Math.floor((lastHoleX + anchor.x - offset.x - BOARD_PAD) / GRID_X) + 1
+    )
+    minRow = Math.max(minRow, Math.ceil((anchor.y - offset.y) / GRID_Y) + 1)
+    maxRow = Math.min(
+      maxRow,
+      Math.floor((lastHoleY + anchor.y - offset.y - BOARD_PAD) / GRID_Y) + 1
+    )
+  })
+
+  const row = Number(position.row)
+  const col = Number(position.col)
+  return {
+    row: clamp(
+      Math.round(Number.isFinite(row) ? row : 1),
+      Math.min(minRow, maxRow),
+      Math.max(minRow, maxRow)
+    ),
+    col: clamp(
+      Math.round(Number.isFinite(col) ? col : 1),
+      Math.min(minCol, maxCol),
+      Math.max(minCol, maxCol)
+    ),
+  }
+}
+
+// Where a part is drawn (its top left corner) and where one of its pins is.
+export function partPoint(component, board) {
+  const position = clampPartPosition(component.position ?? { row: 1, col: 1 }, component, board)
+  const anchor = componentAnchorOffset(component)
+  return {
+    x: BOARD_PAD + (position.col - 1) * GRID_X - anchor.x,
+    y: BOARD_PAD + (position.row - 1) * GRID_Y - anchor.y,
+  }
+}
+
+export function pinPointOn(circuit, ref, board) {
+  const [componentId, pin] = String(ref ?? '').split('.')
+  const component = circuit.components.find((c) => c.id === componentId)
+  if (!component) return null
+  const part = partPoint(component, board)
+  const offset = pinOffset(component, pin, Math.max(0, component.pins.indexOf(pin)))
+  return { x: part.x + offset.x, y: part.y + offset.y }
+}

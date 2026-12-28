@@ -78,6 +78,32 @@ describe('electronics CheckEditor — generic code checks', () => {
   })
 })
 
+describe('electronics CheckEditor — parts in the same loop', () => {
+  it('builds a circuit_same_loop check from the Connection subject and edits both parts', () => {
+    const calls = renderCheckEditor([{ type: 'circuit_no_short', hint: 'One loop, please.' }])
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'connection' } })
+    fireEvent.change(screen.getAllByRole('combobox')[2], { target: { value: 'same_loop' } })
+    expect(calls.at(-1)).toEqual([
+      {
+        type: 'circuit_same_loop',
+        component: { type: 'led' },
+        with: { type: 'slide_switch' },
+        hint: 'One loop, please.',
+      },
+    ])
+
+    const selects = screen.getAllByRole('combobox')
+    expect(selects.slice(0, 3).map((el) => el.value)).toEqual(['connection', 'path', 'same_loop'])
+    fireEvent.change(selects[3], { target: { value: 'motor' } })
+    fireEvent.change(selects[4], { target: { value: 'push_button' } })
+    expect(calls.at(-1)[0]).toMatchObject({
+      type: 'circuit_same_loop',
+      component: { type: 'motor' },
+      with: { type: 'push_button' },
+    })
+  })
+})
+
 describe('electronics CheckEditor — pin options for newer component types', () => {
   it("offers a sensor's real pins (positive/signal/negative) instead of falling back to a/b", () => {
     renderCheckEditor([

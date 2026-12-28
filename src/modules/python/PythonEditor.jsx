@@ -204,7 +204,7 @@ export default function PythonEditor({
  * over the code), that stays open until "Fewer keys". A tutor's highlight on a key in the strip
  * rings "More keys" (data-highlight-reveal) and opens the strip.
  */
-export function CalmKeyRow({ keyCode, renderKey, keyList, label = 'Python keys' }) {
+export function CalmKeyRow({ keyCode, renderKey, keyList, label = 'Python keys', reveal }) {
   const [rowRef, rowSize] = useElementSize()
   const [moreOpen, setMoreOpen] = useState(false)
   const capacity =
@@ -224,6 +224,10 @@ export function CalmKeyRow({ keyCode, renderKey, keyList, label = 'Python keys' 
     window.addEventListener(CONTROL_HIGHLIGHT_REVEAL_EVENT, onReveal)
     return () => window.removeEventListener(CONTROL_HIGHLIGHT_REVEAL_EVENT, onReveal)
   }, [moreKey])
+  // `reveal`: a symbol to keep in sight, re-checked when measuring moves keys behind "More keys".
+  useEffect(() => {
+    if (reveal && moreKey.split(' ').includes(reveal)) setMoreOpen(true)
+  }, [reveal, moreKey])
   return (
     <div style={s.calmKeys}>
       <div ref={rowRef} style={s.calmKeyRow} role="toolbar" aria-label={label}>

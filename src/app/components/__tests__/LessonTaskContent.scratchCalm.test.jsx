@@ -111,7 +111,7 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     expect(screen.getAllByText('Make the cat say Hello! 🎉')).toHaveLength(1)
   })
 
-  it('stacked, the workspace gets the rows worked out once, from the same height the card folds against', () => {
+  it('stacked, the workspace gets the rows worked out once, from the panel height', () => {
     panelWidth(736, 960)
     render(<LessonTaskContent {...baseProps} />)
     expect(workspaceProps.calm.layout).toEqual({
@@ -134,29 +134,12 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     })
     afterEach(() => spy.mockRestore())
 
-    it('starts folded to its title strip so the blocks keep their room; the tutor sees it folded', async () => {
-      const user = userEvent.setup()
+    it('starts open on its steps, scrolling inside its capped space', () => {
       panelWidth(736, 820)
       const onVisiblePanesChange = vi.fn()
       render(<LessonTaskContent {...baseProps} onVisiblePanesChange={onVisiblePanesChange} />)
-      expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
-      expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['blocks', 'stage'])
-      // One tap opens it (it then scrolls inside its capped space) and it stays open.
-      await user.click(screen.getByRole('button', { name: /Move the cat/ }))
       expect(screen.getByText('Make the cat say Hello! 🎉')).toBeVisible()
-    })
-
-    it('a tutor forcing "instructions" opens it and it is not folded again', () => {
-      panelWidth(736, 820)
-      const { rerender } = render(<LessonTaskContent {...baseProps} />)
-      expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
-      rerender(
-        <LessonTaskContent
-          {...baseProps}
-          forcedPaneCommand={{ mode: 'force', panes: ['instructions'], pushedAt: 9 }}
-        />
-      )
-      expect(screen.getByText('Make the cat say Hello! 🎉')).toBeVisible()
+      expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['instructions', 'blocks', 'stage'])
     })
 
     it('beside the blocks (laptop) it stays open and scrolls inside the column', () => {
@@ -236,6 +219,55 @@ describe('calm Scratch: the explainer stays in view while building', () => {
 })
 
 describe('calm Scratch: the hint is docked under the explainer', () => {
+  it.each([
+    [{ type: 'sprite_clicked', spriteName: 'Cat' }, 'Click Cat on the stage.'],
+    [{ type: 'sprite_selected' }, 'Tap a sprite under the stage.'],
+    [
+      [{ type: 'sprite_added', spriteName: 'Dog' }, { type: 'run_attempted' }],
+      'Tap + Add and pick Dog. Then tap Run.',
+    ],
+    [
+      [
+        { type: 'block_used', opcode: 'motion_movesteps', evaluation: 'after_block_placed' },
+        { type: 'costume_added', spriteName: 'Cat' },
+      ],
+      'Place your blocks. Then open the Costumes tab and add a costume to Cat.',
+    ],
+    [
+      { type: 'backdrop_added', value: 'B*' },
+      'Open Sprite settings, tap + Backdrop and pick a backdrop.',
+    ],
+  ])('the nudge says what finishes the task, not Run: %j', (check, text) => {
+    panelWidth(1334)
+    render(<LessonTaskContent {...baseProps} task={{ ...baseProps.task, check }} />)
+    expect(screen.getByTestId('task-hint').textContent).toContain(text)
+    expect(workspaceProps.calm.fullscreenHint).toBe(text)
+  })
+
+  it('a program that starts by clicking the sprite says so, unless it needs the green flag', () => {
+    panelWidth(1334)
+    const hat = (type) => ({ blocks: { blocks: [{ type }] } })
+    const clicked = {
+      ...baseProps.task,
+      sprites: [
+        { id: 'a', name: 'Cat' },
+        { id: 'b', name: 'Dog' },
+      ],
+      check: { type: 'block_run', opcode: 'looks_sayforsecs' },
+      starterBlocks: JSON.stringify({ a: {}, b: hat('event_whenthisspriteclicked') }),
+    }
+    const { rerender } = render(<LessonTaskContent {...baseProps} task={clicked} />)
+    const hint = () => screen.getByTestId('task-hint').textContent
+    expect(hint()).toContain('Have a go, then click Dog on the stage to see what happens.')
+    const both = { a: hat('event_whenflagclicked'), b: hat('event_whenthisspriteclicked') }
+    rerender(<LessonTaskContent {...baseProps} task={{ ...clicked, starterBlocks: both }} />)
+    expect(hint()).toContain('tap Run')
+    rerender(
+      <LessonTaskContent {...baseProps} task={{ ...clicked, check: { type: 'run_attempted' } }} />
+    )
+    expect(hint()).toContain('tap Run')
+  })
+
   it('shows a gentle nudge before any run, in the explainer column, with no popup', () => {
     panelWidth(1334)
     render(<LessonTaskContent {...baseProps} />)
@@ -540,6 +572,17 @@ describe('calm Scratch: review fixes', () => {
     })
   })
 
+  it('the blue hint follows the work the workspace last reported', () => {
+    panelWidth(1334)
+    const task = { ...baseProps.task, check: [{ type: 'sound_added', spriteName: 'Cat' }] }
+    const added = { taskId: 1, actions: [{ type: 'sound_added', spriteName: 'Cat' }] }
+    const { rerender } = render(<LessonTaskContent {...baseProps} task={task} />)
+    expect(screen.getByTestId('task-hint')).toHaveTextContent('add a sound to Cat')
+    const cs = { ...baseProps.cs, scratchWork: { __meta__: { did: added } } }
+    rerender(<LessonTaskContent {...baseProps} task={task} cs={cs} />)
+    expect(screen.getByTestId('task-hint')).not.toHaveTextContent('add a sound to Cat')
+  })
+
   it('keeps an existing Scratch lesson’s palette open; a lesson opts into the closed palette', () => {
     panelWidth(1334)
     const { rerender } = render(<LessonTaskContent {...baseProps} />)
@@ -709,5 +752,24 @@ describe('a tutor reveals the solution on a Scratch task', () => {
       codeStages: stages({ label: 'Complete', role: 'complete' }),
     })
     expect(screen.queryByLabelText('Complete stage reference')).not.toBeInTheDocument()
+  })
+})
+
+describe('calm Scratch: a task with a part of the lesson video', () => {
+  const task = { id: 1, title: 'Watch', recordingPart: { start: 1, end: 9 } }
+  const video = () => screen.getByRole('region', { name: '▶ Watch this part of the lesson' })
+
+  it.each([
+    ['laptop', 1334, false],
+    ['portrait tablet', 736, true],
+  ])('with no explainer it keeps the calm layout (%s)', (_, width, stacked) => {
+    panelWidth(width, 960)
+    render(
+      <LessonTaskContent {...baseProps} task={task} recordingUrl="https://youtu.be/aaaaaaaaaaa" />
+    )
+    expect(workspaceProps.calm).toMatchObject({ stacked })
+    if (stacked) expect(screen.getByTestId('stacked-aside')).toContainElement(video())
+    else expect(video()).toBeInTheDocument()
+    expect(document.querySelector('.recording-no-card')).toBeNull()
   })
 })

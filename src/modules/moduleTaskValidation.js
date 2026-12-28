@@ -20,6 +20,7 @@ import { normalizeHtmlCheck } from './html/checks.js'
 import { SCRATCH_CHECK_TYPES, normalizeSequenceItem, opcodeSpecOpcodes } from './scratch/checks.js'
 import { VALUE_INPUT_DEFAULTS } from './scratch/blockInputs.js'
 import { isScratchStaticCheck } from './scratch/checkDispatch.js'
+import { isChildActionCheck } from './scratch/childActions.js'
 import { evaluateScratchStage, getScratchVerificationStages } from './scratch/checkVerification.js'
 import { ELECTRONICS_CHECK_TYPES } from './electronics/circuit.js'
 import { getStarterStage } from '../shared/taskStages.js'
@@ -354,6 +355,7 @@ export function validateScratchChecks(checks, n, errors, kind = 'completion', wa
     if (
       check.evaluation === 'after_block_placed' &&
       check.type !== 'run_attempted' &&
+      !isChildActionCheck(check) &&
       !isScratchStaticCheck(check)
     ) {
       errors.push(

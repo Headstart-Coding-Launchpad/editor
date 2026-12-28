@@ -121,6 +121,7 @@ export default function NameEntry({
               autoComplete="new-password"
             />
           </label>
+          <p className="entry-seen-note">Your tutor can see your work here, so they can help.</p>
           <button
             className="btn-primary touch-44"
             type="submit"
@@ -146,8 +147,7 @@ export default function NameEntry({
 }
 
 const s = {
-  // NameEntry's title is a size up from the shared default, and its body keeps the
-  // default left-aligned layout with slightly tighter padding.
+  // The title is a size up from the shared default; the body is padded a little tighter.
   title: { fontSize: '1.6rem' },
   body: { padding: '24px 28px' },
   label: {

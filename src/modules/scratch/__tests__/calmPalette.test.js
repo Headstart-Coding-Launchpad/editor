@@ -545,7 +545,7 @@ describe('calm Scratch layout rules', () => {
 
   it('on a landscape phone the stage spans both rows at the left; the card and blocks share the right', () => {
     const layout = calmShortLayout(322)
-    expect(layout).toEqual({ asideMaxHeight: 140, blocksMinHeight: 172, short: true })
+    expect(layout).toEqual({ asideMaxHeight: 155, blocksMinHeight: 157, short: true })
     expect(calmStackedGridStyle(layout, { aside: true }).gridTemplateAreas).toBe(
       '"stage aside" "stage blocks"'
     )

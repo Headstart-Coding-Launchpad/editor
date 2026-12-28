@@ -159,11 +159,11 @@ describe('handleArcadeDesignChange', () => {
 })
 
 describe('handleFileChange — html', () => {
-  it('saves only the changed file as {content}; no Firebase write when unwatched', () => {
+  it('saves every file as {content} on an edit; no Firebase write when unwatched', () => {
     const h = renderStudentCodeState({ lesson: htmlLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleFileChange('index.html', '<h1>x</h1>'))
     expect(localStorage.getItem(fileKey('t1', 'index.html'))).toBe('{"content":"<h1>x</h1>"}')
-    expect(storedKeys()).toEqual([fileKey('t1', 'index.html')])
+    expect(localStorage.getItem(fileKey('t1', 'style.css'))).toBe('{"content":"p {}"}')
     expect(h.result.current.files.map((f) => f.content)).toEqual(['<h1>x</h1>', 'p {}'])
     expect(h.writers.writeStudentFiles).not.toHaveBeenCalled()
   })

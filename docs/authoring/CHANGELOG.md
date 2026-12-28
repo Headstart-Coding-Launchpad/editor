@@ -37,6 +37,90 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-24
+
+- **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,
+  **Video taster**). For a lesson linked from a video. Done solo, its Lesson complete screen has one
+  big "Book a free taster" link for the grown-up (tagged with the lesson title), and no playground
+  button, Solo Challenge or coding moments. Live classes never show it (nor does solo after one, until the page is reloaded), and a class fork drops it. A save or `lessons upsert`
+  that leaves the field out keeps a stored `true`; set `videoTaster: false` to turn it off. The
+  Builder warns when a ticked lesson has a Solo Challenge attached. See
+  [lesson-schema.md](lesson-schema.md).
+  - Affects: all, cli · Existing lessons: no changes needed (off unless set) · Resolves: none
+
+## 2026-12-23
+
+- **Scratch: category buttons.** On a laptop or tablet, buttons beside or above the block palette
+  jump it to Events, Motion, Looks and so on. They come from the task's `toolbox`: only categories
+  with blocks in them, and none when there is just one. Phones have none, so explainers should name
+  the category, not the button. See [scratch.md](scratch.md#calm-screen).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
+- **`taskActivity: "Quiz: Which Line Is Wrong?"` is now a recognised pattern**
+  (`quiz_which_line_is_wrong`), as the Lesson Format Glossary lists it; validate no longer warns.
+  - Affects: quiz, cli · Existing lessons: no changes needed · Resolves: none
+
+- **Scratch: scripts run beside each other, as in Scratch.** Clicking a sprite while other scripts
+  run now starts its `when this sprite clicked` script, and clicking it again restarts it, as do
+  the same key, message or backdrop. Variables
+  and sprites are shared live, so a change made by a key or click script is no longer overwritten by
+  a running loop, and `stop all` stops every script. A run is judged once, when all of its scripts
+  have ended. See [scratch.md](scratch.md#scripts-running-together).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
+## 2026-12-22
+
+- **Solo: each task can play its own part of the lesson video.** New optional task field
+  `recordingPart: { start: "12:34", end: "13:16" }` (seconds or a quoted clock time), a part of
+  the lesson's `recordingUrl`. In solo mode the task shows "▶ Watch this part of the lesson"
+  docked with its task card; it plays only that part with YouTube's own controls, stops at the
+  end and offers Watch again in the player's place. The first play of each part opens the big
+  view, so code in the video can be read; Back to my task returns it beside the task card.
+  Once any task has a part, tasks without one show no player. There is no Builder control yet; a
+  Builder save keeps the field. An optional `pause`
+  (`{ start: "12:34", pause: "13:16", end: "15:02" }`, `start` < `pause` < `end`) makes it two
+  parts: the intro stops at `pause` for the child's go, then "Watch how it's done" (big once the
+  check passes, or after the first Run with no check) and a finished card. Scratch, Files, Desktop
+  and information slides with no check have no run to wait for, so the ending is offered big from
+  the start of the child's go. A class fork remembers the video each copied part was timed on
+  (`recordingPart.video`): change the fork's `recordingUrl` and those parts are ignored. See [lesson-schema.md](lesson-schema.md#common-task-fields).
+- Affects: all · Existing lessons: no changes needed (a lesson with `recordingUrl` and no parts
+  keeps the floating player) · Resolves: none
+
+- **Scratch: checks for selecting, clicking and adding.** Six new completion checks tick as the
+  child does it, with no Run: `sprite_selected`, `sprite_clicked` (a click on the stage),
+  `sprite_added`, `costume_added`, `sound_added` and `backdrop_added`. Name the sprite with
+  `spriteName` and the costume, sound or backdrop with `value`, or leave them out for any. Only what
+  the child does on this task counts, never the starter or carried work. Validation warns when the
+  task lacks the flag a check needs (`allowAddSprite`, `showCostumesTab` with `allowAddCostume`,
+  `showSoundsTab` with `allowAddSound`, `allowAddBackdrop`). See
+  [scratch.md](scratch.md#what-the-child-does-select-click-and-add).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: the blue hint sends the child to the right sprite.** With a `sprite_selected` check it
+  says to tap that sprite first, then place the blocks, while another sprite is picked. It also says
+  to click the sprite, not "tap Run", when the script of the sprite a check names starts with
+  `when this sprite clicked`, unless a check asks for a green flag script on it.
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 169
+
+- **Scratch: the blue hint names what finishes the task.** It said "tap Run" on every task. Now it
+  says to click the sprite when the task's blocks only start from `when this sprite clicked`, and
+  describes the action on tasks with the checks above.
+- Affects: scratch · Existing lessons: no changes needed · Resolves: platform request 165
+
+- **Electronics: check that two parts are in the same loop, and three new LED colours.**
+  `circuit_same_loop` with `component`
+  and `with` passes when both parts are in one loop from the battery and back, in any order.
+  Switches and buttons count as closed, so a switch before or after the LED passes, on or off.
+  Parts on different parallel branches, an unfinished loop and a shorted battery fail. In the
+  Builder it is Connection, "parts are in the same loop". See
+  [electronics.md](electronics.md#two-parts-in-the-same-loop).
+  LEDs also come in three more colours: `props.color` can be `yellow`, `white` or `orange`, in
+  lessons and in the part panel.
+- Affects: electronics, cli (validate) · Existing lessons: no changes needed, but a
+  `circuit_path_exists` or `circuit_path_includes` check that refuses a correct board (a switch
+  after the LED) can move to `circuit_same_loop`; an LED already written with one of the new colour
+  names was drawn red and now shows its colour · Resolves: none
+
 ## 2026-12-21
 
 - **Electronics MicroPython: locked lines, the What to change box and error help.** `#@lock`
@@ -145,6 +229,16 @@ Entries written before 2026-09-29 are not tagged.
   body line in `copyCode` only to show where the child's lines go can use `#@yours` instead; give
   a wrap step a Complete stage, or it has no Indent note) · Resolves: platform
   request 158 (Ryan, 14 Dec)
+
+## 2026-12-14 - Scratch: the task card starts open on phones and portrait tablets
+
+- A long task no longer starts folded to its title on a portrait tablet or sideways phone. The
+  card starts open and scrolls inside its space; only a tap folds it. See [scratch.md](scratch.md).
+- More variable readouts than fit down the stage now wrap into a second column instead of running
+  off the bottom. They still cover that corner of the stage, so show only the variables a child
+  needs to watch.
+- Affects: Scratch · Existing lessons: no changes needed ·
+  Resolves: scroll audit 14 Dec
 
 ## 2026-12-10
 

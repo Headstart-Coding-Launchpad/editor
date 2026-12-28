@@ -86,9 +86,9 @@ export function createPreviewScheduler({
       pending = null
       notifyIfIdle()
     },
-    /** Forgets the last code run, so the same code runs again on the next request. */
-    reset() {
-      lastRan = null
+    /** Forgets the last code run (with `when`, only a job it is true for), so it runs again. */
+    reset(when = () => true) {
+      if (lastRan != null && when(lastRan)) lastRan = null
     },
     busy() {
       return !!running || pending != null || timer != null

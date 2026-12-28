@@ -55,6 +55,20 @@ describe('clampSlowMoSpeed', () => {
 })
 
 describe('createSlowMoGate — playing', () => {
+  it('drops every stopped waiter ahead of a restarted script and still schedules it', async () => {
+    const clock = fakeTimers()
+    const gate = createSlowMoGate({ speed: 1, ...clock })
+    let alive = true
+    gate.wait('a')
+    gate.wait('a', null, () => alive)
+    gate.wait('a', null, () => alive)
+    alive = false
+    const restarted = track(gate.wait('a'))
+    clock.advance(1000)
+    await flush()
+    expect(restarted.done).toBe(true)
+  })
+
   it('lets a script’s first block straight through, then one block per interval', async () => {
     const clock = fakeTimers()
     const onRelease = vi.fn()

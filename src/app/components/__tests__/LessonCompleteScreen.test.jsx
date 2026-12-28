@@ -217,6 +217,16 @@ describe('LessonCompleteScreen calm layout: coding moments and two choices', () 
     expect(container.querySelector('.lesson-complete__moments')).toBeNull()
   })
 
+  it('leaves the strip and both choices out of a video taster ending', () => {
+    renderComplete({ moments: SIX, videoTaster: true })
+    expect(screen.queryByText('Your coding moments')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Go through the lesson again',
+    ])
+    expect(screen.getByRole('button')).toHaveClass('lesson-complete__again')
+    expect(screen.getByRole('link', { name: 'Book a free taster' })).toBeInTheDocument()
+  })
+
   it('drops in a badge the tutor awards while the screen is up', () => {
     const { rerender } = renderComplete({ moments: SIX.slice(0, 2) })
     rerender(

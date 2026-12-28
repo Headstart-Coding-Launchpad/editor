@@ -1,0 +1,176 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { downloadFile } from '../../shared/exportWork/pictures'
+import {
+  clockSince,
+  copyList,
+  currentTask,
+  cuttingFile,
+  endStale,
+  markYourGo,
+  stopRecording,
+  taskStarts,
+} from './recording'
+import { isGoing, updateRecording, useRecordings, writeRecordings } from './recordingStore'
+
+/** `#/recording/:lessonId`: the pop-out window with every recording control (staff only, App.jsx). */
+export default function RecordingControls() {
+  const { lessonId } = useParams()
+  const list = useRecordings(lessonId)
+  const [chosenId, setChosenId] = useState(null)
+  const going = list.find(isGoing)
+  const shown = going ?? list.find((r) => r.id === chosenId) ?? list[0]
+  const rec = shown && !going ? endStale(shown) : shown
+
+  useEffect(() => {
+    document.title = 'Recording controls'
+  }, [])
+
+  return (
+    <main style={s.page}>
+      {!rec && <p>No recording yet. Press Record lesson in the lesson preview.</p>}
+      {going && <Going key={going.id} rec={going} />}
+      {rec && !going && (
+        <Finished
+          key={rec.id}
+          rec={rec}
+          onDelete={() =>
+            writeRecordings(
+              lessonId,
+              list.filter((r) => r.id !== rec.id)
+            )
+          }
+        />
+      )}
+      {!going && list.length > 1 && (
+        <label style={s.note}>
+          Recordings of this lesson{' '}
+          <select value={rec.id} onChange={(e) => setChosenId(Number(e.target.value))}>
+            {list.map((r) => (
+              <option key={r.id} value={r.id}>
+                {new Date(r.startedAt).toLocaleString('en-GB')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </main>
+  )
+}
+
+function Going({ rec }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500)
+    // Closing this window by accident asks first.
+    const ask = (e) => e.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('beforeunload', ask)
+    }
+  }, [])
+  const task = currentTask(rec)
+  const goMs = rec.goes[task.taskId]
+  const change = (fn) => updateRecording(rec.lessonId, rec.id, fn)
+
+  function stop() {
+    const at = Date.now()
+    if (window.confirm('Stop recording?')) change((r) => stopRecording(r, at))
+  }
+
+  return (
+    <>
+      <p style={s.time} role="timer" aria-label="Recording time">
+        <span style={s.dot}>●</span> {clockSince(rec, now)}
+      </p>
+      <p style={s.task}>{`Task ${task.number} of ${rec.tasks.length} · ${task.title}`}</p>
+      <button type="button" className="btn-primary" style={s.go} onClick={() => change(markYourGo)}>
+        Mark &quot;your go&quot;
+      </button>
+      <p style={s.note} role="status">
+        {goMs
+          ? `Marked at ${clockSince(rec, goMs)}. Press again to move it.`
+          : 'Not marked on this task (optional).'}
+      </p>
+      <button type="button" className="btn-danger" onClick={stop}>
+        Stop
+      </button>
+      <p style={s.note}>
+        In OBS, record the lesson window only (Window Capture), or keep this window on another
+        screen. If you close this window, click the lesson window (not inside a preview or game) and
+        press Alt + Shift + R to bring it back. The times keep going.
+      </p>
+    </>
+  )
+}
+
+function Finished({ rec, onDelete }) {
+  const [copied, setCopied] = useState(null)
+  const copy = () =>
+    navigator.clipboard.writeText(copyList(rec)).then(
+      () => setCopied('Copied'),
+      () => setCopied('Could not copy')
+    )
+  const download = () => {
+    const stamp = new Date(rec.startedAt).toLocaleString('sv-SE').replace(/:/g, '-')
+    downloadFile(`${rec.lessonId} ${stamp} tasks.json`, cuttingFile(rec), 'application/json')
+  }
+  return (
+    <>
+      <h1 style={s.title}>Recording finished · {clockSince(rec, rec.stoppedAt)}</h1>
+      <table style={s.table}>
+        <thead>
+          <tr>
+            <th style={s.cell}>Task</th>
+            <th style={s.cell}>Starts</th>
+            <th style={s.cell}>&quot;Your go&quot;</th>
+          </tr>
+        </thead>
+        <tbody>
+          {taskStarts(rec).map((t) => (
+            <tr key={t.taskId}>
+              <td style={s.cell}>{`${t.number} · ${t.title}`}</td>
+              <td style={s.cell}>
+                <b>{clockSince(rec, t.startMs)}</b>
+              </td>
+              <td style={s.cell}>{t.goMs ? clockSince(rec, t.goMs) : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div style={s.row}>
+        <button type="button" className="btn-primary" onClick={download}>
+          ⬇ Download for cutting
+        </button>
+        <button type="button" className="btn-ghost-outline" onClick={copy}>
+          {copied ?? 'Copy list'}
+        </button>
+        <button
+          type="button"
+          className="btn-ghost-outline"
+          onClick={() => window.confirm('Delete these times for good?') && onDelete()}
+        >
+          Delete
+        </button>
+      </div>
+      <p style={s.note}>
+        Times count from when you pressed Record. The download also has the clock time, to line up
+        with your OBS file. Kept on this computer until you delete it.
+      </p>
+    </>
+  )
+}
+
+const s = {
+  page: { height: '100%', overflow: 'auto', padding: 20, background: '#fff' },
+  time: { margin: 0, fontSize: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
+  dot: { color: '#dc2626', fontSize: 28 },
+  task: { margin: '4px 0 16px', fontSize: 18, fontWeight: 600 },
+  go: { width: '100%', padding: 18, fontSize: 20 },
+  note: { margin: '10px 0 16px', fontSize: 14, color: 'var(--colour-text-muted, #64748b)' },
+  title: { margin: '0 0 12px', fontSize: 22 },
+  table: { width: '100%', borderCollapse: 'collapse' },
+  cell: { padding: '8px 6px', textAlign: 'left', borderBottom: '1px solid #e5e7eb' },
+  row: { display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+}

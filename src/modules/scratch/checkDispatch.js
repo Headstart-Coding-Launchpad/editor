@@ -7,6 +7,7 @@
 // anything with the duck-typed interface checks.js reads (getAllBlocks(false), and blocks with
 // type / getNextBlock / previousConnection / getFieldValue / getInputTargetBlock).
 
+import { childDidAction, isChildActionCheck } from './childActions.js'
 import { evaluateScratchCheck, partialEvaluateScratchCheck } from './checks.js'
 
 // Checks decided by the blocks alone, so they can be verified against saved block JSON.
@@ -31,10 +32,16 @@ export function getScratchCheckEvaluationOptions(check) {
     : ['manual', 'after_run']
 }
 
-// Checks only a run can decide (green flag, key press, clicked script): every check not marked
-// `manual` or `after_block_placed`. A missing `evaluation` means after-run.
+// Checks judged as the child works, with no run: `after_block_placed` ones and the child's own
+// actions (childActions.js).
+export function isScratchAsYouGoCheck(check) {
+  return check?.evaluation === 'after_block_placed' || isChildActionCheck(check)
+}
+
+// Checks only a run can decide (green flag, key press, clicked script): every other check not
+// marked `manual`. A missing `evaluation` means after-run.
 export function isScratchAfterRunCheck(check) {
-  return check?.evaluation !== 'manual' && check?.evaluation !== 'after_block_placed'
+  return check?.evaluation !== 'manual' && !isScratchAsYouGoCheck(check)
 }
 
 // Checks judged when a run is judged: every check except `manual` ones. A run judges the whole
@@ -45,15 +52,18 @@ export function isScratchRunJudgedCheck(check) {
 }
 
 // Whether the task is decided the moment the green flag is pressed: it has a run_attempted
-// check and every other run-judged check is a block check (decided by the blocks alone, which a
-// run doesn't change). ScratchWorkspace judges it then, since a forever loop never finishes and
+// check and every other run-judged check is a block check or a child's action (which a run
+// doesn't change). ScratchWorkspace judges it then, since a forever loop never finishes and
 // Stop skips the end-of-run check. The block checks still have to pass, so run_attempted plus
 // block checks needs the blocks as well as the green flag.
 export function isScratchRunAttemptedOnly(checks) {
   const judged = (checks ?? []).filter(isScratchRunJudgedCheck)
   return (
     judged.some((check) => check.type === 'run_attempted') &&
-    judged.every((check) => check.type === 'run_attempted' || isScratchStaticCheck(check))
+    judged.every(
+      (check) =>
+        check.type === 'run_attempted' || isScratchStaticCheck(check) || isChildActionCheck(check)
+    )
   )
 }
 
@@ -68,9 +78,11 @@ export function evaluateScratchCheckForSprites(
   check,
   spriteWorkspaces,
   signal,
-  preRunSpriteStates = {}
+  preRunSpriteStates = {},
+  childActions = []
 ) {
   if (!check?.type) return false
+  if (isChildActionCheck(check)) return childDidAction(check, childActions)
   try {
     // Reads the run signal only (was the green flag pressed?), never a sprite.
     if (check.type === 'run_attempted') return evaluateScratchCheck(check, null, null, signal)
@@ -116,8 +128,9 @@ export function evaluateScratchCheckForSprites(
 // opcode (e.g. the near-universal "when green flag clicked" hat) would otherwise flag a
 // 'violation' against its own unrelated next block and fail the check for everyone, before the
 // student has touched the sprite the check actually targets.
-export function partialEvaluateScratchCheckForSprites(check, spriteWorkspaces) {
+export function partialEvaluateScratchCheckForSprites(check, spriteWorkspaces, childActions = []) {
   if (!check?.type) return 'fail'
+  if (isChildActionCheck(check)) return childDidAction(check, childActions) ? 'pass' : 'pending'
   try {
     const bySprite = (fn) => {
       if (check.spriteName) {

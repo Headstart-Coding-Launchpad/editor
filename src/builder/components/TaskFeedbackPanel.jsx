@@ -5,6 +5,7 @@ import {
   reviewNoteTagLabel,
 } from '../../app/reviewNotes/reviewNotes'
 
+const when = (ms) => (ms ? new Date(ms).toLocaleString() : 'No date')
 // `reviewNotes`: the admin's preview review notes on this task (read-only), newest first.
 export default function TaskFeedbackPanel({ feedback = [], reviewNotes = [] }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -68,7 +69,7 @@ export default function TaskFeedbackPanel({ feedback = [], reviewNotes = [] }) {
                 <div key={i} style={s.feedbackItem}>
                   <div style={s.meta}>
                     <span style={s.email}>{item.teacherEmail}</span>
-                    <span style={s.date}>{new Date(item.submittedAt).toLocaleString()}</span>
+                    <span style={s.date}>{when(item.submittedAt)}</span>
                   </div>
                   <p style={s.text}>{item.text}</p>
                 </div>

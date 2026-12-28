@@ -74,7 +74,7 @@ The app's `.env` lives in the repo root and the CLI's in `cli/.env`. Both are gi
 
 Do not create, copy, or write `.env` files in a worktree unless the user asks. Run the CLI and dev server from the main checkout instead.
 
-Do not remove worktrees as part of finishing a branch. Worktrees can hold `node_modules` junctions, so removal follows the `worktree-cleanup` skill, only with Ryan's OK on a named list (see `CLAUDE.md`).
+Worktrees can hold `node_modules` junctions, so the only way to remove one is `python scripts/worktree-remove.py <path> [--dry-run]` (never `git worktree remove` or a folder delete): with Ryan's OK on a named list, or, without asking, for a merged branch once it is live (Ryan approved this on 22 Dec, through the script only; `worktree-cleanup` and `live-check` skills). The `worktree_guard.py` hook is active only once wired in `.claude/settings.local.json` (after merge). If it refuses, leave the worktree and report why. Tests: `python scripts/__tests__/test_worktree_remove.py` and `test_worktree_guard.py` (not part of vitest).
 
 ## Testing
 
@@ -85,6 +85,7 @@ Commands:
 - `npx vitest run <test files>` for the targeted Vitest files your change touches.
 - The full suite runs once per branch through the `test-runner` agent, with the command named in `CLAUDE.md`. Builder and parallel subagents do not run the full suite (`npm test`) themselves.
 - `npm run test:e2e` for Playwright E2E tests.
+- `npm run test:class` for the pretend class: a tutor and two students in real Chromium on the local Firebase emulators (needs Java 21; see "The pretend class" in `docs/TESTING.md`).
 - Never run tests through raw `node` or `vite` commands.
 
 Before handing work back:
@@ -96,7 +97,7 @@ Before handing work back:
 Test placement:
 
 - Unit/component tests live in `src/**/__tests__/*.test.{js,jsx}`.
-- E2E tests live in `e2e/*.spec.js`.
+- E2E tests live in `e2e/*.spec.js`; two-sided ones (tutor and students) in `e2e/class/*.class.js`.
 - Do not place tests next to source files.
 
 Mock rules:

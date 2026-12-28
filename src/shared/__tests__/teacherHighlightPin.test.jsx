@@ -251,12 +251,13 @@ describe('Fun moment: a ready message shows the child what to do on their line',
     return container
   }
 
-  it('indent: a "move in →" tag on the line and an arrow at the code start', async () => {
+  it('indent: a "move in →" tag on the shaded line, with no arrow over the next one', async () => {
     const container = await shapeOf('➡️', 'Just indent this line')
     const tag = container.querySelector('.cm-teacherTag')
     expect(tag.textContent).toBe('move in →')
     expect(tag.closest('.cm-line').textContent).toContain('print("Well done "')
-    expect(container.querySelector('.cm-teacherPin.cm-teacherPinIn')).toBeTruthy()
+    expect(tag.closest('.cm-line').classList).toContain('cm-teacherHighlightBand')
+    expect(container.querySelector('.cm-teacherPin')).toBeNull()
     expect(noteRows(container)[0].textContent).toContain('Just indent this line')
   })
 

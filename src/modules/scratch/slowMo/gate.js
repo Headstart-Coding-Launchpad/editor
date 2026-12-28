@@ -84,6 +84,12 @@ export function createSlowMoGate({
     return true
   }
 
+  function liveHead(key) {
+    let waiter = queues.get(key)?.[0]
+    while (waiter && dropIfDead(waiter)) waiter = queues.get(key)?.[0]
+    return waiter
+  }
+
   function dueAt(key) {
     const last = lastReleaseAt.get(key)
     return last == null ? -Infinity : last + interval
@@ -97,8 +103,8 @@ export function createSlowMoGate({
     const t = now()
     let next = Infinity
     for (const key of [...order]) {
-      const waiter = queues.get(key)?.[0]
-      if (!waiter || dropIfDead(waiter)) continue
+      const waiter = liveHead(key)
+      if (!waiter) continue
       const due = dueAt(key)
       if (due <= t) release(waiter)
       else next = Math.min(next, due)
@@ -112,8 +118,7 @@ export function createSlowMoGate({
     const start = lastStepKey == null ? 0 : order.indexOf(lastStepKey) + 1
     for (let i = 0; i < order.length; i++) {
       const key = order[(start + i) % order.length]
-      let waiter = queues.get(key)?.[0]
-      while (waiter && dropIfDead(waiter)) waiter = queues.get(key)?.[0]
+      const waiter = liveHead(key)
       if (waiter) return waiter
     }
     return null

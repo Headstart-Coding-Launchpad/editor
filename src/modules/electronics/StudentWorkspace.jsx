@@ -140,6 +140,7 @@ export default function StudentWorkspace({
       onChange={handleCircuitChange}
       availableComponents={task?.availableComponents}
       readOnly={readOnly}
+      boardKey={`${isForcedTeacherLive}:${isTeacherEditing}:${isViewingPrev ? viewingTaskId : task?.id}`}
       showCodeTab={showCodeTab}
       showBlocks={taskShowsBlocks(task)}
       code={task?.microcontroller?.starterCode ?? ''}

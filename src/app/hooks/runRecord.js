@@ -68,9 +68,10 @@ export async function recordRun(ctx, { code, outputRaw, status, result, judgemen
   // A real console error, named when the output shows it ('NameError'), for the badge data.
   const runError = runErrorFor(status, outputRaw)
 
+  const shown = ctx.newestCode?.() ?? code // the tutor sees what was typed while it ran
   if (canPublishTeacherLive()) {
     publishTeacherLive({
-      code,
+      code: shown,
       output: outputRaw,
       runStatus: status,
       checkPassed: passed,
@@ -89,7 +90,7 @@ export async function recordRun(ctx, { code, outputRaw, status, result, judgemen
     // A rejected write rejects recordRun here (as on main): the records below are skipped and
     // the error reaches handleRun. runWithRuntime's finally still ends the Run.
     await writers.writeStudentRun(actor.anonymousId, {
-      code,
+      code: shown,
       output: outputRaw,
       status,
       checkPassed: hasTests || isFreePlay ? undefined : passed,

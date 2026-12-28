@@ -30,6 +30,7 @@ describe('parseTaskActivity', () => {
     ['Quiz, Multiple Choice', 'quiz', 'quiz_multiple_choice'],
     ['Quiz, Confidence Rating', 'quiz', 'quiz_confidence_rating'],
     ['Quiz: Confidence Check', 'quiz', 'quiz_confidence_check'],
+    ['Quiz: Which Line Is Wrong?', 'quiz', 'quiz_which_line_is_wrong'],
     ['Quiz: Which Construct Fits?', 'quiz', 'quiz_which_construct_fits'],
     ['Quiz, Poll', 'quiz', 'quiz_poll'],
   ])('%s', (value, format, pattern) => {
