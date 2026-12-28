@@ -16,6 +16,34 @@ export const sameVariable = (a, b) => key(a) !== '' && key(a) === key(b)
 export const variablesMade = (created) =>
   (created ?? []).map(({ name }) => ({ type: 'variable_made', variableName: name }))
 
+/** As in Scratch, a made variable shows on the stage until `hide variable` hides it. */
+export const isMadeShown = (v) => v.showOnStage !== false
+
+/** Every variable the task has: the authored ones as they are, then the child's. */
+export const allVariables = (authored, created = []) => [
+  ...(authored ?? []),
+  ...created
+    .filter((v) => !authored?.some((a) => a?.name === v.name))
+    .map((v) => ({ ...v, showOnStage: isMadeShown(v) })),
+]
+
+/** `created` after `show variable` / `hide variable` blocks ran ({ name: shown }). */
+export function showMadeVariables(created, shown) {
+  const next = created.map((v) =>
+    (shown[v.name] ?? isMadeShown(v)) === isMadeShown(v) ? v : { ...v, showOnStage: shown[v.name] }
+  )
+  return next.some((v, i) => v !== created[i]) ? next : created
+}
+
+/** `created` with the ones loaded work brings, as it has them. A mirror has only those. */
+export function mergeMadeVariables(created, loaded = [], mirror = false) {
+  const next = [
+    ...created.flatMap((v) => loaded.find((l) => l.name === v.name) ?? (mirror ? [] : v)),
+    ...loaded.filter((l) => !created.some((v) => v.name === l.name)),
+  ]
+  return JSON.stringify(next) === JSON.stringify(created) ? created : next
+}
+
 /** A run's value for `name`: the exact name, else the one the child typed in another case. */
 export function readRunVariable(variables, name) {
   if (!variables || Object.hasOwn(variables, name)) return variables?.[name]

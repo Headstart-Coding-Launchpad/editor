@@ -5,6 +5,7 @@ import { evaluateScratchCheck, SCRATCH_CHECK_TYPES } from '../checks.js'
 import { partialEvaluateScratchCheckForSprites } from '../checkDispatch.js'
 import { evaluateScratchWorkWithoutRun, verifyScratchTask } from '../checkVerification.js'
 import { scratchHintNudge } from '../hintNudge.js'
+import { resolveScratchProject } from '../export/projectModel.js'
 import { variablesAfterReset, variablesMade } from '../madeVariables.js'
 
 const check = { type: 'variable_made', variableName: 'score' }
@@ -90,6 +91,20 @@ describe('variable checks read the variable the child made', () => {
     expect(judge({ Score: 3 }, { type: 'variable_equals' })).toBe(true)
     expect(judge({ Score: 3, score: 4 })).toBe(false)
     expect(judge({ lives: 3 })).toBe(false)
+  })
+})
+
+describe('Save to Scratch', () => {
+  it('shows a made variable on the stage unless the child hid it', () => {
+    const shown = (list) =>
+      resolveScratchProject(
+        base,
+        JSON.stringify({ __meta__: { createdVariables: list } })
+      ).variables.map((v) => v.showOnStage)
+    expect(shown([{ name: 'score' }, { name: 'clicks', showOnStage: false }])).toEqual([
+      true,
+      false,
+    ])
   })
 })
 

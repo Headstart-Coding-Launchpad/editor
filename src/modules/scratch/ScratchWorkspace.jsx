@@ -61,7 +61,14 @@ import {
   logChildAction,
   readChildActions,
 } from './childActions.js'
-import { starterBlocksOf, variablesAfterReset, variablesMade } from './madeVariables.js'
+import {
+  allVariables,
+  mergeMadeVariables,
+  showMadeVariables,
+  starterBlocksOf,
+  variablesAfterReset,
+  variablesMade,
+} from './madeVariables.js'
 import {
   evaluateScratchCheckForSprites,
   isScratchAfterRunCheck,
@@ -922,7 +929,7 @@ export default function ScratchWorkspace({
   // session (restored from persisted `__meta__.createdVariables` on mount — see the init effect).
   const [createdVariables, setCreatedVariables] = useState([])
   const variables = useMemo(
-    () => [...(task?.variables ?? []), ...createdVariables],
+    () => allVariables(task?.variables, createdVariables),
     [task?.variables, createdVariables]
   )
   const selectableSprites = getSelectableScratchSprites(sprites, respectStudentEditable)
@@ -2440,7 +2447,7 @@ export default function ScratchWorkspace({
     predefinedBlocks,
     prebuiltStacks,
     flyoutCollapsed,
-    createdVariables, // the palette's blocks name the variable just made
+    createdVariables.length, // the palette's blocks name the variable just made
   ])
 
   // Sprites, backdrops, variables and costumes that loaded work brings and the workspace lacks.
@@ -2448,12 +2455,14 @@ export default function ScratchWorkspace({
   const [metaPass, setMetaPass] = useState(0)
   function addLoadedMeta(states) {
     const meta = states.__meta__
-    if (!meta) return false
+    const before = createdVariablesRef.current
+    const made = mergeMadeVariables(before, meta?.createdVariables, readOnly)
+    if (made !== before) setCreatedVariables(made)
+    if (!meta) return made !== before
     const missing = (list = [], have, key) =>
       list.filter((x) => !have.some((h) => h[key] === x[key]))
     const newSprites = missing(meta.addedSprites, spritesRef.current, 'id')
     const newBackdrops = missing(meta.addedBackdrops, backdropsRef.current, 'name')
-    const newVariables = missing(meta.createdVariables, createdVariablesRef.current, 'name')
     const withAssets = (list) => mergeAddedSpriteAssets(list, meta.addedCostumes, meta.addedSounds)
     const newAssets = withAssets(spritesRef.current) !== spritesRef.current
     if (newAssets) setSprites(withAssets)
@@ -2462,12 +2471,11 @@ export default function ScratchWorkspace({
       restoreSprites(newSprites, externalSpriteState?.spriteStates)
     }
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
-    if (newVariables.length) setCreatedVariables((prev) => [...prev, ...newVariables])
     if (meta.variableValues) {
       replaceVariables(variableRuntimeRef.current, meta.variableValues)
       setVariableValues({ ...meta.variableValues })
     }
-    return newAssets || newSprites.length + newBackdrops.length + newVariables.length > 0
+    return newAssets || made !== before || newSprites.length + newBackdrops.length > 0
   }
 
   // Reset Blocks, or a tutor's reset to the starter: the variables the child made go too.
@@ -2795,7 +2803,13 @@ export default function ScratchWorkspace({
     }
     signal.ask = asks.ask
     signal.variables = variableRuntimeRef.current // shared by every script, live
-    signal.onVariablesChange = (vars) => setVariableValues({ ...vars })
+    signal.onVariablesChange = (vars) => {
+      setVariableValues({ ...vars })
+      const shown = signal.variableVisibility // set by a show or hide variable block
+      if (!shown) return
+      signal.variableVisibility = null
+      setCreatedVariables((prev) => showMadeVariables(prev, shown))
+    }
     // The "stop all" block ends every script, not only the ones on this signal.
     signal.onStopAll = () => {
       stopAll()

@@ -462,7 +462,7 @@ Three per-task toggles let students extend their own project beyond what the aut
 
 - `allowAddSprite` / `addSpritePresetIds` — shows an "Add sprite" picker in the student's sprite panel, sourced from the admin-curated `lessonTypeAssets/scratch.defaultSprites` library (managed in Admin → Shared Assets → Scratch, the same `DefaultSpritesEditor` used to seed the builder's own "Add sprite" picker). `addSpritePresetIds` optionally narrows the picker to a chosen subset of that library for this task; omitted or empty offers the whole library. The picker opens over the page (below the Add tile, or above it when there's no room) and is sized to the screen, so a student on a small laptop, a tablet or with the browser zoomed in can scroll to the last sprite.
 - `allowAddBackdrop` / `addBackdropPresetIds` — same pattern for backdrops, sourced from `lessonTypeAssets/scratch.defaultBackdrops` (`DefaultBackdropsEditor`).
-- `allowCreateVariable` — adds a "Make a Variable" button to the Variables toolbox flyout. The student is prompted for a name (must be non-empty and not collide, case-insensitively, with any existing variable name); the new variable becomes available immediately in every variable dropdown block (`data_variable`, `data_setvariableto`, etc.) for every sprite in the task, and the palette's blocks use it straight away. To check they made it, use [`variable_made`](#make-a-variable-variable_made). A variable the child made is **not** shown on the stage (only an authored one with `showOnStage: true` is); use a `say` block with the variable to show it.
+- `allowCreateVariable` — adds a "Make a Variable" button to the Variables toolbox flyout. The student is prompted for a name (must be non-empty and not collide, case-insensitively, with any existing variable name); the new variable becomes available immediately in every variable dropdown block (`data_variable`, `data_setvariableto`, etc.) for every sprite in the task, and the palette's blocks use it straight away. To check they made it, use [`variable_made`](#make-a-variable-variable_made). A variable the child made shows on the stage straight away, in the same pill as an authored one with `showOnStage: true`, and is carried with it to later tasks. `show variable` and `hide variable` work on it (they do nothing to authored variables, whose `showOnStage` decides).
 - `allowRemoveSprite` — shows a ✕ on each sprite's tile in the student's sprite panel. By default this only ever lets a student remove a sprite *they* added via the "Add sprite" picker above (`studentAdded: true`) — author-placed starter sprites always stay protected, even with this flag on. Set `allowRemoveStarterSprites: true` alongside it to lift that restriction and let removal target every sprite, author-placed or not (used by the freeform Scratch Playground, which has no starter code to protect). A workspace can never be emptied entirely — the ✕ is disabled once only one sprite remains — and removal asks the student to confirm first, since it deletes that sprite's code and costumes.
 
 **Block, sprite and variable checks never see these** (to check that the child added something, use [`sprite_added` and its neighbours](#what-the-child-does-select-click-and-add)). A student-added sprite or backdrop is decorative only, and a student-created variable never stands in for an authored one:
@@ -1000,12 +1000,14 @@ check:
       createdVariables:
         - name: score
         - name: clicks
+          showOnStage: false   # optional: start hidden (they show unless you say so)
     sprite1:
       blocks: {}               # the blocks, as usual
   ```
 
   Don't do this in the starter of the task that asks for the variable, and don't author the same
-  name in a later task's `variables`: its menus would list it twice.
+  name in a later task's `variables`: `hide variable` would stop working on it, and a child who
+  typed `Score` would have both.
 - `test-checks` and `lessons ready` report it as skipped, so it never fails a solution.
 
 ### Verifying Scratch checks

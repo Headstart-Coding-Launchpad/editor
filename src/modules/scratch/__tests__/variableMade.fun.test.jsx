@@ -84,6 +84,11 @@ function makeVariable(name) {
   fireEvent.change(input, { target: { value: name } })
   fireEvent.submit(input.closest('form'))
 }
+// The value in a variable's pill on the stage, or null when it isn't shown.
+const pill = (name) =>
+  [...document.querySelectorAll('span')].find(
+    (el) => el.textContent === name && el.nextElementSibling?.tagName === 'SPAN'
+  )?.nextElementSibling.textContent ?? null
 const run = () =>
   fireEvent.click(
     [...document.querySelectorAll('button')].find((b) =>
@@ -153,6 +158,88 @@ describe('the variable_made check', () => {
     w.push({ externalState: stage, onExternalStateApplied: vi.fn() })
     await settle(1500)
     expect(w.lastSave().__meta__.createdVariables).toEqual([{ name: 'score' }])
+  }, 180000)
+})
+
+describe('a variable the child made, on the stage', () => {
+  const change = { type: 'data_changevariableby', fields: { VARIABLE: 'score' }, inputs: num(1) }
+  const made = (states) => ({ ...states, __meta__: { createdVariables: [{ name: 'score' }] } })
+
+  it('shows as soon as it is made, counts up, starts again on Reset Stage and is carried', async () => {
+    const w = await open(starter, { check: null }, { calm: {} })
+    expect(pill('score')).toBe(null)
+    makeVariable('score')
+    expect(pill('score')).toBe('0')
+    act(() => {
+      const block = Blockly.serialization.blocks.append(change, mainWorkspace())
+      mainWorkspace()
+        .getBlocksByType('motion_movesteps')[0]
+        .nextConnection.connect(block.previousConnection)
+    })
+    run()
+    await waitFor(() => expect(pill('score')).toBe('1'))
+    await settle(300)
+    run()
+    await waitFor(() => expect(pill('score')).toBe('2'))
+    await settle(1500)
+    const saved = w.lastSave()
+    fireEvent.click(
+      [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
+    )
+    expect(pill('score')).toBe('0')
+    act(() => w.unmount())
+    await open(saved, { id: 't2', allowCreateVariable: undefined, check: null })
+    expect(pill('score')).toBe('2')
+  }, 180000)
+
+  it('hide variable hides it, still hidden after a reload, and show variable brings it back', async () => {
+    const hide = flag({ type: 'data_hidevariable', fields: { VARIABLE: 'score' } })
+    const w = await open(made(hide), { check: null })
+    expect(pill('score')).toBe('0')
+    run()
+    await waitFor(() => expect(pill('score')).toBe(null))
+    await settle(1500)
+    const saved = w.lastSave()
+    act(() => w.unmount())
+    const again = await open(saved, { check: null })
+    expect(pill('score')).toBe(null)
+    act(() => {
+      mainWorkspace().getBlocksByType('data_hidevariable')[0].dispose()
+      const show = Blockly.serialization.blocks.append(
+        { type: 'data_showvariable', fields: { VARIABLE: 'score' } },
+        mainWorkspace()
+      )
+      mainWorkspace().getTopBlocks()[0].nextConnection.connect(show.previousConnection)
+    })
+    run()
+    await waitFor(() => expect(pill('score')).toBe('0'))
+    act(() => again.unmount())
+  }, 180000)
+
+  it("the tutor's view follows: hidden, shown, and gone after Reset Blocks", async () => {
+    const state = (createdVariables) => ({
+      ...starter,
+      ...(createdVariables && { __meta__: { createdVariables, variableValues: { score: 4 } } }),
+    })
+    const w = await open(state(), { check: null }, { readOnly: true, watchView: true })
+    const show = async (list) => {
+      w.push({ externalState: state(list) })
+      await settle(100)
+      return pill('score')
+    }
+    expect(await show([{ name: 'score' }])).toBe('4')
+    expect(await show([{ name: 'score', showOnStage: false }])).toBe(null)
+    expect(await show([{ name: 'score' }])).toBe('4')
+    expect(await show(null)).toBe(null)
+  }, 180000)
+
+  it('authored variables stay as they were: showOnStage decides, hide variable does nothing', async () => {
+    const hide = flag({ type: 'data_hidevariable', fields: { VARIABLE: 'lives' } })
+    const variables = [{ name: 'lives', showOnStage: true }, { name: 'secret' }]
+    await open(hide, { check: null, variables })
+    run()
+    await settle(500)
+    expect([pill('lives'), pill('secret')]).toEqual(['0', null])
   }, 180000)
 })
 
