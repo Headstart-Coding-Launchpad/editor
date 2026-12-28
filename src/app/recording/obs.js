@@ -26,6 +26,7 @@ export function createObs() {
   let lastFile = false
   let linking = null
   let jobs = 0
+  let claim = null // set while OBS has been asked to record and has not said yes or no
   const listeners = new Set()
 
   function set(change) {
@@ -69,6 +70,10 @@ export function createObs() {
   }
 
   function answered({ requestType, requestStatus, responseData }) {
+    if (requestType === 'StartRecord') {
+      if (!requestStatus.result) claim?.(false)
+      claim = null
+    }
     if (!requestStatus.result) {
       set({ problem: `OBS said no: ${requestStatus.comment || `error ${requestStatus.code}`}.` })
     } else if (requestType === 'GetRecordStatus') {
@@ -141,12 +146,20 @@ export function createObs() {
       password = typed
       return busy(null, FIRST_LINK_MS)
     },
-    relink: () => busy(),
-    /** True once OBS is recording. One already going is left as it is, and `claim` not called. */
-    async start(claim) {
+    /** Links again from nothing after a problem, so what OBS is doing is asked afresh. */
+    relink() {
+      if (state.problem) close()
+      return busy()
+    },
+    /**
+     * True once OBS is recording. One already going is left as it is. `setOurs(true)` as OBS is
+     * asked (it may start late, or this window close first), then false if it says no.
+     */
+    async start(setOurs) {
       await busy(async () => {
         if (state.output !== 'off') return
-        claim()
+        claim = setOurs
+        setOurs(true)
         set({ problem: null })
         request('StartRecord')
         await until(() => state.output !== 'off')

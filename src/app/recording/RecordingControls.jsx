@@ -79,7 +79,7 @@ function Waiting({ rec, obs, state, onCancel }) {
   async function start() {
     if (!state.saved) return begin()
     setStarting(true)
-    const recording = await obs.start(() => change((r) => ({ ...r, obs: true })))
+    const recording = await obs.start((ours) => change((r) => ({ ...r, obs: ours })))
     setStarting(false)
     if (recording) begin()
   }
@@ -95,7 +95,7 @@ function Waiting({ rec, obs, state, onCancel }) {
         type="button"
         className="btn-primary"
         style={s.start}
-        disabled={starting}
+        disabled={starting || (state.busy && !state.saved)} // the first Link OBS is still going
         onClick={start}
       >
         {starting ? 'Starting OBS…' : 'Start recording'}

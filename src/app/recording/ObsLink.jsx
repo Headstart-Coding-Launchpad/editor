@@ -36,9 +36,9 @@ export function ObsSetup({ obs, state, ours, onStartWithout }) {
       {!problem && !linked && <Line>Looking for OBS…</Line>}
       {!problem && linked && (
         <Line>
-          {output === 'off' || ours
+          {output === 'off'
             ? 'OBS linked. Start and Stop work it too.'
-            : 'OBS is already recording. Start leaves it as it is.'}
+            : `OBS is already recording. ${ours ? 'Start keeps it going, and Stop stops it.' : 'Start leaves it as it is.'}`}
         </Line>
       )}
       {problem && !busy && (

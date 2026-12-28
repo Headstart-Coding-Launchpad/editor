@@ -266,6 +266,25 @@ describe('recording mode', { timeout: 20000 }, () => {
     expect(openPopout().getByText(/not inside a preview or game/)).toBeInTheDocument()
   })
 
+  it('Record lesson in a second tab hands an OBS recording still going to the new one', async () => {
+    const user = userEvent.setup()
+    await record(user)
+    const [first] = readRecordings('loops-1')
+    writeRecordings('loops-1', [{ ...first, obs: true }])
+    cleanup()
+    sessionStorage.clear()
+    await setUp(user)
+    const [second, old] = readRecordings('loops-1')
+    expect(second).toMatchObject({ startedAt: null, obs: true })
+    expect(old).toMatchObject({ id: first.id, stoppedAt: second.id })
+    // Not once that one was stopped: OBS was stopped with it.
+    writeRecordings('loops-1', [old])
+    cleanup()
+    sessionStorage.clear()
+    await setUp(user)
+    expect(readRecordings('loops-1')[0].obs).toBeFalsy()
+  })
+
   it('says so and does not record when the pop-out is blocked', async () => {
     window.open.mockImplementation(() => null)
     openLesson()

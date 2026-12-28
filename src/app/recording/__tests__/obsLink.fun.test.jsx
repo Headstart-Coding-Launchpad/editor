@@ -212,4 +212,71 @@ describe('OBS link', () => {
     expect(readRecordings('loops-1')).toEqual([])
     expect(obs.sent).toEqual([])
   })
+
+  it('Try again after OBS refused or never answered clears the problem, and Start asks again', async () => {
+    await openLinked()
+    obs.refuse = 'No disk space'
+    await click('Start recording')
+    await screen.findByText(/No disk space/)
+    obs.refuse = null
+    await click('Try again')
+    await screen.findByText(/OBS linked/)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    obs.hold = true
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 200 })
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(button('Start recording'))
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    vi.useRealTimers()
+    expect(screen.getByRole('alert')).toHaveTextContent(/OBS did not answer/)
+    obs.hold = false
+    await click('Try again')
+    await screen.findByText(/OBS linked/)
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    expect(obs.sent).toEqual(['StartRecord', 'StartRecord', 'StartRecord'])
+  })
+
+  it('a Start OBS refused is not ours: Stop leaves the OBS recording he started by hand', async () => {
+    await openLinked()
+    obs.refuse = 'No disk space'
+    await click('Start recording')
+    await screen.findByText(/No disk space/)
+    expect(rec().obs).toBeFalsy()
+    await click('Start without OBS')
+    act(() => obs.output('STARTED'))
+    await screen.findByText(/already going/)
+    await click('Stop')
+    expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
+    expect(obs.sent).toEqual(['StartRecord'])
+  })
+
+  it('Start waits while OBS is being linked for the first time', async () => {
+    obs.mute = true // Chrome is still asking to allow local network access
+    open()
+    await link()
+    expect(button('Start recording')).toBeDisabled()
+    await click('Start recording')
+    expect(rec().startedAt).toBeNull()
+    act(() => obs.hello())
+    await screen.findByText(/OBS linked/)
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    expect(obs.sent).toEqual(['StartRecord'])
+  })
+
+  it('a new recording made while OBS still records an earlier one can stop it', async () => {
+    // Record lesson pressed in a second tab: RecordingPreview hands OBS over to the new one.
+    obs.state = 'STARTED'
+    localStorage.setItem(KEY, 'pw')
+    writeRecordings('loops-1', [{ ...newRecording(LESSON, 'loops-1', Date.now()), obs: true }])
+    open()
+    expect(await screen.findByText(/Start keeps it going/)).toBeInTheDocument()
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    await click('Stop')
+    await waitFor(() => expect(obs.sent).toEqual(['StopRecord']))
+  })
 })

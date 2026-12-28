@@ -66,7 +66,9 @@ export default function RecordingPreview({ lessonId }) {
       if (!rec.tasks.length) return 'This lesson has no solo tasks to record.'
       const blocked = openControls(lessonId)
       if (blocked) return blocked
-      const started = readRecordings(lessonId).filter((r) => r.startedAt)
+      const before = readRecordings(lessonId)
+      if (before.some((r) => r.obs && isGoing(r))) rec.obs = true // OBS is still recording: ours
+      const started = before.filter((r) => r.startedAt)
       const earlier = started.map((r) => stopRecording(r, rec.id))
       if (!writeRecordings(lessonId, [rec, ...earlier]))
         return 'This browser could not store the times, so the recording did not start.'

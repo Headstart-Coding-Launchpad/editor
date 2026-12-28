@@ -13,6 +13,8 @@ export function fakeObs() {
     closed: false, // OBS is not open
     hold: false, // takes a request but does not act on it
     refuse: null, // StartRecord fails with this comment
+    mute: false, // says nothing on connecting until hello()
+    hello: () => live().tell(0, { authentication: AUTH }),
     /** OBS changes state by itself (or late). */
     output(state, outputPath = 'C:/Videos/loops.mkv') {
       obs.state = state
@@ -28,9 +30,10 @@ export function fakeObs() {
     constructor() {
       obs.sockets.push(this)
       this.open = !obs.closed
-      queueMicrotask(() =>
-        this.open ? this.tell(0, { authentication: AUTH }) : this.onclose?.({ code: 1006 })
-      )
+      queueMicrotask(() => {
+        if (!this.open) this.onclose?.({ code: 1006 })
+        else if (!obs.mute) obs.hello()
+      })
     }
     tell(op, d) {
       if (this.open) this.onmessage?.({ data: JSON.stringify({ op, d }) })
