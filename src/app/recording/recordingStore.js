@@ -16,7 +16,10 @@ function parse(raw) {
 }
 
 const rawRecordings = (lessonId) => localStorage.getItem(keyOf(lessonId))
-export const readRecordings = (lessonId) => parse(rawRecordings(lessonId))
+// One never started is empty: it waits for Start as long as a recording may run, then is forgotten.
+const worthKeeping = (rec) => rec.startedAt || Date.now() - rec.id < STALE_MS
+const listed = (raw) => parse(raw).filter(worthKeeping)
+export const readRecordings = (lessonId) => listed(rawRecordings(lessonId))
 
 /** False when the browser would not store it. */
 export function writeRecordings(lessonId, list) {
@@ -30,9 +33,20 @@ export function writeRecordings(lessonId, list) {
 }
 
 export function updateRecording(lessonId, id, change) {
-  const list = readRecordings(lessonId)
+  const list = parse(rawRecordings(lessonId)) // all, so a Start button left open for hours works
   const next = list.map((rec) => (rec.id === id ? change(rec, Date.now()) : rec))
   if (next.some((rec, i) => rec !== list[i])) writeRecordings(lessonId, next)
+}
+
+/** OBS was found not recording: whatever it records next was not started by these. */
+export function dropObsClaims(lessonId) {
+  for (const { id, obs, stoppedAt } of readRecordings(lessonId))
+    if (obs && !stoppedAt)
+      updateRecording(lessonId, id, (rec) => ({
+        ...rec,
+        obs: false,
+        obsStopped: !!rec.startedAt, // so the pop-out still says OBS stopped
+      }))
 }
 
 function subscribe(onChange) {
@@ -46,10 +60,12 @@ function subscribe(onChange) {
 
 export function useRecordings(lessonId) {
   const raw = useSyncExternalStore(subscribe, () => rawRecordings(lessonId))
-  return useMemo(() => parse(raw), [raw])
+  return useMemo(() => listed(raw), [raw])
 }
 
-export const isGoing = (rec) => !rec.stoppedAt && Date.now() - rec.startedAt < STALE_MS
+/** Recording now, or waiting for Start. */
+export const isGoing = (rec) =>
+  !rec.stoppedAt && (!rec.startedAt || Date.now() - rec.startedAt < STALE_MS)
 
 export const rememberTab = (id) => sessionStorage.setItem(TAB_KEY, String(id))
 /** The recording this tab was showing before a reload, if it is still going. */

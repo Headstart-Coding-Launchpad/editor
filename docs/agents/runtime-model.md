@@ -1092,7 +1092,7 @@ Do not deviate from these key formats.
 
 | Key | Value |
 |---|---|
-| `headstart_identity` | `{ anonymousId, displayName, lastSessionTimestamp }` |
+| `headstart_identity` | `{ anonymousId, displayName, lastSessionTimestamp, oldIds? }` (`oldIds`: earlier ids that still have saved work to move) |
 | `headstart_{lessonId}_{taskId}_{anonymousId}` | `{ code, output, runStatus }` for Python/Turtle; plus `arcadeDesign` for Arcade; `{ code }` for Electronics (serialised circuit); `{ state }` for Scratch; `{ fs }` for Filesystem; `{ desktop }` for Desktop |
 | `headstart_{lessonId}_{taskId}_{filename}_{anonymousId}` | `{ content }` for HTML per-file |
 | `headstart_{lessonId}_{taskId}___code_arrange_slots___{anonymousId}` | `{ content }` Code Arrange tile placements (a per-task aux file, same shape as an HTML file); in indent mode (`arrangeMode: indent`) the same file holds `{ lineId: depth }` for the lines the student moved |
@@ -1114,6 +1114,7 @@ Do not deviate from these key formats.
 | `headstart_{lessonId}_typed_{anonymousId}` | `{ session, reset, tasks: { taskId: edit } }`: the code tasks the student typed on in this class (`session` = its `createdAt`; another class's record reads as empty), each with the `teacherEditAppliedAt` seen then (or 0), and `reset` the last `remoteResetPushedAt` seen. A marked Python/Turtle/Arcade/web page task reloads from the student's own save in a live lesson (`restoreOwn`). A web page edit saves every file, so the mark covers them all; a file a stage or the solution added comes back only if one of the restored files names it. A reset, stage, solution, send-to-all or tutor edit removes the task's mark. A tutor edit is skipped when the mark holds that same edit. A reset or send-to-all made while the page was away removes the class task's mark at load (reveals don't). `src/app/ownTyping.js`, best-effort in try/catch. New key (2026-12-22), no existing key or format changed |
 | `headstart_extra_class_tools` | `'1'` while this device's tutor has turned on Account Settings > "Show extra class tools (quick polls, Coding Paused, Edit Lesson)"; absent (default) hides the ad hoc quick poll button, Pause Coding and mid-class Edit Lesson. The Resume Coding button always shows while a session is paused. Read and written only through `src/shared/extraClassToolsSetting.js` (`useExtraClassToolsOn`), best-effort in try/catch. Poll quiz tasks are unaffected |
 | `headstart_playground_last_kit` | The kit id (`turtle`, `game`, `picture`, `beats`, `stage`, `blank`) this device opened last in a playground; the Python chooser marks that card "Carry on". Written when a kit playground opens (`saveLastKitId`), read only through `src/app/playgroundKits.js`, best-effort in try/catch; an unknown id reads as none. Kit code itself uses the task key above with lesson id `__playground__python:<kit>` |
+| `headstart_obs_password` | The OBS WebSocket password (plain text), on the computer that records lessons only; absent until OBS is linked in the recording pop-out, removed by **Forget OBS** or when OBS refuses it. Read and written only through `src/app/recording/obs.js`. See `docs/authoring/recording.md` |
 | `headstart_nudge_notifications_dismissed` | `'1'` once a student chose "Not now" on the nudge notification prompt (`NudgePermissionPrompt`); stops the prompt reappearing |
 
 ## LaunchPad Code Files

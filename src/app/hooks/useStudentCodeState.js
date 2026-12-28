@@ -41,7 +41,7 @@ import { makeDefaultDesktop } from '../../modules/desktop/desktopState'
 import { decodeFileKey } from '../../shared/fileKeys'
 import { teacherHighlightsFor } from '../../shared/teacherHighlightsEditor'
 import { AUTO_CHECK_LEAVE, isAutoAttempt } from '../../shared/autoCheck'
-import { clearEphemeralStorage } from '../studentStorage'
+import { useCleanPreviewStore } from './useCleanPreviewStore'
 import {
   resolveRemoteResetTarget,
   resolveSavedCarrySource,
@@ -977,7 +977,10 @@ export function useStudentCodeState({
     const kept = lastKeptRef.current
     tutorSlotRef.current = { kept, reset, taskId: currentTaskId, override, check }
   }
+  const inMemory = (teacherPresentation || previewMode) && !keepSeededWork
+  const leftRef = useCleanPreviewStore({ active: inMemory, endRun: resetForTaskChange })
   const storeOptions = {
+    leftRef,
     memorySandbox,
     lessonId,
     teacherPresentation,
@@ -989,7 +992,7 @@ export function useStudentCodeState({
   // Never shut: for the lesson's own work that lands while a tutor sandbox is up.
   const lessonStore = createStudentPersistence(storeOptions)
   const scratchStore = createScratchStore({
-    options: { lessonId, teacherPresentation, previewMode, sandboxModuleId, memorySandbox },
+    options: storeOptions,
     inPersonalSandbox,
     phase,
     session,
@@ -1322,13 +1325,6 @@ export function useStudentCodeState({
     },
     []
   )
-
-  // Presentation/preview persist to an in-memory store (see createStudentPersistence);
-  // start each such session clean so stale state from a previous preview can't leak in.
-  useEffect(() => {
-    if ((teacherPresentation || previewMode) && !keepSeededWork) clearEphemeralStorage()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // ─── localStorage snapshot helpers ────────────────────────────────────────
 

@@ -162,6 +162,7 @@ export function renderStudentCodeState({
   connected = true,
   lessonId = LESSON_ID,
   effectiveLesson = true,
+  wrapper,
 } = {}) {
   const writers = makeWriters()
   let rawProps = {
@@ -187,6 +188,7 @@ export function renderStudentCodeState({
   })
   const utils = renderHook((p) => useStudentCodeState(toHookProps(p)), {
     initialProps: rawProps,
+    wrapper,
   })
   function update(patch) {
     rawProps = { ...rawProps, ...(typeof patch === 'function' ? patch(rawProps) : patch) }

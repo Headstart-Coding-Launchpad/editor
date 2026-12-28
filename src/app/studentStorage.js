@@ -209,9 +209,18 @@ export function saveLayoutTab(surface, tabId) {
 // JSON round-tripped to mirror localStorage semantics (no object aliasing).
 
 const ephemeralStore = new Map()
+const ephemeralTaskKeys = new Map() // `lesson|task` → its keys: they can't be told apart by prefix
 
 export function clearEphemeralStorage() {
   ephemeralStore.clear()
+  ephemeralTaskKeys.clear()
+}
+
+/** Forget one task's work (a recording's Restart task); every other task and the sandbox stay. */
+export function clearEphemeralTask(lessonId, taskId) {
+  const owner = `${lessonId}|${taskId}`
+  ephemeralTaskKeys.get(owner)?.forEach((key) => ephemeralStore.delete(key))
+  ephemeralTaskKeys.delete(owner)
 }
 
 const ephemeralGet = (key) => {
@@ -223,27 +232,39 @@ const ephemeralSet = (key, data) => {
   ephemeralStore.set(key, JSON.stringify(data))
 }
 
+const ephemeralSetTask = (lessonId, taskId, key, data) => {
+  const owner = `${lessonId}|${taskId}`
+  if (!ephemeralTaskKeys.has(owner)) ephemeralTaskKeys.set(owner, new Set())
+  ephemeralTaskKeys.get(owner).add(key)
+  ephemeralSet(key, data)
+}
+
 export const ephemeralStorage = {
   loadSavedCode: (lessonId, taskId, anonymousId) =>
     ephemeralGet(studentTaskStorageKey(lessonId, taskId, anonymousId)),
   saveCode: (lessonId, taskId, anonymousId, data) =>
-    ephemeralSet(studentTaskStorageKey(lessonId, taskId, anonymousId), data),
+    ephemeralSetTask(lessonId, taskId, studentTaskStorageKey(lessonId, taskId, anonymousId), data),
   loadSavedFile: (lessonId, taskId, filename, anonymousId) =>
     ephemeralGet(studentFileStorageKey(lessonId, taskId, filename, anonymousId))?.content ?? null,
   saveFile: (lessonId, taskId, filename, anonymousId, content) =>
-    ephemeralSet(studentFileStorageKey(lessonId, taskId, filename, anonymousId), { content }),
+    ephemeralStorage.saveFileRecord(lessonId, taskId, filename, anonymousId, { content }),
   loadSavedFileRecord: (lessonId, taskId, filename, anonymousId) =>
     ephemeralGet(studentFileStorageKey(lessonId, taskId, filename, anonymousId)),
   saveFileRecord: (lessonId, taskId, filename, anonymousId, record) =>
-    ephemeralSet(studentFileStorageKey(lessonId, taskId, filename, anonymousId), record),
+    ephemeralSetTask(
+      lessonId,
+      taskId,
+      studentFileStorageKey(lessonId, taskId, filename, anonymousId),
+      record
+    ),
   loadSavedFs: (lessonId, taskId, anonymousId) =>
     ephemeralGet(studentTaskStorageKey(lessonId, taskId, anonymousId))?.fs ?? null,
   saveFsState: (lessonId, taskId, anonymousId, fs) =>
-    ephemeralSet(studentTaskStorageKey(lessonId, taskId, anonymousId), { fs }),
+    ephemeralStorage.saveCode(lessonId, taskId, anonymousId, { fs }),
   loadSavedDesktop: (lessonId, taskId, anonymousId) =>
     ephemeralGet(studentTaskStorageKey(lessonId, taskId, anonymousId))?.desktop ?? null,
   saveDesktopState: (lessonId, taskId, anonymousId, desktop) =>
-    ephemeralSet(studentTaskStorageKey(lessonId, taskId, anonymousId), { desktop }),
+    ephemeralStorage.saveCode(lessonId, taskId, anonymousId, { desktop }),
   // The personal sandbox of a recording (createStudentPersistence), named as its saved twins.
   loadPersonalSandboxCode: (lessonId, anonymousId, moduleId) =>
     ephemeralGet(personalSandboxStorageKey(lessonId, anonymousId, moduleId)),
