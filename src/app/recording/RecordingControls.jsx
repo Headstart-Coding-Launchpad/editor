@@ -181,7 +181,7 @@ const s = {
   page: { height: '100%', overflow: 'auto', padding: 20, background: '#fff' },
   time: { margin: 0, fontSize: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
   dot: { color: '#dc2626', fontSize: 28 },
-  start: { width: '100%', padding: '36px 18px', fontSize: 28 },
+  start: { width: '100%', marginBottom: 14, padding: '36px 18px', fontSize: 28 },
   task: { margin: '4px 0 16px', fontSize: 18, fontWeight: 600 },
   go: { width: '100%', padding: 18, fontSize: 20 },
   note: { margin: '10px 0 16px', fontSize: 14, color: 'var(--colour-text-muted, #64748b)' },
