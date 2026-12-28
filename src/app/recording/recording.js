@@ -3,6 +3,7 @@ import { formatClock } from '../timingRun/timingRun.js'
 
 // Recording mode: pure functions over one recording, { id, lessonId, lessonTitle, startedAt,
 // stoppedAt, tasks: [{ taskId, title }], visits: [{ taskId, at }], goes: { [taskId]: at } }.
+// Until Start recording is pressed, startedAt is null and the one visit is the task on screen.
 // Every time is epoch ms, so the cutter can line it up with the OBS file's clock time.
 
 const PASS_THROUGH_MS = 3000 // a task on screen for less than this was only passed through
@@ -13,13 +14,19 @@ export function newRecording(lesson, lessonId, now) {
     id: now,
     lessonId,
     lessonTitle: lesson?.title ?? '',
-    startedAt: now,
+    startedAt: null,
     stoppedAt: null,
     tasks: tasks.map((t, i) => ({ taskId: t.id, title: t.title || `Task ${i + 1}` })),
-    visits: tasks.length ? [{ taskId: tasks[0].id, at: now }] : [],
+    visits: tasks.length ? [{ taskId: tasks[0].id, at: null }] : [],
     goes: {},
   }
 }
+
+/** Start recording pressed: time zero, and the task on screen is the first. */
+export const startRecording = (rec, now) =>
+  rec.startedAt
+    ? rec
+    : { ...rec, startedAt: now, visits: [{ taskId: currentTask(rec).taskId, at: now }] }
 
 export function currentTask(rec) {
   const index = rec.tasks.findIndex((t) => t.taskId === rec.visits.at(-1)?.taskId)
@@ -29,6 +36,7 @@ export function currentTask(rec) {
 export function reachTask(rec, taskId, now) {
   const known = rec.tasks.some((t) => t.taskId === taskId)
   if (rec.stoppedAt || !known || currentTask(rec).taskId === taskId) return rec
+  if (!rec.startedAt) return { ...rec, visits: [{ taskId, at: null }] }
   return { ...rec, visits: [...rec.visits, { taskId, at: now }] }
 }
 

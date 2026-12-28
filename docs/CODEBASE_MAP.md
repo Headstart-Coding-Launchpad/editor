@@ -117,11 +117,11 @@ Docs: `docs/authoring/recording.md`.
 
 | File | What it does |
 |------|-------------|
-| `RecordingPreview.jsx` | What `LessonRoute` renders for `?preview=true`: `StudentView` as the preview or, while recording, as a child's solo (`previewMode='recording'`, no banner, first solo task or the one reached before a reload). Starts a recording, opens the pop-out, logs each task reached, Alt+Shift+R brings the pop-out back |
-| `RecordingControls.jsx` | `#/recording/:lessonId`, the pop-out: time, task, Mark "your go", Stop; then the start times, Download, Copy, Delete |
+| `RecordingPreview.jsx` | What `LessonRoute` renders for `?preview=true`: `StudentView` as the preview or, while recording, as a child's solo (`previewMode='recording'`, no banner, first solo task or the one reached before a reload). Sets a recording up (not timed until Start), opens the pop-out, logs each task reached, Alt+Shift+R brings the pop-out back |
+| `RecordingControls.jsx` | `#/recording/:lessonId`, the pop-out: Start recording / Cancel; then time, task, Mark "your go", Stop; then the start times, Download, Copy, Delete |
 | `RecordLessonButton.jsx` | Record lesson / Carry on recording / Recording times, inside `TimingRunControl`'s idle bar |
 | `recorderContext.js` | `RecorderContext`: the recorder those buttons use; `TimingRunControl` renders nothing while `recording` |
-| `recording.js` | Pure: `newRecording`, `currentTask`, `reachTask`, `markYourGo`, `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |
+| `recording.js` | Pure: `newRecording` (waiting, `startedAt: null`), `startRecording`, `currentTask`, `reachTask`, `markYourGo`, `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |
 | `recordingStore.js` | localStorage list per lesson shared by both windows (`useRecordings`, `readRecordings`, `writeRecordings`, `updateRecording`), and the tab's own recording in sessionStorage |
 
 ## Classroom Components (`src/app/components/`)

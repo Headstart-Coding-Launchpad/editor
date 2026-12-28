@@ -6,12 +6,15 @@ view; every control is in a separate pop-out window. Teachers and admins only.
 ## Using it
 
 1. Open the lesson's **Preview** from the Admin Portal and press **● Record lesson** (bottom-left).
-   The lesson restarts clean on its first solo task and the pop-out opens. If the browser blocks the
-   pop-out, a message says so and nothing starts.
-2. In OBS, record the lesson window only (Window Capture), or keep the pop-out on another screen.
-3. The pop-out shows the recording time and the current task, with **Mark "your go"** (optional, one
-   per task; pressing again moves it) and **Stop**.
-4. After Stop it lists when each task started, with **Download for cutting**, **Copy list** and
+   The lesson restarts clean on its first solo task and the pop-out opens, waiting. If the browser
+   blocks the pop-out, a message says so and nothing starts.
+2. Set up OBS: record the lesson window only (Window Capture), or keep the pop-out on another screen.
+3. Press **Start recording** in the pop-out. Nothing is timed until then: the clock starts at 0:00,
+   and the task on screen at that moment is the first (the lesson does not restart, and tasks looked
+   at before are not listed). **Cancel** instead keeps nothing and gives the preview back.
+4. The pop-out then shows the recording time and the current task, with **Mark "your go"** (optional,
+   one per task; pressing again moves it) and **Stop**.
+5. After Stop it lists when each task started, with **Download for cutting**, **Copy list** and
    **Delete**. A recording never stopped ends, after 6 hours,
    a minute after its last task or "your go". **Recording times** in the preview opens the list again later.
 
@@ -19,6 +22,8 @@ If the pop-out is closed, Alt + Shift + R in the lesson window brings it back (n
 typing or playing inside a web preview, game or video: click outside it first). If the lesson window
 reloads, it comes back on the same task (typed code is gone, as nothing is saved). If its tab was
 closed, open the preview again and press **Carry on recording** (up to 6 hours after the start).
+All three work before Start too, and the pop-out comes back still waiting. A recording never started
+is never listed: pressing Record lesson again replaces it, and after 6 hours it is forgotten.
 
 ## What the lesson window does
 
@@ -32,9 +37,9 @@ closed, open the preview again and press **Carry on recording** (up to 6 hours a
 
 ## Start times
 
-A task starts the first time it is really landed on. Going back to it later does not move its start
-or add a second entry. A task on screen for under 3 seconds was only passed through, and does not
-count. "Your go" is the task on screen when it was pressed.
+Times count from **Start recording** (`recordPressedMs` in the download). A task starts the first
+time it is really landed on. Going back to it later does not move its start or add a second entry. A
+task on screen for under 3 seconds was only passed through, and does not count. "Your go" is the task on screen when it was pressed.
 
 ## The download
 

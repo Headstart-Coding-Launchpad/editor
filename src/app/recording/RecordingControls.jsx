@@ -8,6 +8,7 @@ import {
   cuttingFile,
   endStale,
   markYourGo,
+  startRecording,
   stopRecording,
   taskStarts,
 } from './recording'
@@ -21,6 +22,11 @@ export default function RecordingControls() {
   const going = list.find(isGoing)
   const shown = going ?? list.find((r) => r.id === chosenId) ?? list[0]
   const rec = shown && !going ? endStale(shown) : shown
+  const remove = () =>
+    writeRecordings(
+      lessonId,
+      list.filter((r) => r.id !== rec.id)
+    )
 
   useEffect(() => {
     document.title = 'Recording controls'
@@ -29,19 +35,9 @@ export default function RecordingControls() {
   return (
     <main style={s.page}>
       {!rec && <p>No recording yet. Press Record lesson in the lesson preview.</p>}
-      {going && <Going key={going.id} rec={going} />}
-      {rec && !going && (
-        <Finished
-          key={rec.id}
-          rec={rec}
-          onDelete={() =>
-            writeRecordings(
-              lessonId,
-              list.filter((r) => r.id !== rec.id)
-            )
-          }
-        />
-      )}
+      {going && !going.startedAt && <Waiting rec={going} onCancel={remove} />}
+      {going?.startedAt && <Going key={going.id} rec={going} />}
+      {rec && !going && <Finished key={rec.id} rec={rec} onDelete={remove} />}
       {!going && list.length > 1 && (
         <label style={s.note}>
           Recordings of this lesson{' '}
@@ -55,6 +51,29 @@ export default function RecordingControls() {
         </label>
       )}
     </main>
+  )
+}
+
+const WINDOW_TIPS =
+  'In OBS, record the lesson window only (Window Capture), or keep this window on another screen. If you close this window, click the lesson window (not inside a preview or game) and press Alt + Shift + R to bring it back.'
+
+function Waiting({ rec, onCancel }) {
+  const start = () => updateRecording(rec.lessonId, rec.id, startRecording)
+  function cancel() {
+    onCancel()
+    window.close()
+  }
+  return (
+    <>
+      <button type="button" className="btn-primary" style={s.start} onClick={start}>
+        Start recording
+      </button>
+      <p style={s.task}>Set up OBS, then press Start. Nothing is timed until you do.</p>
+      <button type="button" className="btn-ghost-outline" onClick={cancel}>
+        Cancel
+      </button>
+      <p style={s.note}>{WINDOW_TIPS}</p>
+    </>
   )
 }
 
@@ -96,11 +115,7 @@ function Going({ rec }) {
       <button type="button" className="btn-danger" onClick={stop}>
         Stop
       </button>
-      <p style={s.note}>
-        In OBS, record the lesson window only (Window Capture), or keep this window on another
-        screen. If you close this window, click the lesson window (not inside a preview or game) and
-        press Alt + Shift + R to bring it back. The times keep going.
-      </p>
+      <p style={s.note}>{WINDOW_TIPS} The times keep going.</p>
     </>
   )
 }
@@ -155,7 +170,7 @@ function Finished({ rec, onDelete }) {
         </button>
       </div>
       <p style={s.note}>
-        Times count from when you pressed Record. The download also has the clock time, to line up
+        Times count from when you pressed Start. The download also has the clock time, to line up
         with your OBS file. Kept on this computer until you delete it.
       </p>
     </>
@@ -166,6 +181,7 @@ const s = {
   page: { height: '100%', overflow: 'auto', padding: 20, background: '#fff' },
   time: { margin: 0, fontSize: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
   dot: { color: '#dc2626', fontSize: 28 },
+  start: { width: '100%', padding: '36px 18px', fontSize: 28 },
   task: { margin: '4px 0 16px', fontSize: 18, fontWeight: 600 },
   go: { width: '100%', padding: 18, fontSize: 20 },
   note: { margin: '10px 0 16px', fontSize: 14, color: 'var(--colour-text-muted, #64748b)' },

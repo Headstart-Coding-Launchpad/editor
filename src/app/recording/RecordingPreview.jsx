@@ -27,7 +27,7 @@ function openControls(lessonId) {
 
 /**
  * The Admin preview (?preview=true) of a lesson, with recording mode (docs/authoring/recording.md).
- * While recording, StudentView is exactly a child's solo view on a clean start and this window
+ * From Record lesson (the pop-out then waits for Start) to Stop, StudentView is exactly a child's solo view on a clean start and this window
  * shows no control or status: those are in the pop-out (RecordingControls).
  */
 export default function RecordingPreview({ lessonId }) {
@@ -66,7 +66,8 @@ export default function RecordingPreview({ lessonId }) {
       if (!rec.tasks.length) return 'This lesson has no solo tasks to record.'
       const blocked = openControls(lessonId)
       if (blocked) return blocked
-      const earlier = readRecordings(lessonId).map((r) => stopRecording(r, rec.startedAt))
+      const started = readRecordings(lessonId).filter((r) => r.startedAt)
+      const earlier = started.map((r) => stopRecording(r, rec.id))
       if (!writeRecordings(lessonId, [rec, ...earlier]))
         return 'This browser could not store the times, so the recording did not start.'
       return show(rec)

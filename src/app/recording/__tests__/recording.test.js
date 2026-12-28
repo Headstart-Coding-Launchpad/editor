@@ -6,6 +6,7 @@ import {
   markYourGo,
   newRecording,
   reachTask,
+  startRecording,
   stopRecording,
   taskStarts,
 } from '../recording'
@@ -21,7 +22,7 @@ const lesson = {
     { id: 4, title: 'Countdown' },
   ],
 }
-const start = () => newRecording(lesson, 'loops-1', T0)
+const start = () => startRecording(newRecording(lesson, 'loops-1', sec(-90)), T0)
 const starts = (rec) => taskStarts(rec).map((t) => [t.taskId, (t.startMs - T0) / 1000])
 
 describe('recording times', () => {
@@ -52,6 +53,18 @@ describe('recording times', () => {
     expect(copyList(rec)).toBe(
       '1. Count to five  0:00\n2. Count in twos  1:00  (your go 1:15)\n3. Countdown  2:00'
     )
+  })
+
+  it('keeps no time before Start: the task on screen then is the first, 3-second rule and all', () => {
+    let rec = reachTask(newRecording(lesson, 'loops-1', sec(-90)), 3, sec(-30))
+    expect(rec).toMatchObject({ startedAt: null, visits: [{ taskId: 3, at: null }] })
+    rec = startRecording(rec, T0)
+    expect(startRecording(rec, sec(5))).toBe(rec)
+    expect(starts(stopRecording(reachTask(rec, 1, sec(20)), sec(60)))).toEqual([
+      [3, 0],
+      [1, 20],
+    ])
+    expect(starts(stopRecording(reachTask(rec, 1, sec(2)), sec(60)))).toEqual([[1, 2]])
   })
 
   it('going back keeps the first start and adds no second entry', () => {
