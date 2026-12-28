@@ -37,6 +37,14 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-28
+
+- **New address: `https://launchpadcoding.com`** (from the day the site moves). Old
+  `headstart-coding-launchpad.github.io/editor/` links are sent on to it. Give new links on the new
+  address, with no `/editor`. `launchpadcoding.com/<lessonId>` is a short solo link, the same as
+  `/#/go/<lessonId>`.
+- Affects: all · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-24
 
 - **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,

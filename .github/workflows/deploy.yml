@@ -54,10 +54,12 @@ jobs:
 
       # A deploy replaces every file: copy the last releases' hashed assets from the live site
       # into dist, so tabs left open keep working. A problem here never stops the deploy.
+      # The old github.io address on purpose: it serves the live site before the domain move and
+      # redirects to it after, so it is right on the switch day and after a move back.
       - name: Carry earlier assets forward
         continue-on-error: true
         timeout-minutes: 5
-        run: node scripts/carry-assets.mjs https://launchpadcoding.com/ dist
+        run: node scripts/carry-assets.mjs https://headstart-coding-launchpad.github.io/editor/ dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1262,7 +1262,7 @@ On tablets and small screens a Python or Turtle task shows the editor plus ONE r
 | `firestore.closed.rules` | Hub P24: rules for the old `(default)` database once the app moves to `eu` (no app reads or writes; the service account still reads it for rollback). Not deployed until the Runbook in `docs/architecture/firestore-europe-plan.md` |
 | `firestore.rules` | Firestore security rules: lessons public read; users admin/self read; all writes via Cloud Functions; `sharedWork` share links public-get only while live (not revoked, before `expiresAt`), teacher/admin create and revoke, admin list; `lessonChecks` tutor/admin read, admin delete, no client writes (the CLI's `lessons ready-all --write` writes them) |
 | `storage.rules` | Firebase Storage security rules: lesson assets public read; admin write only |
-| `storage.cors.json` | Storage bucket CORS rules (GET/HEAD from the Pages origin and local Vite ports) so the app can `fetch` assets such as Scratch audio; not deployed by `firebase deploy` — apply with `gcloud storage buckets update gs://headstartcoding-repl.firebasestorage.app --cors-file=storage.cors.json` |
+| `storage.cors.json` | Storage bucket CORS rules (GET/HEAD from `launchpadcoding.com`, the old Pages origin and local Vite ports) so the app can `fetch` assets such as Scratch audio; not deployed by `firebase deploy` — apply with `gcloud storage buckets update gs://headstartcoding-repl.firebasestorage.app --cors-file=storage.cors.json` |
 
 ---
 

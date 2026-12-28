@@ -9,11 +9,15 @@
       // (launchpadcoding.com/clicker-game opens that lesson solo); an app address typed without
       // its # goes to that page; anything else goes home.
       ;(function () {
-        var APP = /^(lesson|go|room|code|playground|share|login|account|admin|builder|shot)$/
+        var APP =
+          /^(lesson|go|room|code|playground|share|login|account|admin|builder|shot|recording)$/
         var parts = location.pathname.split('/').filter(Boolean)
-        var route = ''
+        // An old link with only the site name swapped still has /editor in it.
+        if (parts[0] === 'editor') parts.shift()
+        var route = location.search
         if (parts.length && APP.test(parts[0])) route = '#/' + parts.join('/') + location.search
         else if (parts.length === 1 && /^[\w-]+$/.test(parts[0])) route = '#/go/' + parts[0]
+        if (/^#\//.test(location.hash)) route = location.hash
         location.replace('/' + route)
       })()
     </script>
