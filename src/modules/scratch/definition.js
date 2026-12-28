@@ -350,10 +350,10 @@ export default defineModule({
   },
 
   // ── Validation (shared by the Builder and the CLI; see ../moduleTaskValidation.js) ──
-  validateTask: (task, { n, lesson, errors, warnings }) => {
+  validateTask: (task, { n, errors, warnings }) => {
     validateTaskChecks(task, (checks, kind) => {
       validateScratchChecks(checks, n, errors, kind, warnings)
-      validateChildActionChecks(task, checks, kind, n, errors, warnings, lesson)
+      validateChildActionChecks(task, checks, kind, n, errors, warnings)
     })
     warnCompleteBlocks(task, n, warnings)
     validateScratchSoundsAndTabs(task, n, errors, warnings)

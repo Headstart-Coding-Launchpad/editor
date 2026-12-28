@@ -129,19 +129,14 @@ describe('validating variable_made', () => {
       'can only be a completion check'
     )
   })
-  it('needs a way to make it: here, or on a task its blocks carry from', () => {
+  it('needs the button on the task itself, whatever the carry chain offers', () => {
     const off = { ...base, allowCreateVariable: undefined }
     const error =
-      'Task 2 has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true, or carry blocks from a task that has it'
+      'Task 2 has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true to this task'
     expect(validate(off).errors).toEqual([error])
     const carries = { ...off, carryBlocksFrom: 1 }
-    expect(validate(carries, [{ id: 1, allowCreateVariable: true }]).errors).toEqual([])
-    expect(validate(carries, [{ id: 1 }]).errors).toEqual([error])
-    const chain = [
-      { id: 0, allowCreateVariable: true },
-      { id: 1, carryBlocksFrom: 0 },
-    ]
-    expect(validate(carries, chain).errors).toEqual([])
+    expect(validate(carries, [{ id: 1, allowCreateVariable: true }]).errors).toEqual([error])
+    expect(validate({ ...off, carryBlocksFromLesson: 'x' }).errors).toEqual([error])
   })
   it('rejects a variable the task already has', () => {
     const error =

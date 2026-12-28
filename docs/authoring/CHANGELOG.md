@@ -47,7 +47,7 @@ Entries written before 2026-09-29 are not tagged.
 
 - **Scratch: check that the child made a variable.** `{ type: variable_made, variableName: score }`
   ticks as soon as they make it with the Make a Variable button, with no Run (case ignored). The task
-  needs `allowCreateVariable: true`, or to carry blocks from a task that has it, and must not author
+  needs its own `allowCreateVariable: true` and must not author
   a variable of that name. A variable carried from an earlier task counts; Reset Blocks takes it away
   again. See [scratch.md](scratch.md#make-a-variable-variable_made), which also says how to list made
   variables in `completeBlocks` and later starters.

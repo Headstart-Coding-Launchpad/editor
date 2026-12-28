@@ -5,7 +5,7 @@
 // different action, only on tasks with such a check. A variable they made is read from their saved
 // variables instead (madeVariables.js). Pure: no Blockly, no DOM.
 import { compareText } from '../../shared/checkHelpers.js'
-import { canMakeVariable, sameVariable, taskHasVariable, variablesMade } from './madeVariables.js'
+import { sameVariable, taskHasVariable, variablesMade } from './madeVariables.js'
 
 // `flags`: what the task must switch on for a child to be able to do it.
 export const CHILD_ACTIONS = {
@@ -40,7 +40,7 @@ export const CHILD_ACTIONS = {
     fields: ['value'],
     flags: ['allowAddBackdrop'],
   },
-  // Its flag, allowCreateVariable, may be on an earlier task (validateVariableMade).
+  // Its flag, allowCreateVariable, is an error when missing (validateVariableMade), not a warning.
   variable_made: { label: 'Variable made', item: 'variable', fields: ['variableName'], flags: [] },
 }
 
@@ -104,7 +104,7 @@ export function describeChildAction({ type, spriteName, value, variableName }) {
 
 const COMMON_KEYS = ['type', 'id', 'hint', 'mode', 'show']
 
-function validateVariableMade(task, { variableName }, lesson, n, errors) {
+function validateVariableMade(task, { variableName }, n, errors) {
   if (typeof variableName !== 'string' || !variableName.trim()) {
     errors.push(
       `Task ${n} has a variable_made check but no variableName — name the variable the child must make`
@@ -113,14 +113,14 @@ function validateVariableMade(task, { variableName }, lesson, n, errors) {
     errors.push(
       `Task ${n} has a variable_made check for "${variableName}", but the task already has that variable — take it out of variables (or the starter blocks) so the child can make it`
     )
-  } else if (!canMakeVariable(task, lesson)) {
+  } else if (!task.allowCreateVariable) {
     errors.push(
-      `Task ${n} has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true, or carry blocks from a task that has it`
+      `Task ${n} has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true to this task`
     )
   }
 }
 
-export function validateChildActionChecks(task, checks, kind, n, errors, warnings, lesson) {
+export function validateChildActionChecks(task, checks, kind, n, errors, warnings) {
   for (const check of [checks].flat().filter(isChildActionCheck)) {
     const { type, spriteName } = check
     const { fields, flags } = CHILD_ACTIONS[type]
@@ -134,7 +134,7 @@ export function validateChildActionChecks(task, checks, kind, n, errors, warning
         `Task ${n} has a ${type} check with ${key}, which it does not take — use only ${fields.join(' and ')} (it is judged as the child does it)`
       )
     }
-    if (type === 'variable_made') validateVariableMade(task, check, lesson, n, errors)
+    if (type === 'variable_made') validateVariableMade(task, check, n, errors)
     for (const flag of flags.filter((name) => task[name] !== true)) {
       warnings.push(
         `Task ${n} has a ${type} check but not ${flag}: true — the child has no way to do it`

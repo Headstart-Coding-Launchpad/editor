@@ -161,6 +161,19 @@ describe('the variable_made check', () => {
   }, 180000)
 })
 
+describe('Reset Blocks with a sprite that has no starter', () => {
+  it('keeps the variable its blocks, which stay, still use', async () => {
+    const sprites = [...task.sprites, { id: 'dog', name: 'Dog', type: 'cat', x: 50, y: 0 }]
+    const dog = flag({ type: 'data_changevariableby', fields: { VARIABLE: 'clicks' } }).cat
+    const saved = { ...starter, dog, __meta__: { createdVariables: [{ name: 'clicks' }] } }
+    const applied = vi.fn()
+    const w = await open(saved, { sprites, check: null }, { onExternalStateApplied: applied })
+    w.push({ externalState: starter, onExternalStateApplied: applied })
+    await settle(1500)
+    expect(w.lastSave().__meta__?.createdVariables).toEqual([{ name: 'clicks' }])
+  }, 180000)
+})
+
 describe('a variable the child made, on the stage', () => {
   const change = { type: 'data_changevariableby', fields: { VARIABLE: 'score' }, inputs: num(1) }
   const made = (states) => ({ ...states, __meta__: { createdVariables: [{ name: 'score' }] } })
@@ -214,6 +227,38 @@ describe('a variable the child made, on the stage', () => {
     run()
     await waitFor(() => expect(pill('score')).toBe('0'))
     act(() => again.unmount())
+  }, 180000)
+
+  it('hidden by a key script that outlasts the run, the hiding is still saved', async () => {
+    const wait = (secs, next) => ({
+      type: 'control_wait',
+      inputs: { DURATION: { shadow: { type: 'math_number', fields: { NUM: secs } } } },
+      ...(next && { next: { block: next } }),
+    })
+    const hide = { type: 'data_hidevariable', fields: { VARIABLE: 'score' } }
+    const scripts = {
+      cat: {
+        blocks: {
+          blocks: [
+            { type: 'event_whenflagclicked', x: 40, y: 40, next: { block: wait(0.5) } },
+            {
+              type: 'event_whenkeypressed',
+              x: 40,
+              y: 200,
+              fields: { KEY_OPTION: 'space' },
+              next: { block: wait(2, hide) },
+            },
+          ],
+        },
+      },
+    }
+    const w = await open(made(scripts), { check: null })
+    run()
+    await settle(100)
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' })
+    await waitFor(() => expect(pill('score')).toBe(null), { timeout: 5000 })
+    await settle(1500)
+    expect(w.lastSave().__meta__.createdVariables).toEqual([{ name: 'score', showOnStage: false }])
   }, 180000)
 
   it("the tutor's view follows: hidden, shown, and gone after Reset Blocks", async () => {

@@ -69,38 +69,30 @@ export function taskHasVariable(task, name) {
   return listed(parsed(starterBlocksOf(task))?.__meta__?.createdVariables, name)
 }
 
-/** Whether the child can have made a variable by this task: here, or up its carry chain. */
-export function canMakeVariable(task, lesson) {
-  if (task.allowCreateVariable || task.carryBlocksFromLesson) return true
-  const tasks = (lesson?.tasks ?? []).flatMap((t) =>
-    t?.type === 'group' ? (t.subtasks ?? []) : [t]
-  )
-  const seen = new Set()
-  for (let t = task; t && !seen.has(t); t = tasks.find((x) => x?.id === t.carryBlocksFrom)) {
-    seen.add(t)
-    if (t.allowCreateVariable) return true
-    if (t.carryBlocksFrom == null) return false
-  }
-  return false
-}
-
-/**
- * The made variables left once the work is reset to `starter`: those it brings, and those its
- * blocks use, unless this task asks the child to make them. All of them when the child has no
- * button to make them again.
- */
-export function variablesAfterReset(task, starter, created) {
-  if (!task?.allowCreateVariable) return created
-  const brought = starter?.__meta__?.createdVariables
-  const asked = [task.check].flat().filter((c) => c?.type === 'variable_made')
+function usedIn(states) {
   const used = new Set()
-  JSON.stringify(starter ?? null, (field, value) => {
+  JSON.stringify(states ?? null, (field, value) => {
     if (field === 'VARIABLE') used.add(key(value?.name ?? value))
     return value
   })
+  return used
+}
+
+/**
+ * The made variables left once the work is reset to `starter`: those it brings, those its blocks
+ * use (unless this task asks the child to make them), and those used by `kept`, the workspaces the
+ * reset left alone. All of them when the child has no button to make them again.
+ */
+export function variablesAfterReset(task, starter, created, kept) {
+  if (!task?.allowCreateVariable) return created
+  const brought = starter?.__meta__?.createdVariables
+  const asked = [task.check].flat().filter((c) => c?.type === 'variable_made')
+  const used = usedIn(starter)
+  const stillUsed = usedIn(kept)
   return created.filter(
     ({ name }) =>
       listed(brought, name) ||
+      stillUsed.has(key(name)) ||
       (used.has(key(name)) && !asked.some((c) => sameVariable(c.variableName, name)))
   )
 }

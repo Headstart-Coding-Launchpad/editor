@@ -980,12 +980,14 @@ check:
   on an earlier task (`carryBlocksFrom`) passes this check as soon as the task opens. Ask for each
   variable once.
 - **It survives a reload. Reset Blocks takes it away** and the child makes it again, on a task with
-  `allowCreateVariable: true`. Without the button there it is kept, as the child couldn't. (Reset Blocks
+  `allowCreateVariable: true`. Without the button there it is kept, as the child couldn't. It is also
+  kept while blocks Reset Blocks leaves alone (a sprite or Stage with no starter blocks) still use
+  it. (Reset Blocks
   does nothing on a task with no starter blocks, so give the task some.) Reset Stage only sets
   values back to 0.
 - **Validation errors** when `variableName` is missing, when the task already has that variable
-  (`variables`, or the starter blocks' own list below), or when neither this task nor one it carries
-  from has `allowCreateVariable: true`.
+  (`variables`, or the starter blocks' own list below), or when this task has no
+  `allowCreateVariable: true` (an earlier task's button doesn't count: this task would show none).
 - **Using it afterwards** needs nothing authored. The variable is in every variable menu on this
   task and on tasks that carry from it, and `variable_compare` / `variable_equals` read its value
   after Run. Its value is carried too, so start the script with `set score to 0`, or a check for an

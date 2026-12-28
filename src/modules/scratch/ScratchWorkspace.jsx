@@ -2481,7 +2481,10 @@ export default function ScratchWorkspace({
   // Reset Blocks, or a tutor's reset to the starter: the variables the child made go too.
   function dropMadeVariables() {
     const made = createdVariablesRef.current
-    const kept = variablesAfterReset(task, normExtStates, made)
+    const leftAlone = Object.entries(workspaceRefs.current)
+      .filter(([id]) => !normExtStates[id]) // no starter entry: their blocks stayed
+      .map(([, ws]) => saveWorkspace(BlocklyRef.current, ws))
+    const kept = variablesAfterReset(task, normExtStates, made, leftAlone)
     if (kept.length === made.length) return
     for (const v of made) if (!kept.includes(v)) delete variableRuntimeRef.current[v.name]
     setVariableValues({ ...variableRuntimeRef.current })
@@ -2808,7 +2811,11 @@ export default function ScratchWorkspace({
       const shown = signal.variableVisibility // set by a show or hide variable block
       if (!shown) return
       signal.variableVisibility = null
-      setCreatedVariables((prev) => showMadeVariables(prev, shown))
+      const made = showMadeVariables(createdVariablesRef.current, shown)
+      if (made === createdVariablesRef.current) return
+      createdVariablesRef.current = made
+      setCreatedVariables(made)
+      scheduleStageSave() // a key script can outlast the run whose end would have saved it
     }
     // The "stop all" block ends every script, not only the ones on this signal.
     signal.onStopAll = () => {
