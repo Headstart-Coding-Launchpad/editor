@@ -180,7 +180,8 @@ starts. The other fields are extra. Attach the download with
 **Paused time is taken out of every `...Ms`**, so they are the start plus the place in the file, not
 the clock on the wall after the first pause (`startClock` too). The place in the file is
 `(startMs - obsFileStartMs) / 1000`. `obsFileStartMs` is `recordPressedMs`, or earlier when OBS was
-already recording at Start. `pausedMs` is how long it was paused in all. `obsFile` and
+already recording at Start. `pausedMs` is how long it was paused in all. `stoppedMs` is the first press
+of Stop, so the file runs on a second or two, until "Stop now". `obsFile` and
 `obsFileStartMs` are not there without OBS.
 
 `cuts` is every bad take **Restart task** left, in time order (`[]` when there is none). Whatever
