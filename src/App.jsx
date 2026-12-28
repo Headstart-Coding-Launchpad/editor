@@ -18,7 +18,7 @@ const LoginPage = lazy(() => import('./app/views/LoginPage'))
 const AdminPortal = lazy(() => import('./admin/AdminPortal'))
 const BuilderApp = lazy(() => import('./builder/App'))
 const AccountSettings = lazy(() => import('./auth/AccountSettings'))
-const RecordingControls = lazy(() => import('./app/recording/RecordingControls'))
+const RecordingLesson = lazy(() => import('./app/recording/RecordingLesson'))
 const ShotView = lazy(() => import('./app/views/ShotView'))
 
 export default function App() {
@@ -41,7 +41,7 @@ export default function App() {
                 path="/recording/:lessonId"
                 element={
                   <ProtectedRoute requiredRole="teacher">
-                    <RecordingControls />
+                    <RecordingLesson />
                   </ProtectedRoute>
                 }
               />

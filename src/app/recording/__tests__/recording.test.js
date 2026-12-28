@@ -3,6 +3,7 @@ import {
   copyList,
   currentTask,
   cuttingFile,
+  followObs,
   markYourGo,
   newRecording,
   reachTask,
@@ -156,6 +157,46 @@ describe('recording times', () => {
       expect(restartTask(done, sec(20))).toBe(done)
       expect(cuts(done)).toEqual([])
       expect(copyList(done)).not.toMatch(/Cut/)
+    })
+  })
+
+  describe('pauses', () => {
+    const paused = (rec, from, to) => followObs(followObs(rec, 'paused', sec(from)), 'on', sec(to))
+    const seconds = (rec) =>
+      JSON.parse(cuttingFile(rec)).tasks.map((t) => [t.taskId, t.startSeconds])
+
+    it('takes every pause out, however long, and a repeat of the same news changes nothing', () => {
+      let rec = paused(start(), 10, 100)
+      expect(followObs(rec, 'on', sec(101))).toBe(rec)
+      rec = followObs(reachTask(rec, 3, sec(120)), 'paused', sec(120))
+      expect(followObs(rec, 'paused', sec(125))).toBe(rec)
+      rec = followObs(rec, 'on', sec(180))
+      rec = stopRecording(markYourGo(rec, sec(190)), sec(210))
+      expect(seconds(rec)).toEqual([
+        [1, 0],
+        [3, 30],
+      ])
+      expect(copyList(rec)).toBe('1. Count to five  0:00\n2. Count in twos  0:30  (your go 0:40)')
+      const file = JSON.parse(cuttingFile(rec))
+      expect(file).toMatchObject({ pausedMs: 150000, stoppedMs: sec(60) })
+      expect(file).not.toHaveProperty('obsFileStartMs') // OBS never told us
+    })
+
+    it('a task only looked at while paused is not in the file, nor is a take restarted there', () => {
+      let rec = followObs(reachTask(start(), 3, sec(60)), 'paused', sec(60))
+      rec = reachTask(rec, 4, sec(70))
+      rec = restartTask(restartTask(rec, sec(80)), sec(85))
+      rec = stopRecording(followObs(rec, 'on', sec(90)), sec(120))
+      expect(seconds(rec)).toEqual([
+        [1, 0],
+        [4, 60],
+      ])
+      expect(JSON.parse(cuttingFile(rec)).cuts).toEqual([])
+    })
+
+    it('a stop while still paused ends where the pause began', () => {
+      const rec = stopRecording(followObs(start(), 'paused', sec(30)), sec(500))
+      expect(JSON.parse(cuttingFile(rec))).toMatchObject({ stoppedMs: sec(30), pausedMs: 470000 })
     })
   })
 

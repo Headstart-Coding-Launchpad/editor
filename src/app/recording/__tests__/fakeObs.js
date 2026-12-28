@@ -3,8 +3,17 @@ import { createHash } from 'node:crypto'
 const sha = (text) => createHash('sha256').update(text).digest('base64')
 const AUTH = { salt: 'salt', challenge: 'chal' }
 const ANSWER = sha(sha('pw' + AUTH.salt) + AUTH.challenge)
+const SETTINGS = {
+  GetProfileParameter: (own) => ({ parameterValue: own.name }),
+  SetProfileParameter: (own, { parameterValue }) => void (own.name = parameterValue),
+  GetRecordDirectory: (own) => ({ recordDirectory: own.folder }),
+  SetRecordDirectory: (own, { recordDirectory }) => void (own.folder = recordDirectory),
+}
 
-/** A pretend OBS (obs-websocket v5, password "pw"). `sent` lists Start/StopRecord requests. */
+/**
+ * A pretend OBS (obs-websocket v5, password "pw"). `sent` lists the Start, Stop, Pause and Resume
+ * requests; `settings` is its own file name and folder.
+ */
 export function fakeObs() {
   const obs = {
     sockets: [],
@@ -13,6 +22,10 @@ export function fakeObs() {
     closed: false, // OBS is not open
     hold: false, // takes a request but does not act on it
     refuse: null, // StartRecord fails with this comment
+    cannot: [], // setting requests this OBS version does not know
+    lengthMs: 0, // how much it has recorded, when asked
+    settings: { name: '%CCYY own', folder: 'C:/Videos' },
+    used: null, // its settings as it started its last recording
     mute: false, // says nothing on connecting until hello()
     hello: () => live().tell(0, { authentication: AUTH }),
     /** OBS changes state by itself (or late). */
@@ -54,15 +67,31 @@ export function fakeObs() {
       if (requestType === 'GetRecordStatus')
         return reply(
           { result: true },
-          { outputActive: obs.state !== 'STOPPED', outputPaused: obs.state === 'PAUSED' }
+          {
+            outputActive: obs.state !== 'STOPPED',
+            outputPaused: obs.state === 'PAUSED',
+            outputDuration: obs.lengthMs,
+          }
         )
+      if (SETTINGS[requestType]) {
+        if (obs.cannot.includes(requestType)) return reply({ result: false, code: 204 })
+        // Like the real one: the folder cannot change while it records.
+        if (requestType === 'SetRecordDirectory' && obs.state !== 'STOPPED')
+          return reply({ result: false, code: 500 })
+        return reply({ result: true }, SETTINGS[requestType](obs.settings, d.requestData))
+      }
       obs.sent.push(requestType)
       if (obs.hold) return
       if (requestType === 'StartRecord' && obs.refuse)
         return reply({ result: false, code: 700, comment: obs.refuse })
       if (requestType === 'StartRecord') {
+        obs.used = { ...obs.settings }
         reply({ result: true })
         return obs.output('STARTED')
+      }
+      if (requestType === 'PauseRecord' || requestType === 'ResumeRecord') {
+        reply({ result: true })
+        return obs.output(requestType === 'PauseRecord' ? 'PAUSED' : 'RESUMED')
       }
       reply({ result: true }, { outputPath: 'C:/Videos/loops.mkv' })
       obs.output('STOPPED')

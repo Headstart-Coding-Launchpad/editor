@@ -1,27 +1,26 @@
 import { webcrypto } from 'node:crypto'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import RecordingControls from '../RecordingControls'
+import RecordingStrip from '../RecordingStrip'
 import { cuttingFile, newRecording } from '../recording'
 import { readRecordings, writeRecordings } from '../recordingStore'
 import { fakeObs } from './fakeObs'
 
-// The optional OBS link in the pop-out: the real page against a pretend OBS (obs-websocket v5).
+// The optional OBS link in the recording strip: the real strip against a pretend OBS (obs-websocket v5).
 
 const LESSON = { title: 'Loops', tasks: [{ id: 1, title: 'Count to five' }] }
 const KEY = 'headstart_obs_password'
 const FILE = 'C:/Videos/loops.mkv'
 
 let obs
+let onClose
 beforeEach(() => {
   localStorage.clear()
   obs = fakeObs()
   vi.stubGlobal('WebSocket', obs.WebSocket)
   if (!globalThis.crypto?.subtle) vi.stubGlobal('crypto', webcrypto)
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
-  vi.spyOn(window, 'close').mockImplementation(() => {})
+  onClose = vi.fn()
   writeRecordings('loops-1', [newRecording(LESSON, 'loops-1', Date.now())])
 })
 afterEach(() => {
@@ -32,16 +31,14 @@ afterEach(() => {
 })
 
 const open = () =>
-  render(
-    <MemoryRouter initialEntries={['/recording/loops-1']}>
-      <Routes>
-        <Route path="/recording/:lessonId" element={<RecordingControls />} />
-      </Routes>
-    </MemoryRouter>
-  )
+  render(<RecordingStrip lessonId="loops-1" recordingId={rec().id} onClose={onClose} />)
 const button = (name) => screen.getByRole('button', { name })
 const click = (name) => userEvent.click(button(name))
 const rec = () => readRecordings('loops-1')[0]
+async function stop() {
+  await click('■ Stop')
+  await click('Stop now')
+}
 async function link(password = 'pw') {
   await userEvent.type(screen.getByLabelText(/OBS password/), password)
   await click('Link OBS')
@@ -74,7 +71,7 @@ describe('OBS link', () => {
     expect(rec().visits).toEqual([{ taskId: 1, at: rec().startedAt }])
 
     obs.hold = false
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(new RegExp(FILE))).toBeInTheDocument()
     expect(obs.sent).toEqual(['StartRecord', 'StopRecord'])
     expect(JSON.parse(cuttingFile(rec())).obsFile).toBe(FILE)
@@ -93,7 +90,7 @@ describe('OBS link', () => {
     await click('Start recording')
     expect(screen.getByRole('timer')).toBeInTheDocument()
     expect(screen.queryByText(/OBS (is|recording|has|did)/)).toBeNull()
-    await click('Stop')
+    await stop()
     expect(obs.sockets).toHaveLength(0)
     expect(JSON.parse(cuttingFile(rec()))).not.toHaveProperty('obsFile')
   })
@@ -104,7 +101,7 @@ describe('OBS link', () => {
     open()
     await screen.findByRole('alert')
     await click('Start recording')
-    await waitFor(() => expect(button('Start recording')).toBeEnabled())
+    await waitFor(() => expect(button('Start recording')).toHaveAttribute('aria-disabled', 'false'))
     expect(screen.getByRole('alert')).toHaveTextContent(/OBS did not answer/)
     expect(rec().startedAt).toBeNull()
     await click('Start without OBS')
@@ -112,7 +109,7 @@ describe('OBS link', () => {
     expect(rec().startedAt).toBeTruthy()
   })
 
-  it('OBS opened after the pop-out: Start links and records', async () => {
+  it('OBS opened after the strip: Start links and records', async () => {
     localStorage.setItem(KEY, 'pw')
     obs.closed = true
     open()
@@ -141,7 +138,7 @@ describe('OBS link', () => {
     expect(screen.queryByText(/OBS has stopped recording/)).toBeNull()
     act(() => obs.output('STARTED'))
     obs.hold = false
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
     expect(obs.sent).toEqual(['StartRecord'])
   })
@@ -155,7 +152,7 @@ describe('OBS link', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped recording')
     act(() => obs.output('STARTED'))
     await screen.findByText(/stop it in OBS/)
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
     expect(obs.sent).toEqual(['StartRecord'])
   })
@@ -169,7 +166,7 @@ describe('OBS link', () => {
     act(() => obs.output('STARTED'))
     await click('Start recording')
     await screen.findByText(/stop it in OBS/)
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
     expect(obs.sent).toEqual([])
   })
@@ -182,7 +179,7 @@ describe('OBS link', () => {
     await screen.findByText(/OBS is already recording/)
     act(() => obs.drop())
     await click('Cancel')
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(obs.sent).toEqual(['StopRecord'])
     expect(readRecordings('loops-1')).toEqual([])
   })
@@ -197,10 +194,10 @@ describe('OBS link', () => {
     act(() => obs.drop())
     await click('Cancel')
     expect(await screen.findByText(/Could not check that OBS has stopped/)).toBeInTheDocument()
-    expect(window.close).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
     expect(readRecordings('loops-1')).toHaveLength(1)
     await click('Cancel anyway')
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(readRecordings('loops-1')).toEqual([])
   })
 
@@ -220,7 +217,7 @@ describe('OBS link', () => {
     expect(await screen.findByText(/OBS is already recording/)).toBeInTheDocument()
     await click('Start recording')
     expect(await screen.findByText(/already going/)).toBeInTheDocument()
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
     expect(obs.sent).toEqual([])
     act(() => obs.output('STOPPED'))
@@ -236,8 +233,9 @@ describe('OBS link', () => {
     await click('Start recording')
     await screen.findByText(/OBS recording/)
     act(() => obs.output('PAUSED'))
-    expect(screen.getByRole('alert')).toHaveTextContent('OBS is paused')
+    expect(screen.getByText(/^PAUSED/)).toBeInTheDocument()
     act(() => obs.output('RESUMED'))
+    expect(screen.queryByText(/^PAUSED/)).toBeNull()
     await screen.findByText(/OBS recording/)
     act(() => obs.output('STOPPED'))
     expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped recording')
@@ -250,7 +248,7 @@ describe('OBS link', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('OBS has stopped'))
   })
 
-  it('a pop-out reopened mid-recording links again without a second OBS recording, and can stop it', async () => {
+  it('a strip reopened mid-recording links again without a second OBS recording, and can stop it', async () => {
     const page = await openLinked()
     await click('Start recording')
     await screen.findByText(/OBS recording/)
@@ -259,7 +257,7 @@ describe('OBS link', () => {
     await screen.findByText(/OBS recording/)
     expect(obs.sockets).toHaveLength(2)
     expect(obs.sent).toEqual(['StartRecord'])
-    await click('Stop')
+    await stop()
     await waitFor(() => expect(obs.sent).toEqual(['StartRecord', 'StopRecord']))
   })
 
@@ -271,7 +269,7 @@ describe('OBS link', () => {
     await link()
     await screen.findByText(/OBS linked/)
     await click('Cancel')
-    await waitFor(() => expect(window.close).toHaveBeenCalled())
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(readRecordings('loops-1')).toEqual([])
     expect(obs.sent).toEqual([])
   })
@@ -311,7 +309,7 @@ describe('OBS link', () => {
     await click('Start without OBS')
     act(() => obs.output('STARTED'))
     await screen.findByText(/already going/)
-    await click('Stop')
+    await stop()
     expect(await screen.findByText(/OBS is still recording/)).toBeInTheDocument()
     expect(obs.sent).toEqual(['StartRecord'])
   })
@@ -320,7 +318,7 @@ describe('OBS link', () => {
     obs.mute = true // Chrome is still asking to allow local network access
     open()
     await link()
-    expect(button('Start recording')).toBeDisabled()
+    expect(button('Start recording')).toHaveAttribute('aria-disabled', 'true')
     await click('Start recording')
     expect(rec().startedAt).toBeNull()
     act(() => obs.hello())
@@ -339,7 +337,7 @@ describe('OBS link', () => {
     expect(await screen.findByText(/Start keeps it going/)).toBeInTheDocument()
     await click('Start recording')
     await screen.findByText(/OBS recording/)
-    await click('Stop')
+    await stop()
     await waitFor(() => expect(obs.sent).toEqual(['StopRecord']))
   })
 })

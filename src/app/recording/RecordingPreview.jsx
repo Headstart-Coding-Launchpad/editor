@@ -1,97 +1,78 @@
-import { useEffect, useRef, useState } from 'react'
-import { resetTaskHighlightMemory } from '../../shared/controlHighlight'
-import { resetFirstViews } from '../../shared/motion'
+import { Suspense, lazy, useState } from 'react'
+import { useElementSize } from '../../shared/useElementSize'
 import LoadingScreen from '../components/LoadingScreen'
-import { forgetPickedIdeas } from '../components/pickedIdeas'
-import { clearEphemeralTask } from '../studentStorage'
 import StudentView from '../views/StudentView'
 import { RecorderContext } from './recorderContext'
-import { currentTask, lastRestart, newRecording, reachTask, stopRecording } from './recording'
+import { currentTask, newRecording, stopRecording } from './recording'
 import {
   isGoing,
   readRecordings,
   rememberTab,
   tabRecording,
-  updateRecording,
   useRecordings,
   writeRecordings,
 } from './recordingStore'
 
-const BLOCKED =
-  'Your browser blocked the recording window. Allow pop-ups for this site (the icon in the address bar), then press the button again.'
-const runOf = (rec) =>
-  rec && { id: rec.id, taskId: currentTask(rec).taskId, restartAt: lastRestart(rec)?.at }
+const RecordingStrip = lazy(() => import('./RecordingStrip'))
 
-// The pop-out has a fixed name, so opening it again brings back the same window.
-function openControls(lessonId) {
-  const url = `${window.location.origin}${window.location.pathname}#/recording/${lessonId}`
-  const popup = window.open(url, 'launchpad-recording', 'popup,width=460,height=640')
-  if (!popup || popup.closed) return BLOCKED
-  popup.focus()
-  return null
-}
+// Under this the lesson would switch to its phone layout (index.css), so it is laid out this tall
+// and shown a little smaller.
+const LESSON_MIN_HEIGHT = 520
 
 /**
  * The Admin preview (?preview=true) of a lesson, with recording mode (docs/authoring/recording.md).
- * From Record lesson (the pop-out then waits for Start) to Stop, StudentView is exactly a child's solo view on a clean start and this window
- * shows no control or status: those are in the pop-out (RecordingControls).
+ * From Record lesson to Close, the strip with every control sits on top and the lesson below it is
+ * RecordingLesson in a frame: a page of its own, exactly a child's solo view on a clean start.
  */
 export default function RecordingPreview({ lessonId }) {
   const list = useRecordings(lessonId)
-  const [run, setRun] = useState(() => runOf(tabRecording(lessonId)))
-  const mine = list.find((rec) => rec.id === run?.id && !rec.stoppedAt)
-  const recording = !!mine
-  const lesson = useRef(null)
-
-  // Restart task pressed in the pop-out: StudentView goes (its program stops and nothing of it
-  // saves any more, useCleanPreviewStore), that task's work alone is forgotten, and it opens again
-  // there as on a first arrival. The same for every module and activity.
-  const restart = lastRestart(mine)
-  const restarting = !!restart && restart.at !== run.restartAt
-  useEffect(() => {
-    if (!restarting) return
-    const { taskId, at } = restart
-    clearEphemeralTask(lessonId, taskId)
-    resetFirstViews()
-    resetTaskHighlightMemory()
-    forgetPickedIdeas()
-    setRun({ id: run.id, taskId, restartAt: at, keepWork: true })
-  }, [restarting, restart, lessonId, run?.id])
-
-  // The way back to a closed pop-out, as this window shows no button (the pop-out says so).
-  useEffect(() => {
-    if (!recording) return undefined
-    const onKey = (e) => {
-      if (!e.altKey || !e.shiftKey || e.code !== 'KeyR') return
-      e.preventDefault()
-      e.stopPropagation()
-      openControls(lessonId)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [recording, lessonId])
+  // The recording under the strip, 'past' for the times of earlier ones, or null: the preview.
+  const [shownId, setShownId] = useState(() => tabRecording(lessonId)?.id ?? null)
+  const [taskId, setTaskId] = useState(null)
+  const [below, size] = useElementSize()
+  const shown = list.find((rec) => rec.id === shownId)
+  const going = list.find(isGoing)
 
   function show(rec) {
-    lesson.current = null // a new recording loads the lesson as it is now
     rememberTab(rec.id)
-    setRun(runOf(rec))
+    setShownId(rec.id)
+  }
+  function close() {
+    if (shown) setTaskId(currentTask(shown).taskId)
+    setShownId(null)
   }
 
-  // start, carryOn and open return a message when they could not.
-  const going = list.find(isGoing)
+  if (shown || (shownId === 'past' && list.some((r) => r.startedAt))) {
+    const scale = Math.min(1, (size.height || LESSON_MIN_HEIGHT) / LESSON_MIN_HEIGHT)
+    const full = `${100 / scale}%`
+    return (
+      <div style={s.page}>
+        <Suspense fallback={<LoadingScreen message="Loading…" />}>
+          <RecordingStrip lessonId={lessonId} recordingId={shown?.id} onClose={close} />
+          {shown && (
+            <div ref={below} style={s.below}>
+              <iframe
+                key={shown.id}
+                title="The lesson"
+                src={`${window.location.pathname}#/recording/${lessonId}`}
+                style={{ ...s.lesson, width: full, height: full, transform: `scale(${scale})` }}
+              />
+            </div>
+          )}
+        </Suspense>
+      </div>
+    )
+  }
+
+  // start returns a message when it could not.
   const recorder = {
-    recording,
-    lesson,
-    keepWork: !!run?.keepWork,
     going: !!going,
-    past: list.length > 0,
-    open: () => openControls(lessonId),
-    carryOn: () => openControls(lessonId) ?? show(going),
+    past: list.some((r) => r.startedAt),
+    open: () => setShownId('past'),
+    carryOn: () => show(going),
     start(lesson) {
       const rec = newRecording(lesson, lessonId, Date.now())
       if (!rec.tasks.length) return 'This lesson has no solo tasks to record.'
-      const blocked = openControls(lessonId)
-      if (blocked) return blocked
       const before = readRecordings(lessonId)
       if (before.some((r) => r.obs && isGoing(r))) rec.obs = true // OBS is still recording: ours
       const started = before.filter((r) => r.startedAt)
@@ -104,23 +85,19 @@ export default function RecordingPreview({ lessonId }) {
 
   return (
     <RecorderContext.Provider value={recorder}>
-      {restarting ? (
-        <LoadingScreen message="Loading…" />
-      ) : (
-        <StudentView
-          key={run?.id}
-          lessonId={lessonId}
-          forceSolo
-          previewMode={recording ? 'recording' : true}
-          allowUnrestrictedTaskNavigation={!recording}
-          showPreviewBanner={!recording}
-          initialTaskId={run?.taskId}
-          onTaskChange={(taskId) =>
-            recording &&
-            updateRecording(lessonId, run.id, (rec, now) => reachTask(rec, taskId, now))
-          }
-        />
-      )}
+      <StudentView
+        lessonId={lessonId}
+        forceSolo
+        previewMode
+        allowUnrestrictedTaskNavigation
+        initialTaskId={taskId}
+      />
     </RecorderContext.Provider>
   )
+}
+
+const s = {
+  page: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column' },
+  below: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  lesson: { display: 'block', border: 0, transformOrigin: '0 0' },
 }
