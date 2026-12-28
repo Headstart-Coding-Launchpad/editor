@@ -20,7 +20,7 @@ export function ObsSetup({ obs, state, ours, onStartWithout }) {
         type="text"
         placeholder="OBS's own"
         spellCheck={false}
-        style={{ ...s.input, width: 190 }}
+        style={{ ...s.input, width: saved ? 320 : 190 }}
         value={folder}
         onChange={(e) => {
           setFolder(e.target.value)

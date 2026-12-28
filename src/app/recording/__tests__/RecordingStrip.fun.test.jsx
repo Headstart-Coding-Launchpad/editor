@@ -285,3 +285,20 @@ describe("the OBS file's name and folder", () => {
     expect(obs.used).toEqual({ name: '%CCYY own', folder: 'C:/Videos' })
   })
 })
+
+it('forgets an unanswered Stop, so a later press on it cannot end the recording by mistake', async () => {
+  open()
+  await click('Start recording')
+  await screen.findByRole('button', { name: '■ Stop' })
+  vi.useFakeTimers()
+  try {
+    fireEvent.click(button('■ Stop'))
+    expect(button('Stop now')).toBeInTheDocument()
+    act(() => vi.advanceTimersByTime(10000))
+    expect(screen.queryByRole('button', { name: 'Stop now' })).toBeNull()
+    expect(button('■ Stop')).toBeInTheDocument()
+    expect(rec().stoppedAt ?? null).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})

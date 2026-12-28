@@ -113,7 +113,15 @@ function AddCode({ add, before, width }) {
     <Fitted style={s.code} sizes={ADD_SIZES} fit={`${add} ${width}`} onFit={showFresh}>
       {lines.map((pieces, i) => (
         <div key={i}>
-          {pieces.map((p, j) => (p.fresh ? <b key={j}>{p.text}</b> : p.text))}
+          {pieces.map((p, j) =>
+            p.fresh ? (
+              <b key={j} style={s.fresh}>
+                {p.text}
+              </b>
+            ) : (
+              p.text
+            )
+          )}
           {'\n'}
         </div>
       ))}
@@ -149,6 +157,7 @@ const s = {
     whiteSpace: 'pre',
     color: '#6b7280',
   },
+  fresh: { color: '#111827' },
   none: { margin: 0, color: '#6b7280' },
   words: { display: 'flex', flexDirection: 'column', minHeight: 0, textAlign: 'center' },
   say: { ...text, flex: 1, minHeight: 0, lineHeight: 1.25, color: '#222' },

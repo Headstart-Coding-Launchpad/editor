@@ -83,6 +83,7 @@ export default function RecordingStrip({ lessonId, recordingId, onClose }) {
 }
 
 const STRIP_HEIGHT = 230
+const STOP_ASK_MS = 10000
 
 // A press on the strip leaves the typing where it was, in the lesson's editor.
 function keepTyping(e) {
@@ -200,6 +201,11 @@ function Waiting({ rec, change, width, obs, state, onCancel }) {
 function Going({ rec, change, width, obs, state }) {
   const now = useNow()
   const [stopAt, setStopAt] = useState(null) // Stop pressed once: when
+  useEffect(() => {
+    if (!stopAt) return undefined
+    const id = setTimeout(() => setStopAt(null), STOP_ASK_MS) // not answered: he carried on
+    return () => clearTimeout(id)
+  }, [stopAt])
   const [pauseBetween, setPauseBetween] = useState(readPauseBetween)
   useEffect(
     () =>
@@ -289,13 +295,17 @@ function Going({ rec, change, width, obs, state }) {
             going sits where Stop was, so a double press never stops. */}
         {stopAt ? (
           <>
-            <Button style={{ ...s.farRight, ...s.stopNow }} onClick={stop}>
+            <Button className="" style={{ ...s.farRight, ...s.stop, ...s.stopNow }} onClick={stop}>
               Stop now
             </Button>
             <Button onClick={() => setStopAt(null)}>Keep going</Button>
           </>
         ) : (
-          <Button style={{ ...s.farRight, ...s.stop }} onClick={() => setStopAt(Date.now())}>
+          <Button
+            className=""
+            style={{ ...s.farRight, ...s.stop }}
+            onClick={() => setStopAt(Date.now())}
+          >
             ■ Stop
           </Button>
         )}
@@ -458,8 +468,8 @@ const s = {
   button: { flex: 'none', padding: '4px 14px', fontSize: 14, lineHeight: 1.2 },
   hint: { fontSize: 11 },
   farRight: { marginLeft: 'auto' },
-  stop: { color: '#dc2626' },
-  stopNow: { borderWidth: 3 },
+  stop: { border: '1px solid #dc2626', background: '#fff', color: '#dc2626', fontWeight: 600 },
+  stopNow: { background: '#dc2626', color: '#fff' },
   time: {
     flex: 'none',
     minWidth: 96,
