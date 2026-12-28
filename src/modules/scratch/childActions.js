@@ -2,8 +2,10 @@
 // sprite, costume, sound or backdrop. The workspace logs each action as it happens, so what the
 // starter or an earlier task already had never counts. The log is saved with their work as
 // `__meta__.did`, { taskId, actions: [{ type, id?, spriteName?, value? }] }, one entry per
-// different action, only on tasks with such a check. Pure: no Blockly, no DOM.
+// different action, only on tasks with such a check. A variable they made is read from their saved
+// variables instead (madeVariables.js). Pure: no Blockly, no DOM.
 import { compareText } from '../../shared/checkHelpers.js'
+import { sameVariable, taskHasVariable, variablesMade } from './madeVariables.js'
 
 // `flags`: what the task must switch on for a child to be able to do it.
 export const CHILD_ACTIONS = {
@@ -38,6 +40,8 @@ export const CHILD_ACTIONS = {
     fields: ['value'],
     flags: ['allowAddBackdrop'],
   },
+  // Its flag, allowCreateVariable, is an error when missing (validateVariableMade), not a warning.
+  variable_made: { label: 'Variable made', item: 'variable', fields: ['variableName'], flags: [] },
 }
 
 export const isChildActionCheck = (check) => Object.hasOwn(CHILD_ACTIONS, check?.type ?? '')
@@ -51,7 +55,8 @@ export function childDidAction(check, actions) {
     (did) =>
       did.type === check.type &&
       named(did.spriteName, check.spriteName) &&
-      named(did.value, check.value)
+      named(did.value, check.value) &&
+      (did.type !== 'variable_made' || sameVariable(did.variableName, check.variableName))
   )
 }
 
@@ -72,6 +77,12 @@ export function readChildActions(meta, taskId) {
   return did.actions.filter(isChildActionCheck)
 }
 
+/** All a saved state shows the child has done for this task's checks: the log, and variables. */
+export const readChildDone = (meta, taskId) => [
+  ...readChildActions(meta, taskId),
+  ...variablesMade(meta?.createdVariables),
+]
+
 /** Work brought from another lesson, where task ids repeat: nothing done there counts here. */
 export function dropChildActions(state) {
   if (!state?.__meta__?.did) return state
@@ -81,7 +92,9 @@ export function dropChildActions(state) {
 }
 
 // In words, for the Builder and the tutor: `The child must add the costume "Dog" to Cat`.
-export function describeChildAction({ type, spriteName, value }) {
+export function describeChildAction({ type, spriteName, value, variableName }) {
+  if (type === 'variable_made')
+    return `The child must make a variable called "${variableName ?? ''}"`
   const { verb, item, fields } = CHILD_ACTIONS[type]
   const sprite = spriteName || 'any sprite'
   if (!item) return `The child must ${verb} ${sprite}`
@@ -90,6 +103,22 @@ export function describeChildAction({ type, spriteName, value }) {
 }
 
 const COMMON_KEYS = ['type', 'id', 'hint', 'mode', 'show']
+
+function validateVariableMade(task, { variableName }, n, errors) {
+  if (typeof variableName !== 'string' || !variableName.trim()) {
+    errors.push(
+      `Task ${n} has a variable_made check but no variableName — name the variable the child must make`
+    )
+  } else if (taskHasVariable(task, variableName)) {
+    errors.push(
+      `Task ${n} has a variable_made check for "${variableName}", but the task already has that variable — take it out of variables (or the starter blocks) so the child can make it`
+    )
+  } else if (!task.allowCreateVariable) {
+    errors.push(
+      `Task ${n} has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true to this task`
+    )
+  }
+}
 
 export function validateChildActionChecks(task, checks, kind, n, errors, warnings) {
   for (const check of [checks].flat().filter(isChildActionCheck)) {
@@ -105,6 +134,7 @@ export function validateChildActionChecks(task, checks, kind, n, errors, warning
         `Task ${n} has a ${type} check with ${key}, which it does not take — use only ${fields.join(' and ')} (it is judged as the child does it)`
       )
     }
+    if (type === 'variable_made') validateVariableMade(task, check, n, errors)
     for (const flag of flags.filter((name) => task[name] !== true)) {
       warnings.push(
         `Task ${n} has a ${type} check but not ${flag}: true — the child has no way to do it`

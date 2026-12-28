@@ -8,6 +8,7 @@ import {
   keyScratchSpriteStates,
   parseScratchBlocksState,
 } from '../jsonWorkspace.js'
+import { allVariables } from '../madeVariables.js'
 import { getStartingBackdrop } from '../startingBackdrop.js'
 import { initSpriteStates, mergeAddedSpriteAssets } from '../spriteData.js'
 import { applySavedSprites, readSavedStage } from '../savedStage.js'
@@ -44,7 +45,7 @@ export function resolveScratchProject(task, rawState, spriteState = null) {
   const values = meta?.variableValues ?? {}
   const seen = new Set()
   const variables = []
-  for (const entry of [...(task?.variables ?? []), ...(meta?.createdVariables ?? [])]) {
+  for (const entry of allVariables(task?.variables, meta?.createdVariables)) {
     const name = variableName(entry)
     if (!name || seen.has(name)) continue
     seen.add(name)
