@@ -220,6 +220,7 @@ export default function TaskEditor({
       'starterCircuit',
       'completeCircuit',
       'microcontroller',
+      'ledBurnout',
       'starterDesktop',
       'completeDesktop',
       'availableApps',

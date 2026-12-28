@@ -159,6 +159,9 @@ export default function StudentWorkspace({
       onStopMicroPython={!readOnly ? cs.handleStop : undefined}
       onCheck={!readOnly ? cs.handleSubmit : undefined}
       onReset={!readOnly ? cs.handleResetCode : undefined}
+      checkFailed={!readOnly && !!cs.checkAttempted && !cs.checkPassed}
+      ledBurnout={!freePlay && task?.ledBurnout === true}
+      popUndo
       output={isForcedTeacherLive ? displayOutput : cs.output}
       runStatus={isForcedTeacherLive ? displayRunStatus : cs.runStatus}
       running={cs.running}
