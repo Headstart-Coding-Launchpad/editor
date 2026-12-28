@@ -3618,6 +3618,12 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   stroke: none;
 }
 
+/* Blockly hides the closed trash can's flyout but not its scrollbar, which then sits unseen over
+   the top left of the palette and swallows drags that start there. */
+.blocklyTrashcanFlyout[style*='display: none'] + .blocklyFlyoutScrollbar {
+  display: none;
+}
+
 .scratch-workspace .scratch-toolbox-label {
   font-family: var(--font-title);
   font-size: 13px;
