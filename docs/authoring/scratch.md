@@ -541,7 +541,9 @@ Scratch tasks open on a calm screen, the same at every screen size:
   Python screen), and stays in view when the card is folded to its title: a nudge
   naming what finishes the task before any run (tap Run, or click the sprite), then the check's hint in amber after a failed run (it
   goes gentle blue, still readable, once the blocks change), green after a pass, blue for the
-  tutor's sent hint (with "Got it"). "✋ Ask for help" shows only when a tutor is there (a live
+  tutor's sent hint (with "Got it"). With the card folded sideways, a new result pops up in the
+  corner instead, and a tutor's hint opens the card (folded again, the strip shows 💡 until "Got
+  it"). "✋ Ask for help" shows only when a tutor is there (a live
   lesson or the tutor's sandbox), never in Solo; once asked it reads "✋ Help requested". In the
   presenter's explainer-only layout the result shows as the usual popup instead.
 - **A small stage with Enlarge.** Beside the blocks the stage starts small (320x240 on a 1366

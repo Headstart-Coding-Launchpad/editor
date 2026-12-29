@@ -238,6 +238,42 @@ test.describe('around the list', () => {
     expect(errors).toEqual([])
   })
 
+  test('folding the task never replays a result already read in the card; a new one pops up', async ({
+    page,
+  }) => {
+    const errors = await open(page, { taskId: 2 })
+    const popup = page.locator('.check-feedback-popup')
+    const hint = page.getByTestId('task-hint')
+    const run = page.getByRole('button', { name: 'Run', exact: true })
+    const fold = () => page.getByTestId('task-instructions').getByRole('button').first().click()
+    const unfold = () => page.getByRole('button', { name: 'Show the task' }).click()
+    const replaysNothing = async () => {
+      await fold()
+      await expect(hint).toBeHidden()
+      await settle(page)
+      await expect(popup).toHaveCount(0)
+      await unfold()
+      await expect(hint).toBeVisible()
+    }
+    // A fail read in the card.
+    await run.click()
+    await expect(hint).toHaveAttribute('data-tone', 'fail')
+    await replaysNothing()
+
+    // Its fix, run with the card folded: the pass is new, so it pops up, once.
+    await page.getByRole('button', { name: 'Looks', exact: true }).click()
+    await settle(page)
+    await drag(page, listBlock(page, 'looks_sayforsecs'), await spot(page, 40, 250))
+    await fold()
+    await run.click()
+    await expect(popup).toContainText('Correct!')
+    await unfold()
+    await expect(hint).toHaveAttribute('data-tone', 'pass')
+    await expect(popup).toHaveCount(0)
+    await replaysNothing()
+    expect(errors).toEqual([])
+  })
+
   test('each sprite keeps its script still, and Reset Blocks and task changes behave', async ({
     page,
   }) => {

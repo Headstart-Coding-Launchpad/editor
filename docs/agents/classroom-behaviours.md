@@ -63,7 +63,8 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   `instructions` while open) in a column beside the blocks,
   `calmExplainerWidth` wide (about 232px at 1366, 208px at a 1024 tablet, at most 320px). The hint
   (`TaskHintBox`, shared with the Python calm screen) sits **inside the card**, under the steps
-  (`ExplainerPanel`'s `footer`), and stays in view when the card is folded. Below
+  (`ExplainerPanel`'s `footer`): in view when the card folds to its title, hidden with it when it
+  folds sideways (see Folding). Below
   `SCRATCH_CALM_STACK_BREAKPOINT` (880px task panel: a portrait tablet) the column is handed to
   the workspace as `calm.aside` (one portalled DOM node moves between the two, so the card and hint
   never remount), and `ScratchWorkspace` puts it beside its stage pinned above the blocks (CSS
@@ -71,9 +72,12 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   **Folding:** beside the blocks the
   card folds sideways (`calmFolded`) to the shared 44px `CollapsedPanelRail` ("🐼 Task"), and the
   Blocks row shows the goal in one line (`calm.goal`, from `calm/goalLine.js`). It is open on every
-  task, and a tutor's force-instructions opens it. The card stays mounted, hidden; while it is
-  folded a failed check, Correct! or the tutor's hint shows as the popup. Stacked, or with a lesson
-  video in the column, it folds to its title strip as before.
+  task, and a tutor's force-instructions opens it. The card and its docked
+  hint stay mounted, hidden (`visibility`, not `display`, so their motion never replays). While it
+  is folded a check result pops up only if the card has not shown it yet (`popsWhileFolded`), so
+  folding and unfolding never replay one or hold up the bonus quest card. A tutor's new hint opens
+  the card; folded again before "Got it", the strip carries a 💡 until the hint is put away or
+  clears. Stacked, or with a lesson video in the column, it folds to its title strip as before.
   There is no Instructions/Code tab tier and no solo "explainer slide" any more (both were removed
   as dead code once Scratch went calm).
 - **Stage column (side by side).** A big labelled green **Run** (`CalmRunButton`, the

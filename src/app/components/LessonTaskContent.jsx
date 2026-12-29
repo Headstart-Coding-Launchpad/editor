@@ -779,7 +779,7 @@ export default function LessonTaskContent({
   const calmHintSlot = !calmHintShown
     ? null
     : calmScratch
-      ? calmAsideWanted && !calmAsideHost.orphaned && !calmFolded
+      ? calmAsideWanted && !calmAsideHost.orphaned
         ? 'aside'
         : null
       : showsSideBySide
@@ -792,14 +792,16 @@ export default function LessonTaskContent({
             ? 'left'
             : null
   const calmHintDocked = calmHintSlot != null
+  // The card has folded sideways with the hint in it: still docked and mounted, but out of sight.
+  const hintFolded = calmFolded && calmHintSlot === 'aside'
   // Under the editor on a phone in portrait, the hint goes between the code and the Output, in
   // the workspace's own slot (Python's `hintSlot`); with no slot, under the editor area.
   const hintHost = useCalmAside(calmHintSlot === 'editor', HINT_HOST)
   const hintInWorkspace = calmHintSlot === 'editor' && !hintHost.orphaned
   // A tutor's hint put away with "Got it" stays away only on the task it was put away on, and only
-  // in the dock (or with its card since folded): where the layout has no dock, the popup shows it.
+  // in the dock: where the layout has no dock, the popup still shows it.
   const tutorHintPutAway =
-    (calmHintDocked || calmFolded) &&
+    calmHintDocked &&
     cs.teacherHint?.at != null &&
     dismissedTutorHint?.at === cs.teacherHint.at &&
     dismissedTutorHint?.taskKey === calmTaskKey
@@ -824,6 +826,29 @@ export default function LessonTaskContent({
       : bannerPassed
         ? 'pass'
         : 'fail'
+  // While the card is folded sideways only a result the child has not yet had in the card pops up:
+  // the result the open card last showed is noted, so folding and unfolding never replays it. It is
+  // forgotten when the result clears (a new Run); a broadcast or sandbox only hides it.
+  const resultKey = `${currentTaskId}-${displayCheckPassed}-${cs.checkFailCount}-${cs.offeredSupportStageIndex}`
+  const resultSeenKey = `${resultKey}-${displayCheckAttempted}-${displayCheckSuggestion ?? ''}`
+  const [seenInCard, setSeenInCard] = useState(null)
+  const seenInCardNow =
+    !calmHintShown || (hintFolded && shouldShowFeedbackBanner)
+      ? seenInCard
+      : shouldShowFeedbackBanner
+        ? resultSeenKey
+        : null
+  if (seenInCardNow !== seenInCard) setSeenInCard(seenInCardNow)
+  const popsWhileFolded = hintFolded && !sentHintText && resultSeenKey !== seenInCardNow
+  // A tutor's new hint opens a folded card, once; folded again before "Got it", the strip marks it.
+  const tutorHintFolded = hintFolded && hintToneNow === 'tutor'
+  const tutorHintAt = calmHintSlot === 'aside' && sentHintText ? cs.teacherHint.at : null
+  const tutorHintShownRef = useRef(null)
+  useEffect(() => {
+    if (tutorHintAt == null || tutorHintShownRef.current === tutorHintAt) return
+    tutorHintShownRef.current = tutorHintAt
+    if (hintFolded) setCalmExplainerOpenings((n) => n + 1)
+  }, [tutorHintAt, hintFolded])
   // A failed check's hint goes gentle (blue, still readable, never dismissed) once the student
   // moves on: the code changes from what was checked, or a new Run starts. The code at the fail is
   // noted when the fail first shows (render-time state, like SupportStagePanel's base).
@@ -858,17 +883,17 @@ export default function LessonTaskContent({
       hintHostNode?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
     }
   }, [calmFailKey, hintInWorkspace, hintHostNode])
-  const feedbackBanner = shouldShowFeedbackBanner ? (
+  const renderFeedbackBanner = (docked) => (
     <CheckFeedbackBanner
       // Remounts (resetting the popup's own auto-dismiss timer and any manual dismissal)
       // only when a genuinely new check/stage event happens, not on every unrelated
       // re-render of this component.
-      key={`${currentTaskId}-${displayCheckPassed}-${cs.checkFailCount}-${cs.offeredSupportStageIndex}-${cs.teacherHint?.at ?? ''}`}
+      key={`${resultKey}-${cs.teacherHint?.at ?? ''}`}
       passed={bannerPassed}
-      docked={calmHintDocked}
+      docked={docked}
       settled={failSettled}
       onDismiss={
-        calmHintDocked && cs.teacherHint?.at != null
+        docked && cs.teacherHint?.at != null
           ? () => setDismissedTutorHint({ at: cs.teacherHint.at, taskKey: calmTaskKey })
           : undefined
       }
@@ -930,9 +955,11 @@ export default function LessonTaskContent({
         canOfferPersonalSandbox && !passInStrip ? cs.handleEnterPersonalSandbox : undefined
       }
       closeIfPassed={closePassBanner}
-      onPassShownChange={onPassBannerChange}
+      // The popup beside a folded card speaks for both.
+      onPassShownChange={docked && popsWhileFolded ? undefined : onPassBannerChange}
     />
-  ) : null
+  )
+  const feedbackBanner = shouldShowFeedbackBanner ? renderFeedbackBanner(calmHintDocked) : null
 
   const hintTone = failSettled ? 'nudge' : hintToneNow
   const quizStrip = isQuizTask && !isSandbox
@@ -974,7 +1001,8 @@ export default function LessonTaskContent({
         : '') ||
       (shouldShowFeedbackBanner && bannerPassed ? 'Correct!' : '') ||
       hintNudge
-  // The hint sits inside the card, straight under the steps (and stays when the card folds).
+  // The hint sits inside the card, straight under the steps: in view when the card folds to its
+  // title, hidden with the card when it folds sideways (popsWhileFolded and the strip's 💡 cover it).
   const calmAside = calmAsideWanted
     ? renderTaskExplainer(calmHintSlot === 'aside' && !passInStrip ? hintBox : null)
     : null
@@ -1357,6 +1385,7 @@ export default function LessonTaskContent({
       )}
 
       {!calmHintDocked && !quizStrip && feedbackBanner}
+      {popsWhileFolded && shouldShowFeedbackBanner && renderFeedbackBanner(false)}
 
       {recordingPlayer && !hasTaskExplainer && !calmVideo ? (
         <div className="recording-no-card">
@@ -1378,6 +1407,10 @@ export default function LessonTaskContent({
                     label={`${leadingEmoji(task?.title)} Task`.trim()}
                     direction="right"
                     title="Show the task"
+                    ariaLabel={
+                      tutorHintFolded ? 'Show the task: a hint from your tutor' : undefined
+                    }
+                    mark={tutorHintFolded ? '💡' : null}
                     style={s.calmRail}
                     highlighted={instructionsHighlighted}
                   />
@@ -1385,7 +1418,7 @@ export default function LessonTaskContent({
                 <CalmAsideSlot
                   aside={calmAsideHost.aside}
                   testId="scratch-calm-aside"
-                  style={calmFolded ? { display: 'none' } : asideColumn}
+                  style={calmFolded ? { ...asideColumn, ...s.calmAsideFolded } : asideColumn}
                 />
               </RecordingDock>
             ) : (calmAside && calmAsideHost.orphaned) || (calmVideo && !calmStacked) ? (
@@ -1511,6 +1544,7 @@ const s = {
   },
   // The calm Scratch screen: the explainer column (calmExplainerWidth) beside the code.
   scratchFixedSplit: {
+    position: 'relative',
     flex: 1,
     minHeight: 0,
     display: 'flex',
@@ -1534,6 +1568,9 @@ const s = {
     gap: 10,
     overflow: 'hidden',
   },
+  // Out of the row and unseen, but not display: none, which would replay the hint's wobble or pop
+  // each time the card opened again.
+  calmAsideFolded: { position: 'absolute', inset: '0 auto 0 0', visibility: 'hidden' },
   calmRail: { width: 44, height: 'auto', flexShrink: 0, justifyContent: 'flex-start' },
   // The card sizes to its content and scrolls inside when long (ExplainerPanel `fill`).
   calmExplainerShell: {

@@ -31,6 +31,8 @@ export function CollapsedPanelRail({
   ariaLabel = title,
   style,
   highlighted = false,
+  // Something waiting inside the folded panel (an emoji in a filled circle); say it in `ariaLabel`.
+  mark = null,
 }) {
   const chevron =
     direction === 'left' ? '<' : direction === 'up' ? '^' : direction === 'down' ? 'v' : '>'
@@ -44,6 +46,11 @@ export function CollapsedPanelRail({
       aria-label={ariaLabel}
     >
       <span style={s.railChevron}>{chevron}</span>
+      {mark && (
+        <span className="motion-pop-in" style={s.railMark} aria-hidden="true">
+          {mark}
+        </span>
+      )}
       <span style={orientation === 'horizontal' ? s.railLabelHorizontal : s.railLabel}>
         {label}
       </span>
@@ -101,6 +108,20 @@ const s = {
   },
   railChevron: {
     fontSize: 24,
+    lineHeight: 1,
+  },
+  // The tutor hint's blue (CheckFeedbackBanner's 💡).
+  railMark: {
+    width: 32,
+    height: 32,
+    flexShrink: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '50%',
+    background: '#1e40af',
+    boxShadow: '0 0 0 3px #bfdbfe',
+    fontSize: 18,
     lineHeight: 1,
   },
   railLabel: {

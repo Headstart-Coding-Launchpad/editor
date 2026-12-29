@@ -473,16 +473,110 @@ describe('calm Scratch: review fixes', () => {
     displayCheckSuggestion: 'Add a say block.',
   }
 
-  it('with the card folded sideways a failed check, or the tutor’s hint, still shows, as the popup', async () => {
-    const user = userEvent.setup()
-    panelWidth(1334)
-    const { rerender } = render(<LessonTaskContent {...baseProps} {...failedCheck} />)
-    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
-    expect(document.querySelector('.check-feedback-popup')).toHaveTextContent('Add a say block.')
+  describe('the card folded sideways', () => {
+    const fold = (user) => user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    const unfold = (user) => user.click(screen.getByTitle('Show the task'))
+    const popup = () => document.querySelector('.check-feedback-popup')
+    const { task } = failedCheck
+    const passed = { task, displayCheckAttempted: true, displayCheckPassed: true }
+    const withFails = (checkFailCount, more) => ({ ...baseProps.cs, checkFailCount, ...more })
+    const tutorHint = (at) => withFails(0, { teacherHint: { text: `Hint ${at}`, at } })
 
-    const cs = { ...baseProps.cs, teacherHint: { text: 'Look in Looks.', at: 5 } }
-    rerender(<LessonTaskContent {...baseProps} cs={cs} />)
-    expect(document.querySelector('.check-feedback-popup')).toHaveTextContent('Look in Looks.')
+    it('a check result that arrives while folded shows as the popup, once', async () => {
+      const user = userEvent.setup()
+      panelWidth(1334)
+      const { rerender } = render(<LessonTaskContent {...baseProps} task={task} />)
+      await fold(user)
+      expect(popup()).toBeNull()
+      rerender(<LessonTaskContent {...baseProps} {...failedCheck} cs={withFails(1)} />)
+      expect(popup()).toHaveTextContent('Add a say block.')
+      await unfold(user)
+      await fold(user)
+      expect(popup()).toBeNull()
+      // The next fail, and a pass after a Run, are new.
+      rerender(<LessonTaskContent {...baseProps} {...failedCheck} cs={withFails(2)} />)
+      expect(popup()).toHaveTextContent('Add a say block.')
+      rerender(<LessonTaskContent {...baseProps} task={task} cs={withFails(2)} />)
+      expect(popup()).toBeNull()
+      rerender(<LessonTaskContent {...baseProps} {...passed} cs={withFails(0)} />)
+      expect(popup()).toHaveTextContent('Correct!')
+    })
+
+    it.each([
+      ['a failed check', failedCheck],
+      ['Correct!', passed],
+    ])('folding and unfolding never replays %s already read in the card', async (_, result) => {
+      const user = userEvent.setup()
+      panelWidth(1334)
+      const onPassBannerChange = vi.fn()
+      const props = { ...baseProps, ...result, onPassBannerChange }
+      const { rerender } = render(<LessonTaskContent {...props} />)
+      for (let i = 0; i < 2; i++) {
+        await fold(user)
+        expect(popup()).toBeNull()
+        await unfold(user)
+      }
+      await fold(user)
+      // Nor when the tutor's broadcast comes and goes.
+      rerender(<LessonTaskContent {...props} isForcedTeacherLive />)
+      rerender(<LessonTaskContent {...props} />)
+      expect(popup()).toBeNull()
+      // The bonus quest card is never held up by it.
+      expect(onPassBannerChange).not.toHaveBeenCalledWith(true)
+    })
+
+    it('a pass that pops up while folded tells the bonus quest card, and lets go on unfolding', async () => {
+      const user = userEvent.setup()
+      panelWidth(1334)
+      const onPassBannerChange = vi.fn()
+      const props = { ...baseProps, task, onPassBannerChange }
+      const { rerender } = render(<LessonTaskContent {...props} />)
+      await fold(user)
+      rerender(<LessonTaskContent {...props} {...passed} />)
+      expect(onPassBannerChange).toHaveBeenLastCalledWith(true)
+      await unfold(user)
+      expect(onPassBannerChange).toHaveBeenLastCalledWith(false)
+      onPassBannerChange.mockClear()
+      await fold(user)
+      expect(onPassBannerChange).not.toHaveBeenCalledWith(true)
+    })
+
+    it('a new tutor hint opens the card; folded again, the strip keeps a 💡 until Got it', async () => {
+      const user = userEvent.setup()
+      panelWidth(1334)
+      const { rerender } = render(<LessonTaskContent {...baseProps} cs={withFails(0)} />)
+      await fold(user)
+      expect(screen.getByTitle('Show the task')).not.toHaveTextContent('💡')
+
+      rerender(<LessonTaskContent {...baseProps} cs={tutorHint(5)} />)
+      expect(screen.queryByTitle('Show the task')).not.toBeInTheDocument()
+      expect(screen.getByText('Hint 5')).toBeVisible()
+      expect(popup()).toBeNull()
+
+      await fold(user)
+      expect(popup()).toBeNull()
+      const strip = screen.getByRole('button', { name: 'Show the task: a hint from your tutor' })
+      expect(strip).toHaveTextContent('💡')
+      // A later one opens it again.
+      rerender(<LessonTaskContent {...baseProps} cs={tutorHint(6)} />)
+      expect(screen.getByText('Hint 6')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Got it' }))
+      await fold(user)
+      expect(screen.getByRole('button', { name: 'Show the task' })).not.toHaveTextContent('💡')
+    })
+
+    it('a failed check that has gone gentle blue stays blue after folding and unfolding', async () => {
+      const user = userEvent.setup()
+      panelWidth(1334)
+      const cs = (code) => withFails(1, { code })
+      const props = { ...baseProps, ...failedCheck }
+      const { rerender } = render(<LessonTaskContent {...props} cs={cs('a')} />)
+      rerender(<LessonTaskContent {...props} cs={cs('b')} />)
+      expect(screen.getByTestId('task-hint')).toHaveAttribute('data-tone', 'nudge')
+      await fold(user)
+      await unfold(user)
+      expect(screen.getByTestId('task-hint')).toHaveAttribute('data-tone', 'nudge')
+    })
   })
 
   it('a tutor’s hint put away with Got it does not come back when the card folds', async () => {
