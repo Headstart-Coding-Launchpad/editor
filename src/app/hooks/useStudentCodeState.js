@@ -511,7 +511,9 @@ export function useStudentCodeState({
     typedEditRef.current = null
     lastRedrawRef.current = null
     cancelTypedEditRef.current?.()
-    const restoredCode = workSlot.stored(restored)?.work
+    const stored = workSlot.stored(restored)
+    lastClass.replacing(stored) // what the child typed is kept first
+    const restoredCode = stored?.work
     restoredCodeRef.current = typeof restoredCode === 'string' ? restoredCode : null
     if (workSlot.workspaceOwned) {
       setPushedWork(restored)
@@ -1482,12 +1484,8 @@ export function useStudentCodeState({
     const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
     return { lessonId, actorId, session, reset, edit }
   }
-  // For code replaced by a tutor's edit, and by anything else (which is not the child's work).
+  // For code replaced by anything else.
   const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
-  function markReplaced() {
-    forgetMark()
-    lastClass.replaced()
-  }
   // The child's code from their last class of this lesson, and its line under the code row.
   const taskOnScreen = findTaskById(lesson?.tasks, currentTaskId)
   const ownClass = (phase === 'lesson' || phase === 'sandbox') && !teacherPresentation
@@ -1500,8 +1498,7 @@ export function useStudentCodeState({
         : null,
     definition: lessonSlotDefinition,
     live: phase === 'lesson' && !inPersonalSandbox,
-    read: (filename) =>
-      persistence.readWork(lesson.type, effectiveIdentity.anonymousId, currentTaskId, { filename }),
+    read: () => persistence.readWork(lesson.type, effectiveIdentity.anonymousId, currentTaskId),
     current: () => storedWork(lesson.type),
     put: putBackWork,
   })
@@ -1604,7 +1601,6 @@ export function useStudentCodeState({
       const meta = selectTaskMeta({ ...metaArgs, revisit })
       const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
       mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))
-      lastClass.opened({ borrowed })
       return
     }
     const carryField = definition.carryThroughField
@@ -1916,7 +1912,7 @@ export function useStudentCodeState({
         mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
-      markReplaced()
+      forgetMark()
       // A workspace-owned module's feedback stays until its workspace reports its next check.
       if (!slotDefinition.workSlot.workspaceOwned) resetCheckFeedback()
     }
@@ -3590,7 +3586,7 @@ export function useStudentCodeState({
   // The Reset button for a work-slot module outside the personal sandbox. A workspace-owned module
   // (scratch) is pushed the starter and saves it itself; a 'state' module restores and saves it.
   // 'code' modules restore it (or, in a teacher sandbox, the teacher's code) unsaved, republish and
-  // drop the run. Arcade's design resets first: handleArcadeDesignChange saves it with the old code.
+  // drop the run. Arcade's design has no other save: handleArcadeDesignChange saves it with the code.
   function resetWorkToStarter(definition, task) {
     const moduleType = definition.type
     const { workSlot } = definition
@@ -3609,15 +3605,14 @@ export function useStudentCodeState({
       workSlot.teacherSandboxReset && phaseRef.current === 'sandbox'
         ? workSlot.fromStored({ work: session?.sandboxCode, meta: {} }, workSlot.sandbox(lesson))
         : workSlot.starter(task)
-    const { work: starterWork, meta } = workSlot.stored(starter)
+    const { work: starterWork, meta } = workSlot.stored(restoreWork(moduleType, starter))
     if (Object.hasOwn(meta, 'arcadeDesign'))
       handleArcadeDesignChange(meta.arcadeDesign, { reset: phaseRef.current === 'sandbox' })
-    restoreWork(moduleType, starter)
     publishUnrun(definition, starterWork)
     clearRun()
     resetCheckFeedback()
     // A tutor sandbox's Reset leaves the task's own work, and so its mark.
-    if (phaseRef.current !== 'sandbox') markReplaced()
+    if (phaseRef.current !== 'sandbox') forgetMark()
   }
 
   // Go Live from this screen: work put there afresh, with no run or check yet.
@@ -3652,7 +3647,7 @@ export function useStudentCodeState({
       const restored = restoreWork(lesson.type, value, { stageIndex })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
-      markReplaced()
+      forgetMark()
     }
     setOfferedStageIndex(stageIndex)
   }
@@ -3885,7 +3880,7 @@ export function useStudentCodeState({
       clearRunFor(lesson.type)
       applyCheckFeedback(true, '', { skipLog: true })
       persistRestoredWork(lesson.type, restored)
-      markReplaced()
+      forgetMark()
     }
   }
 
@@ -4019,6 +4014,9 @@ export function useStudentCodeState({
     predictRunLock,
     // "Bring back my last code": { back, swap }, or null (useLastClassCode, LastCodeLine).
     lastCode: lastClass.offer,
+    // Before a friend's shared code goes over the child's own (applySharedWorkspaceCopy).
+    keepOwnCode: (next) =>
+      lastClass.replacing(storedWork(lesson.type, withCode(lesson.type, next))),
     running,
     runningTests,
     testResults,

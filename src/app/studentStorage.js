@@ -1,4 +1,5 @@
 import { sideQuestStorageTaskId } from '../shared/sideQuests.js'
+import { saveFirst } from './lastClassCode.js'
 
 export const studentTaskStorageKey = (lessonId, taskId, anonymousId) =>
   `headstart_${lessonId}_${taskId}_${anonymousId}`
@@ -42,7 +43,9 @@ export function loadSavedCode(lessonId, taskId, anonymousId) {
 }
 
 export function saveCode(lessonId, taskId, anonymousId, data) {
-  localStorage.setItem(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify(data))
+  const key = studentTaskStorageKey(lessonId, taskId, anonymousId)
+  const save = () => localStorage.setItem(key, JSON.stringify(data))
+  saveFirst({ lessonId, actorId: anonymousId }, save)
 }
 
 export function loadSavedFile(lessonId, taskId, filename, anonymousId) {
@@ -61,10 +64,9 @@ export function loadSavedFileRecord(lessonId, taskId, filename, anonymousId) {
 }
 
 export function saveFileRecord(lessonId, taskId, filename, anonymousId, record) {
-  localStorage.setItem(
-    studentFileStorageKey(lessonId, taskId, filename, anonymousId),
-    JSON.stringify(record)
-  )
+  const key = studentFileStorageKey(lessonId, taskId, filename, anonymousId)
+  const save = () => localStorage.setItem(key, JSON.stringify(record))
+  saveFirst({ lessonId, actorId: anonymousId }, save)
 }
 
 export function loadPersonalSandboxCode(lessonId, anonymousId, moduleId = null) {

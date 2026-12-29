@@ -6,7 +6,6 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import {
   ANON,
   actSync,
-  fileKey,
   makeSession,
   mockModuleRun,
   actAsync,
@@ -25,6 +24,7 @@ import {
   turtleLesson,
 } from '../../../test/fixtures/studentCodeStateLessons'
 import LastCodeLine from '../../../shared/LastCodeLine'
+import { applySharedWorkspaceCopy } from '../../sharedWorkspacePayload'
 
 vi.mock('../../../modules/python/pyodide', async () =>
   (await import('../../../test/studentCodeStateMocks')).pyodideMock()
@@ -327,20 +327,6 @@ describe('bringing it back', () => {
     press(h, BRING)
     expect(h.result.current.code).toBe('mine = 1')
   })
-
-  it('brings a web page’s files back together', () => {
-    let h = joinClass(1, htmlLesson())
-    actSync(() => h.result.current.handleFileChange('index.html', '<p>mine</p>'))
-    actSync(() => h.result.current.handleFileChange('style.css', 'mine {}'))
-    leave(h)
-    h = joinClass(2, htmlLesson())
-    actSync(() => h.result.current.saveCurrentWork())
-    press(h, BRING)
-    expect(h.result.current.files.map((f) => f.content)).toEqual(['<p>mine</p>', 'mine {}'])
-    expect(readStored(fileKey('t1', 'style.css')).content).toBe('mine {}')
-    press(h, UNDO)
-    expect(h.result.current.files.map((f) => f.content)).toEqual(['<p>start</p>', 'p {}'])
-  })
 })
 
 describe('where it stays away', () => {
@@ -372,9 +358,182 @@ describe('where it stays away', () => {
     expect(line(h)).toBe('')
   })
 
-  it('Electronics', () => {
-    leave(joinClass(1, electronicsLesson()))
-    expect(line(joinClass(2, electronicsLesson()))).toBe('')
+  it.each([
+    ['Electronics', electronicsLesson],
+    ['a web page (no line there yet)', htmlLesson],
+  ])('%s: nothing offered or stored', (_name, lesson) => {
+    leave(joinClass(1, lesson()))
+    expect(line(joinClass(2, lesson()))).toBe('')
     expect(kept()).toBeNull()
+  })
+})
+
+// Nothing the child typed is replaced or dropped by what they did not type.
+describe('no copy is ever lost', () => {
+  const solution = (h) => actSync(() => h.result.current.handleShowCompleteCode())
+  const swapsTo = (h, first, second) => {
+    press(h, BRING)
+    expect(h.result.current.code).toBe(first)
+    press(h, UNDO)
+    expect(h.result.current.code).toBe(second)
+  }
+  const drawn = (id) => ({
+    version: 1,
+    sprites: [{ ...arcadeDesign(id).sprites[0], id: undefined }],
+  })
+  // Authored sprites without ids: each load, stage and Reset gives them new ones.
+  const idlessArcade = () => {
+    const lesson = arcadeLesson()
+    lesson.tasks[0].arcadeDesign = drawn('hero')
+    return lesson
+  }
+
+  it('t1’s own work, while its screen shows the newer code of another task', () => {
+    classWith(1, 'mine = 1')
+    const h = joinClass(2)
+    type(h, 'one = 2')
+    goTo(h, 't3')
+    type(h, 'three = 2')
+    goTo(h, 't1')
+    expect(h.result.current.code).toBe('three = 2')
+    swapsTo(h, 'mine = 1', 'one = 2')
+    expect(readStored(taskKey('t1')).code).toBe('one = 2')
+  })
+
+  it.each([
+    ['a stage', pythonLesson, (h) => actSync(() => h.result.current.handleShowCodeStage(0))],
+    ['the solution', pythonLesson, solution],
+    ['an Arcade Reset', idlessArcade, (h) => actSync(() => h.result.current.handleResetCode())],
+    ['an Arcade solution', idlessArcade, solution],
+    [
+      'a tutor’s edit',
+      pythonLesson,
+      (h) => h.updateStudent({ teacherEditAppliedAt: 7, teacherEditApplyCode: 'tutor = 1' }),
+    ],
+  ])('today’s code, after %s over the last code and a reload', (_name, lesson, act) => {
+    classWith(1, 'mine = 1', lesson())
+    let h = joinClass(2, lesson())
+    type(h, 'today = 2')
+    press(h, BRING)
+    act(h)
+    leave(h)
+    const { students } = h.props().session
+    h = joinClass(2, lesson(), { students })
+    expect(line(h)).toContain('Bring back')
+    swapsTo(h, 'mine = 1', 'today = 2')
+  })
+
+  it('today’s code and drawings, after an Arcade Reset', () => {
+    classWith(1, 'mine = 1', idlessArcade())
+    const h = joinClass(2, idlessArcade())
+    type(h, 'today = 2')
+    actSync(() => h.result.current.handleArcadeDesignChange(arcadeDesign('ghost')))
+    actSync(() => h.result.current.handleResetCode())
+    swapsTo(h, 'mine = 1', 'today = 2')
+    expect(h.result.current.arcadeDesign).toEqual(normalisedArcadeDesign('ghost'))
+  })
+
+  it('the first class’s code, after the solution and a tutor sandbox in the second', () => {
+    classWith(1, 'mine = 1')
+    let h = joinClass(2)
+    solution(h)
+    h.update({ phase: 'sandbox' })
+    h.update({ phase: 'lesson' })
+    leave(h)
+    h = joinClass(3)
+    press(h, BRING)
+    expect(h.result.current.code).toBe('mine = 1')
+  })
+
+  it('today’s code, when the class ends on the solution', () => {
+    let h = joinClass(1)
+    type(h, 'mine = 1')
+    solution(h)
+    leave(h)
+    h = joinClass(2)
+    press(h, BRING)
+    expect(h.result.current.code).toBe('mine = 1')
+  })
+
+  it.each([
+    ['only looked at', 'mine = 1'],
+    ['worked on', 'mine = 1\nmore = 2'],
+  ])('both, when the class ends with the last code back and %s', (_name, code) => {
+    classWith(1, 'mine = 1')
+    let h = joinClass(2)
+    type(h, 'today = 2')
+    press(h, BRING)
+    type(h, code)
+    leave(h)
+    for (const createdAt of [3, 4]) {
+      h = joinClass(createdAt)
+      expect(h.result.current.code).toBe('print("start")')
+      swapsTo(h, code, 'today = 2')
+      press(h, BRING)
+      leave(h)
+    }
+  })
+
+  it('a version that loses its place to newer typing stays in `older`', () => {
+    classWith(1, 'mine = 1')
+    const h = joinClass(2)
+    type(h, 'today = 2')
+    solution(h)
+    type(h, 'after = 3')
+    swapsTo(h, 'mine = 1', 'after = 3')
+    expect(readStored(KEPT).t1.older.map(({ work }) => work)).toEqual(['today = 2'])
+  })
+
+  it('code replaced by a copy of a friend’s shared work', () => {
+    classWith(1, 'mine = 1')
+    const h = joinClass(2)
+    type(h, 'today = 2')
+    actSync(() =>
+      applySharedWorkspaceCopy({ code: 'friend = 1', moduleType: 'python' }, h.result.current)
+    )
+    expect(readStored(taskKey('t1')).code).toBe('friend = 1')
+    swapsTo(h, 'mine = 1', 'today = 2')
+  })
+})
+
+describe('storage', () => {
+  it('holds hashes, not copies, of what the class put there', () => {
+    classWith(1, 'mine = 1')
+    const h = joinClass(2)
+    actSync(() => h.result.current.handleShowCompleteCode())
+    expect(localStorage.getItem(KEPT)).not.toContain(JSON.stringify(h.result.current.code))
+  })
+
+  // A full disk: nothing more than `free` characters under all keys together.
+  function limitStorage(room) {
+    const setItem = Storage.prototype.setItem
+    const used = () => storedKeys().reduce((sum, key) => sum + localStorage.getItem(key).length, 0)
+    const limit = used() + room
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+      if (used() - (localStorage.getItem(key)?.length ?? 0) + value.length > limit)
+        throw new DOMException('full', 'QuotaExceededError')
+      setItem.call(this, key, value)
+    })
+  }
+
+  it('gives way to the task’s own save when it is full, and keeps both for this page', () => {
+    classWith(1, `mine = "${'m'.repeat(500)}"`)
+    const h = joinClass(2)
+    limitStorage(20)
+    const today = `today = "${'t'.repeat(300)}"`
+    type(h, today)
+    expect(readStored(taskKey('t1')).code).toBe(today)
+    press(h, BRING)
+    expect(h.result.current.code).toContain('mmm')
+    press(h, UNDO)
+    expect(h.result.current.code).toBe(today)
+    expect(readStored(taskKey('t1')).code).toBe(today)
+  })
+  it('stays put when even its room is not enough for the save', () => {
+    classWith(1, 'mine = 1')
+    const h = joinClass(2)
+    limitStorage(5)
+    expect(() => type(h, 'x'.repeat(5000))).toThrow('full')
+    expect(readStored(KEPT).t1.last.work).toBe('mine = 1')
   })
 })

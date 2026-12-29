@@ -130,6 +130,7 @@ export function applySharedWorkspaceCopy({ code, files, moduleType }, handlers) 
     const parsed = definition.wire.fromCode(code)
     if (parsed) applyJsonState[stateKind](parsed)
   } else {
+    handlers.keepOwnCode?.(code ?? '')
     handlers.handleCodeChange(code ?? '')
   }
 }

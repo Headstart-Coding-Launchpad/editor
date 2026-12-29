@@ -263,7 +263,7 @@ describe('handleResetCode', () => {
     expect(h.result.current.code).toBe('print("sent")')
   })
 
-  it('arcade: resets the design through handleArcadeDesignChange, saving the PRE-reset code', () => {
+  it('arcade: resets the design through handleArcadeDesignChange, saved with the starter code', () => {
     const h = renderStudentCodeState({ lesson: arcadeLesson(), currentTaskId: 't1' })
     actSync(() => h.result.current.handleCodeChange('player = 42'))
     actSync(() => h.result.current.handleArcadeDesignChange({ sprites: [], maps: [] }))
@@ -271,7 +271,7 @@ describe('handleResetCode', () => {
     expect(h.result.current.code).toBe('player = 1')
     expect(h.result.current.arcadeDesign).toEqual(normalisedArcadeDesign('starter'))
     expect(JSON.parse(localStorage.getItem(taskKey('t1')))).toEqual({
-      code: 'player = 42',
+      code: 'player = 1',
       output: '',
       runStatus: null,
       arcadeDesign: normalisedArcadeDesign('starter'),
