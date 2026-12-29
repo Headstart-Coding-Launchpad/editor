@@ -93,3 +93,38 @@ export const SCRATCH_LESSON = {
     },
   ],
 }
+
+// The roomier Scratch screen (e2e/scratch-room.spec.js): the block list open from the start. Task 1
+// is Ryan's recording task (an empty script); task 2 has two sprites and Make a Variable.
+export const ROOM_LESSON = {
+  id: 'e2e-scratch-room',
+  type: 'composed',
+  title: 'Chatty Animals',
+  description: 'Fixture lesson for the roomier Scratch screen.',
+  tasks: [
+    {
+      id: 1,
+      moduleType: 'scratch',
+      title: '🐼 Wake Up the Panda',
+      explainer:
+        '**Build a script so a clicked panda says your words.**\n\n- 💬 Choose what a just-woken panda would say.\n- 🖱️ Click the panda on the stage.',
+      sprites: [{ id: 'panda', name: 'Panda', type: 'emoji', emoji: '🐼', x: 0, y: 0, size: 100 }],
+      toolbox:
+        '<xml><category name="Events" colour="#FFAB19"><block type="event_whenthisspriteclicked"/></category><category name="Looks" colour="#9966FF"><block type="looks_sayforsecs"/></category></xml>',
+      check: { type: 'block_used', opcode: 'looks_sayforsecs', hint: 'Use a **say** block.' },
+    },
+    {
+      id: 2,
+      moduleType: 'scratch',
+      title: '🐶 Two friends',
+      explainer: 'Give the dog a script too.',
+      sprites: [
+        { id: 'sprite1', name: 'Cat', type: 'cat', x: -80, y: 0, size: 100, direction: 90 },
+        { id: 'sprite2', name: 'Dog', type: 'emoji', emoji: '🐶', x: 80, y: 0, size: 100 },
+      ],
+      allowCreateVariable: true,
+      starterBlocks: { sprite1: FLAG_AND_MOVE },
+      check: { type: 'block_used', opcode: 'looks_sayforsecs', hint: 'Use a **say** block.' },
+    },
+  ],
+}
