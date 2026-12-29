@@ -233,3 +233,13 @@ describe('Arcade StudentWorkspace looking back', () => {
     expect(given).toEqual(expect.arrayContaining(['hero.png', 'coin.png']))
   })
 })
+
+it('stops the game before "Bring back my last code" swaps the code and drawings', () => {
+  const swap = vi.fn()
+  const lastCode = { back: false, swap }
+  render(<StudentWorkspace task={{}} lesson={lesson} cs={{ ...cs, code: 'x', lastCode }} />)
+  fireEvent.click(screen.getByRole('button', { name: /Play/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Bring back my last code' }))
+  expect(swap).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: /Play/ })).toBeInTheDocument()
+})

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import PythonEditor from '../python/PythonEditor'
 import { taskShowsBlocks } from '../../shared/blockGuides'
+import LastCodeLine from '../../shared/LastCodeLine'
 import SplitPane from '../../shared/SplitPane'
 import AssetBrowser from '../../shared/AssetBrowser'
 import { useLessonStorageAssets } from '../../shared/useLessonStorageAssets'
@@ -249,6 +250,7 @@ export default function StudentWorkspace({
               ]}
             />
           )}
+          {!readOnly && <LastCodeLine cs={cs} onPress={stop} />}
           {showCopyCode && (
             <div className="arcade-copy-code">
               <CopyCodePanel

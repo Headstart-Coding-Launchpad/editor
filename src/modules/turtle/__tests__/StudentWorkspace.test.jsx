@@ -438,3 +438,10 @@ describe('Turtle input()', () => {
     expect(screen.queryByPlaceholderText('Type your input…')).not.toBeInTheDocument()
   })
 })
+
+it('offers "Bring back my last code" under the code row', () => {
+  const swap = vi.fn()
+  render(<StudentWorkspace task={{}} cs={makeCs({ lastCode: { back: true, swap } })} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Undo, show today’s code' }))
+  expect(swap).toHaveBeenCalledTimes(1)
+})

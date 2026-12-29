@@ -33,6 +33,7 @@ import {
   isTeacherLivePinLogged,
 } from '../../shared/taskStages.js'
 import { resolveAssetsPath } from '../../shared/assetPaths'
+import { isCodeTask } from '../../shared/composedLesson.js'
 import { givenCodeOf } from '../../shared/emojiInCode.js'
 import { isFlaggablePaste, isSamePasteText, measurePaste } from '../../shared/pasteDetection'
 import { DEFAULT_FS, normaliseDirPath } from '../../modules/filesystem/filesystem'
@@ -54,6 +55,7 @@ import { getPreviewDoc, resolveIframeErrorLocation } from '../../modules/html/if
 import { buildCodeCheckContext } from '../codeCheckContext'
 import { useCheckFeedback } from './useCheckFeedback'
 import { useLatestRef } from './useLatestRef'
+import { useLastClassCode } from './useLastClassCode'
 import { buildStudentHintState, lastErrorLine } from '../studentHints.js'
 import { useSandboxCodePush } from './useSandboxCodePush'
 import { undoSandboxRun } from './undoSandboxRun'
@@ -1480,8 +1482,41 @@ export function useStudentCodeState({
     const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
     return { lessonId, actorId, session, reset, edit }
   }
-  // For code replaced by anything else.
+  // For code replaced by a tutor's edit, and by anything else (which is not the child's work).
   const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
+  function markReplaced() {
+    forgetMark()
+    lastClass.replaced()
+  }
+  // The child's code from their last class of this lesson, and its line under the code row.
+  const taskOnScreen = findTaskById(lesson?.tasks, currentTaskId)
+  const ownClass = (phase === 'lesson' || phase === 'sandbox') && !teacherPresentation
+  const lastClass = useLastClassCode({
+    where: { lessonId, actorId: effectiveIdentity?.anonymousId, session: session?.createdAt },
+    taskId: currentTaskId,
+    task:
+      ownClass && !previewMode && isCodeTask(taskOnScreen) && !getModuleHostedActivity(taskOnScreen)
+        ? taskOnScreen
+        : null,
+    definition: lessonSlotDefinition,
+    live: phase === 'lesson' && !inPersonalSandbox,
+    read: (filename) =>
+      persistence.readWork(lesson.type, effectiveIdentity.anonymousId, currentTaskId, { filename }),
+    current: () => storedWork(lesson.type),
+    put: putBackWork,
+  })
+  // Puts kept work on the task as the child's own edit: saved, live to the tutor, and the run and
+  // its pass gone as after Reset. No check runs.
+  function putBackWork(stored) {
+    const { type, workSlot } = lessonSlotDefinition
+    const value = restoreWork(type, workSlot.fromStored(stored, workValueFor(type)))
+    noteCodeEdit(type)
+    persistRestoredWork(type, value)
+    publishUnrun(lessonSlotDefinition, stored.work, stored.meta)
+    clearRun()
+    resetCheckFeedback()
+    mirrorToWatcher('')
+  }
   // The child's own edit in a live lesson: this task's save now holds the newest code.
   function noteCodeEdit(moduleType) {
     const trail = codeTrailRef.current
@@ -1569,6 +1604,7 @@ export function useStudentCodeState({
       const meta = selectTaskMeta({ ...metaArgs, revisit })
       const restored = workSlot.fromStored({ work: loaded, meta }, workSlot.starter(task))
       mirrorDesignIfWatched(moduleType, restoreWork(moduleType, restored))
+      lastClass.opened({ borrowed })
       return
     }
     const carryField = definition.carryThroughField
@@ -1880,7 +1916,7 @@ export function useStudentCodeState({
         mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
-      forgetMark()
+      markReplaced()
       // A workspace-owned module's feedback stays until its workspace reports its next check.
       if (!slotDefinition.workSlot.workspaceOwned) resetCheckFeedback()
     }
@@ -3577,18 +3613,24 @@ export function useStudentCodeState({
     if (Object.hasOwn(meta, 'arcadeDesign'))
       handleArcadeDesignChange(meta.arcadeDesign, { reset: phaseRef.current === 'sandbox' })
     restoreWork(moduleType, starter)
-    if (canPublishTeacherLive())
-      publishTeacherLive({
-        ...liveWorkFields(definition, starterWork),
-        output: '',
-        runStatus: null,
-        checkPassed: false,
-        checkAttempted: false,
-      })
+    publishUnrun(definition, starterWork)
     clearRun()
     resetCheckFeedback()
     // A tutor sandbox's Reset leaves the task's own work, and so its mark.
-    if (phaseRef.current !== 'sandbox') forgetMark()
+    if (phaseRef.current !== 'sandbox') markReplaced()
+  }
+
+  // Go Live from this screen: work put there afresh, with no run or check yet.
+  function publishUnrun(definition, stored, meta = {}) {
+    if (!canPublishTeacherLive()) return
+    publishTeacherLive({
+      ...liveWorkFields(definition, stored),
+      ...meta,
+      output: '',
+      runStatus: null,
+      checkPassed: false,
+      checkAttempted: false,
+    })
   }
 
   function handleShowCodeStage(stageIndex) {
@@ -3610,7 +3652,7 @@ export function useStudentCodeState({
       const restored = restoreWork(lesson.type, value, { stageIndex })
       clearRunFor(lesson.type)
       persistRestoredWork(lesson.type, restored)
-      forgetMark()
+      markReplaced()
     }
     setOfferedStageIndex(stageIndex)
   }
@@ -3843,7 +3885,7 @@ export function useStudentCodeState({
       clearRunFor(lesson.type)
       applyCheckFeedback(true, '', { skipLog: true })
       persistRestoredWork(lesson.type, restored)
-      forgetMark()
+      markReplaced()
     }
   }
 
@@ -3975,6 +4017,8 @@ export function useStudentCodeState({
     stageResult,
     variablesPanel,
     predictRunLock,
+    // "Bring back my last code": { back, swap }, or null (useLastClassCode, LastCodeLine).
+    lastCode: lastClass.offer,
     running,
     runningTests,
     testResults,
