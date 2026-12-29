@@ -2,6 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { noBrowserSuggestions } from './shared/noBrowserSuggestions'
 
 // After a new deploy, a tab left open (or one loading from a stale cache) can
 // still hold references to lazy-loaded chunk filenames that no longer exist,
@@ -21,4 +22,5 @@ window.addEventListener('load', () => {
   sessionStorage.removeItem(RELOAD_GUARD_KEY)
 })
 
+noBrowserSuggestions()
 createRoot(document.getElementById('root')).render(<App />)
