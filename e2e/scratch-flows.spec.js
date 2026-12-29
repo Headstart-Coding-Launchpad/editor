@@ -197,3 +197,18 @@ test.describe('sideways phone', () => {
         .toBeLessThanOrEqual(1)
   })
 })
+
+// Blockly leaves the closed trashcan flyout's scrollbar on show: an invisible 25x150 strip over
+// the top left of the palette, which swallowed any drag that started there.
+test('a palette block near the top can be dragged by its left edge', async ({ page }) => {
+  const errors = await openScratch(page, 1)
+  await page.getByTestId('scratch-palette-toggle').click()
+  const keys = scriptBlock(page, 'event_whenkeypressed')
+  await expect(keys).toHaveCount(0)
+
+  const block = paletteBlock(page, 'event_whenkeypressed')
+  await expect(block).toBeVisible()
+  await dragBlock(page, block, { x: 800, y: 500 }, { x: 5, y: 15 })
+  await expect(keys).toHaveCount(1)
+  expect(errors).toEqual([])
+})

@@ -35,6 +35,13 @@ isn't listed here, so add a row whenever you add a message.
 | `Task … recordingPart pause must be after its start and before its end` | The pause is outside the part. | Move `pause` between `start` and `end`. |
 | `Task … recordingPart has unknown fields (…); they are ignored` (warning) | A key other than `start` / `pause` / `end`. | Remove it. |
 | `Task … has a recordingPart, but the lesson has no recordingUrl to play` (warning) | Nothing shows without the video. | Add the lesson's `recordingUrl`. |
+| `Task … script must be a list of { say, add? } lines` | `script` isn't a list. | Write `script: [{ say: "…", add: "…" }]`. |
+| `Task … script line … must be { say, add? }` | A line is text or a list. | Give each line `say`, and `add` if there is code to type. |
+| `Task … script line … needs say: the words to say, as text` | `say` is missing, empty or not text. | Write the words. |
+| `Task … script line … add must be text: the code to type` | `add` isn't text. | Write the code as text, or leave `add` out. |
+| `Task … script line … say is over 220 characters, so it may not all show: split it in two` (warning) | The strip shows it at its smallest size and may cut it off. | Split the line. |
+| `Task … script line … add is over 6 lines or 40 characters a line, so it may not all show: give only the part being typed` (warning) | The same, for the code. | Give only the lines being worked on. |
+| `Task … script line … has unknown fields (…); they are ignored` (warning) | A key other than `say` / `add`. | Remove it. |
 | `lessonNumber must be a positive whole number (1, 2, 3 …) when provided` | `lessonNumber` is `0`, negative, a decimal, or text (for example `"9"`). | Use a whole number from `1` up, or remove the field. |
 | `tasks is required and must be an array` | `tasks` is missing or not a list. | Add `tasks:` with at least one task. |
 | `tasks must contain at least one task or group` | `tasks` is empty. | Add a task. |
@@ -678,8 +685,11 @@ message says `feedback check` where it would say `check` (that part is shown as 
 | `Task … has a Scratch costume … but no costume name` | `costume_is` has no `value`. | Add the costume name. |
 | `Task … has a Scratch … of unknown type … — use one of …` | A Scratch check's `type` isn't a Scratch check type (often a misspelling), so it could never pass. `lessons capabilities` lists the Scratch check types. | Fix the spelling, or use one of the types the message lists. |
 | `Task … has a Scratch … of type … with evaluation after_block_placed — only block_used, blocks_in_order and block_count can use it, so use after_run` | Only the block checks can be judged while blocks are placed; any other type would stay pending for ever. | Remove `evaluation` (it then means `after_run`) or set `evaluation: after_run`. |
-| `Task … has a … feedback check — it can only be a completion check` | A child-action check (`sprite_selected`, `sprite_clicked`, `sprite_added`, `costume_added`, `sound_added`, `backdrop_added`) is in `feedbackChecks`. | Move it to `check`. |
+| `Task … has a … feedback check — it can only be a completion check` | A child-action check (`sprite_selected`, `sprite_clicked`, `sprite_added`, `costume_added`, `sound_added`, `backdrop_added`, `variable_made`) is in `feedbackChecks`. | Move it to `check`. |
 | `Task … has a … check with …, which it does not take — use only … (it is judged as the child does it)` | A child-action check has a field it would ignore, such as `evaluation`, or `value` on `sprite_added`. | Use only the fields named ([scratch.md](scratch.md#what-the-child-does-select-click-and-add)). |
+| `Task … has a variable_made check but no variableName — name the variable the child must make` | `variable_made` needs the name to look for. | Add `variableName:`. |
+| `Task … has a variable_made check for "…", but the task already has that variable — take it out of variables (or the starter blocks) so the child can make it` | The name is in the task's `variables` (or the starter blocks' `__meta__.createdVariables`), so Make a Variable refuses it. | Remove it from there ([scratch.md](scratch.md#make-a-variable-variable_made)). |
+| `Task … has a variable_made check but the child has no way to make a variable — add allowCreateVariable: true to this task` | No Make a Variable button on this task, even if an earlier one in the carry chain has it. | Add `allowCreateVariable: true`. |
 | `Task … has a … check but not …: true — the child has no way to do it` (warning) | The task doesn't switch on what the check needs, e.g. `costume_added` without `allowAddCostume`. | Add the flag it names. |
 | `Task … has a … check for "…", but no sprite has that name` / `Task … has a … check for "…", but the child can't select it (studentEditable: false)` (warning) | The named sprite isn't in the task, or has no tile to tap. | Fix `spriteName`, or let the sprite be edited. |
 | `Task … has a Scratch variable-compare … with name instead of variableName — rename name to variableName` | `variable_compare` reads `variableName` only, so with `name` it always fails. (`variable_equals` accepts either.) | Rename `name:` to `variableName:`. |
@@ -719,6 +729,8 @@ message says `feedback check` where it would say `check` (that part is shown as 
 | `Task … has a run_attempted check with evaluation after_block_placed — it is judged when the green flag runs, so remove its evaluation` | A Scratch `run_attempted` was marked to be judged while editing blocks, where no run has happened. | Remove `evaluation` (or use `after_run`). |
 | `Task … has a run_attempted check and tests — a task with tests is completed by its tests, so the run_attempted check is never used` (warning) | Python `tests` replace the completion check. | Remove the `tests` for a demo task, or remove `run_attempted`. |
 | `Task … has a run_attempted check but no Micro Controller — an Electronics task only has a Run button when its board has one` (warning) | Electronics' Run lives in the Code tab, which needs a Micro Controller on the board (or `microcontroller.enabled: true`). | Add a Micro Controller to the starter board, or use circuit checks. |
+| `Task … ledBurnout must be true or false` | An Electronics task's `ledBurnout` is a string or number. | Write `ledBurnout: true`, or remove it. |
+| `Task … has ledBurnout, but no check needs a resistor in the LED's loop, so a popped LED still passes` (warning) | A popped LED still counts as powered for the checks. | Add `circuit_same_loop` (or `circuit_path_includes`) with `resistor`. See [electronics.md](electronics.md#leds-that-pop-ledburnout). |
 | `Task … has a turtle position … but no x/y target` | `turtle_position` needs `x` and `y`. | Add both. |
 | `Task … has a turtle … but no check value` | A heading/count/length check has no `value`. | Add `value:`. |
 | `Task … has a turtle command … with no valid command (one of: …)` | `turtle_command_used` names an unknown command. | Use one of the listed names, e.g. `forward`, `turn`, `circle`. |

@@ -46,7 +46,7 @@ export default function TimingRunControl({ lessonId, lesson, taskId }) {
     )
   }
 
-  // Recording mode: nothing but the child's screen (the controls are in the pop-out).
+  // Recording mode: nothing but the child's screen (the controls are in the strip above it).
   if (useContext(RecorderContext)?.recording) return null
 
   if (result) {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { ephemeralStorage, clearEphemeralStorage } from '../studentStorage'
+import { ephemeralStorage, clearEphemeralStorage, clearEphemeralTask } from '../studentStorage'
 import { createStudentPersistence } from '../../app/hooks/createStudentPersistence'
 
 beforeEach(() => {
@@ -29,6 +29,35 @@ describe('ephemeralStorage', () => {
     ephemeralStorage.saveCode('lesson-1', 1, 'a', data)
     data.state.player.x = 99
     expect(ephemeralStorage.loadSavedCode('lesson-1', 1, 'a').state.player.x).toBe(1)
+  })
+
+  it('forgets one task: its code, files and state, and nothing whose key only looks like it', () => {
+    ephemeralStorage.saveCode('lesson-1', 'intro', 'a', { code: 'x' })
+    ephemeralStorage.saveFile('lesson-1', 'intro', 'index.html', 'a', '<p/>')
+    ephemeralStorage.saveFsState('lesson-1', 'fs', 'a', { '/': {} })
+    ephemeralStorage.saveCode('lesson-1', 'intro_2', 'a', { code: 'kept' })
+    ephemeralStorage.savePersonalSandboxCode('lesson-1', 'a', { code: 'kept' })
+    clearEphemeralTask('lesson-1', 'intro')
+    clearEphemeralTask('lesson-1', 'fs')
+    expect(ephemeralStorage.loadSavedCode('lesson-1', 'intro', 'a')).toBeNull()
+    expect(ephemeralStorage.loadSavedFile('lesson-1', 'intro', 'index.html', 'a')).toBeNull()
+    expect(ephemeralStorage.loadSavedFs('lesson-1', 'fs', 'a')).toBeNull()
+    expect(ephemeralStorage.loadSavedCode('lesson-1', 'intro_2', 'a')).toEqual({ code: 'kept' })
+    expect(ephemeralStorage.loadPersonalSandboxCode('lesson-1', 'a')).toEqual({ code: 'kept' })
+  })
+
+  it('saves nothing for a recorded view that has gone, however late', () => {
+    const leftRef = { current: false }
+    const store = createStudentPersistence({
+      lessonId: 'lesson-1',
+      previewMode: 'recording',
+      inPersonalSandboxRef: { current: false },
+      leftRef,
+    })
+    store.saveRunRecord('electronics', 'a', 1, 'first')
+    leftRef.current = true
+    store.saveRunRecord('electronics', 'a', 1, 'late')
+    expect(store.readWork('electronics', 'a', 1).work).toBe('first')
   })
 
   it('saves and loads files and fs state', () => {

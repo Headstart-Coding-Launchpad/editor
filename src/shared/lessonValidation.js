@@ -31,6 +31,7 @@ import {
 import { isPlainObject } from './textUtils.js'
 import { validateSideQuests } from './sideQuests.js'
 import { validateRecordingPart } from './recordingPart.js'
+import { validateTaskScript } from './taskScript.js'
 import {
   EXAMPLE_LANGUAGES,
   findExampleFenceProblems,
@@ -443,6 +444,8 @@ export function validateLessonTask(task, { n, lesson, flat, errors, warnings }) 
 
   // recordingPart: this task's part of the lesson's recordingUrl video, for solo students.
   validateRecordingPart(task, { n, lesson }, errors, warnings)
+  // script: what the tutor says while recording this task (recording mode only).
+  validateTaskScript(task, { n }, errors, warnings)
 
   // inspector: the HTML Inspector (src/modules/html/inspector); the html module validates its shape.
   if (

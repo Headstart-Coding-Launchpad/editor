@@ -62,6 +62,9 @@ function warnUnconnectableWires(task, n, warnings) {
     )
   }
 }
+const needsResistor = ({ type, includes, with: other, component }) =>
+  ['circuit_path_includes', 'circuit_same_loop'].includes(type) &&
+  [includes, other, component].some((part) => part?.type === 'resistor')
 const starterOf = (task) => task?.starterCircuit ?? DEFAULT_CIRCUIT
 const completeOf = (task) => task?.completeCircuit ?? starterOf(task)
 const starterStage = (t) => ({
@@ -167,6 +170,11 @@ export default defineModule({
       name: 'showBlocks',
       type: 'boolean',
       description: 'Coloured block brackets in the Python editor (default true; false hides them).',
+    },
+    {
+      name: 'ledBurnout',
+      type: 'boolean',
+      description: 'An LED with no resistor in its loop goes pop (default false).',
     },
     { name: 'carryCircuitFrom', type: 'string' },
     // The MicroPython tab's "What to change" box, as on Python and Turtle.
@@ -311,12 +319,19 @@ export default defineModule({
     validateTaskChecks(task, (checks, kind) => validateElectronicsChecks(checks, n, errors, kind))
     warnCompleteCircuit(task, n, warnings)
     warnUnconnectableWires(task, n, warnings)
+    const checks = normalizeChecks(task.check)
+    if (task.ledBurnout != null && typeof task.ledBurnout !== 'boolean')
+      errors.push(`Task ${n} ledBurnout must be true or false`)
+    else if (task.ledBurnout && checks.length && !checks.some(needsResistor))
+      warnings.push(
+        `Task ${n} has ledBurnout, but no check needs a resistor in the LED's loop, so a popped LED still passes`
+      )
     // The Run button lives in the Code tab, which only exists with a Micro Controller.
     const hasMicrocontroller =
       task.microcontroller?.enabled === true ||
       (Array.isArray(starterCircuit?.components) &&
         starterCircuit.components.some((c) => c?.type === 'microcontroller'))
-    if (!hasMicrocontroller && normalizeChecks(task.check).some(isRunAttemptedCheck)) {
+    if (!hasMicrocontroller && checks.some(isRunAttemptedCheck)) {
       warnings.push(
         `Task ${n} has a run_attempted check but no Micro Controller — an Electronics task only has a Run button when its board has one`
       )

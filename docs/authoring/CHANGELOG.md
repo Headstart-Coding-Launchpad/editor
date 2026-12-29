@@ -37,6 +37,52 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-28
+
+- **A script for recording: new optional task field `script: [{ say, add? }]`.** Recording mode now
+  has a strip above the lesson, in place of the pop-out window, that shows the script a line at a
+  time: the words to say, the next ones, and the code to type with its new part bold. `say` up to
+  220 characters, `add` up to 6 lines of 40 characters (validation warns above that). Students never
+  see it. A Builder save and a class fork keep it. With OBS linked, recording pauses between tasks,
+  and the times in the download are places in the OBS file. See
+  [recording.md](recording.md#the-script).
+  - Affects: all, cli · Existing lessons: no changes needed · Resolves: none
+- **New address: `https://launchpadcoding.com`** (from the day the site moves). Old
+  `headstart-coding-launchpad.github.io/editor/` links are sent on to it. Give new links on the new
+  address, with no `/editor`. `launchpadcoding.com/<lessonId>` is a short solo link, the same as
+  `/#/go/<lessonId>`.
+- Affects: all · Existing lessons: no changes needed · Resolves: none
+- **Electronics: LEDs that pop, new optional task field `ledBurnout: true`** (Builder: **LEDs pop
+  without a resistor**, under the board). An LED powered with no resistor in its loop puffs smoke
+  and shows cracked, with "Pop! Too much power for that LED. Give it a resistor in its loop to slow
+  the power down." and an Undo that wire button; with a resistor it mends by itself. Checks are
+  unchanged, so a popped LED still counts as powered: add a `circuit_same_loop` check with a
+  resistor (validation warns without one). Leave it off where an LED is wired straight to a
+  Micro Controller pin. See [electronics.md](electronics.md#leds-that-pop-ledburnout).
+  - Affects: electronics, cli · Existing lessons: no changes needed (the pop is off unless set) · Resolves: none
+- **Electronics: tapping a dark LED shows the break, on every task.** The leg with no wire or the
+  slide switch that is off glows, and a failed Check Circuit does the same. It does not say where
+  the wire should go, so hints can still say it.
+  - Affects: electronics, cli · Existing lessons: no changes needed (the pop is off unless set) · Resolves: none
+
+- **Scratch: check that the child made a variable.** `{ type: variable_made, variableName: score }`
+  ticks as soon as they make it with the Make a Variable button, with no Run (case ignored). The task
+  needs its own `allowCreateVariable: true` and must not author
+  a variable of that name. A variable carried from an earlier task counts; Reset Blocks takes it away
+  again. See [scratch.md](scratch.md#make-a-variable-variable_made), which also says how to list made
+  variables in `completeBlocks` and later starters.
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: a variable the child made shows on the stage**, name and value at the top left, as in
+  Scratch, on that task and any that carry from it. `show variable` / `hide variable` work on it.
+  Authored variables are unchanged (`showOnStage` decides). See
+  [scratch.md](scratch.md#student-added-sprites-backdrops-and-variables).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+- **Scratch: variables the child made work everywhere without authoring them.** The palette's
+  blocks now name a variable as soon as it is made (they said `score` whatever it was called), and
+  `variable_compare` / `variable_equals` find it whatever case the child typed.
+- Affects: scratch · Existing lessons: no changes needed (tasks with `allowCreateVariable: true` now
+  show made variables on the stage) · Resolves: none
+
 ## 2026-12-24
 
 - **Video taster lessons: new optional lesson field `videoTaster: true`** (Builder: Lesson Details,
@@ -147,7 +193,6 @@ Entries written before 2026-09-29 are not tagged.
   instead of scrolling sideways. Slides with no code block look the same. See
   [markdown-renderer.md](markdown-renderer.md#images).
 - Affects: markdown, information tasks · Existing lessons: no changes needed · Resolves: none
-
 
 ## 2026-12-18
 

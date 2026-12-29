@@ -52,6 +52,7 @@ export default function ElectronicsTeacherLiveView({
       lockedLines={isInSandbox ? null : (lockedLines ?? getTaskLockSets(task))}
       editorHighlights={editorHighlights}
       onCodeShownChange={onCodeShownChange}
+      ledBurnout={!isInSandbox && task?.ledBurnout === true}
       title="Electronics"
       showOutput={showOutput}
       // The watched student's output and input() question, read only, as for Python.

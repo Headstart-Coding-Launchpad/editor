@@ -38,6 +38,7 @@ tasks: []
 | `codeStages` | No | Array of hints/stages; each stage can contain `{ label, circuit, role? }`. See **Stage object** for role and reveal behaviour. |
 | `availableComponents` | No | Array of component types students can add from the palette. Omitted = all components, including `battery`. New starter boards begin empty, so add a battery to the starter circuit or keep it available in the palette when students need one. |
 | `carryCircuitFrom` | No | Task ID to carry a previous saved board into this task. |
+| `ledBurnout` | No | `true`: an LED with no resistor in its loop goes pop. Default `false`. See [LEDs that pop](#leds-that-pop-ledburnout). |
 | `copyCode`, `copyAfter`, `copyBefore` | No | The MicroPython tab's "What to change" box: see [What to change box](#what-to-change-box-copycode). |
 | `microcontroller` | No | Legacy compatibility for older drafts. New lessons should add a `microcontroller` component; the MicroPython tab appears automatically when one is present. |
 
@@ -102,7 +103,7 @@ To make a switch or button control something, put it in series between the suppl
 
 The simulator is forgiving in two ways that a real board is not. Neither shows a warning to the student, so if the lesson teaches the real rule, say it in the explainer and enforce it with a check.
 
-- **An LED needs no resistor.** An `led` (and each `rgb_led` channel) is modelled as a flat 330 ohm load, so an LED wired straight across a 5V battery lights normally at about 15 mA. There is no forward-voltage drop, no current limit, no warning and no burn-out. A resistor in series is therefore good practice, not something the simulator enforces. To require one, add a `circuit_path_includes` check:
+- **An LED needs no resistor.** An `led` (and each `rgb_led` channel) is modelled as a flat 330 ohm load, so an LED wired straight across a 5V battery lights normally at about 15 mA. There is no forward-voltage drop, no current limit, no warning and no burn-out, unless the task sets [`ledBurnout`](#leds-that-pop-ledburnout). A resistor in series is therefore good practice, not something the simulator enforces. To require one, add a `circuit_path_includes` check:
 
   ```yaml
   check:
@@ -119,6 +120,36 @@ The simulator is forgiving in two ways that a real board is not. Neither shows a
 
   The path must also be closed: an open switch (or a button not held) between the battery and the LED breaks it, so this check fails a correctly wired board until the switch is on. On a board with a switch in that path, either tell the student to turn the switch on before Check Circuit, or check only the side of the circuit the switch is not on. If the resistor may go on either side, use [`circuit_same_loop`](#two-parts-in-the-same-loop) instead: it also counts the switch as closed.
 - **A GPIO pin drives anything.** A Micro Controller GPIO pin set high is a 3.3V source with no current limit, so it drives a `motor`, `buzzer` or `led` wired directly between the pin and `GND`. A real pin could not power a motor, and the simulator does not stop a student doing it; if the lesson is about driving a load through a `transistor`, say so in the explainer and check for the transistor.
+
+### LEDs that pop (`ledBurnout`)
+
+`ledBurnout: true` on a task makes the missing resistor visible. When power goes through an LED with no resistor in its loop, it puffs smoke for about a second, shows cracked and dark, and a card under the board says "Pop! Too much power for that LED. Give it a resistor in its loop to slow the power down." An **Undo that wire** button takes away the last wire the student drew in that loop; it stays while that wire can be undone, even once the power has stopped (a button let go). The smoke puffs once for each faulty wiring: pressing a button, a blinking pin or a switch turned off and on does not puff again until the faulty loop has been taken out and made again.
+
+```yaml
+- title: Light the launch pad
+  moduleType: electronics
+  ledBurnout: true
+  availableComponents: [led, resistor, slide_switch]
+  checks:
+    - type: circuit_component_powered
+      component: { type: led }
+    - type: circuit_same_loop
+      component: { type: led }
+      with: { type: resistor }
+      hint: Give the LED a resistor in its loop.
+```
+
+- **Nothing breaks for good.** It mends by itself once the power stops, or with a resistor in the loop, on either side of the LED. Nothing is saved: the pop is worked out from the board each time.
+- **It needs a resistor (or a potentiometer) on every way round.** A motor or buzzer in the loop does not count, and a wire round the resistor pops the LED. Two LEDs may share one resistor.
+- **Power has to reach it.** A switch that is off, a button not held or a program pin set low holds the pop back. It is cracked only while power is going through it: with the switch off again it looks whole, and pops again when power returns. RGB LEDs and LEDs driven from a Micro Controller pin pop too, so leave it off on boards that wire an LED straight to a pin.
+- **Checks do not change.** A popped LED still counts as powered, so add a check that needs the resistor, as above; validation warns without one.
+- **Give them a resistor.** It has to be on the board or in `availableComponents`.
+- The tutor sees the same cracked LED and message live, without the button. It is off in sandboxes.
+- In the Builder: **LEDs pop without a resistor**, under the board.
+
+### Dark lamps show the break
+
+On every Electronics task, tapping an LED that is not lit rings the place where its loop stops: a leg with no wire ("This end has no wire") or a slide switch that is off ("Off = a gap"). A **Check Circuit** that fails does the same for the first dark LED. A leg that may rightly be empty (a potentiometer's, a sensor's signal, an RGB colour, an LCD's SDA or SCL on a part in the loop) is never ringed. It never says where the wire should go, so hints can still do that. There is no field to set.
 
 ## Controls
 

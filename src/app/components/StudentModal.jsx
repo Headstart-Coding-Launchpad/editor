@@ -1997,15 +1997,15 @@ export default function StudentModal({
                   ) : teacherEditState === 'editing' &&
                     teacherEditor?.surface === 'view' &&
                     ModuleTeacherLiveView ? (
-                    // The module's own view over the code string. Arcade reads the design and its
-                    // workspace tab (activeWorkspace / onWorkspaceChange); Electronics reports its
-                    // Breadboard/MicroPython tab through onTabChange.
+                    // The module's own view over the code string. Arcade reads the design and its tab
+                    // (activeWorkspace, onWorkspaceChange); Electronics reports its tab to onTabChange.
                     <ModuleTeacherLiveView
                       task={task}
                       student={student}
                       displayState={teacherCode}
                       design={teacherArcadeDesign}
                       activeWorkspace={teacherWorkspace}
+                      isInSandbox={isSessionSandbox || !!student.inPersonalSandbox}
                       readOnly={false}
                       onChange={handleTeacherCodeChange}
                       onDesignChange={handleTeacherArcadeDesignChange}

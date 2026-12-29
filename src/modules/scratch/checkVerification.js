@@ -6,7 +6,7 @@
 
 import { evaluateTaskWithoutRun, normalizeChecks, normalizeFeedbackChecks } from '../checks.js'
 import { getStageRole, getStarterStage } from '../../shared/taskStages.js'
-import { childDidAction, isChildActionCheck, readChildActions } from './childActions.js'
+import { childDidAction, isChildActionCheck, readChildDone } from './childActions.js'
 import { evaluateScratchCheck, normalizeSequenceItem, opcodeSpecOpcodes } from './checks.js'
 import {
   evaluateScratchCheckForSprites,
@@ -207,7 +207,7 @@ export function evaluateScratchWorkWithoutRun(task, workspaceStates) {
   let did
   try {
     spriteWorkspaces = buildJsonSpriteWorkspaces(task, workspaceStates)
-    did = readChildActions(parseScratchBlocksState(workspaceStates)?.__meta__, task?.id)
+    did = readChildDone(parseScratchBlocksState(workspaceStates)?.__meta__, task?.id)
   } catch {
     return null
   }

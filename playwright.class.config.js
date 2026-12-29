@@ -22,7 +22,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: `http://localhost:${PORT}/editor/`,
+    baseURL: `http://localhost:${PORT}/`,
     // Pictures of a failure, one per person, come from the classroom fixture.
     trace: 'retain-on-failure',
     launchOptions: {
@@ -48,7 +48,7 @@ export default defineConfig({
     {
       name: 'vite',
       command: `npx vite --port ${PORT} --strictPort`,
-      url: `http://localhost:${PORT}/editor/`,
+      url: `http://localhost:${PORT}/`,
       reuseExistingServer: false,
       timeout: 120_000,
       env: {

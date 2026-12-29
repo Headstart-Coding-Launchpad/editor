@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useContext, useState, useEffect } from 'react'
+import { RecorderContext } from '../recording/recorderContext'
 import { fetchLessonById } from '../../shared/lessonService'
 import { flattenTasks } from '../../shared/taskUtils'
 
 /**
  * Loads a lesson via lessonService (or uses lessonProp directly for builder preview).
+ * A recording's Restart task remounts the view with the lesson it already had: no load on film.
  * Returns { lesson, lessonLoading, loadFailed (the fetch threw: not a missing lesson), firstTaskId }.
  */
 export function useLessonLoader(lessonId, lessonProp = null, initialTaskId = null) {
-  const [lesson, setLesson] = useState(null)
-  const [lessonLoading, setLessonLoading] = useState(true)
+  const kept = useContext(RecorderContext)?.lesson
+  const [lesson, setLesson] = useState(kept?.current ?? null)
+  const [lessonLoading, setLessonLoading] = useState(!kept?.current)
   const [loadFailed, setLoadFailed] = useState(false)
   const [firstTaskId, setFirstTaskId] = useState(initialTaskId)
 
@@ -20,6 +23,7 @@ export function useLessonLoader(lessonId, lessonProp = null, initialTaskId = nul
       setLessonLoading(false)
       return
     }
+    if (kept?.current) return
     let cancelled = false
     setLesson(null)
     setLessonLoading(true)
@@ -27,6 +31,7 @@ export function useLessonLoader(lessonId, lessonProp = null, initialTaskId = nul
       .then((loadedLesson) => {
         if (cancelled) return
         if (loadedLesson) setLesson(loadedLesson)
+        if (kept) kept.current = loadedLesson
         setLessonLoading(false)
       })
       .catch(() => {
@@ -37,7 +42,7 @@ export function useLessonLoader(lessonId, lessonProp = null, initialTaskId = nul
     return () => {
       cancelled = true
     }
-  }, [lessonId, lessonProp, initialTaskId])
+  }, [lessonId, lessonProp, initialTaskId, kept])
 
   return { lesson, lessonLoading, loadFailed, firstTaskId }
 }

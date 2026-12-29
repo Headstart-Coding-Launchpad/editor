@@ -1,5 +1,6 @@
 // How "tap a part to follow its wires" looks on the board (what to light: followPath.js).
 import React from 'react'
+import { componentDimensions, partPoint, pinPointOn } from './boardGeometry'
 
 const FOLLOW_COLOUR = '#2563eb'
 
@@ -19,7 +20,7 @@ export function FollowedWire({ follow, wireId, path }) {
 // to the bottom of the pane when the board is taller, and presses go through it to the board.
 export function FollowLine({ follow, lift }) {
   if (!follow) return null
-  const line = { ...s.line, marginTop: 8 - 16 - lift }
+  const line = { ...s.line, ...(follow.gap && s.gapLine), marginTop: 8 - 16 - lift }
   return (
     <p style={line} role="status" data-follow-line>
       {follow.steps?.map(({ text, tapped }, index) => (
@@ -32,7 +33,27 @@ export function FollowLine({ follow, lift }) {
   )
 }
 
+// Where a dark lamp's loop stops (breakGlow.js): a ring on the leg or switch, and a few words that
+// stay readable however far the board is zoomed out, on the side with room.
+export function BreakGlow({ gap, circuit, board, scale }) {
+  const part = gap && circuit.components.find(({ id }) => id === gap.partId)
+  if (!part) return null
+  let at = gap.ref && pinPointOn(circuit, gap.ref, board)
+  if (!at) {
+    const [{ x, y }, { width, height }] = [partPoint(part, board), componentDimensions(part)]
+    at = { x: x + width / 2, y: y + height / 2 }
+  }
+  const sides = [gap.ref ? 'leg' : 'part', at.x > board.width * 0.6 && 'left', at.y < 70 && 'below']
+  const place = { left: at.x, top: at.y, '--elec-label': 1 / scale }
+  return (
+    <div className="elec-break" data-side={sides.filter(Boolean).join(' ')} style={place}>
+      <span data-break-glow={gap.ref ?? gap.partId}>{gap.label}</span>
+    </div>
+  )
+}
+
 const s = {
+  gapLine: { background: '#b45309' },
   line: {
     position: 'sticky',
     left: 16,

@@ -59,6 +59,11 @@
 // Ryan OK 24 Dec 2026 ('yes category buttons live yes modal live', +193 and +317): 223224 -> 223728 (+504).
 // Ryan OK 24 Dec 2026 ('yes video taster live', about +120): feature/video-taster, 223728 -> 223845 (+117).
 // Ryan OK 26 Dec 2026 ('yes merge crash flag', +28): fix/crash-flag, 223845 -> 223873 (+28).
+// Ryan OK 28 Dec 2026 ('yes switch today', +69): feature/custom-domain, 223873 -> 223942 (+69).
+// Ryan OK 28 Dec 2026 ('Yes merge recording', +599): feature/recording-start, 223942 -> 224541 (+599).
+// Ryan OK 28 Dec 2026 ('Yes merge pop', +369): feature/electronics-pop-glow, 224541 -> 224910 (+369).
+// Ryan OK 28 Dec 2026 ('Yes merge variable', +188): feature/variable-made, 224910 -> 225098 (+188).
+// Ryan OK 28 Dec 2026 ('Yes merge strip'): feature/recording-strip, the teleprompter strip, 225098 -> 225994 (+896).
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

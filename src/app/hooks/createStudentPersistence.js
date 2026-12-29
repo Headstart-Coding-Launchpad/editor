@@ -24,6 +24,7 @@ export function createStudentPersistence({
   inPersonalSandboxRef,
   sandboxModuleId = null,
   memorySandbox = false, // a recording's: this browser's saved sandbox is neither read nor written
+  leftRef = null, // set once a recorded view has gone (useCleanPreviewStore): it saves nothing more
   tutorSlotRef = null, // set while the screen may hold tutor-sandbox work: no task saves
 }) {
   const sandbox = memorySandbox ? browserStorage.ephemeralStorage : browserStorage
@@ -57,6 +58,7 @@ export function createStudentPersistence({
   // The one routing rule for every save: personal sandbox (skipped while presenting or
   // previewing), else the in-memory store while presenting or previewing, else localStorage.
   function routeSave({ toSandbox, toEphemeral, toLocalStorage }) {
+    if (leftRef?.current) return
     if (inPersonalSandboxRef.current) {
       if (skipSandbox) return
       toSandbox()

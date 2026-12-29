@@ -14,6 +14,7 @@ import {
 import { evaluateScratchWorkWithoutRun, verifyScratchTask } from './checkVerification.js'
 import { evaluateScratchCheckCase } from './checkCases.js'
 import { SCRATCH_CHECK_CATALOG } from './checks.js'
+import { starterBlocksOf } from './madeVariables.js'
 import { parseScratchSandboxStarter } from './sandboxStarter.js'
 import {
   identityFromStored,
@@ -21,7 +22,6 @@ import {
   jsonWire,
   recordStorage,
   stageForAction,
-  starterStageOf,
   personalSandboxWhenLessonHas,
 } from '../moduleContract.js'
 import { never, noUpdates } from '../moduleAuthoring.js'
@@ -29,7 +29,7 @@ import { createSpriteFromPreset } from '../../shared/spritePresets.js'
 import { printScratchTask } from './print.js'
 
 // The starter as the first load picks it: the starter stage's blocks, else `starterBlocks`.
-const teacherStarter = (task) => starterStageOf(task)?.blocks ?? task?.starterBlocks ?? null
+const teacherStarter = starterBlocksOf
 
 function cloneJson(value) {
   return JSON.parse(JSON.stringify(value))

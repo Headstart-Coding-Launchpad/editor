@@ -62,6 +62,14 @@ import {
   readChildActions,
 } from './childActions.js'
 import {
+  allVariables,
+  mergeMadeVariables,
+  showMadeVariables,
+  starterBlocksOf,
+  variablesAfterReset,
+  variablesMade,
+} from './madeVariables.js'
+import {
   evaluateScratchCheckForSprites,
   isScratchAfterRunCheck,
   isScratchAsYouGoCheck,
@@ -921,7 +929,7 @@ export default function ScratchWorkspace({
   // session (restored from persisted `__meta__.createdVariables` on mount — see the init effect).
   const [createdVariables, setCreatedVariables] = useState([])
   const variables = useMemo(
-    () => [...(task?.variables ?? []), ...createdVariables],
+    () => allVariables(task?.variables, createdVariables),
     [task?.variables, createdVariables]
   )
   const selectableSprites = getSelectableScratchSprites(sprites, respectStudentEditable)
@@ -1004,7 +1012,11 @@ export default function ScratchWorkspace({
   // What the child has done on this task (childActions.js), when a check asks.
   const childActionsRef = useRef([])
   const evalSingleCheck = (check, sws, signal, preRun) =>
-    evaluateScratchCheckForSprites(check, sws, signal, preRun, childActionsRef.current)
+    evaluateScratchCheckForSprites(check, sws, signal, preRun, childDone())
+  const childDone = () => [
+    ...childActionsRef.current,
+    ...variablesMade(createdVariablesRef.current),
+  ]
   const syncTimerRef = useRef(null)
   const pendingSyncRef = useRef(false)
   const suppressChangeRef = useRef(false)
@@ -1933,6 +1945,7 @@ export default function ScratchWorkspace({
     setCreatedVariables((prev) => [...prev, { name }])
     setVariablePrompt(null)
     requestAnimationFrame(persistMetaNow)
+    scheduleAsYouGoChecks()
   }
 
   function attachWorkspaceListeners(ws, div, spriteId, Blockly) {
@@ -2434,6 +2447,7 @@ export default function ScratchWorkspace({
     predefinedBlocks,
     prebuiltStacks,
     flyoutCollapsed,
+    createdVariables.length, // the palette's blocks name the variable just made
   ])
 
   // Sprites, backdrops, variables and costumes that loaded work brings and the workspace lacks.
@@ -2441,12 +2455,14 @@ export default function ScratchWorkspace({
   const [metaPass, setMetaPass] = useState(0)
   function addLoadedMeta(states) {
     const meta = states.__meta__
-    if (!meta) return false
+    const before = createdVariablesRef.current
+    const made = mergeMadeVariables(before, meta?.createdVariables, readOnly)
+    if (made !== before) setCreatedVariables(made)
+    if (!meta) return made !== before
     const missing = (list = [], have, key) =>
       list.filter((x) => !have.some((h) => h[key] === x[key]))
     const newSprites = missing(meta.addedSprites, spritesRef.current, 'id')
     const newBackdrops = missing(meta.addedBackdrops, backdropsRef.current, 'name')
-    const newVariables = missing(meta.createdVariables, createdVariablesRef.current, 'name')
     const withAssets = (list) => mergeAddedSpriteAssets(list, meta.addedCostumes, meta.addedSounds)
     const newAssets = withAssets(spritesRef.current) !== spritesRef.current
     if (newAssets) setSprites(withAssets)
@@ -2455,12 +2471,25 @@ export default function ScratchWorkspace({
       restoreSprites(newSprites, externalSpriteState?.spriteStates)
     }
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
-    if (newVariables.length) setCreatedVariables((prev) => [...prev, ...newVariables])
     if (meta.variableValues) {
       replaceVariables(variableRuntimeRef.current, meta.variableValues)
       setVariableValues({ ...meta.variableValues })
     }
-    return newAssets || newSprites.length + newBackdrops.length + newVariables.length > 0
+    return newAssets || made !== before || newSprites.length + newBackdrops.length > 0
+  }
+
+  // Reset Blocks, or a tutor's reset to the starter: the variables the child made go too.
+  function dropMadeVariables() {
+    const made = createdVariablesRef.current
+    const leftAlone = Object.entries(workspaceRefs.current)
+      .filter(([id]) => !normExtStates[id]) // no starter entry: their blocks stayed
+      .map(([, ws]) => saveWorkspace(BlocklyRef.current, ws))
+    const kept = variablesAfterReset(task, normExtStates, made, leftAlone)
+    if (kept.length === made.length) return
+    for (const v of made) if (!kept.includes(v)) delete variableRuntimeRef.current[v.name]
+    setVariableValues({ ...variableRuntimeRef.current })
+    setCreatedVariables(kept)
+    scheduleAsYouGoChecks()
   }
 
   // ── Load external state (teacher push) ───────────────────────────────────────
@@ -2488,6 +2517,7 @@ export default function ScratchWorkspace({
         suppressChangeRef.current = false
       })
       if (onExternalStateApplied) {
+        if (externalState === starterBlocksOf(task)) dropMadeVariables()
         pendingSyncRef.current = true // saved like an edit (the unmount flush covers it too)
         clearTimeout(syncTimerRef.current)
         syncTimerRef.current = setTimeout(emitWorkspaceState, SYNC_DEBOUNCE)
@@ -2776,7 +2806,17 @@ export default function ScratchWorkspace({
     }
     signal.ask = asks.ask
     signal.variables = variableRuntimeRef.current // shared by every script, live
-    signal.onVariablesChange = (vars) => setVariableValues({ ...vars })
+    signal.onVariablesChange = (vars) => {
+      setVariableValues({ ...vars })
+      const shown = signal.variableVisibility // set by a show or hide variable block
+      if (!shown) return
+      signal.variableVisibility = null
+      const made = showMadeVariables(createdVariablesRef.current, shown)
+      if (made === createdVariablesRef.current) return
+      createdVariablesRef.current = made
+      setCreatedVariables(made)
+      scheduleStageSave() // a key script can outlast the run whose end would have saved it
+    }
     // The "stop all" block ends every script, not only the ones on this signal.
     signal.onStopAll = () => {
       stopAll()
@@ -2825,9 +2865,9 @@ export default function ScratchWorkspace({
       if (BlocklyRef.current) {
         workspaceStates = {}
         // What the child added is the work here, so the tutor's copy keeps it.
-        if (childActionsRef.current.length && pendingSyncRef.current) emitWorkspaceState()
+        if (childDone().length && pendingSyncRef.current) emitWorkspaceState()
         const meta = lastEmittedStateRef.current?.__meta__
-        if (childActionsRef.current.length && meta) workspaceStates.__meta__ = meta
+        if (childDone().length && meta) workspaceStates.__meta__ = meta
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
           workspaceStates[id] = saveWorkspace(BlocklyRef.current, ws)
         }
@@ -2872,9 +2912,8 @@ export default function ScratchWorkspace({
     const afterBlockChecks = scratchChecks.filter(isScratchAsYouGoCheck)
     if (afterBlockChecks.length === 0) return
     const sws = filterCheckableSpriteWorkspaces(buildSpriteWorkspaces())
-    const results = afterBlockChecks.map((c) =>
-      evalSingleCheckPartial(c, sws, childActionsRef.current)
-    )
+    const done = childDone()
+    const results = afterBlockChecks.map((c) => evalSingleCheckPartial(c, sws, done))
     const completionPassed = results.every((r) => r === 'pass')
     if (completionPassed && hasAfterRunCheck) {
       // All block-placement checks pass, but there are also after_run checks (e.g. block_run)

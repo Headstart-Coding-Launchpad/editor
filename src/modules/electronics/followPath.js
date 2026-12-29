@@ -165,14 +165,14 @@ function reach({ pins, rails }, part) {
 
 // An LED or diode the path reaches at its − pin first: current cannot get through it.
 const ONE_WAY = ['led', 'rgb_led', 'diode']
-function backwardsPart({ start, end, parts, seen }) {
-  if (start.rank === end.rank) return null // two GPIO pins: either may be the +
-  const refs = [...seen]
-  return parts.find(
-    ({ id, type }) =>
-      ONE_WAY.includes(type) && refs.find((ref) => ref.startsWith(`${id}.`)) === `${id}.cathode`
+export function backwardsPart(path) {
+  if (path.start.rank === path.end.rank) return null // two GPIO pins: either may be the +
+  return path.parts.find(
+    (part) => ONE_WAY.includes(part.type) && entryRef(path, part) === `${part.id}.cathode`
   )
 }
+// The pin a path goes into a part by.
+export const entryRef = ({ seen }, { id }) => [...seen].find((ref) => ref.startsWith(`${id}.`))
 
 // The motor or buzzer a diode sits across: fitted to protect it, no current goes through.
 function loadAcross(pins, diode) {
@@ -188,7 +188,7 @@ function loadAcross(pins, diode) {
     ?.part
 }
 
-const nameOf = (part) => part.label || COMPONENT_LABELS[part.type] || part.type
+export const nameOf = (part) => part.label || COMPONENT_LABELS[part.type] || part.type
 
 function endName({ part, name }) {
   if (part.type !== 'battery') return `${nameOf(part)} ${name}`

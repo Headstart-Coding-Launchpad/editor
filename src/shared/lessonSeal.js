@@ -41,6 +41,7 @@ export const TASK_SEALED_FIELDS = Object.freeze([
   'feedbackChecks',
   'incorrectChecks',
   'tests',
+  'script', // the recording script holds the code to type
 ])
 
 const encoder = new TextEncoder()

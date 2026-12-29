@@ -288,6 +288,16 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - Pressing a button, flipping a switch, dragging a part and tapping a wire work as before
 - The tutor gets the same on the student's board in the student modal; it stays on the tutor's own screen, and goes when they move to another student or task
 
+### Electronics: Show Me the Break
+- Tap an LED that is not lit and the place its loop stops glows amber: a leg with no wire ("This end has no wire") or a slide switch that is off ("Off = a gap"), with one line under the board saying the same. It never says where the wire should go
+- A Check Circuit that fails shows it for the first dark LED too. It never appears by itself while the student is wiring, and goes on the next tap or wire
+- The tutor tapping the same LED on the student's board sees the same glow, on their own screen only
+
+### Electronics: LEDs That Pop
+- Only where the lesson task turns it on (`ledBurnout`): an LED powered with no resistor in its loop puffs smoke once for each faulty wiring and shows cracked while the power goes through it, with a card that says what to do and an **Undo that wire** button. With a resistor in its loop it mends by itself, and a green line says it is safe
+- Nothing is saved or scored. The tutor sees the cracked LED and the message live, before any check, without the button; they help by hint, highlight or editing as usual
+- Tidy up waits while the card shows
+
 ### Electronics: Little Hops and Tidy Up
 - Where two wires cross without being joined, one is drawn with a small hop over the other, on every board (student, tutor, Builder). Wires that are joined, or only touch at a pin, get no hop. A wire is still pressed, deleted and followed as before
 - **✨ Tidy up**, under the board, moves the parts into neat rows, one per circuit, with the battery or Micro Controller on the left. The wiring and each part's turn stay the same, and locked parts do not move. Parts not wired yet go in the last row; two circuits share a row only when there is no room for one each
@@ -410,7 +420,7 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 ---
 
 ### Recording mode
-- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson window becomes exactly a child's solo view, on a clean start with nothing saved, while a pop-out window holds the recording time, the current task, Mark "your go", Stop, and afterwards each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
+- **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson becomes exactly a child's solo view, on a clean start with nothing saved, under a strip of fixed height that is cropped off in OBS. The strip shows the task's `script` a line at a time (what to say, what comes next, the code to type), the recording time, Pause, Your go, Restart task and Stop, with keys that work while typing. With OBS linked it starts, pauses (by itself between tasks) and stops OBS and names the file. Afterwards: each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
 
 ## Feedback
 
