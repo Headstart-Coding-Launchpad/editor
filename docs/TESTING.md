@@ -136,7 +136,7 @@ Both suites iterate the module registry (`getLessonModules()`), so registering a
 
 ### Layer 3 — E2E Tests (Playwright)
 
-**What exists today:** `e2e/` has four spec files and 12 cases, and CI runs all of them. Most drive
+**What exists today:** `e2e/` has five spec files and 32 cases, and CI runs all of them. Most drive
 what a child does on the no-session `#/shot` page (`src/app/views/ShotView.jsx`, the page `hsc
 lessons screenshot` uses): `e2e/fixtures/shot.js` (`openShot`) hands a made-up lesson from
 `e2e/fixtures/lessons.js` to the page before it loads, so Pyodide, CodeMirror, Blockly, the task
@@ -148,6 +148,7 @@ from or written to Firebase. Each flow also fails on any uncaught page error.
 | `e2e/smoke.spec.js` | 2 | The landing page shows the lesson-code form. The login page shows the sign-in form. |
 | `e2e/student-flows.spec.js` | 4 | Python: a wrong Run shows the check's hint, the right one prints and shows Correct! (Pyodide from its CDN). Changing task: Next opens the quiz with the Python task gone after the slide, Previous brings the typed code back. Quiz: a wrong card shows its feedback, the right one Correct!. Lesson complete: Next after the last task shows the celebration. |
 | `e2e/scratch-flows.spec.js` | 5 | Calm Scratch with the palette closed: Run moves the cat (x in Sprite settings) and passes. A block dragged out of the palette lands under the pointer and stays. Opening and closing the palette keeps the script still. A script dropped where the closed palette opens stays put (fails without 9e27624a). Next/Previous between Scratch tasks keep the explainer column filled (fails without 61a2cbbb). |
+| `e2e/scratch-room.spec.js` | 20 | The roomier Scratch screen, by mouse and touch at 1271x715, 1366x768, 1024x768 and 768x1024: the block list tucks away once a block from it lands and nothing in the script moves, then or when it reopens; a block dropped on the open list is deleted; the task card folds sideways and back with the script still; Make a Variable, two sprites, Reset Blocks, a task change and `scratchPaletteClosed`. |
 | `e2e/explainer-real-blocks.spec.js` | 1 | Scratch fences in an explainer are drawn by Blockly and match the workspace's own forever block (size, C-block indent), a fence with an unknown line shows as plain text, no duplicate ids. |
 
 **In CI:** the `smoke` job in `.github/workflows/ci.yml` runs `npx playwright test` (every spec)
@@ -203,6 +204,7 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/comeback.class.js` | Own code comes back after closing the tab and opening the class link, after Back then Forward, and when the class returns to a task worked on before a reload. |
 | `e2e/class/rejoin.class.js` | The class link after the tutor reloads (works). **Known bugs:** it stops working after the tutor's connection drops for a moment, after one of two dashboard tabs closes, and during the tutor's sandbox. |
 | `e2e/class/removed.class.js` | The same name on a second device (works). **Known bugs:** a removed student comes back with no name on the tutor's list; students stay on the end screen when an ended class is restarted. |
+| `e2e/class/scratchRoom.class.js` | While a Scratch student's block list tucks away and their task card folds, the script in the tutor's Student View and on a classmate's screen in Go Live stays still; the tutor's Show Instructions opens the folded card. |
 | `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |

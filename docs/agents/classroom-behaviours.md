@@ -59,8 +59,8 @@ Load this when a task touches student/teacher classroom behaviour, live view, br
 The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the only
 `fixedExplainer` module). Nothing on it tabs away or hides behind a slide:
 
-- **Explainer column.** `LessonTaskContent` keeps the explainer card (folding only to its title
-  strip, reported to the tutor as `instructions` while open) in a column beside the blocks,
+- **Explainer column.** `LessonTaskContent` keeps the explainer card (reported to the tutor as
+  `instructions` while open) in a column beside the blocks,
   `calmExplainerWidth` wide (about 232px at 1366, 208px at a 1024 tablet, at most 320px). The hint
   (`TaskHintBox`, shared with the Python calm screen) sits **inside the card**, under the steps
   (`ExplainerPanel`'s `footer`), and stays in view when the card is folded. Below
@@ -68,6 +68,12 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   the workspace as `calm.aside` (one portalled DOM node moves between the two, so the card and hint
   never remount), and `ScratchWorkspace` puts it beside its stage pinned above the blocks (CSS
   grid; the blocks and stage panes keep their tree position, so Blockly is never re-injected).
+  **Folding:** beside the blocks the
+  card folds sideways (`calmFolded`) to the shared 44px `CollapsedPanelRail` ("🐼 Task"), and the
+  Blocks row shows the goal in one line (`calm.goal`, from `calm/goalLine.js`). It is open on every
+  task, and a tutor's force-instructions opens it. The card stays mounted, hidden; while it is
+  folded a failed check, Correct! or the tutor's hint shows as the popup. Stacked, or with a lesson
+  video in the column, it folds to its title strip as before.
   There is no Instructions/Code tab tier and no solo "explainer slide" any more (both were removed
   as dead code once Scratch went calm).
 - **Stage column (side by side).** A big labelled green **Run** (`CalmRunButton`, the
@@ -102,7 +108,10 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   (`calm.paletteStartsOpen`, from `paletteStartsOpen(lesson)`), behind `CalmPaletteToggle`; each
   open re-lays out through the existing flyout effect and then runs `openPaletteReveal` (skipped
   and re-run on pointerup while a block is dragged); with it closed, `syncCanvasScroll` and the
-  debounced `placeScriptOnArrival` keep the script where Blockly thinks it is. Reset Blocks moves
+  debounced `placeScriptOnArrival` keep the script where Blockly thinks it is. It tucks away by
+  itself once a block dragged out of it lands (`landedFromPalette`, on Blockly's drag-end event,
+  through the same toggle as the button, so the script stays still); not for a block moved within
+  the script, dropped back on the palette or binned, and never in a read-only view. Reset Blocks moves
   into the Blocks row (`calm.onResetBlocks`).
 - `ScratchWorkspace` never goes `compact` on the calm screen and has no stage collapse, so
   `visiblePanes` is always `instructions` (card open) + `blocks` + `stage`.

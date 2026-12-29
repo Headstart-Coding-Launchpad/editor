@@ -37,6 +37,16 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-29
+
+- **Scratch: more room to build.** The block palette tucks away once a block dragged out of it lands
+  in the script; a category button or **Blocks** brings it back. On a laptop or a sideways tablet the
+  task card also folds sideways to a strip, with the goal (the explainer's first line of words) kept
+  in one line above the script, so start an explainer with the goal in one short sentence. Where an
+  explainer asks for a second block, write "Tap **Looks** (or **Blocks**), then drag…". See
+  [scratch.md](scratch.md#calm-screen).
+  - Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-28
 
 - **A script for recording: new optional task field `script: [{ say, add? }]`.** Recording mode now
