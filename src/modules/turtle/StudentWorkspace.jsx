@@ -5,6 +5,7 @@ import { getTaskLineHintSets } from '../../shared/lineHints'
 import { freezeValueLocks, getTaskLockSets } from '../../shared/lockedLines'
 import OutputPanel from '../../app/components/OutputPanel'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
+import LastCodeLine from '../../shared/LastCodeLine'
 import SplitPane from '../../shared/SplitPane'
 import { CollapseTabButton } from '../../app/components/CollapsiblePanelControls'
 import CalmCodeRow, { ConsoleStrip } from '../../shared/calmCode/CalmCodeRow.jsx'
@@ -350,6 +351,7 @@ export default function StudentWorkspace({
           onReveal={() => tabbed && result.select('tags')}
         />
       )}
+      {!readOnly && <LastCodeLine cs={cs} />}
       {/* Slow-mo's controls once a recording plays (Draw or More's Slow-mo starts one). */}
       {slowMoShown && (slowMoView || slowMo.pending) && (
         <SlowMoBar
