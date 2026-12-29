@@ -315,3 +315,41 @@ describe('mapThroughText (a pending spot or range follows the mirrored code)', (
     expect(mapThroughText(range, 'af')).toBeNull()
   })
 })
+
+// A child reloads: the tutor's marks can arrive while the editor still shows the short starter,
+// before their saved code has loaded. The marks must end up on their own lines.
+describe('marks that arrive before the child’s code has loaded', () => {
+  const starter = '# start here\n'
+  const saved = `${starter}def go():\nprint(1)\nprint(2)\nprint(3)\nprint(4)\n`
+  const lineAt = (n) =>
+    saved
+      .split('\n')
+      .slice(0, n - 1)
+      .join('\n').length + 1
+  const marks = [3, 4].map((n) => ({
+    id: `i${n}`,
+    kind: 'pin',
+    from: lineAt(n),
+    to: lineAt(n),
+    emoji: '➡️',
+    note: 'Indent these',
+  }))
+  const bandedLines = (container) =>
+    [...container.querySelectorAll('.cm-teacherHighlightBand')].map((line) => line.textContent)
+
+  it('go to their own lines once the code is there', async () => {
+    const { container, rerender } = await renderEditor({ value: starter, teacherHighlights: marks })
+    rerender(<CodeEditor value={saved} teacherHighlights={marks} />)
+    expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
+  })
+
+  it('still clear when the child then indents the line', async () => {
+    const { container, view, rerender } = await renderEditor({
+      value: starter,
+      teacherHighlights: marks,
+    })
+    rerender(<CodeEditor value={saved} teacherHighlights={marks} />)
+    view.dispatch({ changes: { from: lineAt(3), insert: '    ' }, userEvent: 'input.indent' })
+    expect(bandedLines(container)).toHaveLength(1)
+  })
+})

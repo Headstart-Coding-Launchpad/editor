@@ -307,6 +307,14 @@ export const teacherHighlightsField = StateField.define({
         .filter((h) => !touched.has(h.id))
         .flatMap((h) => {
           const next = mapItem(h, transaction.changes)
+          // A pin past the end of the code as it first arrived (the child's saved code not
+          // loaded yet) goes to its stored spot once the code reaches it.
+          if (byUser) delete next.want
+          else if (next.want <= doc.length) {
+            next.from = next.to = next.want
+            if ('indent' in next) next.indent = indentAt(state, next.from)
+            delete next.want
+          }
           return done(h, next) || (!isPin(h) && next.from >= next.to) ? [] : [next]
         })
       hidden = new Map([...hidden].map(([id, h]) => [id, mapItem(h, transaction.changes)]))
@@ -341,6 +349,7 @@ export const teacherHighlightsField = StateField.define({
         if (!isPin(h) && from >= to) continue
         const { id, kind, emoji, note, pending } = h
         const item = { id, kind, emoji, note, pending, from, to }
+        if (isPin(h) && placed.from > max) item.want = placed.from
         if (isPin(h) && !pending && NOTE_SHAPES[emoji]?.indent)
           item.indent = back ? placed.indent : indentAt(transaction.state, from)
         highlights.push(item)
