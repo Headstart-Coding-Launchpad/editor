@@ -5,27 +5,28 @@ import { describe, expect, it } from 'vitest'
 import { CalmPaletteToggle } from '../calm/CalmControls.jsx'
 
 // The calm screen's palette state lives in ScratchWorkspace (flyoutCollapsed); this harness
-// gives it the same shape: only the Blocks button changes it, so a tap anywhere else (the stage,
-// the script, a dropped block) leaves it as it is.
+// gives it the same shape: a tap anywhere else (the stage, the script, a click on a block) leaves it
+// as it is. A block dragged out of the list and dropped does tuck it away (landedFromPalette,
+// calmPalette.test.js; the real drags are in e2e/scratch-room.spec.js).
 function Harness() {
   const [open, setOpen] = useState(false)
-  const [drops, setDrops] = useState(0)
+  const [clicks, setClicks] = useState(0)
   return (
     <div>
       <CalmPaletteToggle open={open} onToggle={() => setOpen((o) => !o)} />
       <div data-testid="palette" hidden={!open}>
-        <button type="button" onClick={() => setDrops((n) => n + 1)}>
-          drop a block
+        <button type="button" onClick={() => setClicks((n) => n + 1)}>
+          click a block
         </button>
       </div>
       <canvas data-testid="stage" />
-      <div data-testid="script">drops: {drops}</div>
+      <div data-testid="script">clicks: {clicks}</div>
     </div>
   )
 }
 
 describe('the Blocks button (calm Scratch palette)', () => {
-  it('starts closed, opens with one tap, and stays open across several drops and taps on the stage or script', async () => {
+  it('starts closed, opens with one tap, and stays open across clicks on blocks and taps on the stage or script', async () => {
     const user = userEvent.setup()
     render(<Harness />)
     const blocks = screen.getByRole('button', { name: /Blocks/ })
@@ -35,11 +36,11 @@ describe('the Blocks button (calm Scratch palette)', () => {
     await user.click(blocks)
     expect(blocks).toHaveAttribute('aria-expanded', 'true')
     for (let i = 0; i < 3; i++)
-      await user.click(screen.getByRole('button', { name: 'drop a block' }))
+      await user.click(screen.getByRole('button', { name: 'click a block' }))
     await user.click(screen.getByTestId('stage'))
     await user.click(screen.getByTestId('script'))
     expect(screen.getByTestId('palette')).toBeVisible()
-    expect(screen.getByTestId('script')).toHaveTextContent('drops: 3')
+    expect(screen.getByTestId('script')).toHaveTextContent('clicks: 3')
 
     await user.click(blocks)
     expect(blocks).toHaveAttribute('aria-expanded', 'false')
