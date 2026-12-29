@@ -47,6 +47,8 @@ export default function ExplainerPanel({
   // Bumped to open a folded card (the tutor's force-instructions on the calm Scratch screen),
   // without remounting it, so the hint in `footer` keeps its state.
   openRequest = null,
+  // The card folds sideways to a strip its caller draws (calm Scratch beside the blocks).
+  foldsAside = false,
 }) {
   const isFirstView = useFirstView(
     entranceKey == null ? null : firstViewKey('explainer', entranceKey)
@@ -147,7 +149,9 @@ export default function ExplainerPanel({
           aria-expanded={!collapsed}
         >
           <h2 style={s.titleText}>{title}</h2>
-          <span style={s.toggleIcon}>{collapsed ? '▼' : '▲'}</span>
+          <span style={foldsAside ? s.foldAsideIcon : s.toggleIcon}>
+            {foldsAside ? '‹' : collapsed ? '▼' : '▲'}
+          </span>
         </button>
       ) : (
         title && (
@@ -319,6 +323,7 @@ const s = {
     flexShrink: 0,
     marginLeft: 10,
   },
+  foldAsideIcon: { fontSize: '1.7rem', lineHeight: 0.8, color: '#fff', flexShrink: 0 },
   contentShell: {
     position: 'relative',
     minHeight: 0,

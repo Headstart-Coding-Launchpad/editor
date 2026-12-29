@@ -134,6 +134,15 @@ export function createCalmDragEndStep() {
   }
 }
 
+// Whether the block just dropped came out of the block list (`pressed`: the flyout the drag began
+// in, not the trashcan's) and stayed in the script: only then does the list tuck away. A block
+// dropped back on the list or in the bin is gone by now.
+export function landedFromPalette(ws, blockId, pressed) {
+  if (!pressed || !ws?.getBlockById?.(blockId)) return false
+  const canvas = ws.getFlyout?.()?.getWorkspace?.()?.getCanvas?.()
+  return canvas?.closest?.('.blocklyFlyout') === pressed
+}
+
 // The category heading at (or just above) the top of the palette's view. Never throws.
 export function topFlyoutCategory(workspace) {
   try {
@@ -486,7 +495,7 @@ export function trackBlockDrags(root, { onStart, onEnd, timeoutMs = BLOCK_DRAG_T
     if (!isDragSurface(event.target)) return
     activePointer = pointerOf(event)
     armTimer()
-    onStart?.()
+    onStart?.(event)
   }
   const isActivePointer = (event) => activePointer !== null && pointerOf(event) === activePointer
   const onRelease = (event) => {
@@ -520,12 +529,17 @@ export function trackBlockDrags(root, { onStart, onEnd, timeoutMs = BLOCK_DRAG_T
  * Calm screen: whether a sprite's script still gets its one placement at the left of the canvas
  * (palette closed, canvas not touched). The child's Blocks toggle stops later placements only once
  * that placement has happened: a toggle before it (the palette opened at once) used to skip it,
- * leaving the script off the left edge or far to the right after the close.
+ * leaving the script off the left edge or far to the right after the close. When the palette tucks
+ * itself away, every script already shown beside it (`shown`) is settled: going back to that sprite
+ * finds it where it was.
  */
 export function createCalmArrival() {
   const placed = new Set()
   const settled = new Set()
+  const shown = new Set()
   return {
+    shown: (id) => shown.add(id),
+    tucked: () => shown.forEach((id) => settled.add(id)),
     wanted: (id) => !settled.has(id),
     placed: (id) => {
       placed.add(id)

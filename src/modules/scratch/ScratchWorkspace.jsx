@@ -121,6 +121,7 @@ import {
   createCalmArrival,
   createCalmDragEndStep,
   installPaletteSwipeScroll,
+  landedFromPalette,
   VARIABLE_MONITORS,
   calmStackedStageScale,
   calmStackedStageCell,
@@ -883,10 +884,11 @@ export default function ScratchWorkspace({
   // Slow-mo use for the session report ({ kind: 'run' | 'step' }); see slowMo/useScratchSlowMo.js.
   onSlowMoUse = null,
   // The calm screen (capabilities.calmScratch; StudentWorkspace from LessonTaskContent), or null:
-  // { stacked, aside, paletteStartsOpen, onResetBlocks, bigStage, fullscreenHint }. The palette
-  // sits behind a Blocks button (open at the start unless the lesson sets scratchPaletteClosed) and
-  // is scrolled clear on every open; the stage is never behind a tab (stacked: pinned above the
-  // blocks with `aside`, the explainer column, beside it). Side by side the stage starts small
+  // { stacked, aside, goal, paletteStartsOpen, onResetBlocks, bigStage, fullscreenHint }. The
+  // palette sits behind a Blocks button (open at the start unless the lesson sets
+  // scratchPaletteClosed), tucks away once a block from it lands and is scrolled clear on every
+  // open; the stage is never behind a tab (stacked: pinned above the blocks with `aside`, the
+  // explainer column, beside it). Side by side the stage starts small
   // (calmStageScale) under a big Run, with Enlarge for a full-screen stage (`fullscreenHint` on its
   // bar); `bigStage` (Go Live, the presentation) shows it large instead, never changing the
   // student's own state. The sprite property row and + Backdrop fold behind Sprite settings.
@@ -1249,6 +1251,8 @@ export default function ScratchWorkspace({
   const compactRef = useRef(forceCompact)
   const blockScaleRef = useRef(blockScaleRange(calmOn).max)
   const blockDragActiveRef = useRef(false)
+  const pressedFlyoutRef = useRef(null) // the flyout the last block drag began in, or null
+  const tuckPaletteRef = useRef(null)
   const pendingScaleRecalcRef = useRef(false)
   const hideStageRef = useRef(hideStage)
   const isWindowResizeRef = useRef(false)
@@ -1960,6 +1964,7 @@ export default function ScratchWorkspace({
         } else if (draggingBlockRef.current?.blockId === event.blockId) {
           draggingBlockRef.current = null
           onBlockDragMoveRef.current?.(null)
+          tuckPaletteRef.current(ws, event.blockId)
         }
       }
       // UI-only events (viewport, selection, toolbox) don't change the blocks —
@@ -2339,6 +2344,7 @@ export default function ScratchWorkspace({
       dragging: blockDragActiveRef.current,
     })
     if (result === 'deferred') pendingCalmStep.note()
+    else calmArrival.shown(spriteId)
   }
   // Blockly redraws the canvas without the palette's offset when it hides, but scrolls with it:
   // re-applying its own scroll keeps the two in step, so after closing, the script sits where
@@ -2393,6 +2399,15 @@ export default function ScratchWorkspace({
     // palette opened at once) leaves it owed, so the close still places the script.
     calmArrival.toggled(selectedSpriteId)
     setFlyoutCollapsed((collapsed) => !collapsed)
+  }
+
+  // Calm screen: a block out of the list has landed, so the list tucks away as if Blocks was tapped.
+  // Blockly reports a drop after it is done; if the next drag has begun, that drop decides.
+  tuckPaletteRef.current = (ws, blockId) => {
+    if (!calmOn || readOnly || flyoutCollapsed || blockDragActiveRef.current) return
+    if (!landedFromPalette(ws, blockId, pressedFlyoutRef.current)) return
+    calmArrival.tucked()
+    toggleCalmPalette()
   }
 
   // Category buttons (calm screen, laptop and tablet): a tap jumps the palette to that category,
@@ -2757,8 +2772,9 @@ export default function ScratchWorkspace({
       requestAnimationFrame(resizeBlocklyWorkspaces)
     }
 
-    const onDown = () => {
+    const onDown = (event) => {
       blockDragActiveRef.current = true
+      pressedFlyoutRef.current = event.target?.closest?.('.blocklyFlyout') ?? null
     }
     const onUp = () => {
       blockDragActiveRef.current = false
@@ -4057,6 +4073,11 @@ export default function ScratchWorkspace({
               Reset Blocks
             </button>
           )}
+          {calm?.goal && (
+            <p data-testid="scratch-goal" style={s.calmGoal} title={calm.goal}>
+              {calm.goal}
+            </p>
+          )}
           {assetTabsVisible && (
             <div
               style={calmOn ? { ...s.assetTabs, marginLeft: 'auto' } : s.assetTabs}
@@ -4543,6 +4564,18 @@ const s = {
     position: 'relative',
   },
   spriteAddTileCalm: { width: 52, minHeight: 52, padding: '4px 6px', gap: 2 },
+  // The folded task's goal: whatever room the row has left, never a second line.
+  calmGoal: {
+    flex: '1 1 0',
+    minWidth: 0,
+    margin: '0 0 0 8px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    color: 'var(--colour-primary)',
+    fontSize: 15,
+    fontWeight: 700,
+  },
   calmResetBlocks: {
     whiteSpace: 'nowrap',
     minHeight: 44,

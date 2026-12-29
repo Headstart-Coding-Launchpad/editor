@@ -26,6 +26,7 @@ import {
   blockScaleRange,
   blocklyZoomOptions,
   createCalmArrival,
+  landedFromPalette,
   trackBlockDrags,
 } from '../calm/calmPalette.js'
 
@@ -298,6 +299,17 @@ describe('the script’s one placement on arrival (calm screen)', () => {
   })
 })
 
+describe('sprites already seen when the palette tucks itself away', () => {
+  it('keep their scripts where they were; one not seen yet still gets its placement', () => {
+    const arrival = createCalmArrival()
+    arrival.shown('cat')
+    expect(arrival.wanted('cat')).toBe(true) // only a tuck settles it
+    arrival.tucked()
+    expect(arrival.wanted('cat')).toBe(false)
+    expect(arrival.wanted('dog')).toBe(true)
+  })
+})
+
 describe('block size on the calm screen', () => {
   it('is 65% at most and never below 60%; 75% to 60% elsewhere; one helper picks it', () => {
     expect(CALM_BLOCK_SCALE).toEqual({ min: 0.6, max: 0.65 })
@@ -411,6 +423,38 @@ describe('after the palette opens or closes (calm screen)', () => {
       now: null,
       onDragEnd: 'sync',
     })
+  })
+})
+
+describe('Fun moment: the block list tucks away once a block from it lands', () => {
+  const flyoutEl = () => {
+    const el = document.createElement('div')
+    el.className = 'blocklyFlyout'
+    el.appendChild(document.createElement('div'))
+    return el
+  }
+  const list = flyoutEl()
+  const workspace = (ids) => ({
+    getBlockById: (id) => (ids.includes(id) ? { id } : null),
+    getFlyout: () => ({ getWorkspace: () => ({ getCanvas: () => list.firstChild }) }),
+  })
+
+  it('a block out of the list that stays in the script', () => {
+    expect(landedFromPalette(workspace(['a']), 'a', list)).toBe(true)
+  })
+
+  it('never for a block dropped back on the list or in the bin (it is gone)', () => {
+    expect(landedFromPalette(workspace([]), 'a', list)).toBe(false)
+  })
+
+  it('never for a block moved about in the script, or taken back out of the bin', () => {
+    expect(landedFromPalette(workspace(['a']), 'a', null)).toBe(false)
+    expect(landedFromPalette(workspace(['a']), 'a', flyoutEl())).toBe(false)
+  })
+
+  it('never where there is no list (a read-only view)', () => {
+    const readOnly = { getBlockById: () => ({}), getFlyout: () => null }
+    expect(landedFromPalette(readOnly, 'a', list)).toBe(false)
   })
 })
 

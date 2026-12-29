@@ -156,22 +156,59 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     expect(screen.getByText('Make the cat say Hello! 🎉')).toBeInTheDocument()
   })
 
-  it('collapses to a one-line strip (the title), never to a rail or a tab, and reports it to the tutor', async () => {
+  it('Fun moment: folds sideways to a strip, leaving the goal in one line, and tells the tutor', async () => {
     const user = userEvent.setup()
-    panelWidth(992)
+    panelWidth(1240)
     const onVisiblePanesChange = vi.fn()
     render(<LessonTaskContent {...baseProps} onVisiblePanesChange={onVisiblePanesChange} />)
+    // Open for every child to begin with.
     expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['instructions', 'blocks', 'stage'])
-    expect(screen.queryByTitle('Collapse Explainer')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Show the task')).not.toBeInTheDocument()
+    expect(workspaceProps.calm.goal).toBe('')
 
     await user.click(screen.getByRole('button', { name: /Move the cat/ }))
     expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
-    expect(screen.getByText('🐱 Move the cat')).toBeVisible()
-    expect(screen.queryByTitle('Show Explainer')).not.toBeInTheDocument()
+    expect(screen.getByTestId('scratch-calm-aside')).not.toBeVisible()
+    const strip = screen.getByRole('button', { name: 'Show the task' })
+    expect(strip).toHaveTextContent('🐱 Task')
+    expect(strip.style.width).toBe('44px')
+    expect(workspaceProps.calm.goal).toBe('🐱 Make the cat say Hello! 🎉')
     expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['blocks', 'stage'])
 
-    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    await user.click(strip)
     expect(screen.getByText('Make the cat say Hello! 🎉')).toBeVisible()
+    expect(workspaceProps.calm.goal).toBe('')
+    expect(onVisiblePanesChange).toHaveBeenLastCalledWith(['instructions', 'blocks', 'stage'])
+  })
+
+  it('the next task opens its card again', async () => {
+    const user = userEvent.setup()
+    panelWidth(1240)
+    const { rerender } = render(<LessonTaskContent {...baseProps} />)
+    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    const next = { id: 2, title: '🐶 Move the dog', explainer: 'Make the dog bark.' }
+    rerender(<LessonTaskContent {...baseProps} task={next} currentTaskId={2} />)
+    expect(screen.getByText('Make the dog bark.')).toBeVisible()
+    expect(screen.queryByTitle('Show the task')).not.toBeInTheDocument()
+  })
+
+  it('a tutor highlighting the instructions lights the strip of a folded card', async () => {
+    const user = userEvent.setup()
+    panelWidth(1240)
+    render(<LessonTaskContent {...baseProps} highlightedPanes={['instructions']} />)
+    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    expect(screen.getByTitle('Show the task')).toHaveClass('pane-highlight-pulse')
+  })
+
+  it('on a portrait tablet it folds to its title line, as the stage beside it needs the row', async () => {
+    const user = userEvent.setup()
+    panelWidth(736, 960)
+    render(<LessonTaskContent {...baseProps} />)
+    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
+    expect(screen.getByText('🐱 Move the cat')).toBeVisible()
+    expect(screen.queryByTitle('Show the task')).not.toBeInTheDocument()
+    expect(workspaceProps.calm.goal).toBe('')
   })
 
   it('a tutor forcing "instructions" opens a collapsed strip again', async () => {
@@ -361,7 +398,7 @@ describe('calm Scratch A+B: the hint inside the card, a small stage that can be 
 
   it('keeps the hint in view when the card is folded to its title', async () => {
     const user = userEvent.setup()
-    panelWidth(1334)
+    panelWidth(736, 960)
     render(<LessonTaskContent {...baseProps} />)
     await user.click(screen.getByRole('button', { name: /Move the cat/ }))
     expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
@@ -403,7 +440,7 @@ describe('calm Scratch A+B: the hint inside the card, a small stage that can be 
 
   it('a tutor forcing Instructions opens the folded card without rebuilding the hint inside it', async () => {
     const user = userEvent.setup()
-    panelWidth(1334)
+    panelWidth(736, 960)
     const { rerender } = render(<LessonTaskContent {...baseProps} />)
     const hint = screen.getByTestId('task-hint')
     await user.click(screen.getByRole('button', { name: /Move the cat/ }))
@@ -436,6 +473,28 @@ describe('calm Scratch: review fixes', () => {
     displayCheckSuggestion: 'Add a say block.',
   }
 
+  it('with the card folded sideways a failed check, or the tutor’s hint, still shows, as the popup', async () => {
+    const user = userEvent.setup()
+    panelWidth(1334)
+    const { rerender } = render(<LessonTaskContent {...baseProps} {...failedCheck} />)
+    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    expect(document.querySelector('.check-feedback-popup')).toHaveTextContent('Add a say block.')
+
+    const cs = { ...baseProps.cs, teacherHint: { text: 'Look in Looks.', at: 5 } }
+    rerender(<LessonTaskContent {...baseProps} cs={cs} />)
+    expect(document.querySelector('.check-feedback-popup')).toHaveTextContent('Look in Looks.')
+  })
+
+  it('a tutor’s hint put away with Got it does not come back when the card folds', async () => {
+    const user = userEvent.setup()
+    panelWidth(1334)
+    const cs = { ...baseProps.cs, teacherHint: { text: 'Look in Looks.', at: 5 } }
+    render(<LessonTaskContent {...baseProps} cs={cs} />)
+    await user.click(screen.getByRole('button', { name: /Got it/ }))
+    await user.click(screen.getByRole('button', { name: /Move the cat/ }))
+    expect(screen.queryByText('Look in Looks.')).not.toBeInTheDocument()
+  })
+
   it('in the presenter’s explainer-only layout (no dock on screen) a failed check still shows, as the popup', () => {
     panelWidth(1334)
     render(<LessonTaskContent {...baseProps} {...failedCheck} presenterLayout="explainer" />)
@@ -444,12 +503,11 @@ describe('calm Scratch: review fixes', () => {
     expect(screen.getByText('Add a say block.')).toBeInTheDocument()
   })
 
-  it('keeps the card and hint mounted when the panel crosses the stacked breakpoint: folded stays folded, same element', async () => {
+  it('keeps the card mounted when the panel crosses the stacked breakpoint: folded stays folded, same element', async () => {
     const user = userEvent.setup()
     panelWidth(1334)
     const { rerender } = render(<LessonTaskContent {...baseProps} />)
     const card = screen.getByTestId('task-instructions')
-    const hint = screen.getByTestId('task-hint')
     await user.click(screen.getByRole('button', { name: /Move the cat/ }))
     expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
 
@@ -457,7 +515,7 @@ describe('calm Scratch: review fixes', () => {
     rerender(<LessonTaskContent {...baseProps} />)
     expect(workspaceProps.calm).toMatchObject({ stacked: true })
     expect(within(screen.getByTestId('stacked-aside')).getByTestId('task-instructions')).toBe(card)
-    expect(screen.getByTestId('task-hint')).toBe(hint)
+    expect(screen.getByTestId('task-hint')).toBeVisible()
     expect(screen.queryByText('Make the cat say Hello! 🎉')).not.toBeInTheDocument()
 
     panelWidth(1334)

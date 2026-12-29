@@ -51,6 +51,7 @@ import {
   paletteStartsOpen,
   createPaletteCategoryMemory,
 } from '../../modules/scratch/calm/calmPalette.js'
+import { goalLine, leadingEmoji } from '../../modules/scratch/calm/goalLine.js'
 import { scratchHintNudge } from '../../modules/scratch/hintNudge.js'
 
 // What a failed check is compared against to tell whether the student has changed their code since:
@@ -648,6 +649,10 @@ export default function LessonTaskContent({
   const dock = { player: recordingPlayer, layout: recordingLayout }
   const asideWidth = { width: calmExplainerWidth(taskPanelSize.width) }
   const asideColumn = { ...s.calmAsideColumn, ...asideWidth }
+  // Beside the blocks the calm card folds sideways to the strip other lessons have, giving its
+  // room to the script (a video under it keeps the column). It stays mounted, hidden.
+  const calmFoldsAside = calmScratch && !calmStacked && !recordingPlayer
+  const calmFolded = calmFoldsAside && hasTaskExplainer && accordionExplainerCollapsed
 
   // Copy-blocked with the workspace during a broadcast (it can carry a sandbox explainer or the
   // complete-code reveal). `footer` goes inside the card under the text (the calm Scratch hint).
@@ -704,7 +709,8 @@ export default function LessonTaskContent({
             fill={useSideExplainer}
             // Clear of the collapse arrow laid over the title bar's right end (s.sideExplainerCollapse).
             titleEndInset={useSideExplainer && !calmScratch ? SIDE_COLLAPSE_INSET : 0}
-            // The calm card collapses to its one-line title strip (never a rail or a tab).
+            // The calm card folds to a strip beside the blocks (calmFolded), else to its title line.
+            foldsAside={calmFoldsAside}
             collapsible={!useSideExplainer || calmScratch}
             markdownTextScale={useSideExplainer ? 1.08 : 1}
             onCollapsedChange={
@@ -773,7 +779,7 @@ export default function LessonTaskContent({
   const calmHintSlot = !calmHintShown
     ? null
     : calmScratch
-      ? calmAsideWanted && !calmAsideHost.orphaned
+      ? calmAsideWanted && !calmAsideHost.orphaned && !calmFolded
         ? 'aside'
         : null
       : showsSideBySide
@@ -791,9 +797,9 @@ export default function LessonTaskContent({
   const hintHost = useCalmAside(calmHintSlot === 'editor', HINT_HOST)
   const hintInWorkspace = calmHintSlot === 'editor' && !hintHost.orphaned
   // A tutor's hint put away with "Got it" stays away only on the task it was put away on, and only
-  // in the dock: where the layout has no dock, the popup still shows it.
+  // in the dock (or with its card since folded): where the layout has no dock, the popup shows it.
   const tutorHintPutAway =
-    calmHintDocked &&
+    (calmHintDocked || calmFolded) &&
     cs.teacherHint?.at != null &&
     dismissedTutorHint?.at === cs.teacherHint.at &&
     dismissedTutorHint?.taskKey === calmTaskKey
@@ -1187,6 +1193,12 @@ export default function LessonTaskContent({
                     ) : (
                       calmStacked && calmVideo
                     ),
+                  goal: calmFolded
+                    ? goalLine(
+                        task?.title,
+                        hasSandboxExplainer ? sandboxExplainer : task?.explainer
+                      )
+                    : '',
                   categoryMemory: paletteCategoryMemory,
                   paletteStartsOpen: paletteStartsOpen(lesson),
                   // Go Live and the presentation show the large stage (never stored as the
@@ -1360,10 +1372,20 @@ export default function LessonTaskContent({
           <div style={s.scratchFixedSplit}>
             {calmAside && !calmStacked ? (
               <RecordingDock {...dock} style={asideWidth}>
+                {calmFolded && (
+                  <CollapsedPanelRail
+                    onClick={() => setCalmExplainerOpenings((n) => n + 1)}
+                    label={`${leadingEmoji(task?.title)} Task`.trim()}
+                    direction="right"
+                    title="Show the task"
+                    style={s.calmRail}
+                    highlighted={instructionsHighlighted}
+                  />
+                )}
                 <CalmAsideSlot
                   aside={calmAsideHost.aside}
                   testId="scratch-calm-aside"
-                  style={asideColumn}
+                  style={calmFolded ? { display: 'none' } : asideColumn}
                 />
               </RecordingDock>
             ) : (calmAside && calmAsideHost.orphaned) || (calmVideo && !calmStacked) ? (
@@ -1512,6 +1534,7 @@ const s = {
     gap: 10,
     overflow: 'hidden',
   },
+  calmRail: { width: 44, height: 'auto', flexShrink: 0, justifyContent: 'flex-start' },
   // The card sizes to its content and scrolls inside when long (ExplainerPanel `fill`).
   calmExplainerShell: {
     flex: '0 1 auto',
