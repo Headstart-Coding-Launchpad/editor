@@ -553,7 +553,7 @@ students who have passed it while the class waits. Python, Turtle and HTML
 
 ## Answer Drafts: `currentDraft`
 
-The tutor sees what a student is typing into a submit-to-reveal answer before they submit: an open or checked short answer (`ShortAnswerQuiz`), and typed fill-in-the-gaps (`FillBlankQuiz` type mode, as one line `print · ___`). See-only: no nudge or pick actions on a draft.
+The tutor sees what a student is typing into a submit-to-reveal answer before they submit: an open or checked short answer (`ShortAnswerQuiz`), and typed fill-in-the-gaps (`FillBlankQuiz` type mode, as one line `print · ___`). See-only: no nudge or pick actions on a draft. In a live lesson an open or checked short answer box also fills from the child's own draft after a reload or a remount, until they type (first 1000 characters; a tutor's "Edit answers" clears the draft first; solo mode restores nothing).
 
 - **Student side.** The quiz reports the typed text as `onDraftChange(text)` → the activity host's `onDraft` (`useActivityState`). Text equal to the submitted answer, or blank, is no draft. Writes follow the code-sync rules: after `ANSWER_DRAFT_IDLE_MS` (1.5s) of no typing whether or not watched, and throttled (~250ms) only while `activeStudentView` is this student, flushed the moment watching starts; never per keystroke otherwise. Live lesson only (not solo, presentation, preview or the session sandbox), and only on the student's own current task.
 - **Cleared** on submit (the student's own; a teacher's answer edit leaves it), on a remote reset, when the box is emptied, and on a class task change (`setTaskId`, which first copies an unsubmitted draft to `draftLog` for the report).

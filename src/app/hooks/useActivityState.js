@@ -516,6 +516,7 @@ export function useActivityState({
     if (edit.taskId != null && String(edit.taskId) !== String(currentTaskId)) return
     if (viewingTaskId !== null || edit.answer == null) return
     teacherAssistedTaskIdsRef?.current?.add(currentTaskId)
+    clearDraft() // the child's unsent words must not come back over the tutor's answer
     const next = deserializeActivityState(definition, task, edit.answer)
     commit(next)
     // Only a marked edit reports a result. An unmarked (partial) edit is mirrored like the

@@ -68,7 +68,8 @@ export default function ShortAnswerQuiz({
   // A task with a check has a right answer: no "Got it" once the check was evaluated and failed.
   // Unevaluated (checkPassed undefined) and open answers always get it.
   const markedWrong = !!task?.check && checkPassed === false
-  const submittedAnswer = localAnswer || (typeof selectedAnswer === 'string' ? selectedAnswer : '')
+  // What was sent, never the words still in the box.
+  const submittedAnswer = (typeof selectedAnswer === 'string' && selectedAnswer) || localAnswer
 
   return (
     <div style={s.wrap}>

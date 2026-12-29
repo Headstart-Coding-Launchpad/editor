@@ -35,6 +35,12 @@ describe('an unsent short answer after a reload', () => {
     expect(box()).toHaveValue('a better reason')
   })
 
+  it('is not shown to the child as if it had been received', () => {
+    const sent = { ...activity('a new idea'), state: 'first reason' }
+    render(<ActivityHost task={task} activity={sent} result={{ submitted: true }} />)
+    expect(screen.getByRole('status')).toHaveTextContent('first reason')
+  })
+
   it('never overwrites what the child is typing, or refills a box they emptied', () => {
     const { rerender } = render(host(null))
     fireEvent.change(box(), { target: { value: 'new' } })
