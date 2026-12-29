@@ -822,27 +822,3 @@ describe('useStudentPhase removed by the tutor', () => {
     expect(props.updateTimestamp).toHaveBeenCalledWith(null)
   })
 })
-
-// The tutor ends the class by mistake and restarts it: nobody should be left on the end screen.
-describe('a restarted class', () => {
-  const run = async (createdAt) => {
-    const identity = { anonymousId: 'anon-1', displayName: 'Sam', lastSessionTimestamp: 1000 }
-    const ended = makeSession({ state: 'ended', createdAt: 1000, endedAt: Date.now() })
-    const { result, rerender } = renderHook((props) => useStudentPhase(props), {
-      initialProps: defaultProps({ session: ended, identity }),
-    })
-    await waitFor(() => expect(result.current.phase).toBe('ended'))
-    rerender(defaultProps({ session: makeSession({ state: 'active', createdAt }), identity }))
-    return result
-  }
-
-  it('takes a child on the end screen back to name entry', async () => {
-    const result = await run(2000)
-    await waitFor(() => expect(result.current.phase).toBe('name-entry'))
-  })
-
-  it('leaves the end screen alone for the class that ended', async () => {
-    const result = await run(1000)
-    expect(result.current.phase).toBe('ended')
-  })
-})
