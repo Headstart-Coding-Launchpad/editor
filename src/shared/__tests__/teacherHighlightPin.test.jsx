@@ -343,6 +343,29 @@ describe('marks that arrive before the child’s code has loaded', () => {
     expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
   })
 
+  it('still go there if they were hidden and shown again first', async () => {
+    const { container, rerender } = await renderEditor({ value: starter, teacherHighlights: marks })
+    rerender(<CodeEditor value={starter} teacherHighlights={[]} />)
+    rerender(<CodeEditor value={starter} teacherHighlights={marks} />)
+    rerender(<CodeEditor value={saved} teacherHighlights={marks} />)
+    expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
+  })
+
+  it('go there when the code loaded while they were hidden', async () => {
+    const { container, rerender } = await renderEditor({ value: starter, teacherHighlights: marks })
+    rerender(<CodeEditor value={starter} teacherHighlights={[]} />)
+    rerender(<CodeEditor value={saved} teacherHighlights={[]} />)
+    rerender(<CodeEditor value={saved} teacherHighlights={marks} />)
+    expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
+  })
+
+  it('do not jump later when the code was simply shorter than the mark', async () => {
+    const { container, rerender } = await renderEditor({ value: starter, teacherHighlights: marks })
+    rerender(<CodeEditor value={`${starter}x = 1\n`} teacherHighlights={marks} />)
+    rerender(<CodeEditor value={saved} teacherHighlights={marks} />)
+    expect(bandedLines(container)).not.toContain('print(2)')
+  })
+
   it('still clear when the child then indents the line', async () => {
     const { container, view, rerender } = await renderEditor({
       value: starter,

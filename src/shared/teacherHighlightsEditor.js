@@ -309,12 +309,12 @@ export const teacherHighlightsField = StateField.define({
           const next = mapItem(h, transaction.changes)
           // A pin past the end of the code as it first arrived (the child's saved code not
           // loaded yet) goes to its stored spot once the code reaches it.
-          if (byUser) delete next.want
-          else if (next.want <= doc.length) {
+          // Only that first load: a later change must not make it jump.
+          if (!byUser && next.want <= doc.length) {
             next.from = next.to = next.want
             if ('indent' in next) next.indent = indentAt(state, next.from)
-            delete next.want
           }
+          if (byUser || startState.doc.length > 0) delete next.want
           return done(h, next) || (!isPin(h) && next.from >= next.to) ? [] : [next]
         })
       hidden = new Map([...hidden].map(([id, h]) => [id, mapItem(h, transaction.changes)]))
@@ -344,12 +344,14 @@ export const teacherHighlightsField = StateField.define({
         const back = hidden.get(h.id)
         hidden.delete(h.id)
         const placed = back ? (back.doc.eq(doc) ? back.at : back) : h
-        const from = Math.min(Math.max(placed.from ?? 0, 0), max)
+        const at = back?.want <= max ? back.want : placed.from
+        const from = Math.min(Math.max(at ?? 0, 0), max)
         const to = isPin(h) ? from : Math.min(Math.max(placed.to ?? from, 0), max)
         if (!isPin(h) && from >= to) continue
         const { id, kind, emoji, note, pending } = h
         const item = { id, kind, emoji, note, pending, from, to }
-        if (isPin(h) && placed.from > max) item.want = placed.from
+        const want = back ? back.want : h.from
+        if (isPin(h) && want > max) item.want = want
         if (isPin(h) && !pending && NOTE_SHAPES[emoji]?.indent)
           item.indent = back ? placed.indent : indentAt(transaction.state, from)
         highlights.push(item)
