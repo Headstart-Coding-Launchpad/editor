@@ -302,7 +302,6 @@ export function useStudentPhase({
     setViewingTaskId(null)
     setWasRemoved(true)
     setPhase('name-entry')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasMyNode, myId, phase, session?.createdAt, session?.state])
 
   // Close teacher presentation window when session ends
