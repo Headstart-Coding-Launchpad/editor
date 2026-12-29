@@ -534,6 +534,7 @@ export function useActivityState({
     onSubmit,
     // An unsubmitted answer typed so far (text), mirrored as students/{id}/currentDraft.
     onDraft,
+    savedDraft: readAnswerDraft(myStudentData, currentTaskId),
     // Saved state of any activity task (read-only review of an earlier task).
     readSavedState: (otherTask) =>
       isHostedActivityTask(otherTask) ? loadState(otherTask, getTaskActivity(otherTask)) : null,

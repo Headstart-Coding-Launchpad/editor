@@ -95,6 +95,7 @@ export function ActivityView({
   onSubmit,
   // (text) => void: an unsubmitted answer typed so far, for the tutor (useActivityState onDraft).
   onDraft,
+  savedDraft,
   readOnly = false,
   teacher = false,
   device = {},
@@ -145,6 +146,7 @@ export function ActivityView({
       onChange={readOnly ? undefined : onChange}
       onSubmit={readOnly ? undefined : onSubmit}
       onDraft={readOnly ? undefined : onDraft}
+      savedDraft={savedDraft}
       readOnly={readOnly}
       device={device}
       teacher={teacher}
@@ -309,6 +311,7 @@ export default function ActivityHost({
       onChange={activity?.onChange}
       onSubmit={activity?.onSubmit}
       onDraft={activity?.onDraft}
+      savedDraft={ownTask ? activity?.savedDraft : null}
       readOnly={readOnly}
       device={device}
       lessonType={lessonType}
