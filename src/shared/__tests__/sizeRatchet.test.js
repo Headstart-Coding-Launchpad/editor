@@ -65,6 +65,7 @@
 // Ryan OK 28 Dec 2026 ('Yes merge variable', +188): feature/variable-made, 224910 -> 225098 (+188).
 // Ryan OK 28 Dec 2026 ('Yes merge strip'): feature/recording-strip, the teleprompter strip, 225098 -> 225994 (+896).
 // Ryan OK 29 Dec 2026 ('yes merge removed child', up to +60): fix/removed-child, 225994 -> 226048 (+54), useStudentCodeState.js 4141 -> 4144.
+// Ryan OK 29 Dec 2026 ('Yes merge class fixes', +40): integrate/class-fixes-29-dec, 226048 -> 226088.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
