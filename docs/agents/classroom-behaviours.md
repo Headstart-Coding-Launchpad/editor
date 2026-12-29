@@ -484,7 +484,7 @@ Shows a read-only complete solution in the same reference panel as Support, with
 
 Optional, unchecked extras on a code task (`sideQuests`, max 3; `src/shared/sideQuests.js`) for
 students who have passed it while the class waits. Python, Turtle and HTML
-(`capabilities.sideQuests`); Scratch later.
+(`capabilities.sideQuests`); Scratch later. A lesson being recorded (`#/recording`) shows none.
 
 - **Unlock** (`canShowSideQuests`, `useSideQuests`): the task's own check has passed
   (`cs.checkPassed`, a tutor override counts), the student is on that task (live: the class's
