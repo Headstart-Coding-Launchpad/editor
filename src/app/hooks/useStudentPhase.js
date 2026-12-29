@@ -218,7 +218,15 @@ export function useStudentPhase({
 
     // Session is active or sandbox
     const sessionTs = session.createdAt
-    const isReturning = identity && identity.lastSessionTimestamp === sessionTs
+    // A child is back only while their node is: without one (removed while away, or a join that
+    // never landed) they give their name again, or the tutor would not see them. Once in the
+    // lesson, a node that goes is the removal effect's business.
+    const isReturning =
+      identity &&
+      identity.lastSessionTimestamp === sessionTs &&
+      (phaseRef.current === 'lesson' ||
+        phaseRef.current === 'sandbox' ||
+        !!session.students?.[identity.anonymousId])
 
     // Student was in the waiting room and the session just became active
     if (phaseRef.current === 'waiting') {
@@ -266,6 +274,35 @@ export function useStudentPhase({
     soloMode,
     teacherPresentation,
   ])
+
+  // The tutor removed this child: our node was there in this class and now is not. Back to name
+  // entry, and forget the join so a reload asks too. End, Restart (new createdAt) and a missing
+  // session are not removal. Their work stays saved on this device for when they join again.
+  const myId = identity?.anonymousId
+  const hasMyNode = !!session?.students?.[myId]
+  const seenNodeRef = useRef(null)
+  // Removed mid-typing, the keys still coming must not land in the name box.
+  const [wasRemoved, setWasRemoved] = useState(false)
+  useEffect(() => {
+    if (soloMode || teacherPresentation || !myId) return
+    if (!session || session.state === 'ended') return
+    const key = `${session.createdAt}:${myId}`
+    // Noted in any phase: the node appears while a join is still finishing on name entry.
+    if (hasMyNode) {
+      seenNodeRef.current = key
+      return
+    }
+    if (seenNodeRef.current !== key) return
+    if (phase !== 'waiting' && phase !== 'lesson' && phase !== 'sandbox') return
+    seenNodeRef.current = null
+    onPersonalSandboxExit?.()
+    onBeforeTaskChange?.()
+    onTaskReset?.()
+    updateTimestamp(null)
+    setViewingTaskId(null)
+    setWasRemoved(true)
+    setPhase('name-entry')
+  }, [hasMyNode, myId, phase, session?.createdAt, session?.state])
 
   // Close teacher presentation window when session ends
   useEffect(() => {
@@ -376,6 +413,7 @@ export function useStudentPhase({
     viewingTaskId,
     setViewingTaskId,
     joinError,
+    nameEntry: { joinError, autoFocus: !wasRemoved },
     handleNameSubmit,
     handleWaitForTeacher,
     handleGoSolo,

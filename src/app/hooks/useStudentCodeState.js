@@ -1346,6 +1346,9 @@ export function useStudentCodeState({
     if (!definition || definition.workSlot.workspaceOwned) return
     // The storage adapter picks the record fields: python/turtle keep the run, Arcade adds its
     // design, electronics/filesystem/desktop save the work alone, html one record per file.
+    // Nothing loaded (a child removed from the waiting room): the module's blank starter
+    // would overwrite what they saved before.
+    if (workRef.current.moduleType !== currentLesson.type) return
     const { work: stored, meta } = storedWork(currentLesson.type)
     persistence.saveWork(currentLesson.type, id.anonymousId, taskId, stored, {
       output: outputRef.current,

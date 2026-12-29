@@ -10,3 +10,14 @@ export function withoutPresenter(session) {
   const { [TEACHER_PRESENTER_ID]: _presenter, ...rest } = students
   return { ...session, students: rest }
 }
+
+// A real student has a name and a join time (joinSession writes both). A node with neither is what
+// a removed child's tab wrote afterwards (presence, a queued or in-flight write): not a student.
+export function withoutLeftovers(session) {
+  const all = Object.entries(session?.students ?? {})
+  const students = all.filter(
+    ([id, s]) => id === TEACHER_PRESENTER_ID || s?.displayName != null || s?.joinedAt != null
+  )
+  if (students.length === all.length) return session
+  return { ...session, students: Object.fromEntries(students) }
+}

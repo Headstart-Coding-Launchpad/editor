@@ -377,7 +377,9 @@ describe('attemptLog error and pasteLog firstAt', () => {
   it('does not reset firstAt once the snapshot has it', async () => {
     const { result } = renderSession({
       state: 'active',
-      students: { [STUDENT]: { pasteLog: { 3: { count: 1, chars: 10, firstAt: 1 } } } },
+      students: {
+        [STUDENT]: { joinedAt: 1, pasteLog: { 3: { count: 1, chars: 10, firstAt: 1 } } },
+      },
     })
     await act(async () => {
       await result.current.recordStudentPaste(STUDENT, 3, { chars: 200 })

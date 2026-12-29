@@ -17,6 +17,7 @@ export default function NameEntry({
   onGoSolo,
   waitingForSession = false,
   joinError = null,
+  autoFocus = true,
 }) {
   const [value, setValue] = useState('')
   const [confirmed, setConfirmed] = useState(null)
@@ -112,7 +113,7 @@ export default function NameEntry({
             What&apos;s your name?
             <input
               style={s.input}
-              autoFocus
+              autoFocus={autoFocus}
               type="text"
               placeholder="e.g. Jamie"
               value={value}

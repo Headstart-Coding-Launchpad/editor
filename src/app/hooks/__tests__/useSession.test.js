@@ -142,7 +142,7 @@ describe('useSession', () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       fireSession({
         currentTaskId: 1,
-        students: { 'student-abc': { studentHint: { text: 'x', taskId: '1' } } },
+        students: { 'student-abc': { joinedAt: 1, studentHint: { text: 'x', taskId: '1' } } },
       })
       await act(async () => {
         await result.current.setTaskId(2)
@@ -163,8 +163,8 @@ describe('useSession', () => {
       fireSession({
         currentTaskId: 1,
         students: {
-          'student-abc': { currentDraft: { taskId: 1, text: 'Loops rep', at: 5 } },
-          'student-def': { currentDraft: { taskId: 1, text: 'Sent it', at: 6 } },
+          'student-abc': { joinedAt: 1, currentDraft: { taskId: 1, text: 'Loops rep', at: 5 } },
+          'student-def': { joinedAt: 1, currentDraft: { taskId: 1, text: 'Sent it', at: 6 } },
         },
         attemptLog: { 'student-def': { 1: { k: { passed: true, submission: 'Sent it' } } } },
       })
@@ -1269,10 +1269,10 @@ describe('useSession', () => {
       fireSession({
         currentTaskId: 1,
         students: {
-          alice: { checkPassed: false },
-          bob: { checkPassed: true },
-          cara: { checkPassed: false },
-          dana: { checkOverridePassed: true },
+          alice: { joinedAt: 1, checkPassed: false },
+          bob: { joinedAt: 1, checkPassed: true },
+          cara: { joinedAt: 1, checkPassed: false },
+          dana: { joinedAt: 1, checkOverridePassed: true },
         },
         attemptLog: {
           alice: {
@@ -1313,7 +1313,7 @@ describe('useSession', () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       fireSession({
         currentTaskId: 1,
-        students: { alice: { checkPassed: false } },
+        students: { alice: { joinedAt: 1, checkPassed: false } },
         attemptLog: {
           alice: {
             1: {
@@ -3023,9 +3023,9 @@ describe('useSession', () => {
       fireSession({
         teacherLiveReferenceVisibleToAll: 1000,
         students: {
-          hidden: { teacherLiveReferenceVisible: false },
-          pinned: { teacherLiveReferenceVisible: 500 },
-          plain: {},
+          hidden: { joinedAt: 1, teacherLiveReferenceVisible: false },
+          pinned: { joinedAt: 1, teacherLiveReferenceVisible: 500 },
+          plain: { joinedAt: 1 },
         },
       })
       await act(async () => {

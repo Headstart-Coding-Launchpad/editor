@@ -324,3 +324,19 @@ it('typing while Run Tests is going: saves the newer code, logs the code that ra
   expect(lastRunCode(h)).toBe('a = 2')
   expect(h.writers.logAttempt.mock.lastCall[2].submission).toBe('a = 1')
 })
+
+// The tutor removes a child who has not been shown the task yet (waiting room): the removal
+// saves "current work", and there is none, so their saved code must be left alone.
+describe('a save before any task is loaded', () => {
+  it.each([
+    ['python', pythonLesson, 'mine = 1'],
+    ['arcade', arcadeLesson, 'mine = 1'],
+    ['turtle', turtleLesson, 'forward(1)'],
+    ['electronics', electronicsLesson, circuitJson('mine')],
+  ])('leaves saved %s code alone', (_type, lesson, mine) => {
+    localStorage.setItem(taskKey('t1'), JSON.stringify({ code: mine }))
+    const h = renderStudentCodeState({ lesson: lesson(), currentTaskId: 't1', phase: 'waiting' })
+    actSync(() => h.result.current.saveCurrentWork())
+    expect(readStored(taskKey('t1'))).toEqual({ code: mine })
+  })
+})

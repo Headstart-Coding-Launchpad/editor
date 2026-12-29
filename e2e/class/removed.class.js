@@ -2,20 +2,26 @@ import { test, expect } from './classTest.js'
 
 // A student the tutor has removed, a class ended and started again, and a second device.
 
-test('a removed student who comes back has their name on the tutor’s list', async ({
+test('a removed student is asked for their name, and joins again by name', async ({
   classroom,
 }) => {
   const { tutor, one } = await classroom.start()
+  await one.code.click()
   await tutor.removeStudent('Student One')
-  // Nothing tells the student: their lesson carries on as before.
-  await one.expectTask('Say hello')
 
+  // Keys still coming from mid-typing must not land in the name box, or be sent with Enter.
+  const box = one.page.getByLabel("What's your name?")
+  await expect(box).not.toBeFocused()
+  await one.page.keyboard.type('still typing')
+  await one.page.keyboard.press('Enter')
+  await expect(box).toHaveValue('')
+
+  // Coming back through the class link asks too, and the tutor then sees them by name.
   await one.reopenLink()
+  await one.enterName()
   await one.expectTask('Say hello')
+  await expect(tutor.studentRow('Student One')).toHaveCount(1)
   await expect(tutor.page.getByTestId('student-row')).toHaveCount(2)
-
-  test.fail(true, 'They skip the name screen and nothing writes their name, so the row is nameless')
-  await expect(tutor.studentRow('Student One')).toHaveCount(1, { timeout: 5_000 })
 })
 
 test('students join in again by themselves when the tutor restarts an ended class', async ({

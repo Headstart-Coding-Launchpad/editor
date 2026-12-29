@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, render, screen, fireEvent } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import NameEntry from '../NameEntry'
 
@@ -25,6 +25,14 @@ describe('NameEntry', () => {
   it('renders the lesson title', () => {
     renderEntry({ lessonTitle: 'Intro to Python' })
     expect(screen.getByRole('heading', { name: 'Intro to Python' })).toBeInTheDocument()
+  })
+
+  it('focuses the name box, unless told not to', () => {
+    renderEntry()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    cleanup()
+    renderEntry({ autoFocus: false })
+    expect(screen.getByRole('textbox')).not.toHaveFocus()
   })
 
   it('submits the typed name when it is unique', () => {
