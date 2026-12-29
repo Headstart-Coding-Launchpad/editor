@@ -356,7 +356,7 @@ describe('LessonTaskContent compact Scratch layout', () => {
     expect(screen.queryByRole('tablist', { name: 'Task panel' })).not.toBeInTheDocument()
   })
 
-  it('collapses the explainer to its one-line title strip, never to a rail (calm Scratch screen)', async () => {
+  it('folds the explainer sideways to a rail, and back (calm Scratch screen)', async () => {
     const user = userEvent.setup()
     getLessonModule.mockReturnValue(SCRATCH_MODULE)
     useElementSize.mockReturnValue([{ current: null }, { width: 1600, height: 900 }])
@@ -369,8 +369,8 @@ describe('LessonTaskContent compact Scratch layout', () => {
     await user.click(screen.getByRole('button', { name: /Move the cat/ }))
 
     expect(screen.queryByText('Drag the move block.')).not.toBeInTheDocument()
-    expect(screen.getByText('Move the cat')).toBeVisible()
-    expect(screen.queryByTitle('Show Explainer')).not.toBeInTheDocument()
+    await user.click(screen.getByTitle('Show the task'))
+    expect(screen.getByText('Drag the move block.')).toBeVisible()
   })
 
   it('gives the Scratch panel no minimum-height floor, so a growing sibling (e.g. the completion banner) can shrink it freely — ScratchWorkspace scales its own stage down to fit rather than the page needing to scroll around a reserved floor', () => {

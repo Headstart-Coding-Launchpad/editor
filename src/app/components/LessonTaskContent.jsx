@@ -296,7 +296,7 @@ export default function LessonTaskContent({
     !isMobile &&
     (isSandbox || (!isQuizLike && !isInformationTask && !isViewingCompletionScreen))
   const useSideExplainer = hasTaskExplainer && useFluidWorkspace
-  // The calm Scratch screen: the explainer card (collapsing only to its one-line title strip) and
+  // The calm Scratch screen: the explainer card (folds sideways to a rail; stacked, to its title) and
   // the docked hint stay beside the blocks at every size: a column at the left from a 1024px
   // tablet up; beside the stage pinned above the blocks on a portrait tablet (stacked).
   const calmScratch = isCalmScratchModule && useFluidWorkspace
