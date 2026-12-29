@@ -359,6 +359,18 @@ describe('marks that arrive before the child’s code has loaded', () => {
     expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
   })
 
+  it('keep to their line when the child types above them while they are hidden', async () => {
+    const { container, view, rerender } = await renderEditor({
+      value: starter,
+      teacherHighlights: marks,
+    })
+    rerender(<CodeEditor value={starter} teacherHighlights={[]} />)
+    rerender(<CodeEditor value={saved} teacherHighlights={[]} />)
+    view.dispatch({ changes: { from: 0, insert: '# new line\n' }, userEvent: 'input.type' })
+    rerender(<CodeEditor value={view.state.doc.toString()} teacherHighlights={marks} />)
+    expect(bandedLines(container).map((text) => text.slice(0, 8))).toEqual(['print(1)', 'print(2)'])
+  })
+
   it('do not jump later when the code was simply shorter than the mark', async () => {
     const { container, rerender } = await renderEditor({ value: starter, teacherHighlights: marks })
     rerender(<CodeEditor value={`${starter}x = 1\n`} teacherHighlights={marks} />)
