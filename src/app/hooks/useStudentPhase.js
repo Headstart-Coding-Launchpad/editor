@@ -198,7 +198,13 @@ export function useStudentPhase({
     }
 
     // Solo mode is URL-determined — stay in current phase when session state changes
-    if (phaseRef.current === 'solo' || phaseRef.current === 'ended') return
+    if (phaseRef.current === 'solo') return
+
+    // The end screen stays for that class. A restarted one asks for the name again.
+    if (phaseRef.current === 'ended') {
+      if (identity?.lastSessionTimestamp !== session.createdAt) setPhase('name-entry')
+      return
+    }
 
     // Don't interrupt the student while they're entering their name
     if (phaseRef.current === 'name-entry') return
