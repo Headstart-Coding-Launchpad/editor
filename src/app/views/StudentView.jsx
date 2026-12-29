@@ -817,6 +817,9 @@ export default function StudentView({
   // never touches currentTaskId (which stays pinned to the
   // real last task) so it can't interfere with persistence, Firebase, or checks.
   const [viewingCompletionScreen, setViewingCompletionScreen] = useState(false)
+  useEffect(() => {
+    if (viewingCompletionScreen) onTaskChange?.('lesson-complete') // a recording times it
+  }, [viewingCompletionScreen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Looked up once per lesson so the completion screen can offer a linked solo
   // challenge lesson (see `companionOf` in the lesson schema) regardless of whether

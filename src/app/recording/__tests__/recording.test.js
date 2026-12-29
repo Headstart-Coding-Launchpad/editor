@@ -57,6 +57,26 @@ describe('recording times', () => {
     )
   })
 
+  // Ryan 29 Dec: the goodbye on the end screen is its own slot, not part of the last task.
+  it('gives the Lesson complete screen its own slot at the end', () => {
+    let rec = reachTask(start(), 4, sec(60))
+    rec = reachTask(rec, 'lesson-complete', sec(90))
+    rec = stopRecording(reachTask(rec, 'lesson-complete', sec(95)), sec(120))
+    expect(starts(rec)).toEqual([
+      [1, 0],
+      [4, 60],
+      ['lesson-complete', 90],
+    ])
+    const { tasks } = JSON.parse(cuttingFile(rec))
+    expect(tasks[1]).toMatchObject({ endMs: sec(90) })
+    expect(tasks[2]).toMatchObject({ title: 'Lesson complete', endMs: sec(120) })
+  })
+
+  it('forgets the end slot when a task is restarted after it', () => {
+    const rec = restartTask(reachTask(start(), 'lesson-complete', sec(30)), sec(40))
+    expect(starts(stopRecording(rec, sec(60)))).toEqual([[1, 40]])
+  })
+
   it('keeps no time before Start: the task on screen then is the first, 3-second rule and all', () => {
     let rec = reachTask(newRecording(lesson, 'loops-1', sec(-90)), 3, sec(-30))
     expect(rec).toMatchObject({ startedAt: null, visits: [{ taskId: 3, at: null }] })

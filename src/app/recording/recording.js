@@ -119,6 +119,7 @@ export function inFileTime(rec) {
   return {
     ...rec,
     pauses: [],
+    endAt: rec.endAt && at(rec.endAt),
     stoppedAt: at(rec.stoppedAt),
     visits: rec.visits.map((v) => ({ ...v, at: at(v.at) })),
     goes: Object.fromEntries(Object.entries(rec.goes).map(([id, ms]) => [id, at(ms)])),
@@ -131,6 +132,9 @@ export function currentTask(rec) {
 }
 
 export function reachTask(rec, taskId, now) {
+  // The Lesson complete screen is a slot of its own, from the first time it is reached.
+  if (taskId === 'lesson-complete')
+    return rec.stoppedAt || !rec.startedAt || rec.endAt ? rec : { ...rec, endAt: now }
   const known = rec.tasks.some((t) => t.taskId === taskId)
   if (rec.stoppedAt || !known || currentTask(rec).taskId === taskId) return rec
   if (!rec.startedAt) return { ...rec, line: 0, visits: [{ taskId, at: null }] }
@@ -147,7 +151,13 @@ export function restartTask(rec, now) {
   const earlier = rec.visits.map((v) => (v.taskId === taskId ? { ...v, cut: true } : v))
   const goes = { ...rec.goes }
   delete goes[taskId]
-  return { ...rec, line: 0, visits: [...earlier, { taskId, at: now, restart: true }], goes }
+  return {
+    ...rec,
+    line: 0,
+    visits: [...earlier, { taskId, at: now, restart: true }],
+    goes,
+    endAt: 0,
+  }
 }
 
 export const lastRestart = (rec) => rec?.visits.findLast((v) => v.restart)
@@ -188,6 +198,10 @@ export function taskStarts(recording) {
     const goMs = rec.goes[task.taskId] ?? null
     return first ? [{ ...task, number: i + 1, startMs: first.at, goMs }] : []
   })
+  if (rec.endAt) {
+    const end = { taskId: 'lesson-complete', title: 'Lesson complete', goMs: null }
+    starts.push({ ...end, number: rec.tasks.length + 1, startMs: rec.endAt })
+  }
   starts.sort((a, b) => a.startMs - b.startMs)
   return starts.map((s, i) => ({
     ...s,
