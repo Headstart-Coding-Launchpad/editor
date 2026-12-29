@@ -343,6 +343,14 @@ export default function StudentWorkspace({
     output: shownOutputProps.output,
   })
 
+  // input() waiting: its question and box are in the Console, so bring that forward.
+  const asking = shownOutputProps.inputPrompt != null
+  useEffect(() => {
+    if (!asking) return
+    setOutputCollapsed(false)
+    result.select('console')
+  }, [asking])
+
   // What's on screen, for the tutor's student card ('stage' is the Picture tab).
   const stackedIds = ['picture', 'tags']
   // Side by side, every pane is on screen: the Stage once it shows, the tags and the console.

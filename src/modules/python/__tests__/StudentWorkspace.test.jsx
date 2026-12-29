@@ -421,6 +421,15 @@ describe('Python StudentWorkspace result tabs on smaller screens (P6-12)', () =>
     expect(screen.getByText('Picture updated. 1 new line in the Console')).toBeInTheDocument()
   })
 
+  it('brings the Console forward while input() is waiting for an answer', () => {
+    layoutState.layout = 'tabs'
+    renderWorkspace(
+      { task: { id: 't1', showVariables: { mode: 'view' } } },
+      { running: true, inputPrompt: 'Who is the tag for?' }
+    )
+    expect(screen.getByRole('tab', { name: 'Console' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('puts the collapse button at the end of the tab strip', () => {
     layoutState.layout = 'tabs'
     cs.publishOutputCollapsed.mockClear()
