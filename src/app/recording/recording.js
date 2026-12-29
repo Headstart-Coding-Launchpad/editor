@@ -119,36 +119,44 @@ export function inFileTime(rec) {
   return {
     ...rec,
     pauses: [],
-    endAt: rec.endAt && at(rec.endAt),
     stoppedAt: at(rec.stoppedAt),
     visits: rec.visits.map((v) => ({ ...v, at: at(v.at) })),
     goes: Object.fromEntries(Object.entries(rec.goes).map(([id, ms]) => [id, at(ms)])),
   }
 }
 
+// The Lesson complete screen: a visit like a task's, but never the current task.
+const END = 'lesson-complete'
+const onEndScreen = (rec) => rec.visits.at(-1)?.taskId === END
+
 export function currentTask(rec) {
-  const index = rec.tasks.findIndex((t) => t.taskId === rec.visits.at(-1)?.taskId)
+  const last = rec.visits.findLast((v) => v.taskId !== END)
+  const index = rec.tasks.findIndex((t) => t.taskId === last?.taskId)
   return { ...rec.tasks[index], number: index + 1 }
 }
 
 export function reachTask(rec, taskId, now) {
-  // The Lesson complete screen is a slot of its own, from the first time it is reached.
-  if (taskId === 'lesson-complete')
-    return rec.stoppedAt || !rec.startedAt || rec.endAt ? rec : { ...rec, endAt: now }
-  const known = rec.tasks.some((t) => t.taskId === taskId)
-  if (rec.stoppedAt || !known || currentTask(rec).taskId === taskId) return rec
+  const known = rec.tasks.some((t) => t.taskId === taskId) || (taskId === END && !!rec.startedAt)
+  if (rec.stoppedAt || !known || rec.visits.at(-1)?.taskId === taskId) return rec
   if (!rec.startedAt) return { ...rec, line: 0, visits: [{ taskId, at: null }] }
   return { ...rec, line: 0, visits: [...rec.visits, { taskId, at: now }] }
 }
 
 export const markYourGo = (rec, now) =>
-  rec.stoppedAt ? rec : { ...rec, goes: { ...rec.goes, [currentTask(rec).taskId]: now } }
+  rec.stoppedAt || onEndScreen(rec)
+    ? rec
+    : { ...rec, goes: { ...rec.goes, [currentTask(rec).taskId]: now } }
 
 /** Restart task pressed: what was recorded on this task so far is cut, and it starts now. */
 export function restartTask(rec, now) {
   if (!rec.startedAt || rec.stoppedAt) return rec
   const { taskId } = currentTask(rec)
-  const earlier = rec.visits.map((v) => (v.taskId === taskId ? { ...v, cut: true } : v))
+  // Retaking the last task retakes the goodbye said after it.
+  const first = rec.visits.findIndex((v) => v.taskId === taskId)
+  const redo = taskId === rec.tasks.at(-1).taskId
+  const earlier = rec.visits.map((v, i) =>
+    v.taskId === taskId || (redo && v.taskId === END && i > first) ? { ...v, cut: true } : v
+  )
   const goes = { ...rec.goes }
   delete goes[taskId]
   return {
@@ -156,7 +164,6 @@ export function restartTask(rec, now) {
     line: 0,
     visits: [...earlier, { taskId, at: now, restart: true }],
     goes,
-    endAt: 0,
   }
 }
 
@@ -193,15 +200,12 @@ export function taskStarts(recording) {
       (rec.visits[i + 1]?.at ?? rec.stoppedAt ?? Infinity) - v.at >=
         (v.restart ? 1 : PASS_THROUGH_MS)
   )
-  const starts = rec.tasks.flatMap((task, i) => {
+  const slots = [...rec.tasks, { taskId: END, title: 'Lesson complete' }]
+  const starts = slots.flatMap((task, i) => {
     const first = landed.find((v) => v.taskId === task.taskId)
     const goMs = rec.goes[task.taskId] ?? null
     return first ? [{ ...task, number: i + 1, startMs: first.at, goMs }] : []
   })
-  if (rec.endAt) {
-    const end = { taskId: 'lesson-complete', title: 'Lesson complete', goMs: null }
-    starts.push({ ...end, number: rec.tasks.length + 1, startMs: rec.endAt })
-  }
   starts.sort((a, b) => a.startMs - b.startMs)
   return starts.map((s, i) => ({
     ...s,
@@ -221,7 +225,13 @@ export function cutSpans(recording) {
     if (last?.taskId === taskId && last.endMs === at) last.endMs = endMs
     else {
       const index = rec.tasks.findIndex((t) => t.taskId === taskId)
-      spans.push({ ...rec.tasks[index], number: index + 1, startMs: at, endMs })
+      const task = rec.tasks[index] ?? { taskId: END, title: 'Lesson complete' }
+      spans.push({
+        ...task,
+        number: (index < 0 ? rec.tasks.length : index) + 1,
+        startMs: at,
+        endMs,
+      })
     }
   })
   return spans
