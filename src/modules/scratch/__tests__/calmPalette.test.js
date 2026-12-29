@@ -158,6 +158,28 @@ describe('Fun moment: the script stays still when the palette opens or closes', 
     expect(ws.setScale).toHaveBeenCalledWith(CALM_BLOCK_SCALE.min)
   })
 
+  it('a real size change keeps the first script where it was on the canvas', () => {
+    const ws = {
+      scale: 0.6,
+      scrollX: 100,
+      scrollY: 50,
+      setScale(scale) {
+        ws.scale = scale
+        ws.scrollX = -86 // Blockly re-centres
+      },
+      scroll(x, y) {
+        ws.scrollX = x
+        ws.scrollY = y
+      },
+      getTopBlocks: () => [{ getRelativeToSurfaceXY: () => ({ x: 200, y: 40 }) }],
+    }
+    const onCanvas = () => [ws.scrollX + 200 * ws.scale, ws.scrollY + 40 * ws.scale]
+    const before = onCanvas()
+    applyBlockScale(ws, 0.65, { calm: true })
+    expect(ws.scale).toBe(0.65)
+    onCanvas().forEach((at, i) => expect(at).toBeCloseTo(before[i]))
+  })
+
   it('outside the calm screen the old always-re-scale path is unchanged', () => {
     const { ws } = blocklyLike([715], 0.75)
     applyBlockScale(ws, 0.75)

@@ -165,53 +165,60 @@ for (const [name, viewport, touch] of SCREENS) {
   })
 }
 
-test.describe('the task card folds sideways', () => {
-  test.use({ viewport: { width: 1271, height: 715 } })
+// At 1024 the fold also makes the blocks a touch bigger and moves the category colours to the side.
+for (const viewport of [
+  { width: 1271, height: 715 },
+  { width: 1024, height: 768 },
+]) {
+  test.describe(`the task card folds sideways at ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport })
 
-  test('Fun moment: fold the task and the script gets the room, with the goal still in sight', async ({
-    page,
-  }) => {
-    const errors = await open(page)
-    await drag(page, listBlock(page, 'event_whenthisspriteclicked'), await spot(page))
-    await expectList(page, false)
-    await settle(page)
-    const hat = scriptBlock(page, 'event_whenthisspriteclicked')
-    const before = await blocks(page).boundingBox()
-    const inPane = (await topLeft(hat)).x - before.x
+    test('Fun moment: fold the task and the script gets the room, with the goal still in sight', async ({
+      page,
+    }) => {
+      const errors = await open(page)
+      await drag(page, listBlock(page, 'event_whenthisspriteclicked'), await spot(page))
+      await expectList(page, false)
+      await settle(page)
+      const hat = scriptBlock(page, 'event_whenthisspriteclicked')
+      const canvas = page.locator('svg.blocklySvg').filter({ visible: true })
+      const before = await canvas.boundingBox()
+      const inPane = (await topLeft(hat)).x - before.x
 
-    await page.getByTestId('task-instructions').getByRole('button').first().click()
-    const goal = page.getByTestId('scratch-goal')
-    await expect(goal).toHaveText('🐼 Build a script so a clicked panda says your words.')
-    await settle(page)
-    const after = await blocks(page).boundingBox()
-    expect(after.width - before.width).toBeGreaterThan(150)
-    expect(Math.abs((await topLeft(hat)).x - after.x - inPane)).toBeLessThanOrEqual(2)
-    // One line: the goal never makes the Blocks row taller.
-    expect((await goal.boundingBox()).height).toBeLessThanOrEqual(44)
+      await page.getByTestId('task-instructions').getByRole('button').first().click()
+      const goal = page.getByTestId('scratch-goal')
+      await expect(goal).toHaveText('🐼 Build a script so a clicked panda says your words.')
+      await settle(page)
+      const after = await canvas.boundingBox()
+      expect(after.width - before.width).toBeGreaterThan(60)
+      expect(Math.abs((await topLeft(hat)).x - after.x - inPane)).toBeLessThanOrEqual(2)
+      // One line: the goal never makes the Blocks row taller.
+      expect((await goal.boundingBox()).height).toBeLessThanOrEqual(44)
 
-    await page.getByRole('button', { name: 'Show the task' }).click()
-    await expect(goal).toHaveCount(0)
-    await expect(page.getByText('Choose what a just-woken panda would say.')).toBeVisible()
-    await settle(page)
-    const again = await blocks(page).boundingBox()
-    expect(Math.abs((await topLeft(hat)).x - again.x - inPane)).toBeLessThanOrEqual(2)
-    expect(errors).toEqual([])
+      await page.getByRole('button', { name: 'Show the task' }).click()
+      await expect(goal).toHaveCount(0)
+      await expect(page.getByText('Choose what a just-woken panda would say.')).toBeVisible()
+      await settle(page)
+      const again = await canvas.boundingBox()
+      expect(Math.abs((await topLeft(hat)).x - again.x - inPane)).toBeLessThanOrEqual(2)
+      expect(errors).toEqual([])
+    })
+
+    test('folding with the list open keeps the script clear of the list', async ({ page }) => {
+      const errors = await open(page, { taskId: 2 })
+      const hat = scriptBlock(page, 'event_whenflagclicked').first()
+      const gap = async () => (await topLeft(hat)).x - ((await spot(page)).x - 50) // from the list's right edge
+      const before = await gap()
+      await page.getByTestId('task-instructions').getByRole('button').first().click()
+      await settle(page)
+      expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2)
+      await page.getByRole('button', { name: 'Show the task' }).click()
+      await settle(page)
+      expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2)
+      expect(errors).toEqual([])
+    })
   })
-
-  test('folding with the list open keeps the script clear of the list', async ({ page }) => {
-    const errors = await open(page, { taskId: 2 })
-    const hat = scriptBlock(page, 'event_whenflagclicked').first()
-    const gap = async () => (await topLeft(hat)).x - ((await spot(page)).x - 50) // from the list's right edge
-    const before = await gap()
-    await page.getByTestId('task-instructions').getByRole('button').first().click()
-    await settle(page)
-    expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2)
-    await page.getByRole('button', { name: 'Show the task' }).click()
-    await settle(page)
-    expect(Math.abs((await gap()) - before)).toBeLessThanOrEqual(2)
-    expect(errors).toEqual([])
-  })
-})
+}
 
 test.describe('around the list', () => {
   test.use({ viewport: { width: 1366, height: 768 } })

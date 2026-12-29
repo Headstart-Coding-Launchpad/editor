@@ -437,6 +437,8 @@ const closedScrollAreaClasses = new WeakMap()
 // set when it really changes (a resize); elsewhere it is set every time, as before. "Changes" is
 // judged against the size Blockly would really give (it clamps setScale to the workspace's own
 // zoom options), so a workspace made with another range never re-scales, and scrolls, forever.
+// A real change (a resize, the task card folding on a tablet) keeps the first script where it was
+// on the canvas; setScale alone moved it up to 186px.
 export function applyBlockScale(ws, scale, { calm = false } = {}) {
   if (!ws?.setScale) return false
   if (calm) {
@@ -445,7 +447,10 @@ export function applyBlockScale(ws, scale, { calm = false } = {}) {
     const max = Number.isFinite(zoom?.maxScale) ? zoom.maxScale : Infinity
     if (Math.abs((ws.scale ?? 0) - clampScale(scale, { min, max })) < 0.001) return false
   }
+  const { scale: was, scrollX, scrollY } = ws
   ws.setScale(scale)
+  const at = calm && ws.getTopBlocks?.(true)[0]?.getRelativeToSurfaceXY?.()
+  if (at) ws.scroll(scrollX + at.x * (was - ws.scale), scrollY + at.y * (was - ws.scale))
   return true
 }
 
