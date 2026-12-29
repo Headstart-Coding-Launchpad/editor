@@ -1488,7 +1488,7 @@ export function useStudentCodeState({
   const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
   const lastCode = useLastClassCode({
     where: ownLesson && ['lesson', 'sandbox', 'solo'].includes(phase) ? myTyping() : null,
-    tasks: lesson?.tasks,
+    lesson,
     taskId: currentTaskId,
     offered: phase === 'lesson' && !inPersonalSandbox && work.taskId === currentTaskId,
     current: () => {
@@ -1525,7 +1525,7 @@ export function useStudentCodeState({
       trail.last[moduleType] = taskId
       trail.borrowed = null
     }
-    if (workSlotDefinition(moduleType)?.workSlot.kind === 'code') noteTyped(myTyping(), taskId)
+    noteTyped(myTyping(), taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:

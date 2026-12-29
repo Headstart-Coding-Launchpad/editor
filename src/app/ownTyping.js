@@ -1,7 +1,8 @@
 // Which code tasks the child has typed on in THIS class, so a live reload gives their own code
 // back (selectPythonTaskCode's restoreOwn). localStorage headstart_{lessonId}_typed_{anonymousId}:
 // { session: the class's createdAt, reset: the tutor's last remoteResetPushedAt seen,
-//   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 } }.
+//   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 } }. Solo typing keeps that
+// number, and work replaced in solo leaves it as { was }, no longer typed.
 // Solo work (session SOLO) adds to and takes from the last class's marks, whichever class it was,
 // so the next one knows which saves the child typed (lastClassCode.js).
 import { setItemMakingRoom } from './studentStorage.js'
@@ -42,12 +43,16 @@ function writeFewer(where, tasks) {
   }
 }
 
-export const typedEdit = (where, taskId) => readTasks(where)[taskId] ?? null
+const editOf = (mark) => (typeof mark === 'number' ? mark : null)
+
+export const typedEdit = (where, taskId) => editOf(readTasks(where)[taskId])
 
 export function noteTyped(where, taskId) {
   if (where.session == null || where.actorId == null) return
   try {
-    writeTasks(where, { ...readTasks(where), [taskId]: where.edit })
+    const tasks = readTasks(where)
+    const seen = where.session === SOLO ? (tasks[taskId]?.was ?? tasks[taskId]) : null
+    writeTasks(where, { ...tasks, [taskId]: seen ?? where.edit })
   } catch {
     // Storage full or blocked: the task then reloads as it would without a mark.
   }
@@ -55,15 +60,18 @@ export function noteTyped(where, taskId) {
 
 export function forgetTyped(where, taskId) {
   const tasks = readTasks(where)
-  if (!(taskId in tasks)) return
-  delete tasks[taskId]
+  const edit = editOf(tasks[taskId])
+  if (edit == null) return
+  if (where.session === SOLO) tasks[taskId] = { was: edit }
+  else delete tasks[taskId]
   writeFewer(where, tasks)
 }
 
 /** The tasks typed on before this class or solo visit. A class takes them: its own start fresh. */
 export function takeTypedBefore(where) {
   if (readRecord(where) && where.session !== SOLO) return []
-  const typed = Object.keys(readTasks({ ...where, session: SOLO }))
+  const marks = readTasks({ ...where, session: SOLO })
+  const typed = Object.keys(marks).filter((id) => editOf(marks[id]) != null)
   if (where.session !== SOLO) localStorage.removeItem(keyFor(where))
   return typed
 }

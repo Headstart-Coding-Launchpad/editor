@@ -335,6 +335,53 @@ describe('bringing it back', () => {
   })
 })
 
+describe('review faults', () => {
+  const tutor = (code) => ({ teacherEditAppliedAt: 7, teacherEditApplyCode: code })
+
+  it('keeps a newer circuit over an old tutor edit after a reload', () => {
+    const board = (x) => JSON.stringify({ components: [{ id: x, type: 'led' }], wires: [] })
+    const open = () =>
+      renderStudentCodeState({
+        lesson: electronicsLesson(),
+        session: session({ student: tutor(board('tutor')) }),
+      })
+    let h = open()
+    type(h, board('mine'))
+    leave(h)
+    h = open()
+    expect(readStored(taskKey('t1')).code).toContain('mine')
+    expect(h.result.current.code ?? '').not.toContain('tutor')
+  })
+
+  it('never gives Undo an earlier class’s code', () => {
+    classWith(1, 'mine = 1')
+    let h = joinClass(2)
+    type(h, 'earlier = 2')
+    press(h, BRING, 'mine = 1')
+    type(h, 'later = 3')
+    leave(h)
+    h = joinClass(3)
+    press(h, BRING, 'later = 3')
+    press(h, UNDO, STARTER)
+  })
+
+  it.each([
+    ['typing', () => {}],
+    ['a Reset and typing', (h) => actSync(() => h.result.current.handleResetCode())],
+  ])('keeps %s at home over the running class’s tutor edit', (_name, first) => {
+    const student = tutor('tutor = 1')
+    let h = joinClass(1, pythonLesson(), { student })
+    type(h, 'mine = 1')
+    leave(h)
+    const solo = openSolo()
+    first(solo)
+    type(solo, 'home = 1')
+    leave(solo)
+    h = joinClass(1, pythonLesson(), { student })
+    expect(h.result.current.code).toBe('home = 1')
+  })
+})
+
 describe('where it stays away', () => {
   it.each([
     ['the presentation window', { teacherPresentation: true }],
@@ -391,15 +438,23 @@ describe('full storage', () => {
   }
   const LONG = `today = "${'t'.repeat(300)}"`
 
-  it('still saves typing, and brings the code back for as long as the page is open', () => {
+  it('still saves typing, and leaves it on screen when there is no room to keep it', () => {
     classWith(1, `mine = "${'m'.repeat(500)}"`)
     const h = joinClass(2)
     const { code } = readStored(KEPT).t1.old
     limitStorage(20)
     type(h, LONG)
     expect(readStored(taskKey('t1')).code).toBe(LONG)
-    press(h, BRING, code)
-    press(h, UNDO, LONG)
+    press(h, BRING, LONG)
+    expect(code).not.toBe(LONG)
+  })
+
+  it('does not swap when saving the last code would push out what it replaces', () => {
+    classWith(1, `mine = "${'m'.repeat(500)}"`)
+    const h = joinClass(2)
+    type(h, 'today = 2')
+    limitStorage(80)
+    press(h, BRING, 'today = 2')
   })
 
   it('still saves sandbox work, at the cost of another lesson’s last code', () => {
