@@ -31,7 +31,7 @@ export default function ShortAnswerQuiz({
   // An unsent answer from before a reload goes back in the box, until the child types.
   const typed = React.useRef(false)
   React.useEffect(() => {
-    if (savedDraft && !typed.current && !selectedAnswer) setLocalAnswer(savedDraft)
+    if (savedDraft && !typed.current) setLocalAnswer(savedDraft)
   }, [savedDraft, selectedAnswer])
 
   function handleType(value) {

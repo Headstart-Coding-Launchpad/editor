@@ -28,6 +28,13 @@ describe('an unsent short answer after a reload', () => {
     expect(box()).toHaveValue('because loops repeat')
   })
 
+  it('beats the answer already sent, when they were changing it', () => {
+    const sent = { ...activity('a better reason'), state: 'first reason' }
+    const { rerender } = render(<ActivityHost task={task} activity={{ ...sent, state: null }} />)
+    rerender(<ActivityHost task={task} activity={sent} />)
+    expect(box()).toHaveValue('a better reason')
+  })
+
   it('never overwrites what the child is typing, or refills a box they emptied', () => {
     const { rerender } = render(host(null))
     fireEvent.change(box(), { target: { value: 'new' } })
