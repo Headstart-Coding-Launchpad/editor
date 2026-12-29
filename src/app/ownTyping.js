@@ -2,13 +2,20 @@
 // back (selectPythonTaskCode's restoreOwn). localStorage headstart_{lessonId}_typed_{anonymousId}:
 // { session: the class's createdAt, reset: the tutor's last remoteResetPushedAt seen,
 //   tasks: { taskId: the teacherEditAppliedAt seen when typing, or 0 } }.
+// Solo work (session SOLO) adds to and takes from the last class's marks, whichever class it was,
+// so the next one knows which saves the child typed (lastClassCode.js).
+import { setItemMakingRoom } from './studentStorage.js'
+
+export const SOLO = 'solo'
 const keyFor = ({ lessonId, actorId }) => `headstart_${lessonId}_typed_${actorId}`
 
 function readRecord(where) {
   if (where.session == null || where.actorId == null) return null
   try {
     const record = JSON.parse(localStorage.getItem(keyFor(where)))
-    return record?.session === where.session ? { ...record, tasks: { ...record.tasks } } : null
+    return record && [record.session, SOLO].includes(where.session)
+      ? { ...record, tasks: { ...record.tasks } }
+      : null
   } catch {
     return null
   }
@@ -17,8 +24,8 @@ function readRecord(where) {
 const readTasks = (where) => readRecord(where)?.tasks ?? {}
 
 function writeTasks(where, tasks) {
-  const { session, reset } = where
-  localStorage.setItem(keyFor(where), JSON.stringify({ session, reset, tasks }))
+  const { session, reset } = (where.session === SOLO && readRecord(where)) || where
+  setItemMakingRoom(keyFor(where), JSON.stringify({ session, reset, tasks }))
 }
 
 // For a write that takes marks away.
@@ -51,6 +58,14 @@ export function forgetTyped(where, taskId) {
   if (!(taskId in tasks)) return
   delete tasks[taskId]
   writeFewer(where, tasks)
+}
+
+/** The tasks typed on before this class or solo visit. A class takes them: its own start fresh. */
+export function takeTypedBefore(where) {
+  if (readRecord(where) && where.session !== SOLO) return []
+  const typed = Object.keys(readTasks({ ...where, session: SOLO }))
+  if (where.session !== SOLO) localStorage.removeItem(keyFor(where))
+  return typed
 }
 
 // A tutor's reset (or "Send stage to all") newer than the marks: the task it replaced loses its

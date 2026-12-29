@@ -9,6 +9,7 @@ import { getTaskLineHintSets } from '../../shared/lineHints'
 import { freezeValueLocks, getTaskLockSets } from '../../shared/lockedLines'
 import OutputPanel from '../../app/components/OutputPanel'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
+import LastCodeLine from '../../shared/LastCodeLine'
 import SplitPane from '../../shared/SplitPane'
 import {
   CollapsedPanelRail,
@@ -569,6 +570,7 @@ export default function StudentWorkspace({
           <PredictRunLockNote lock={runLock} onReveal={revealTags} />
         </div>
       )}
+      {showEditableHeader && <LastCodeLine cs={cs} />}
       {slowMoShown && (showEditableHeader || slowMoView) && (
         <SlowMoBar
           slowMo={slowMoControls}

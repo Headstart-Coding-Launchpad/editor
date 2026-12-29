@@ -54,6 +54,7 @@ import { getPreviewDoc, resolveIframeErrorLocation } from '../../modules/html/if
 import { buildCodeCheckContext } from '../codeCheckContext'
 import { useCheckFeedback } from './useCheckFeedback'
 import { useLatestRef } from './useLatestRef'
+import { useLastClassCode } from './useLastClassCode'
 import { buildStudentHintState, lastErrorLine } from '../studentHints.js'
 import { useSandboxCodePush } from './useSandboxCodePush'
 import { undoSandboxRun } from './undoSandboxRun'
@@ -109,7 +110,7 @@ import {
   onPythonStuckChange,
 } from '../../modules/python/pythonHealth'
 import { isReloadResume, markReloadResume, reloadPage } from '../pythonReload'
-import { forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
+import { SOLO, forgetTyped, noteReset, noteTyped, typedEdit } from '../ownTyping'
 import { initPyodide } from '../../modules/python/pyodide'
 
 // The generic work slot before any module has loaded work into it.
@@ -1472,25 +1473,59 @@ export function useStudentCodeState({
   const isBorrowed = (taskId) => codeTrailRef.current.borrowed === String(taskId)
   // A module's last-edited task this live lesson (lesson end carry; in memory, lost on reload).
   const newestCodeTaskId = useRef((type) => codeTrailRef.current.last?.[type] ?? null).current
-  // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back.
+  // The child's own typing in this class (src/app/ownTyping.js): a reload gives it back. Solo too,
+  // for the next class's "Bring back my last code".
+  const ownLesson = !!lesson && !lesson.isPlayground && !teacherPresentation && !previewMode
   const myTyping = () => {
     const actorId = effectiveIdentity?.anonymousId
-    const { createdAt: session, students } = sessionRef.current ?? {}
+    const { createdAt, students } = sessionRef.current ?? {}
+    const session = ownLesson && phaseRef.current === 'solo' ? SOLO : createdAt
     const reset = students?.[actorId]?.remoteResetPushedAt ?? null
     const edit = students?.[actorId]?.teacherEditAppliedAt ?? 0
     return { lessonId, actorId, session, reset, edit }
   }
   // For code replaced by anything else.
   const forgetMark = () => forgetTyped(myTyping(), currentTaskIdRef.current)
-  // The child's own edit in a live lesson: this task's save now holds the newest code.
+  const lastCode = useLastClassCode({
+    where: ownLesson && ['lesson', 'sandbox', 'solo'].includes(phase) ? myTyping() : null,
+    tasks: lesson?.tasks,
+    taskId: currentTaskId,
+    offered: phase === 'lesson' && !inPersonalSandbox && work.taskId === currentTaskId,
+    current: () => {
+      const { work: shown, meta } = storedWork(lesson.type)
+      return { code: shown, ...meta }
+    },
+    saved: () => persistence.readSavedCode(effectiveIdentity.anonymousId, currentTaskId),
+    put: putKeptWork,
+  })
+  // Puts kept code on the task as the child's own edit (`typed` false: as it was, not theirs):
+  // saved, live to the tutor, and the run and its pass gone as after Reset. No check runs.
+  function putKeptWork({ code: work, arcadeDesign }, typed) {
+    const definition = workSlotDefinition(lesson.type)
+    const { workSlot } = definition
+    const meta = { arcadeDesign }
+    const value = restoreWork(lesson.type, workSlot.fromStored({ work, meta }, workSlot.empty()))
+    noteCodeEdit(lesson.type)
+    if (!typed) forgetMark()
+    persistRestoredWork(lesson.type, value)
+    publishUnrun(definition, work, workSlot.stored(value).meta)
+    clearRun()
+    resetCheckFeedback()
+    mirrorToWatcher('')
+  }
+  // The child's own edit in a live lesson: this task's save now holds the newest code. Typing on
+  // code is marked in solo too.
   function noteCodeEdit(moduleType) {
     const trail = codeTrailRef.current
     const taskId = currentTaskIdRef.current
-    if (!trail.last || phaseRef.current !== 'lesson' || inPersonalSandboxRef.current) return
+    const live = phaseRef.current === 'lesson'
+    if ((live ? !trail.last : phaseRef.current !== 'solo') || inPersonalSandboxRef.current) return
     if (isModuleHostedActivityTask(findTaskById(lessonRef.current?.tasks, taskId))) return
-    trail.last[moduleType] = taskId
-    trail.borrowed = null
-    noteTyped(myTyping(), taskId)
+    if (live) {
+      trail.last[moduleType] = taskId
+      trail.borrowed = null
+    }
+    if (workSlotDefinition(moduleType)?.workSlot.kind === 'code') noteTyped(myTyping(), taskId)
   }
 
   // Loads a work-slot module's work for a task, per its workSlot.kind:
@@ -3577,18 +3612,24 @@ export function useStudentCodeState({
     if (Object.hasOwn(meta, 'arcadeDesign'))
       handleArcadeDesignChange(meta.arcadeDesign, { reset: phaseRef.current === 'sandbox' })
     restoreWork(moduleType, starter)
-    if (canPublishTeacherLive())
-      publishTeacherLive({
-        ...liveWorkFields(definition, starterWork),
-        output: '',
-        runStatus: null,
-        checkPassed: false,
-        checkAttempted: false,
-      })
+    publishUnrun(definition, starterWork)
     clearRun()
     resetCheckFeedback()
     // A tutor sandbox's Reset leaves the task's own work, and so its mark.
     if (phaseRef.current !== 'sandbox') forgetMark()
+  }
+
+  // Go Live from this screen: work put there afresh, with no run or check yet.
+  function publishUnrun(definition, stored, meta = {}) {
+    if (!canPublishTeacherLive()) return
+    publishTeacherLive({
+      ...liveWorkFields(definition, stored),
+      ...meta,
+      output: '',
+      runStatus: null,
+      checkPassed: false,
+      checkAttempted: false,
+    })
   }
 
   function handleShowCodeStage(stageIndex) {
@@ -3975,6 +4016,8 @@ export function useStudentCodeState({
     stageResult,
     variablesPanel,
     predictRunLock,
+    // "Bring back my last code": { back, swap } or null (LastCodeLine).
+    lastCode,
     running,
     runningTests,
     testResults,
