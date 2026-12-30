@@ -45,43 +45,79 @@ const lesson = () =>
     ],
   })
 const sendStage = { remoteResetPushedAt: 10, remoteResetAction: 'stage_0' }
+const sendComplete = { remoteResetPushedAt: 10, remoteResetAction: 'complete' }
 const status = (value) => ({ carryStatus: { [ANON]: { t1: { status: value, at: 1 } } } })
 const render = () =>
   renderStudentCodeState({ lesson: lesson(), session: makeSession({ currentTaskId: 't1' }) })
+const endHold = async (h, value) => {
+  h.updateSession(status(value))
+  await waitFor(() => expect(h.result.current.crossLessonCarry.state).toBe(value))
+}
+// [status the tutor's client writes, state the wait ends on]
+const NOTHING_CARRIED = ['none', 'starter']
 
 describe('blocks sent while carried blocks are still loading', () => {
-  it.each(['found', 'none'])("do not replace the child's work (%s)", async (value) => {
+  it("do not replace the child's carried work", async () => {
     const h = render()
     expect(h.result.current.crossLessonCarry.state).toBe('hold')
     h.updateStudent(sendStage)
-
-    h.updateSession(status(value))
-    await waitFor(() => expect(h.result.current.crossLessonCarry.state).toBe(value))
+    await endHold(h, 'found')
 
     expect(h.result.current.scratchExternalState).toBe(null)
     expect(h.result.current.scratchActiveStageIndex).toBe(null)
   })
 
-  it('stay away when the wait ends while the child is in their own sandbox', async () => {
+  it.each(NOTHING_CARRIED)('still arrive when nothing is carried (%s)', async (value) => {
+    const h = render()
+    h.updateStudent(sendStage)
+    await endHold(h, value)
+
+    expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('stage0'))
+    expect(h.result.current.scratchActiveStageIndex).toBe(0)
+  })
+
+  it.each([
+    ['found', null],
+    ['none', scratchBlocks('stage0')],
+  ])('wait out the own sandbox correctly (%s)', async (value, expected) => {
     const h = render()
     h.updateStudent(sendStage)
     actSync(() => h.result.current.handleEnterPersonalSandbox())
-
-    h.updateSession(status('found'))
-    await waitFor(() => expect(h.result.current.crossLessonCarry.state).toBe('found'))
+    await endHold(h, value)
     actSync(() => h.result.current.handleLeavePersonalSandbox())
 
-    expect(h.result.current.scratchExternalState).toBe(null)
+    expect(h.result.current.scratchExternalState).toEqual(expected)
   })
 
   it('still reach the workspace when sent after the wait', async () => {
     const h = render()
-    h.updateSession(status('found'))
-    await waitFor(() => expect(h.result.current.crossLessonCarry.state).toBe('found'))
+    await endHold(h, 'found')
 
     h.updateStudent(sendStage)
 
     expect(h.result.current.scratchExternalState).toEqual(scratchBlocks('stage0'))
     expect(h.result.current.scratchActiveStageIndex).toBe(0)
+  })
+})
+
+describe('complete code sent while carried blocks are still loading', () => {
+  it('is not marked as shown when it is dropped', async () => {
+    const h = render()
+    h.updateStudent(sendComplete)
+    await endHold(h, 'found')
+    actSync(() => h.result.current.consumePushedWork(false))
+
+    expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+  })
+
+  it('is marked as shown once the workspace loads it', async () => {
+    const h = render()
+    h.updateStudent(sendComplete)
+    await endHold(h, 'none')
+    expect(h.writers.recordCompleteShownSignal).not.toHaveBeenCalled()
+
+    actSync(() => h.result.current.consumePushedWork(false))
+
+    expect(h.writers.recordCompleteShownSignal.mock.calls).toEqual([[ANON, 't1', 'teacherReset']])
   })
 })
