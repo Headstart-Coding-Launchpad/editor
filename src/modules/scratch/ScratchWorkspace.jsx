@@ -1107,7 +1107,12 @@ export default function ScratchWorkspace({
       clonesRef.current,
       backdropNameRef.current,
       selected,
-      slowMoLiveRef.current
+      slowMoLiveRef.current,
+      // An array: a name like a.b is no database key, and NaN/Infinity no database value.
+      allVariables(task?.variables, createdVariablesRef.current).map(({ name }) => {
+        const value = variableRuntimeRef.current[name] ?? 0
+        return { name, value: typeof value === 'number' && !isFinite(value) ? `${value}` : value }
+      })
     )
   }
 
@@ -2486,7 +2491,8 @@ export default function ScratchWorkspace({
       restoreSprites(newSprites, externalSpriteState?.spriteStates)
     }
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
-    if (meta.variableValues) {
+    // A mirror's live values are newer than any saved ones.
+    if (meta.variableValues && !(readOnly && externalSpriteState?.variables)) {
       replaceVariables(variableRuntimeRef.current, meta.variableValues)
       setVariableValues({ ...meta.variableValues })
     }
@@ -2557,6 +2563,8 @@ export default function ScratchWorkspace({
       backdropNameRef.current = externalSpriteState.backdropName
       setBackdropName(externalSpriteState.backdropName)
     }
+    const { variables: sent } = externalSpriteState
+    if (sent) setVariableValues(Object.fromEntries(sent.map((v) => [v.name, v.value])))
   }, [externalSpriteState, status, readOnly])
 
   // ── Live cursor (mirror) ──────────────────────────────────────────────────────
@@ -2824,6 +2832,7 @@ export default function ScratchWorkspace({
     signal.variables = variableRuntimeRef.current // shared by every script, live
     signal.onVariablesChange = (vars) => {
       setVariableValues({ ...vars })
+      reportSpriteStates()
       const shown = signal.variableVisibility // set by a show or hide variable block
       if (!shown) return
       signal.variableVisibility = null
@@ -3182,12 +3191,12 @@ export default function ScratchWorkspace({
     clearClones()
     runningRef.current = false
     setRunning(false)
+    replaceVariables(variableRuntimeRef.current, {}) // before the report below
     const reset = initSpriteStates(sprites)
     commitSpriteStates(reset)
     const defaultBackdrop = getStartingBackdropName(backdrops)
     backdropNameRef.current = defaultBackdrop
     setBackdropName(defaultBackdrop)
-    replaceVariables(variableRuntimeRef.current, {})
     setVariableValues({})
     lastCheckRef.current = null
     lastCheckSuggestionRef.current = ''

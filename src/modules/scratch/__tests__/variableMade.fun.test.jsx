@@ -376,3 +376,32 @@ describe('a variable the child made, with none authored', () => {
     180000
   )
 })
+
+describe('a variable value, sent to the tutor', () => {
+  const set = { type: 'data_setvariableto', fields: { VARIABLE: 'score' }, inputs: num(5) }
+  const over = { check: null, variables: [{ name: 'score', showOnStage: true }] }
+
+  it('is reported when a script sets it, and again as 0 after Reset Stage', async () => {
+    const report = vi.fn()
+    await open(flag(set), over, { onSpriteStatesChange: report, calm: {} })
+    const sent = () => report.mock.calls.at(-1)?.[5]
+    run()
+    await waitFor(() => expect(sent()).toEqual([{ name: 'score', value: 5 }]))
+    await settle(300)
+    fireEvent.click(
+      [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
+    )
+    expect(sent()).toEqual([{ name: 'score', value: 0 }])
+  }, 180000)
+
+  it("shows in the tutor's mirror, and an older saved value never replaces it", async () => {
+    const state = (value) => ({ ...starter, __meta__: { variableValues: { score: value } } })
+    const live = { variables: [{ name: 'score', value: 9 }] }
+    const w = await open(state(1), over, { readOnly: true, watchView: true })
+    w.push({ externalState: state(1), externalSpriteState: live })
+    await waitFor(() => expect(pill('score')).toBe('9'))
+    w.push({ externalState: state(2), externalSpriteState: live })
+    await settle(200)
+    expect(pill('score')).toBe('9')
+  }, 180000)
+})
