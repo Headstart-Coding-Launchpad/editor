@@ -69,6 +69,7 @@ import {
   variablesAfterReset,
   variablesMade,
   sentVariables,
+  savedVariables,
   shownValues,
 } from './madeVariables.js'
 import {
@@ -876,6 +877,7 @@ export default function ScratchWorkspace({
   // The tutor's "watch one student" view when it is allowed to lay out wide (StudentModal on a
   // PC screen): keeps its own remembered Blocks/Stage tab, like forceCompact does.
   watchView = false,
+  inPersonalSandbox = false, // a tutor watching the child's own sandbox
   onVisiblePanesChange = null,
   highlightedPanes = null,
   forcedPane = null,
@@ -1591,18 +1593,20 @@ export default function ScratchWorkspace({
             actions: childActionsRef.current,
           }
       if (did?.actions?.length) states.__meta__ = { ...states.__meta__, did }
-      // For a tutor's view only (madeVariables.js): a child's run never reads these back.
-      if (runtimeKeyRef.current && variablesAtRef.current) {
-        const values = { ...variableRuntimeRef.current }
-        const at = variablesAtRef.current
-        const shownVariables = { taskId: taskRef.current?.id ?? null, at, values }
-        states.__meta__ = { ...states.__meta__, shownVariables }
-      }
+      addShownVariables(states)
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
       onStateChangeRef.current?.(states)
     } catch {}
   }, [])
+
+  // For a tutor's view only (madeVariables.js): a child's run never reads these back.
+  function addShownVariables(states) {
+    if (!runtimeKeyRef.current || !variablesAtRef.current) return
+    const at = variablesAtRef.current
+    const shownVariables = savedVariables(taskRef.current, at, variableRuntimeRef.current)
+    states.__meta__ = { ...states.__meta__, shownVariables }
+  }
 
   // Only a child's own work (it has a runtimeKey): never the Builder's starter or stage blocks.
   function currentSavedStage() {
@@ -2588,8 +2592,8 @@ export default function ScratchWorkspace({
   useEffect(() => {
     if (!readOnly || status !== 'ready') return
     const meta = (normExtStates ?? normInitStatesRef.current)?.__meta__
-    setVariableValues(shownValues(meta, externalSpriteState, task?.id))
-  }, [normExtStates, externalSpriteState, status, metaPass, readOnly, task?.id])
+    setVariableValues(shownValues(meta, externalSpriteState, task?.id, inPersonalSandbox))
+  }, [normExtStates, externalSpriteState, status, metaPass, readOnly, task?.id, inPersonalSandbox])
 
   // ── Live cursor (mirror) ──────────────────────────────────────────────────────
   // A stale (no longer updating) cursor fades out rather than freezing in place.
@@ -2917,6 +2921,7 @@ export default function ScratchWorkspace({
         if (childDone().length && pendingSyncRef.current) emitWorkspaceState()
         const meta = lastEmittedStateRef.current?.__meta__
         if (childDone().length && meta) workspaceStates.__meta__ = meta
+        addShownVariables(workspaceStates) // this run's, not the last save's
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
           workspaceStates[id] = saveWorkspace(BlocklyRef.current, ws)
         }

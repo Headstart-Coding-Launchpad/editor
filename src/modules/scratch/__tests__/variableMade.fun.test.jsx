@@ -4,6 +4,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import * as Blockly from 'blockly'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
+import ScratchTeacherLiveView from '../TeacherLiveView.jsx'
+import { withShownValues } from '../madeVariables.js'
 import { ScratchCheckEditor } from '../scratchEditors.jsx'
 import { selectScratchInitialProject } from '../../../app/studentTaskContent.js'
 
@@ -458,4 +460,51 @@ describe('a variable value, sent to the tutor', () => {
       report.mock.calls.filter((c) => c[5].list[0].value === 5).map((c) => c[3])
     ).not.toContain('cat')
   }, 180000)
+
+  it('is in the run report of an after-run check, for a tutor who was not watching', async () => {
+    const check = { type: 'variable_equals', variableName: 'score', value: 5 }
+    const w = await open(flag(set), { ...over, check }, { calm: {} })
+    run()
+    await waitFor(() => expect(w.passed()).toBe(true), { timeout: 8000 })
+    const [, snapshot] = w.onCheckResult.mock.calls.at(-1)
+    expect(snapshot.workspaceStates.__meta__?.shownVariables?.values).toEqual({ score: 5 })
+  }, 180000)
+
+  it("shows a child's personal sandbox values, though the tutor's task is the class one", async () => {
+    const saved = {
+      ...starter,
+      __meta__: { shownVariables: { taskId: null, at: 1, values: { score: 4 } } },
+    }
+    const props = { task: { ...task, ...over }, scratchState: saved, inPersonalSandbox: true }
+    const view = render(<ScratchTeacherLiveView {...props} />)
+    await waitFor(() => expect(pill('score')).toBe('4'), { timeout: 30000 })
+    const list = [{ name: 'score', value: 6 }]
+    view.rerender(
+      <ScratchTeacherLiveView
+        {...props}
+        spriteState={{ updatedAt: 2, variables: { taskId: 'scratch-sandbox', list } }}
+      />
+    )
+    await waitFor(() => expect(pill('score')).toBe('6'))
+  }, 180000)
+
+  it('saves Infinity as the live path sends it, not as null', async () => {
+    const big = { ...set, inputs: num('Infinity') }
+    const w = await open(flag(big), over, { calm: {} })
+    run()
+    await waitFor(() => expect(w.lastSave()?.__meta__?.shownVariables).toBeDefined(), {
+      timeout: 8000,
+    })
+    expect(w.lastSave().__meta__.shownVariables.values.score).toBe('Infinity')
+  }, 180000)
+
+  it("seeds a tutor's edit with this task's saved values, never over the work's own", () => {
+    const meta = { shownVariables: { taskId: 't1', at: 1, values: { score: 5 } } }
+    const work = { ...starter, __meta__: meta }
+    expect(withShownValues(work, 't1').__meta__.variableValues).toEqual({ score: 5 })
+    expect(withShownValues(work, 't2')).toBe(work)
+    const own = { ...starter, __meta__: { ...meta, variableValues: { score: 1 } } }
+    expect(withShownValues(own, 't1')).toBe(own)
+    expect(withShownValues(null, 't1')).toBe(null)
+  })
 })
