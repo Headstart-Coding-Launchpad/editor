@@ -32,7 +32,6 @@ test("the class link still works after the tutor's connection drops for a moment
   await expect(tutor.studentRow('Student One')).toHaveAttribute('data-status', 'online')
 
   await one.reopenLink()
-  test.fail(true, 'The room is removed when the tutor drops and is not put back on reconnecting')
   await expectLinkWorks(one)
 })
 
@@ -49,7 +48,6 @@ test('the class link still works after the tutor closes a second dashboard tab',
   await expect(one.page.locator('h2')).toHaveText(['Say hello'])
 
   await one.reopenLink()
-  test.fail(true, 'Any of the tutor’s tabs closing removes the room for all of them')
   await expectLinkWorks(one)
 })
 
@@ -60,6 +58,18 @@ test('the class link works while the class is in the tutor’s sandbox', async (
   await expect(one.page.getByText('SANDBOX', { exact: true })).toBeVisible()
 
   await one.reopenLink()
-  test.fail(true, 'The room is only kept while the session is waiting or active, not in a sandbox')
   await expect(one.page.getByText('SANDBOX', { exact: true })).toBeVisible({ timeout: 8_000 })
+})
+
+test('the class link closes when the session ends, with two dashboard tabs open', async ({
+  classroom,
+}) => {
+  const { tutor } = await classroom.start()
+  const second = await tutor.page.context().newPage()
+  await second.goto(`#/lesson/${classroom.lesson.id}?teacher=true`)
+  await expect(second.getByRole('button', { name: 'End Session' })).toBeVisible()
+
+  await tutor.endSession()
+  await expect(second.getByRole('button', { name: 'Restart Session' })).toBeVisible()
+  await expect.poll(() => readDatabase(classroom.roomPath)).toBeNull()
 })

@@ -68,6 +68,7 @@
 // Ryan OK 29 Dec 2026 ('Yes merge class fixes', +40): integrate/class-fixes-29-dec, 226048 -> 226088.
 // Ryan OK 29 Dec 2026 ('yes merge bring back', asked as +219): feature/bring-back-simple, 226088 -> 226307, useStudentCodeState.js 4144 -> 4187.
 // Ryan OK 29 Dec 2026 ('Yes merge small fixes', asked as +36): integrate/small-fixes-29-dec, 226307 -> 226343.
+// Ryan OK 30 Dec 2026 ('Cool yes merge class link', asked as +33): fix/class-link-rejoin, 226343 -> 226376.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
