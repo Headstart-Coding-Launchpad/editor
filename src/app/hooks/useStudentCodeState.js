@@ -1048,10 +1048,12 @@ export function useStudentCodeState({
     if (reason) recordCarryFallback(crossLessonFallbackRecord(taskId, carry, reason))
     // The hold ended: load the task again, now from the carried work or the starter. Nothing
     // was editable while held, so nothing of the student's is replaced.
+    if (previous.taskId !== taskId || previous.state !== 'hold' || state === 'hold') return
+    // Work pushed during the hold is dropped, as the load drops it from a code editor: left
+    // held, the workspace (Scratch) would open and load it over the carried blocks.
+    setPushedWork(null)
+    setPushedStageIndex(null)
     if (
-      previous.taskId === taskId &&
-      previous.state === 'hold' &&
-      state !== 'hold' &&
       (phase === 'lesson' || phase === 'solo') &&
       effectiveIdentity &&
       lesson &&
