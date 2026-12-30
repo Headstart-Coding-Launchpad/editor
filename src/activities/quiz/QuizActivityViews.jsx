@@ -39,6 +39,7 @@ export function QuizActivityStudentView({
   onChange,
   onSubmit,
   onDraft,
+  savedDraft,
   readOnly = false,
   teacher = false,
   result = null,
@@ -62,6 +63,7 @@ export function QuizActivityStudentView({
       selectedAnswer={selectedAnswer}
       onSelectAnswer={onSelectAnswer}
       onDraftChange={readOnly ? undefined : onDraft}
+      savedDraft={readOnly ? undefined : savedDraft}
       submitted={!!result?.submitted}
       checkPassed={result?.passed ?? undefined}
       disabled={readOnly}

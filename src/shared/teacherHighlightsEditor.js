@@ -303,13 +303,25 @@ export const teacherHighlightsField = StateField.define({
           grew && now >= h.indent + unit && codeAt(state, next.from) === codeAt(startState, h.from)
         )
       }
+      // A pin past the end of the code as it first arrived (the child's saved code not loaded
+      // yet) goes to its stored spot once the code reaches it. Only that first load: a later
+      // change must not make it jump. Hidden ones too.
+      const move = (h) => {
+        const next = mapItem(h, transaction.changes)
+        if (!byUser && next.want <= doc.length) {
+          next.from = next.to = next.want
+          if ('indent' in next) next.indent = indentAt(state, next.from)
+        }
+        if (byUser || startState.doc.length > 0) delete next.want
+        return next
+      }
       highlights = highlights
         .filter((h) => !touched.has(h.id))
         .flatMap((h) => {
-          const next = mapItem(h, transaction.changes)
+          const next = move(h)
           return done(h, next) || (!isPin(h) && next.from >= next.to) ? [] : [next]
         })
-      hidden = new Map([...hidden].map(([id, h]) => [id, mapItem(h, transaction.changes)]))
+      hidden = new Map([...hidden].map(([id, h]) => [id, move(h)]))
       changed = true
     }
     for (const effect of transaction.effects) {
@@ -341,6 +353,8 @@ export const teacherHighlightsField = StateField.define({
         if (!isPin(h) && from >= to) continue
         const { id, kind, emoji, note, pending } = h
         const item = { id, kind, emoji, note, pending, from, to }
+        const want = back ? back.want : h.from
+        if (isPin(h) && want > max) item.want = want
         if (isPin(h) && !pending && NOTE_SHAPES[emoji]?.indent)
           item.indent = back ? placed.indent : indentAt(transaction.state, from)
         highlights.push(item)

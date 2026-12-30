@@ -39,6 +39,12 @@ describe('useSideQuests with one student in a live lesson', () => {
     expect(preview.result.current.available).toBe(true)
   })
 
+  // Ryan 29 Dec: a lesson being filmed shows no side-quests.
+  it('offers none while the lesson is being recorded', () => {
+    const { result } = renderSideQuests({ phase: 'solo', session: null, previewMode: 'recording' })
+    expect(result.current.available).toBe(false)
+  })
+
   it('never closes a side-quest the child is already doing', () => {
     const { result, rerender } = renderSideQuests({ session: sessionWith('me', 'pal') })
     act(() => result.current.openQuest(0))

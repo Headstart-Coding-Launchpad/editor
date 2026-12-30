@@ -37,12 +37,24 @@ function safeParse(key) {
   }
 }
 
+// The copies for "Bring back my last code" (lastClassCode.js) are extras: when storage is full they
+// go, every lesson's, so that the child's work still saves.
+export function setItemMakingRoom(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    for (const other of Object.keys(localStorage))
+      if (other.includes('_lastclass_')) localStorage.removeItem(other)
+    localStorage.setItem(key, value)
+  }
+}
+
 export function loadSavedCode(lessonId, taskId, anonymousId) {
   return safeParse(studentTaskStorageKey(lessonId, taskId, anonymousId))
 }
 
 export function saveCode(lessonId, taskId, anonymousId, data) {
-  localStorage.setItem(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify(data))
+  setItemMakingRoom(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify(data))
 }
 
 export function loadSavedFile(lessonId, taskId, filename, anonymousId) {
@@ -61,7 +73,7 @@ export function loadSavedFileRecord(lessonId, taskId, filename, anonymousId) {
 }
 
 export function saveFileRecord(lessonId, taskId, filename, anonymousId, record) {
-  localStorage.setItem(
+  setItemMakingRoom(
     studentFileStorageKey(lessonId, taskId, filename, anonymousId),
     JSON.stringify(record)
   )
@@ -72,7 +84,7 @@ export function loadPersonalSandboxCode(lessonId, anonymousId, moduleId = null) 
 }
 
 export function savePersonalSandboxCode(lessonId, anonymousId, data, moduleId = null) {
-  localStorage.setItem(
+  setItemMakingRoom(
     personalSandboxStorageKey(lessonId, anonymousId, moduleId),
     JSON.stringify(data)
   )
@@ -94,14 +106,14 @@ export function savePersonalSandboxFileRecord(
   record,
   moduleId = null
 ) {
-  localStorage.setItem(
+  setItemMakingRoom(
     personalSandboxFileStorageKey(lessonId, filename, anonymousId, moduleId),
     JSON.stringify(record)
   )
 }
 
 export function savePersonalSandboxFs(lessonId, anonymousId, fs, moduleId = null) {
-  localStorage.setItem(
+  setItemMakingRoom(
     personalSandboxStorageKey(lessonId, anonymousId, moduleId),
     JSON.stringify({ fs })
   )
@@ -112,7 +124,7 @@ export function loadSavedFs(lessonId, taskId, anonymousId) {
 }
 
 export function saveFsState(lessonId, taskId, anonymousId, fs) {
-  localStorage.setItem(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ fs }))
+  setItemMakingRoom(studentTaskStorageKey(lessonId, taskId, anonymousId), JSON.stringify({ fs }))
 }
 
 export function loadPersonalSandboxDesktop(lessonId, anonymousId, moduleId = null) {
@@ -120,7 +132,7 @@ export function loadPersonalSandboxDesktop(lessonId, anonymousId, moduleId = nul
 }
 
 export function savePersonalSandboxDesktop(lessonId, anonymousId, desktop, moduleId = null) {
-  localStorage.setItem(
+  setItemMakingRoom(
     personalSandboxStorageKey(lessonId, anonymousId, moduleId),
     JSON.stringify({ desktop })
   )
@@ -131,7 +143,7 @@ export function loadSavedDesktop(lessonId, taskId, anonymousId) {
 }
 
 export function saveDesktopState(lessonId, taskId, anonymousId, desktop) {
-  localStorage.setItem(
+  setItemMakingRoom(
     studentTaskStorageKey(lessonId, taskId, anonymousId),
     JSON.stringify({ desktop })
   )
@@ -155,7 +167,7 @@ export function loadSideQuestWork(lessonId, taskId, index, anonymousId) {
 
 export function saveSideQuestWork(lessonId, taskId, index, anonymousId, record) {
   try {
-    localStorage.setItem(
+    setItemMakingRoom(
       sideQuestStorageKey(lessonId, taskId, index, anonymousId),
       JSON.stringify(record)
     )
@@ -180,7 +192,7 @@ export function loadSideQuestOffered(lessonId, taskId, anonymousId) {
 
 export function saveSideQuestOffered(lessonId, taskId, anonymousId) {
   try {
-    localStorage.setItem(
+    setItemMakingRoom(
       sideQuestOfferStorageKey(lessonId, taskId, anonymousId),
       JSON.stringify({ at: Date.now() })
     )

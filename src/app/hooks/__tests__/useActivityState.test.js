@@ -452,6 +452,23 @@ describe('useActivityState: answer drafts', () => {
     )
   })
 
+  it('drops a stored draft when the tutor edits the answer, so it cannot come back', () => {
+    const stored = { taskId: OPEN_SHORT_ANSWER_TASK.id, text: 'old words', at: 1 }
+    const { writers, updateStudent } = renderDrafts({
+      session: makeSession({ student: { currentDraft: stored } }),
+    })
+    updateStudent({
+      currentDraft: stored,
+      teacherAnswerEdit: {
+        answer: 'Loops repeat code',
+        passed: null,
+        taskId: OPEN_SHORT_ANSWER_TASK.id,
+        at: 88,
+      },
+    })
+    expect(writers.writeStudentDraft).toHaveBeenCalledWith(ANON, null)
+  })
+
   it('clears the draft on submit, and when the box is emptied', async () => {
     const { result, writers } = renderDrafts()
     act(() => result.current.activity.onDraft('Loops'))

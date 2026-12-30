@@ -31,8 +31,9 @@ export function useSideQuests({
   writeSideQuestCode,
 }) {
   const quests = useMemo(
-    () => (supportsSideQuests(moduleType) ? getSideQuests(task) : []),
-    [task, moduleType]
+    () =>
+      supportsSideQuests(moduleType) && previewMode !== 'recording' ? getSideQuests(task) : [],
+    [task, moduleType, previewMode]
   )
   const taskId = task?.id ?? null
   const anonymousId = identity?.anonymousId ?? null

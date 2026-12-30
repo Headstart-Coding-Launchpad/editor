@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudentWorkspace from '../StudentWorkspace'
 
@@ -421,6 +421,15 @@ describe('Python StudentWorkspace result tabs on smaller screens (P6-12)', () =>
     expect(screen.getByText('Picture updated. 1 new line in the Console')).toBeInTheDocument()
   })
 
+  it('brings the Console forward while input() is waiting for an answer', () => {
+    layoutState.layout = 'tabs'
+    renderWorkspace(
+      { task: { id: 't1', showVariables: { mode: 'view' } } },
+      { running: true, inputPrompt: 'Who is the tag for?' }
+    )
+    expect(screen.getByRole('tab', { name: 'Console' })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('puts the collapse button at the end of the tab strip', () => {
     layoutState.layout = 'tabs'
     cs.publishOutputCollapsed.mockClear()
@@ -782,5 +791,37 @@ describe('Python StudentWorkspace: the calm hint slot (phone portrait, sketch 4)
   it('side by side: no slot (the hint stays under the editor area)', () => {
     renderWith('side')
     expect(screen.queryByTestId('hint-slot')).not.toBeInTheDocument()
+  })
+})
+
+describe('Python StudentWorkspace "Bring back my last code"', () => {
+  const show = (props, lastCode = { back: false, swap: vi.fn() }) => {
+    render(
+      <StudentWorkspace
+        task={{ id: 't1' }}
+        cs={{ ...cs, lastCode, ...props?.cs }}
+        {...props?.view}
+      />
+    )
+    return lastCode
+  }
+
+  it('sits between the code row and the editor, and swaps on a tap', () => {
+    const { swap } = show()
+    const button = screen.getByRole('button', { name: 'Bring back my last code' })
+    const after = (a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(after(screen.getByRole('button', { name: 'Run' }), button)).toBeTruthy()
+    expect(after(button, screen.getByText('python-editor'))).toBeTruthy()
+    expect(button).not.toHaveClass('btn-primary')
+    fireEvent.click(button)
+    expect(swap).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits while a program runs, and is not on a view of someone else’s screen', () => {
+    show({ cs: { running: true } })
+    expect(screen.getByRole('button', { name: 'Bring back my last code' })).toBeDisabled()
+    cleanup()
+    show({ view: { isForcedTeacherLive: true, displayCode: '' } })
+    expect(screen.queryByText(/last time/)).toBeNull()
   })
 })

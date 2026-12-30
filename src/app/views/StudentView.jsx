@@ -446,10 +446,13 @@ export default function StudentView({
   exitSandboxRef.current = cs.exitPersonalSandbox
   resetForTaskRef.current = cs.resetForTaskChange
 
+  // Never moves currentTaskId, so persistence, Firebase and checks stay on the last task.
+  const [viewingCompletionScreen, setViewingCompletionScreen] = useState(false)
   useEffect(() => {
-    onTaskChange?.(viewingTaskId ?? currentTaskId)
+    const end = viewingCompletionScreen && previewMode === 'recording' // a recording times it
+    onTaskChange?.(end ? 'lesson-complete' : (viewingTaskId ?? currentTaskId))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewingTaskId, currentTaskId])
+  }, [viewingTaskId, currentTaskId, viewingCompletionScreen])
 
   const isMobile = useIsMobile()
   // The current task when its module's code can be downloaded as a .launchpad file
@@ -812,11 +815,6 @@ export default function StudentView({
     },
     [teacherPresentation, identity?.anonymousId, phase, currentTaskId]
   )
-
-  // Synthetic "lesson complete" screen shown after Next off the last solo task: it
-  // never touches currentTaskId (which stays pinned to the
-  // real last task) so it can't interfere with persistence, Firebase, or checks.
-  const [viewingCompletionScreen, setViewingCompletionScreen] = useState(false)
 
   // Looked up once per lesson so the completion screen can offer a linked solo
   // challenge lesson (see `companionOf` in the lesson schema) regardless of whether

@@ -15,6 +15,7 @@ export default function QuizTask({
   onSelectAnswer,
   // (text) => void: the unsubmitted text typed so far (short answer, typed gaps), for the tutor.
   onDraftChange,
+  savedDraft,
   submitted = false,
   checkPassed, // undefined = the check was not evaluated (ShortAnswerQuiz tells that from false)
   disabled = false,
@@ -31,6 +32,7 @@ export default function QuizTask({
     selectedAnswer,
     onSelectAnswer,
     onDraftChange,
+    savedDraft,
     submitted,
     checkPassed,
     disabled,

@@ -12,6 +12,7 @@ export default function ShortAnswerQuiz({
   // (text) => void: the unsubmitted answer typed so far, mirrored to the tutor as a draft
   // (useActivityState onDraft). '' when there is nothing new to show.
   onDraftChange,
+  savedDraft = null,
   submitted,
   checkPassed,
   disabled,
@@ -27,7 +28,14 @@ export default function ShortAnswerQuiz({
     setLocalAnswer(typeof selectedAnswer === 'string' ? selectedAnswer : '')
   }, [selectedAnswer])
 
+  // An unsent answer from before a reload goes back in the box, until the child types.
+  const typed = React.useRef(false)
+  React.useEffect(() => {
+    if (savedDraft && !typed.current) setLocalAnswer(savedDraft)
+  }, [savedDraft, selectedAnswer])
+
   function handleType(value) {
+    typed.current = true
     setLocalAnswer(value)
     // Text that matches the submitted answer is not a draft.
     const submittedText = typeof selectedAnswer === 'string' ? selectedAnswer : ''
@@ -60,7 +68,8 @@ export default function ShortAnswerQuiz({
   // A task with a check has a right answer: no "Got it" once the check was evaluated and failed.
   // Unevaluated (checkPassed undefined) and open answers always get it.
   const markedWrong = !!task?.check && checkPassed === false
-  const submittedAnswer = localAnswer || (typeof selectedAnswer === 'string' ? selectedAnswer : '')
+  // What was sent, never the words still in the box.
+  const submittedAnswer = (typeof selectedAnswer === 'string' && selectedAnswer) || localAnswer
 
   return (
     <div style={s.wrap}>

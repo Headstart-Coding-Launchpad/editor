@@ -184,6 +184,9 @@ already recording at Start. `pausedMs` is how long it was paused in all. `stoppe
 of Stop, so the file runs on a second or two, until "Stop now". `obsFile` and
 `obsFileStartMs` are not there without OBS.
 
+The **Lesson complete!** screen is the last entry of `tasks`, with `taskId` `"lesson-complete"` (no such
+task is in the lesson), from the first time it is reached; the last real task ends where it starts.
+
 `cuts` is every bad take **Restart task** left, in time order (`[]` when there is none). Whatever
 cuts the video must drop these spans before anything else: one can be before the first task (that
 task was restarted), or inside another task's times (he went Back and restarted). A cutter that

@@ -3,6 +3,7 @@ import {
   copyList,
   currentTask,
   cuttingFile,
+  endStale,
   followObs,
   markYourGo,
   newRecording,
@@ -55,6 +56,62 @@ describe('recording times', () => {
     expect(copyList(rec)).toBe(
       '1. Count to five  0:00\n2. Count in twos  1:00  (your go 1:15)\n3. Countdown  2:00'
     )
+  })
+
+  // Ryan 29 Dec: the goodbye on the end screen is its own slot, not part of the last task.
+  it('gives the Lesson complete screen its own slot at the end', () => {
+    let rec = reachTask(start(), 4, sec(60))
+    rec = reachTask(rec, 'lesson-complete', sec(90))
+    rec = stopRecording(reachTask(rec, 'lesson-complete', sec(95)), sec(120))
+    expect(starts(rec)).toEqual([
+      [1, 0],
+      [4, 60],
+      ['lesson-complete', 90],
+    ])
+    const { tasks } = JSON.parse(cuttingFile(rec))
+    expect(tasks[1]).toMatchObject({ endMs: sec(90) })
+    expect(tasks[2]).toMatchObject({ title: 'Lesson complete', endMs: sec(120) })
+  })
+
+  it('drops an end screen left within 3 seconds', () => {
+    let rec = reachTask(start(), 4, sec(10))
+    rec = reachTask(reachTask(rec, 'lesson-complete', sec(60)), 4, sec(61))
+    expect(starts(stopRecording(rec, sec(300)))).toEqual([
+      [1, 0],
+      [4, 10],
+    ])
+    rec = stopRecording(reachTask(rec, 'lesson-complete', sec(200)), sec(300))
+    expect(starts(rec).at(-1)).toEqual(['lesson-complete', 200])
+  })
+
+  it('keeps the end slot when an earlier task is restarted', () => {
+    let rec = reachTask(reachTask(start(), 4, sec(10)), 'lesson-complete', sec(30))
+    rec = restartTask(reachTask(rec, 1, sec(50)), sec(60))
+    expect(starts(stopRecording(rec, sec(90)))).toEqual([
+      [4, 10],
+      ['lesson-complete', 30],
+      [1, 60],
+    ])
+  })
+
+  it('cuts the goodbye too when the last task is restarted', () => {
+    let rec = reachTask(reachTask(start(), 4, sec(10)), 'lesson-complete', sec(30))
+    expect(currentTask(rec)).toMatchObject({ taskId: 4 })
+    expect(markYourGo(rec, sec(35))).toBe(rec)
+    rec = stopRecording(restartTask(rec, sec(40)), sec(60))
+    expect(starts(rec)).toEqual([
+      [1, 0],
+      [4, 40],
+    ])
+    expect(JSON.parse(cuttingFile(rec)).cuts.map((c) => c.title)).toEqual([
+      'Countdown',
+      'Lesson complete',
+    ])
+  })
+
+  it('ends a recording never stopped after its end slot', () => {
+    const rec = endStale(reachTask(start(), 'lesson-complete', sec(30)))
+    expect(rec.stoppedAt).toBe(sec(90))
   })
 
   it('keeps no time before Start: the task on screen then is the first, 3-second rule and all', () => {

@@ -226,6 +226,7 @@ export const baseStyles = {
   markdownOnDark: {
     '--colour-text': '#ffffff',
     '--colour-primary-dark': '#ffffff',
+    '--colour-primary': '#ffffff', // bold words
   },
 }
 

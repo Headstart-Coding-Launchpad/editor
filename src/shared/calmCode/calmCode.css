@@ -182,3 +182,58 @@
   font-weight: 600;
   opacity: 0.85;
 }
+
+/* "Bring back my last code" (src/shared/LastCodeLine.jsx): one slim line under the code row. */
+.last-code-host {
+  container: last-code / inline-size;
+  flex-shrink: 0;
+}
+
+.last-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 2px 3px 2px 12px;
+  border: 1px solid #d8c4f5;
+  border-radius: 8px;
+  background: #f3eefc;
+  color: var(--colour-ink-strong);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.last-code--back {
+  border-color: #bbf7d0;
+  background: var(--colour-success-bg);
+  color: var(--colour-success-text);
+}
+
+.last-code__words {
+  min-width: 0;
+}
+
+.last-code__btn {
+  min-height: 40px;
+  border-color: var(--colour-primary);
+}
+
+.last-code__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.last-code__short {
+  display: none;
+}
+
+@container last-code (max-width: 460px) {
+  .last-code__long {
+    display: none;
+  }
+  .last-code__short {
+    display: inline;
+  }
+}

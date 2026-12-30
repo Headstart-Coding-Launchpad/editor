@@ -220,6 +220,5 @@ test('a reload keeps an answer typed but not yet sent', async ({ classroom }) =>
   await expect(one.page.getByText('Why do we use a loop?')).toBeVisible()
   await expect(box).toBeVisible()
 
-  test.fail(true, 'An unsent short answer is never saved in the browser, so the box opens empty')
   await expect(box).toHaveValue('because it repeats things', { timeout: 5_000 })
 })

@@ -9,6 +9,7 @@ import { getTaskLineHintSets } from '../../shared/lineHints'
 import { freezeValueLocks, getTaskLockSets } from '../../shared/lockedLines'
 import OutputPanel from '../../app/components/OutputPanel'
 import { useRemoteRunTrigger } from '../../shared/useRemoteRunTrigger'
+import LastCodeLine from '../../shared/LastCodeLine'
 import SplitPane from '../../shared/SplitPane'
 import {
   CollapsedPanelRail,
@@ -343,6 +344,14 @@ export default function StudentWorkspace({
     output: shownOutputProps.output,
   })
 
+  // input() waiting: its question and box are in the Console, so bring that forward.
+  const asking = shownOutputProps.inputPrompt != null
+  useEffect(() => {
+    if (!asking) return
+    setOutputCollapsed(false)
+    result.select('console')
+  }, [asking])
+
   // What's on screen, for the tutor's student card ('stage' is the Picture tab).
   const stackedIds = ['picture', 'tags']
   // Side by side, every pane is on screen: the Stage once it shows, the tags and the console.
@@ -561,6 +570,7 @@ export default function StudentWorkspace({
           <PredictRunLockNote lock={runLock} onReveal={revealTags} />
         </div>
       )}
+      {showEditableHeader && <LastCodeLine cs={cs} />}
       {slowMoShown && (showEditableHeader || slowMoView) && (
         <SlowMoBar
           slowMo={slowMoControls}
