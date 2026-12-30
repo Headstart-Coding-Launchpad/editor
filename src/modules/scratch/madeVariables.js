@@ -48,6 +48,15 @@ export const sentVariables = (task, created, values) => ({
   })),
 })
 
+/** Work as an attempt logs it: the shown values carry a time, so the same blocks would differ. */
+export function withoutShownVariables(states) {
+  if (!states?.__meta__?.shownVariables) return states
+  const { __meta__, ...blocks } = states
+  const meta = { ...__meta__ }
+  delete meta.shownVariables
+  return Object.keys(meta).length ? { ...states, __meta__: meta } : blocks
+}
+
 /** The values a mirror shows: the newer of the live and saved ones that are this task's. */
 export function shownValues(meta, live, taskId, anyTask = false) {
   // A child's personal sandbox has its own task id, or none: `anyTask` takes it.

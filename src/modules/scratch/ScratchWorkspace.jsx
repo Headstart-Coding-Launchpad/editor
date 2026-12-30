@@ -2592,7 +2592,9 @@ export default function ScratchWorkspace({
   useEffect(() => {
     if (!readOnly || status !== 'ready') return
     const meta = (normExtStates ?? normInitStatesRef.current)?.__meta__
-    setVariableValues(shownValues(meta, externalSpriteState, task?.id, inPersonalSandbox))
+    // A tutor's edit carries no values: the child's read-only boxes keep what they show.
+    if (meta?.shownVariables || meta?.variableValues || externalSpriteState?.variables)
+      setVariableValues(shownValues(meta, externalSpriteState, task?.id, inPersonalSandbox))
   }, [normExtStates, externalSpriteState, status, metaPass, readOnly, task?.id, inPersonalSandbox])
 
   // ── Live cursor (mirror) ──────────────────────────────────────────────────────

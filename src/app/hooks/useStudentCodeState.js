@@ -3260,7 +3260,8 @@ export function useStudentCodeState({
       }
     }
     if (phase === 'sandbox' || inPersonalSandboxRef.current) {
-      badgeSignals.reportSandboxRun({ error: false, submission: reportedWork ?? null })
+      const submission = definition.wire.submission(reportedWork ?? null)
+      badgeSignals.reportSandboxRun({ error: false, submission })
     }
   }
 

@@ -5,6 +5,7 @@ import * as Blockly from 'blockly'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
 import ScratchTeacherLiveView from '../TeacherLiveView.jsx'
+import definition from '../definition.js'
 import { withShownValues } from '../madeVariables.js'
 import { ScratchCheckEditor } from '../scratchEditors.jsx'
 import { selectScratchInitialProject } from '../../../app/studentTaskContent.js'
@@ -496,6 +497,34 @@ describe('a variable value, sent to the tutor', () => {
       timeout: 8000,
     })
     expect(w.lastSave().__meta__.shownVariables.values.score).toBe('Infinity')
+  }, 180000)
+
+  it('logs the same blocks as the same attempt, run again after Reset Stage', async () => {
+    const check = { type: 'variable_equals', variableName: 'score', value: 6 }
+    const w = await open(flag(set), { ...over, check }, { calm: {} })
+    const logged = () =>
+      w.onCheckResult.mock.calls.map(([, s]) =>
+        JSON.stringify(definition.wire.submission(s.workspaceStates))
+      )
+    run()
+    await waitFor(() => expect(logged()).toHaveLength(1), { timeout: 8000 })
+    await settle(300)
+    fireEvent.click(
+      [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
+    )
+    run()
+    await waitFor(() => expect(logged()).toHaveLength(2), { timeout: 8000 })
+    expect(logged()[1]).toBe(logged()[0]) // logAttempt counts an identical one as a retry
+  }, 180000)
+
+  it("keeps the child's boxes when a tutor's edit carries no values", async () => {
+    const w = await open(flag(set), over, { calm: {} })
+    run()
+    await waitFor(() => expect(pill('score')).toBe('5'))
+    await settle(1500)
+    w.push({ readOnly: true, externalState: starter })
+    await settle(300)
+    expect(pill('score')).toBe('5')
   }, 180000)
 
   it("seeds a tutor's edit with this task's saved values, never over the work's own", () => {
