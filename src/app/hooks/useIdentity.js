@@ -1,13 +1,39 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { onAuthStateChanged, signInAnonymously } from 'firebase/auth'
+import { beforeAuthStateChanged, onAuthStateChanged, signInAnonymously } from 'firebase/auth'
 import { auth } from '../../shared/firebase'
 import { IDENTITY_KEY as STORAGE_KEY, adoptIdentity, otherIds } from '../../shared/carryOver'
 
 const MAX_SIGN_IN_ATTEMPTS = 3
 const RETRY_DELAY_MS = 800
+const ATTEMPT_TIMEOUT_MS = 8000 // Firebase's own wait is 30s
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// A request given up on can still answer later. Once one anonymous account is signed in, Firebase
+// is told to refuse any other, so a late answer can't swap the child's id mid-lesson.
+let guarded = false
+function keepFirstAccount() {
+  if (guarded) return
+  guarded = true
+  beforeAuthStateChanged(auth, (next) => {
+    const now = auth.currentUser
+    if (now?.isAnonymous && next?.isAnonymous && next.uid !== now.uid) {
+      throw new Error('Late anonymous sign-in ignored')
+    }
+  })
+}
+
+function signInOnce() {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      keepFirstAccount()
+      reject(new Error('Sign-in timed out'))
+    }, ATTEMPT_TIMEOUT_MS)
+  })
+  return Promise.race([signInAnonymously(auth), timeout]).finally(() => clearTimeout(timer))
 }
 
 // Retries signInAnonymously a few times with a short, linearly-increasing delay before
@@ -20,9 +46,11 @@ async function signInWithRetry() {
   let lastErr = null
   for (let attempt = 1; attempt <= MAX_SIGN_IN_ATTEMPTS; attempt++) {
     try {
-      const cred = await signInAnonymously(auth)
+      const cred = await signInOnce()
       return cred.user.uid
     } catch (err) {
+      // An earlier, timed-out request may have signed us in by now.
+      if (auth.currentUser) return auth.currentUser.uid
       lastErr = err
       if (attempt < MAX_SIGN_IN_ATTEMPTS) await wait(RETRY_DELAY_MS * attempt)
     }
