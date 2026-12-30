@@ -3,6 +3,29 @@ import { MarkdownRenderer } from '../../shared/markdown'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import InkSurface from '../liveInk/InkSurface'
 
+// A fade and a ▼ over the end of a part of the card while it has more below (a tablet hides its
+// scrollbars). `of`: that part, whose first child holds all its content.
+function MoreBelow({ of }) {
+  const [more, setMore] = useState(false)
+  useEffect(() => {
+    const el = of.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const update = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 4)
+    const observer = new ResizeObserver(update)
+    for (const part of [el, el.firstElementChild]) if (part) observer.observe(part)
+    el.addEventListener('scroll', update)
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', update)
+    }
+  }, [of])
+  return more ? (
+    <div data-more-below="" style={s.moreBelow} aria-hidden="true">
+      ▼
+    </div>
+  ) : null
+}
+
 export default function ExplainerPanel({
   title,
   content,
@@ -75,6 +98,7 @@ export default function ExplainerPanel({
   const [atBottom, setAtBottom] = useState(false)
   const panelRef = useRef(null)
   const contentRef = useRef(null)
+  const footerRef = useRef(null)
   const isCollapsed = collapsible && collapsed
   const titleBarStyle =
     titleEndInset > 0 ? { ...s.titleBar, paddingRight: 12 + titleEndInset } : s.titleBar
@@ -168,6 +192,7 @@ export default function ExplainerPanel({
             ...(fill ? s.contentShellFill : {}),
             // A tall footer (the calm hint on a sideways phone) leaves a line of the text.
             ...(footer ? { minHeight: 38 } : {}),
+            ...(fill && footer ? s.shellAboveFooter : {}),
           }}
         >
           <div
@@ -199,6 +224,7 @@ export default function ExplainerPanel({
               />
             </InkSurface>
           </div>
+          {fill && footer && <MoreBelow of={contentRef} />}
           {!expanded && canExpandOverlay && canScroll && !atBottom && (
             <div style={s.showMoreBar}>
               <span style={s.showMoreFade} aria-hidden="true" />
@@ -216,12 +242,14 @@ export default function ExplainerPanel({
       )}
       {footer && (
         <div
+          ref={footerRef}
           data-explainer-footer={isCollapsed ? 'folded' : 'open'}
           style={isCollapsed ? s.footerAlone : s.footer}
         >
           {footer}
         </div>
       )}
+      {footer && <MoreBelow of={footerRef} />}
       {expanded && !isCollapsed && canExpandOverlay && (
         <>
           <div style={s.expandedBackdrop} onPointerDown={() => setExpanded(false)} />
@@ -393,11 +421,14 @@ const s = {
     padding: '18px 22px 48px',
   },
   contentFillAboveFooter: { paddingBottom: 12 },
-  // Scrolls rather than clips; open, capped so a long hint leaves the steps their room.
+  // The steps and the footer are each as tall as their words, the card with them. Only when the
+  // card has no more room do they share it, 55 to 45 (less for one that needs less), and scroll. A
+  // sideways phone gives the footer all it needs first (--steps-share: 0%, index.css).
+  shellAboveFooter: { flex: '1 1 var(--steps-share, 55%)', maxHeight: 'max-content' },
   footer: {
-    flexShrink: 1,
+    flex: '1 1 45%',
     minHeight: 0,
-    maxHeight: '45%',
+    maxHeight: 'max-content',
     overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
@@ -411,6 +442,17 @@ const s = {
     display: 'flex',
     flexDirection: 'column',
     padding: 12,
+  },
+  moreBelow: {
+    position: 'absolute',
+    inset: 'auto 0 0',
+    padding: '16px 0 3px',
+    background: 'linear-gradient(to bottom, rgba(255,255,255,0), #fff 60%)',
+    color: 'var(--colour-primary)',
+    fontSize: 13,
+    lineHeight: 1,
+    textAlign: 'center',
+    pointerEvents: 'none',
   },
   contentExpanded: {
     flex: 1,

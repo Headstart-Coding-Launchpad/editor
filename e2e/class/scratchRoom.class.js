@@ -16,7 +16,7 @@ const where = async (locator) => {
 }
 
 // Takes a Looks block out of the student's list and drops it well clear of the script.
-async function dropSayBlock(page, dy) {
+async function dropSayBlock(page, dy, dx = 260) {
   await page.getByRole('button', { name: 'Looks', exact: true }).click()
   await page.waitForTimeout(900)
   const blocks = page.getByTestId('scratch-blocks')
@@ -26,7 +26,7 @@ async function dropSayBlock(page, dy) {
   await page.mouse.move(from.x + 12, from.y + 15)
   await page.mouse.down()
   await page.mouse.move(from.x + 52, from.y + 20, { steps: 5 })
-  await page.mouse.move(pane.x + pane.width - 260, pane.y + pane.height - dy, { steps: 15 })
+  await page.mouse.move(pane.x + pane.width - dx, pane.y + pane.height - dy, { steps: 15 })
   await page.mouse.up()
   await expect(page.getByTestId('scratch-palette-toggle')).toHaveAttribute('aria-expanded', 'false')
 }
@@ -112,4 +112,64 @@ test('Go Live from Present: the students’ copy stays still while the tutor’s
   // Firebase refuses that first write. Any other page error still fails the test.
   const early = classroom.errors.findIndex((e) => /teacherLiveReference\.lessonType/.test(e))
   if (early >= 0) classroom.errors.splice(early, 1)
+})
+
+const HINT =
+  'Look in the purple Looks blocks. Find the one that makes the dog say something, then snap it under the green flag block.'
+
+async function sendHint(tutor, name, text) {
+  await tutor.studentRow(name).hover()
+  await tutor
+    .studentRow(name)
+    .getByRole('button', { name: `Actions for ${name}` })
+    .first()
+    .click()
+  await tutor.page.getByText('Send hint', { exact: true }).click()
+  await tutor.page.getByPlaceholder(/Look at line 3/).fill(text)
+  await tutor.page.getByRole('button', { name: 'Send hint', exact: true }).click()
+}
+
+test('Fun moment: a tutor’s new hint opens the folded task card, all of it readable; folded again, that hint leaves it folded', async ({
+  classroom,
+}) => {
+  const tutor = await classroom.tutor(lesson)
+  await tutor.startSession()
+  const one = await classroom.student('Student One')
+  await one.page.setViewportSize({ width: 1024, height: 768 })
+  await expect(script(one.page)).toBeVisible()
+  const fold = () => one.page.getByTestId('task-instructions').getByRole('button').first().click()
+  const folded = one.page.getByTestId('scratch-goal')
+
+  await fold()
+  await expect(folded).toBeVisible()
+  await sendHint(tutor, 'Student One', HINT)
+  await expect(folded).toHaveCount(0)
+  await expect(one.hint).toContainText('snap it under the green flag block.')
+  const card = one.page.locator('[data-explainer-footer]')
+  await expect(card.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 })
+  expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+
+  // Folded again, the same hint never opens it: not on a Run, a new block, or a reconnect.
+  await fold()
+  const strip = one.page.getByRole('button', { name: 'Show the task: a hint from your tutor' })
+  await expect(strip).toBeVisible()
+  await dropSayBlock(one.page, 200, 150)
+  await one.page.context().setOffline(true)
+  await one.page.waitForTimeout(1500)
+  await one.page.context().setOffline(false)
+  await one.page.waitForTimeout(3000)
+  await expect(strip).toBeVisible()
+
+  // The next hint is news, so it opens the card, even with the same words.
+  await sendHint(tutor, 'Student One', HINT)
+  await expect(folded).toHaveCount(0)
+  await card.getByRole('button', { name: 'Got it' }).click()
+  await fold()
+  await one.page.waitForTimeout(1000)
+  await expect(one.page.getByRole('button', { name: 'Show the task', exact: true })).toBeVisible()
+
+  // The tutor still sees the hint they sent, with the student's work.
+  await tutor.openStudent('Student One')
+  await expect(tutor.studentModal.getByText(/snap it under the green flag block/)).toBeVisible()
+  await expect(tutor.studentModal.locator('svg.blocklySvg g.looks_sayforsecs')).toHaveCount(1)
 })

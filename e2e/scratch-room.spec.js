@@ -220,6 +220,122 @@ for (const viewport of [
   })
 }
 
+// A failed check's hint shows in the same place as a tutor's (scratchRoom.class.js has the tutor's).
+const HINT =
+  'Look in the purple Looks blocks. Find the one that makes the dog say something, then snap it under the green flag block.'
+function hintLesson(hint, explainer) {
+  const task = ROOM_LESSON.tasks[1]
+  const long = { ...task, check: { ...task.check, hint }, explainer: explainer ?? task.explainer }
+  return { ...ROOM_LESSON, tasks: [ROOM_LESSON.tasks[0], long] }
+}
+const hidden = (locator) => locator.evaluate((el) => el.scrollHeight - el.clientHeight)
+
+for (const [name, viewport, touch] of SCREENS.filter(([, v]) => v.width > v.height)) {
+  test.describe(`UX fixes, ${name}`, () => {
+    test.use({ viewport, hasTouch: touch })
+
+    test('Fun moment: a longer hint is there in full, the card growing down into the free space', async ({
+      page,
+    }) => {
+      const errors = await open(page, { taskId: 2, lesson: hintLesson(HINT) })
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+      const hint = page.getByTestId('task-hint')
+      await expect(hint).toHaveAttribute('data-tone', 'fail')
+      await settle(page)
+      expect(await hidden(hint)).toBeLessThanOrEqual(1)
+      expect(await hidden(page.locator('[data-explainer-footer]'))).toBeLessThanOrEqual(1)
+      await expect(page.locator('[data-more-below]')).toHaveCount(0)
+      // The hint sits straight under the steps, with no empty gap opened between them.
+      const steps = await page.getByText('Give the dog a script too.').boundingBox()
+      const box = await hint.boundingBox()
+      expect(box.y - (steps.y + steps.height)).toBeLessThan(40)
+      expect(errors).toEqual([])
+    })
+
+    test('a hint and steps too long for the screen both keep room, and say there is more', async ({
+      page,
+    }) => {
+      const steps = Array.from({ length: 14 }, (_, i) => `- Step ${i + 1}: build it.`).join('\n')
+      const errors = await open(page, {
+        taskId: 2,
+        lesson: hintLesson(`${HINT} `.repeat(5), steps),
+      })
+      await page.getByRole('button', { name: 'Run', exact: true }).click()
+      await expect(page.getByTestId('task-hint')).toHaveAttribute('data-tone', 'fail')
+      await settle(page)
+      const footer = page.locator('[data-explainer-footer]')
+      const text = page.locator('[data-explainer-content]').filter({ visible: true })
+      for (const part of [footer, text]) {
+        expect(await hidden(part)).toBeGreaterThan(20)
+        expect((await part.boundingBox()).height).toBeGreaterThan(150)
+      }
+      const more = page.locator('[data-more-below]')
+      await expect(more).toHaveCount(2)
+      await footer.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      await text.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      await expect(more).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('with the list tucked away the category colours still look like buttons', async ({
+      page,
+    }) => {
+      const errors = await open(page, { taskId: 2 })
+      await toggle(page).click()
+      await expectList(page, false)
+      const buttons = page.getByRole('group', { name: 'Block categories' }).getByRole('button')
+      const looks = await buttons.evaluateAll((all) =>
+        all.map((el) => {
+          const box = el.getBoundingClientRect()
+          const row = el.parentElement.getBoundingClientRect()
+          return {
+            name: el.textContent,
+            outlined: el.clientTop >= 1,
+            tall: box.height >= 44,
+            wordsFit: el.scrollWidth <= el.clientWidth,
+            inside: box.right <= row.right && box.bottom <= row.bottom,
+          }
+        })
+      )
+      expect(looks).toHaveLength(8)
+      for (const button of looks) {
+        expect(button).toEqual({
+          name: button.name,
+          outlined: true,
+          tall: true,
+          wordsFit: true,
+          inside: true,
+        })
+      }
+      expect(errors).toEqual([])
+    })
+
+    test('a script built at the left once the list has tucked away is never under the reopened list', async ({
+      page,
+    }) => {
+      const errors = await open(page, { taskId: 2 })
+      const hat = scriptBlock(page, 'event_whenflagclicked').first()
+      const opens = [toggle(page), page.getByRole('button', { name: 'Looks', exact: true })]
+      for (const opener of opens) {
+        await toggle(page).click()
+        await expectList(page, false)
+        await settle(page)
+        const canvas = await blocks(page).locator('svg.blocklySvg').first().boundingBox()
+        await drag(page, hat, { x: canvas.x + 24, y: canvas.y + 120 }, { touch })
+        await settle(page)
+        expect((await topLeft(hat)).x).toBeLessThan(canvas.x + 60)
+        await (touch ? opener.tap() : opener.click())
+        await expectList(page, true)
+        await settle(page)
+        const clear = (await spot(page)).x - 50 // the list's right edge
+        expect((await topLeft(hat)).x).toBeGreaterThanOrEqual(clear)
+        expect((await topLeft(hat)).x).toBeLessThan(clear + 60)
+      }
+      expect(errors).toEqual([])
+    })
+  })
+}
+
 test.describe('around the list', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 

@@ -3509,11 +3509,19 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
 /* A sideways phone: a tighter task card and hint, so both can be read (!important: these beat
    inline styles). */
 @media (orientation: landscape) and (max-height: 500px) {
+  [data-testid='scratch-calm-stacked-aside'] {
+    --steps-share: 0%;
+  }
+  /* It would hide the one line of steps there is room for. */
+  [data-more-below] {
+    display: none;
+  }
   [data-testid='scratch-calm-stacked-aside'] [data-explainer-content] {
     padding: 4px 12px !important;
   }
   [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='open'] {
     padding: 0 8px 6px !important;
+    flex: 0 1 auto !important;
     max-height: none !important;
   }
   [data-testid='scratch-calm-stacked-aside'] [data-explainer-footer='folded'] {
@@ -3547,8 +3555,8 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 4px;
+  gap: 5px;
+  padding: 5px 6px;
   overflow: hidden auto;
   background: #fff;
   border-right: 1px solid #fed7aa;
@@ -3558,7 +3566,8 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   width: auto;
   height: 52px;
   flex-direction: row;
-  padding: 2px 4px;
+  gap: 3px;
+  padding: 3px 4px;
   overflow: hidden;
   border-right: 0;
   border-bottom: 1px solid #fed7aa;
@@ -3573,9 +3582,10 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   justify-content: center;
   gap: 3px;
   padding: 0;
-  border: 0;
+  border: 1px solid #c4b5fd;
   border-radius: 10px;
-  background: transparent;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(91, 33, 182, 0.16);
   color: #374151;
   font: 700 13px/1.2 var(--font-body);
   cursor: pointer;
@@ -3585,9 +3595,10 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   height: 20px;
 }
 .scratch-categories[data-place='above'] button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   max-width: 110px;
-  min-height: 47px;
+  min-height: 45px;
+  gap: 1px;
   font-size: 12px;
 }
 .scratch-categories[data-place='above'] svg {
@@ -3598,6 +3609,7 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   background: #faf8ff;
 }
 .scratch-categories button[aria-current] {
+  border-color: #8b5cf6;
   background: #ede9fe;
   color: #5b21b6;
 }
@@ -12813,7 +12825,12 @@ input.act-lt-binname {
     max-height: 116px;
   }
 
+  .recording-dock--beside:has(> .recording-part-pill) {
+    --steps-share: 0%;
+  }
+
   .recording-dock--beside:has(> .recording-part-pill) [data-explainer-footer='open'] {
+    flex: 0 1 auto !important;
     max-height: none !important;
     padding-bottom: 4px !important;
   }

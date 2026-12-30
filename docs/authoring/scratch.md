@@ -531,7 +531,8 @@ Scratch tasks open on a calm screen, the same at every screen size:
 - **The explainer card stays in view** beside the blocks: a column on the left from a 1024px
   tablet up (about 232px wide on a 1366 laptop, 208px on a 1024 tablet, at most 320px), and beside the stage (pinned above the blocks) on a portrait tablet. It folds
   sideways to a strip beside the blocks (its goal stays in one line above them), or to its one-line
-  title on a portrait tablet, never behind a tab, and a long explainer scrolls inside the card. On a
+  title on a portrait tablet, never behind a tab. It grows with its explainer and hint; with no more
+  room they scroll inside it, a ▼ showing there is more. On a
   portrait tablet the card gets at most about a third of the height (the blocks keep up to 360px,
   less on a short screen so the stage row still fits); on a sideways phone, about half. It starts
   open on every task, and only a tap folds it. Keep explainers short for portrait tablets and

@@ -979,7 +979,7 @@ export default function LessonTaskContent({
       nudge={hintNudge}
       style={
         calmHintSlot === 'aside'
-          ? s.calmHint
+          ? undefined
           : calmHintSlot === 'left'
             ? s.hintInLeftColumn
             : s.hintBelowEditor
@@ -1581,7 +1581,6 @@ const s = {
     flexDirection: 'column',
     overflow: 'hidden',
   },
-  calmHint: { maxHeight: '100%' },
   // Landscape phone: Correct! and Next in one strip under the stage (ScratchWorkspace calm.result).
   calmResultStrip: { display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 },
   calmResultBanner: { flex: 1, minWidth: 0 },
