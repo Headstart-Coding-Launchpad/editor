@@ -3129,7 +3129,7 @@ export function useStudentCodeState({
     slowMo = null,
     variables
   ) {
-    if (!identity) return
+    if (!identity && !teacherPresentation) return // the Present window has no child
     const payload = {
       spriteStates,
       cloneStates,

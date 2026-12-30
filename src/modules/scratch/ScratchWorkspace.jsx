@@ -68,6 +68,8 @@ import {
   starterBlocksOf,
   variablesAfterReset,
   variablesMade,
+  sentVariables,
+  shownValues,
 } from './madeVariables.js'
 import {
   evaluateScratchCheckForSprites,
@@ -1078,6 +1080,9 @@ export default function ScratchWorkspace({
       (task?.enableStageCode ? '__stage__' : null)
   )
   const selectedSpriteId = controlledSpriteId ?? internalSelectedSpriteId
+  const selectedRef = useRef(null) // for reports from memoised callbacks
+  selectedRef.current = selectedSpriteId
+  const variablesAtRef = useRef(0) // when the run's variable values last changed
   const spritePickedRef = useRef(false)
   // A highlighted block category scrolls into view in the palette (src/shared/controlHighlight.js).
   useScratchCategoryReveal(workspaceRefs, selectedSpriteId)
@@ -1101,19 +1106,21 @@ export default function ScratchWorkspace({
   }
 
   // What a mirror draws beyond the blocks: sprites, clones, backdrop, selection and slow-mo.
-  function reportSpriteStates(selected = selectedSpriteId) {
+  function reportSpriteStates(selected = selectedRef.current) {
     onSpriteStatesChangeRef.current?.(
       spriteStatesRef.current,
       clonesRef.current,
       backdropNameRef.current,
       selected,
       slowMoLiveRef.current,
-      // An array: a name like a.b is no database key, and NaN/Infinity no database value.
-      allVariables(task?.variables, createdVariablesRef.current).map(({ name }) => {
-        const value = variableRuntimeRef.current[name] ?? 0
-        return { name, value: typeof value === 'number' && !isFinite(value) ? `${value}` : value }
-      })
+      sentVariables(task, createdVariablesRef.current, variableRuntimeRef.current)
     )
+  }
+
+  // Changed by a script, or by loaded work: stamped for the saved work, and reported.
+  function variablesChanged() {
+    variablesAtRef.current = Date.now()
+    if (!readOnlyRef.current) reportSpriteStates()
   }
 
   const activePaneSurface =
@@ -1584,6 +1591,13 @@ export default function ScratchWorkspace({
             actions: childActionsRef.current,
           }
       if (did?.actions?.length) states.__meta__ = { ...states.__meta__, did }
+      // For a tutor's view only (madeVariables.js): a child's run never reads these back.
+      if (runtimeKeyRef.current && variablesAtRef.current) {
+        const values = { ...variableRuntimeRef.current }
+        const at = variablesAtRef.current
+        const shownVariables = { taskId: taskRef.current?.id ?? null, at, values }
+        states.__meta__ = { ...states.__meta__, shownVariables }
+      }
       pendingSyncRef.current = false
       lastEmittedStateRef.current = states
       onStateChangeRef.current?.(states)
@@ -2199,6 +2213,11 @@ export default function ScratchWorkspace({
         if (task?.enableStageCode)
           injectWorkspaceFor(Blockly, '__stage__', normInitStates?.['__stage__'])
 
+        // Loaded or remembered values: in place before the first save and report.
+        if (seen) replaceVariables(variableRuntimeRef.current, seen.variableValues)
+        if (meta?.shownVariables || Object.keys(variableRuntimeRef.current).length)
+          variablesChanged()
+
         openedStatesRef.current = saveCheckableWorkspaceStates(
           filterCheckableSpriteWorkspaces(buildSpriteWorkspaces())
         )
@@ -2218,7 +2237,6 @@ export default function ScratchWorkspace({
           // The palette's go to / glide blocks were built from the starting positions.
           for (const id of Object.keys(seen.spriteStates)) refreshSpriteToolbox(id)
           setBackdropName(seen.backdropName)
-          replaceVariables(variableRuntimeRef.current, seen.variableValues)
           setVariableValues({ ...seen.variableValues })
         } else if (savedStage) {
           preRunSpriteStatesRef.current = cloneSpriteStates(spriteStatesRef.current)
@@ -2477,7 +2495,7 @@ export default function ScratchWorkspace({
     const meta = states.__meta__
     const before = createdVariablesRef.current
     const made = mergeMadeVariables(before, meta?.createdVariables, readOnly)
-    if (made !== before) setCreatedVariables(made)
+    if (made !== before) setCreatedVariables((createdVariablesRef.current = made))
     if (!meta) return made !== before
     const missing = (list = [], have, key) =>
       list.filter((x) => !have.some((h) => h[key] === x[key]))
@@ -2491,10 +2509,10 @@ export default function ScratchWorkspace({
       restoreSprites(newSprites, externalSpriteState?.spriteStates)
     }
     if (newBackdrops.length) setBackdrops((prev) => [...prev, ...newBackdrops])
-    // A mirror's live values are newer than any saved ones.
-    if (meta.variableValues && !(readOnly && externalSpriteState?.variables)) {
+    if (meta.variableValues) {
       replaceVariables(variableRuntimeRef.current, meta.variableValues)
       setVariableValues({ ...meta.variableValues })
+      variablesChanged()
     }
     return newAssets || made !== before || newSprites.length + newBackdrops.length > 0
   }
@@ -2509,7 +2527,8 @@ export default function ScratchWorkspace({
     if (kept.length === made.length) return
     for (const v of made) if (!kept.includes(v)) delete variableRuntimeRef.current[v.name]
     setVariableValues({ ...variableRuntimeRef.current })
-    setCreatedVariables(kept)
+    setCreatedVariables((createdVariablesRef.current = kept))
+    variablesChanged()
     scheduleAsYouGoChecks()
   }
 
@@ -2563,9 +2582,14 @@ export default function ScratchWorkspace({
       backdropNameRef.current = externalSpriteState.backdropName
       setBackdropName(externalSpriteState.backdropName)
     }
-    const { variables: sent } = externalSpriteState
-    if (sent) setVariableValues(Object.fromEntries(sent.map((v) => [v.name, v.value])))
   }, [externalSpriteState, status, readOnly])
+
+  // Declared after the loaders above, so it has the last word on a mirror's values.
+  useEffect(() => {
+    if (!readOnly || status !== 'ready') return
+    const meta = (normExtStates ?? normInitStatesRef.current)?.__meta__
+    setVariableValues(shownValues(meta, externalSpriteState, task?.id))
+  }, [normExtStates, externalSpriteState, status, metaPass, readOnly, task?.id])
 
   // ── Live cursor (mirror) ──────────────────────────────────────────────────────
   // A stale (no longer updating) cursor fades out rather than freezing in place.
@@ -2832,7 +2856,7 @@ export default function ScratchWorkspace({
     signal.variables = variableRuntimeRef.current // shared by every script, live
     signal.onVariablesChange = (vars) => {
       setVariableValues({ ...vars })
-      reportSpriteStates()
+      variablesChanged()
       const shown = signal.variableVisibility // set by a show or hide variable block
       if (!shown) return
       signal.variableVisibility = null
@@ -3192,6 +3216,7 @@ export default function ScratchWorkspace({
     runningRef.current = false
     setRunning(false)
     replaceVariables(variableRuntimeRef.current, {}) // before the report below
+    variablesAtRef.current = Date.now()
     const reset = initSpriteStates(sprites)
     commitSpriteStates(reset)
     const defaultBackdrop = getStartingBackdropName(backdrops)

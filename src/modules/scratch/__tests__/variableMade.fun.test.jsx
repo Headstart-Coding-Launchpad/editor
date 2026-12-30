@@ -386,22 +386,76 @@ describe('a variable value, sent to the tutor', () => {
     await open(flag(set), over, { onSpriteStatesChange: report, calm: {} })
     const sent = () => report.mock.calls.at(-1)?.[5]
     run()
-    await waitFor(() => expect(sent()).toEqual([{ name: 'score', value: 5 }]))
+    await waitFor(() => expect(sent()?.list).toEqual([{ name: 'score', value: 5 }]))
     await settle(300)
     fireEvent.click(
       [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
     )
-    expect(sent()).toEqual([{ name: 'score', value: 0 }])
+    expect(sent().list).toEqual([{ name: 'score', value: 0 }])
   }, 180000)
 
-  it("shows in the tutor's mirror, and an older saved value never replaces it", async () => {
-    const state = (value) => ({ ...starter, __meta__: { variableValues: { score: value } } })
-    const live = { variables: [{ name: 'score', value: 9 }] }
-    const w = await open(state(1), over, { readOnly: true, watchView: true })
-    w.push({ externalState: state(1), externalSpriteState: live })
-    await waitFor(() => expect(pill('score')).toBe('9'))
-    w.push({ externalState: state(2), externalSpriteState: live })
-    await settle(200)
-    expect(pill('score')).toBe('9')
+  it("shows in the tutor's mirror: the newer of the saved and live values, this task's only", async () => {
+    const saved = (value, at, taskId = 't1') => ({
+      ...starter,
+      __meta__: { shownVariables: { taskId, at, values: { score: value } } },
+    })
+    const live = (value, updatedAt, taskId = 't1') => ({
+      updatedAt,
+      variables: { taskId, list: [{ name: 'score', value }] },
+    })
+    const w = await open(saved(1, 1), over, { readOnly: true, watchView: true })
+    const show = async (externalState, externalSpriteState) => {
+      w.push({ externalState, externalSpriteState })
+      await settle(100)
+      return pill('score')
+    }
+    expect(await show(saved(1, 1), live(9, 5))).toBe('9')
+    expect(await show(saved(2, 1), live(9, 5))).toBe('9')
+    expect(await show(saved(20, 8), live(9, 5))).toBe('20')
+    expect(await show(saved(20, 8), live(7, 9, 't0'))).toBe('20')
+    expect(await show(saved(3, 99, 't0'), null)).toBe('0') // another task's carried work
+  }, 180000)
+
+  it('is in the saved work after a Run, for a tutor who was not watching', async () => {
+    const w = await open(flag(set), over, { calm: {} })
+    expect(w.lastSave()?.__meta__?.shownVariables).toBeUndefined() // untouched work, as before
+    run()
+    await waitFor(() => expect(w.lastSave()?.__meta__?.shownVariables).toBeDefined(), {
+      timeout: 8000,
+    })
+    const { shownVariables } = w.lastSave().__meta__
+    expect(shownVariables).toMatchObject({ taskId: 't1', values: { score: 5 } })
+    const saved = w.lastSave()
+    act(() => w.unmount())
+    await open(saved, over, { readOnly: true, watchView: true })
+    expect(pill('score')).toBe('5')
+  }, 180000)
+
+  it('is reported when pushed work brings it, with no script run', async () => {
+    const report = vi.fn()
+    const applied = vi.fn()
+    const props = { onSpriteStatesChange: report, onExternalStateApplied: applied }
+    const w = await open(starter, over, props)
+    const meta = { createdVariables: [{ name: 'lives' }], variableValues: { score: 3, lives: 2 } }
+    w.push({ externalState: { ...starter, __meta__: meta }, onExternalStateApplied: applied })
+    await settle(300)
+    expect(report.mock.calls.at(-1)?.[5].list).toEqual([
+      { name: 'score', value: 3 },
+      { name: 'lives', value: 2 },
+    ])
+  }, 180000)
+
+  it('goes with the sprite selected now, not the one picked when the run was set up', async () => {
+    const report = vi.fn()
+    const sprites = [...task.sprites, { id: 'dog', name: 'Dog', type: 'cat', x: 50, y: 0 }]
+    const props = { onSpriteStatesChange: report, selectedSpriteId: 'cat', calm: {} }
+    const w = await open(flag(set), { ...over, sprites }, props)
+    w.push({ selectedSpriteId: 'dog' })
+    await settle(100)
+    run()
+    await waitFor(() => expect(report.mock.calls.at(-1)?.[5].list[0].value).toBe(5))
+    expect(
+      report.mock.calls.filter((c) => c[5].list[0].value === 5).map((c) => c[3])
+    ).not.toContain('cat')
   }, 180000)
 })

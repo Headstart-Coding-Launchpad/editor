@@ -27,6 +27,28 @@ export const allVariables = (authored, created = []) => [
     .map((v) => ({ ...v, showOnStage: isMadeShown(v) })),
 ]
 
+// A tutor's view gets the values two ways: live while watching, and in the saved work
+// (`__meta__.shownVariables`). Both say which task's they are and when (the child's clock).
+export const sentVariables = (task, created, values) => ({
+  taskId: task?.id ?? null,
+  // An array: a name like a.b is no database key, and NaN/Infinity no database value.
+  list: allVariables(task?.variables, created).map(({ name }) => {
+    const value = values[name] ?? 0
+    return { name, value: typeof value === 'number' && !isFinite(value) ? `${value}` : value }
+  }),
+})
+
+/** The values a mirror shows: the newer of the live and saved ones that are this task's. */
+export function shownValues(meta, live, taskId) {
+  const mine = (v) => !!v && (v.taskId ?? null) === (taskId ?? null)
+  const shown = meta?.shownVariables
+  const saved = mine(shown) ? shown : { at: 0, values: meta?.variableValues }
+  const sent = live?.variables
+  if (mine(sent) && (live.updatedAt ?? 0) >= saved.at)
+    return Object.fromEntries((sent.list ?? []).map((v) => [v.name, v.value]))
+  return { ...saved.values }
+}
+
 /** `created` after `show variable` / `hide variable` blocks ran ({ name: shown }). */
 export function showMadeVariables(created, shown) {
   const next = created.map((v) =>
