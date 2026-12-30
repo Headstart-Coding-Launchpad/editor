@@ -284,8 +284,9 @@ export function calmStackedStageScale(width) {
 
 // The stacked layout's rows, worked out ONCE (LessonTaskContent, from the task panel's measured
 // size) and handed to the workspace (`calm.layout`). The explainer column beside the pinned stage
-// is capped at 35% of the height (48% on a sideways phone, calmShortLayout; never below 140px)
-// and its card scrolls inside. The Blocks pane below keeps up to
+// is capped at 35% of the height (48% on a sideways phone, calmShortLayout; never below 140px),
+// or the stage's height when that is taller (the row is that tall anyway, so a short hint under
+// long steps isn't cut off), and its card scrolls inside. The Blocks pane below keeps up to
 // 360px: never more than what is left under the top row (the stage, about 234px plus its toolbar,
 // or the capped card if taller) and the gap, never below 120px. A 14-step card with a picture once
 // grew the top row until the Blocks pane was 2px tall at 768x1024; a fixed 360px minimum overflowed
@@ -303,12 +304,12 @@ export const CALM_STACKED_STAGE_CHROME = 116
 export function calmStackedLayout(height, { width = 0 } = {}) {
   if (!(height > 0)) return { asideMaxHeight: null, blocksMinHeight: 0 }
   const stageRow = Math.round(STAGE_H * calmStackedStageScale(width)) + CALM_STACKED_STAGE_CHROME
-  const asideMaxHeight = Math.max(STACKED_ASIDE_MIN, Math.round(height * STACKED_ASIDE_SHARE))
-  const topRow = Math.max(stageRow, asideMaxHeight)
-  const room = height - topRow - STACKED_GAP
+  const share = Math.max(STACKED_ASIDE_MIN, Math.round(height * STACKED_ASIDE_SHARE))
+  const room = height - Math.max(stageRow, share) - STACKED_GAP
+  const blocksMinHeight = Math.max(STACKED_BLOCKS_FLOOR, Math.min(STACKED_BLOCKS_MAX_MIN, room))
   return {
-    asideMaxHeight,
-    blocksMinHeight: Math.max(STACKED_BLOCKS_FLOOR, Math.min(STACKED_BLOCKS_MAX_MIN, room)),
+    asideMaxHeight: Math.max(share, Math.min(stageRow, height - blocksMinHeight - STACKED_GAP)),
+    blocksMinHeight,
   }
 }
 // The stacked stage cell's height cap: what the workspace has left over the Blocks minimum, so an

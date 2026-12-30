@@ -65,7 +65,8 @@ The student's Scratch screen is the calm screen (`capabilities.calmScratch`, the
   (`TaskHintBox`, shared with the Python calm screen) sits **inside the card**, under the steps
   (`ExplainerPanel`'s `footer`): in view when the card folds to its title, hidden with it when it
   folds sideways (see Folding). The card is as tall as its words, down to the bottom of the
-  column; only with no more room do the steps and the hint share it, 55 to 45, each scrolling under
+  column; only with no more room do the steps and the hint share it, half each (less for one that
+  needs less), each scrolling under
   a ▼ (`MoreBelow`). Below
   `SCRATCH_CALM_STACK_BREAKPOINT` (880px task panel: a portrait tablet) the column is handed to
   the workspace as `calm.aside` (one portalled DOM node moves between the two, so the card and hint

@@ -64,11 +64,12 @@ describe('the task card and its hint', () => {
     render(<ExplainerPanel title="Build" content="Steps" fill footer={<p>The hint</p>} />)
   const footerOf = (container) => container.querySelector('[data-explainer-footer]')
 
-  it('open: a long hint is capped and scrolls, so the steps keep their room', () => {
+  it('open: a long hint grows to its words, then shares the card with the steps and scrolls', () => {
     const { container } = card()
     const footer = footerOf(container)
     expect(footer.dataset.explainerFooter).toBe('open')
-    expect(footer.style.maxHeight).toBe('45%')
+    expect(footer.style.maxHeight).toBe('max-content')
+    expect(footer.style.flex).toBe('1 1 50%')
     expect(footer.style.overflowY).toBe('auto')
     const shell = container.querySelector('[data-explainer-content]').parentElement
     expect(shell.style.minHeight).toBe('38px')
@@ -80,7 +81,7 @@ describe('the task card and its hint', () => {
     const footer = footerOf(container)
     expect(footer.dataset.explainerFooter).toBe('folded')
     expect(footer.style.maxHeight).toBe('')
-    expect([footer.style.flexShrink, footer.style.minHeight]).toEqual(['1', '0px'])
+    expect([footer.style.flex, footer.style.minHeight]).toEqual(['0 1 auto', '0px'])
     expect(footer.style.overflowY).toBe('auto')
   })
 

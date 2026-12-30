@@ -336,6 +336,25 @@ for (const [name, viewport, touch] of SCREENS.filter(([, v]) => v.width > v.heig
   })
 }
 
+test.describe('tablet 768x1024, long steps and a short hint', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('the short hint is there in full; the long steps scroll', async ({ page }) => {
+    const steps = Array.from({ length: 14 }, (_, i) => `- Step ${i + 1}: build it.`).join('\n')
+    // As tall as a short tutor's hint with its "Got it" (which needs a session).
+    const lesson = hintLesson(`${HINT} Then press Run.`, steps)
+    const errors = await open(page, { taskId: 2, lesson })
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(page.getByTestId('task-hint')).toHaveAttribute('data-tone', 'fail')
+    await settle(page)
+    expect(await hidden(page.locator('[data-explainer-footer]'))).toBeLessThanOrEqual(1)
+    const text = page.locator('[data-explainer-content]').filter({ visible: true })
+    expect(await hidden(text)).toBeGreaterThan(20)
+    await expect(page.locator('[data-more-below]')).toHaveCount(1)
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe('around the list', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 

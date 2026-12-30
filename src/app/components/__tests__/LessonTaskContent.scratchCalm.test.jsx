@@ -115,7 +115,7 @@ describe('calm Scratch: the explainer stays in view while building', () => {
     panelWidth(736, 960)
     render(<LessonTaskContent {...baseProps} />)
     expect(workspaceProps.calm.layout).toEqual({
-      asideMaxHeight: Math.round(960 * 0.35),
+      asideMaxHeight: 350, // the stage row, taller than 35% of 960
       blocksMinHeight: 360,
     })
     // Beside the blocks (not stacked) there are no rows to hand over.

@@ -556,17 +556,26 @@ describe('calm Scratch layout rules', () => {
   it('caps the explainer beside the pinned stage and keeps the Blocks pane at least 360px tall', () => {
     // 768x1024 portrait tablet: the workspace is about 820px tall and 736px wide.
     const layout = calmStackedLayout(820, { width: 736 })
-    expect(layout.asideMaxHeight).toBe(Math.round(820 * 0.35))
+    expect(layout.asideMaxHeight).toBe(350) // the stage row, taller than 35% of 820
     expect(layout.blocksMinHeight).toBe(360)
     expect(calmStackedGridStyle(layout, { aside: true }).gridTemplateRows).toBe(
       'auto minmax(360px, 1fr)'
     )
-    // Never below 140px for the card. Not measured yet: no cap, no minimum.
-    expect(calmStackedLayout(300, { width: 736 }).asideMaxHeight).toBe(140)
+    // Never below 140px for the card (here the row left over the blocks is taller). Not measured
+    // yet: no cap, no minimum.
+    expect(calmStackedLayout(300, { width: 736 }).asideMaxHeight).toBe(170)
+    expect(calmStackedLayout(200, { width: 736 }).asideMaxHeight).toBe(140)
     expect(calmStackedLayout(0)).toEqual({ asideMaxHeight: null, blocksMinHeight: 0 })
     expect(calmStackedGridStyle(layout, { aside: false }).gridTemplateAreas).toBe(
       '"stage" "blocks"'
     )
+  })
+
+  it('lets the card be as tall as the stage beside it when that is over its share', () => {
+    const width = 736
+    const stageRow = Math.round(360 * calmStackedStageScale(width)) + CALM_STACKED_STAGE_CHROME
+    expect(stageRow).toBeGreaterThan(Math.round(915 * 0.35))
+    expect(calmStackedLayout(915, { width }).asideMaxHeight).toBe(stageRow)
   })
 
   it.each([500, 600, 768, 1024])(

@@ -4,7 +4,8 @@ import { firstViewKey, useFirstView } from '../../shared/motion'
 import InkSurface from '../liveInk/InkSurface'
 
 // A fade and a ▼ over the end of a part of the card while it has more below (a tablet hides its
-// scrollbars). `of`: that part, whose first child holds all its content.
+// scrollbars). `of`: that part, whose first child is a wrapper of the panel's own round all of it
+// (what is inside comes and goes).
 function MoreBelow({ of }) {
   const [more, setMore] = useState(false)
   useEffect(() => {
@@ -205,24 +206,26 @@ export default function ExplainerPanel({
             }}
             onScroll={updateScrollState}
           >
-            <InkSurface id={inkSurfaceId}>
-              <MarkdownRenderer
-                content={content}
-                textScale={markdownTextScale}
-                topicType={topicType}
-                showLibrary={showLibrary}
-                libraryButton={libraryButton}
-                libraryRequest={libraryRequest}
-                onLibraryRequestHandled={onLibraryRequestHandled}
-                onTopicOpen={onTopicOpen}
-                onTopicClose={onTopicClose}
-                openTopicId={openTopicId}
-                disableCopy={disableCopy}
-                imageLayout={imageLayout}
-                onExampleOpen={onExampleOpen}
-                animateLists={showEntrance}
-              />
-            </InkSurface>
+            <div>
+              <InkSurface id={inkSurfaceId}>
+                <MarkdownRenderer
+                  content={content}
+                  textScale={markdownTextScale}
+                  topicType={topicType}
+                  showLibrary={showLibrary}
+                  libraryButton={libraryButton}
+                  libraryRequest={libraryRequest}
+                  onLibraryRequestHandled={onLibraryRequestHandled}
+                  onTopicOpen={onTopicOpen}
+                  onTopicClose={onTopicClose}
+                  openTopicId={openTopicId}
+                  disableCopy={disableCopy}
+                  imageLayout={imageLayout}
+                  onExampleOpen={onExampleOpen}
+                  animateLists={showEntrance}
+                />
+              </InkSurface>
+            </div>
           </div>
           {fill && footer && <MoreBelow of={contentRef} />}
           {!expanded && canExpandOverlay && canScroll && !atBottom && (
@@ -246,7 +249,7 @@ export default function ExplainerPanel({
           data-explainer-footer={isCollapsed ? 'folded' : 'open'}
           style={isCollapsed ? s.footerAlone : s.footer}
         >
-          {footer}
+          <div style={s.footerContent}>{footer}</div>
         </div>
       )}
       {footer && <MoreBelow of={footerRef} />}
@@ -422,11 +425,11 @@ const s = {
   },
   contentFillAboveFooter: { paddingBottom: 12 },
   // The steps and the footer are each as tall as their words, the card with them. Only when the
-  // card has no more room do they share it, 55 to 45 (less for one that needs less), and scroll. A
+  // card has no more room do they share it, half each (less for one that needs less), and scroll. A
   // sideways phone gives the footer all it needs first (--steps-share: 0%, index.css).
-  shellAboveFooter: { flex: '1 1 var(--steps-share, 55%)', maxHeight: 'max-content' },
+  shellAboveFooter: { flex: '1 1 var(--steps-share, 50%)', maxHeight: 'max-content' },
   footer: {
-    flex: '1 1 45%',
+    flex: '1 1 50%',
     minHeight: 0,
     maxHeight: 'max-content',
     overflowY: 'auto',
@@ -434,9 +437,10 @@ const s = {
     flexDirection: 'column',
     padding: '0 12px 12px',
   },
+  footerContent: { display: 'flex', flexDirection: 'column', flexShrink: 0 },
   // Folded: the footer has all the room under the title.
   footerAlone: {
-    flexShrink: 1,
+    flex: '0 1 auto',
     minHeight: 0,
     overflowY: 'auto',
     display: 'flex',

@@ -205,3 +205,32 @@ describe('ExplainerPanel first-view entrance', () => {
     expect(panelOf(container)).toHaveClass('motion-drop-in')
   })
 })
+
+describe('ExplainerPanel "more below" markers', () => {
+  it('watches wrappers of its own, so content that comes and goes inside is still measured', () => {
+    const observed = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(el) {
+          observed.push(el)
+        }
+        disconnect() {}
+      }
+    )
+    const { container } = render(
+      <ExplainerPanel title="Build" content="Steps" fill footer={<p>The hint</p>} />
+    )
+    vi.unstubAllGlobals()
+    const text = container.querySelector('[data-explainer-content]')
+    const footer = container.querySelector('[data-explainer-footer]')
+    for (const [part, inside] of [
+      [text, screen.getByTestId('markdown')],
+      [footer, screen.getByText('The hint')],
+    ]) {
+      expect(observed).toContain(part.firstElementChild)
+      expect(part.firstElementChild).not.toBe(inside)
+      expect(part.firstElementChild).toContainElement(inside)
+    }
+  })
+})
