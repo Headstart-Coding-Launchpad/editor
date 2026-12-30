@@ -1,6 +1,6 @@
 // A tutor's permanent class link (`/room/<handle>`, #337): students open it once and it takes them
 // to whichever lesson that tutor has live. The tutor's own client writes this node while their
-// session is waiting or active and removes it when the session ends or the tab goes.
+// session is waiting, active or in the sandbox and removes it when the session ends or the tab goes.
 //
 //   rooms/{handle} = { lessonId, sessionKey, startedAt }
 import { normaliseHandle } from './sessionKey.js'
