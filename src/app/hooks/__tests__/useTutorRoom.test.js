@@ -95,6 +95,19 @@ describe('useTutorRoom', () => {
     expect(fb.set).toHaveBeenCalledTimes(1)
   })
 
+  it('does not take the link back once a newer lesson has had it', async () => {
+    renderHook(() => useTutorRoom(live))
+    await settle()
+    connection(true)
+    room({ lessonId: 'other1', sessionKey: 'other1~sam', startedAt: 1 })
+    // The newer class ends, or the connection drops and empties the room.
+    room(null)
+    connection(false)
+    connection(true)
+    room(null)
+    expect(fb.set).toHaveBeenCalledTimes(1)
+  })
+
   it('looks again after a reconnect, and writes nothing while offline', async () => {
     renderHook(() => useTutorRoom(live))
     await settle()
