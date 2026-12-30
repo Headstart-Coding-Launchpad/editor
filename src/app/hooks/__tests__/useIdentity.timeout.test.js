@@ -88,5 +88,8 @@ describe('useIdentity when sign-in hangs', () => {
     expect(() => guard(null)).not.toThrow()
     expect(() => guard(anon('first'))).not.toThrow()
     expect(() => guard({ uid: 'tutor', isAnonymous: false })).not.toThrow()
+    // A request that answers after a tutor has signed in must not take their place.
+    authMocks.auth.currentUser = { uid: 'tutor', isAnonymous: false }
+    expect(() => guard(anon('other'))).toThrow()
   })
 })

@@ -11,15 +11,15 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-// A request given up on can still answer later. Once one anonymous account is signed in, Firebase
-// is told to refuse any other, so a late answer can't swap the child's id mid-lesson.
+// A request given up on can still answer later. Once anyone is signed in, Firebase is told to refuse
+// a different anonymous account, so a late answer can't swap a child's id or sign a tutor out.
 let guarded = false
 function keepFirstAccount() {
   if (guarded) return
   guarded = true
   beforeAuthStateChanged(auth, (next) => {
     const now = auth.currentUser
-    if (now?.isAnonymous && next?.isAnonymous && next.uid !== now.uid) {
+    if (now && next?.isAnonymous && next.uid !== now.uid) {
       throw new Error('Late anonymous sign-in ignored')
     }
   })
