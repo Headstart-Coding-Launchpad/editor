@@ -1,7 +1,7 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 5087,
+      "lines": 5120,
       "suppressions": 6,
       "inlineStyles": 20
     },
@@ -40,19 +40,19 @@
       "suppressions": 6,
       "inlineStyles": 4
     },
+    "app/components/LessonTaskContent.jsx": {
+      "lines": 1642,
+      "suppressions": 2,
+      "inlineStyles": 2
+    },
     "modules/electronics/circuit.js": {
       "lines": 1614,
       "suppressions": 0,
       "inlineStyles": 0
-    },
-    "app/components/LessonTaskContent.jsx": {
-      "lines": 1583,
-      "suppressions": 2,
-      "inlineStyles": 2
     }
   },
   "totals": {
-    "lines": 226376,
+    "lines": 226582,
     "suppressions": 163,
     "inlineStyles": 1040
   }
