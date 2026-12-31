@@ -209,7 +209,13 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
 | `e2e/class/roblox.class.js` | A Roblox class with one child in the Studio panel (its writes over REST, as `docs/architecture/roblox-panel.md`) and one on the website: the class code, ticks, stuck, on it, says done, the quiz marked, and the code gone at End Session. `SHOT_DIR=folder` saves pictures. |
+| `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. With `DECK=plugin` the same tests press the keys of the real plugin (below). |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
+
+**The Stream Deck plugin** runs in the same tests, as its own process inside a pretend Stream Deck app
+(`stream-deck/test/app.js`). Once: `npm install` in `stream-deck/`. Then `npm run build` there after
+each change, and `DECK=plugin npm run test:class -- deck.class` here (PowerShell:
+`$env:DECK = 'plugin'` first). That build knows only the emulators.
 
 **Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
 the emulators only when `VITE_FIREBASE_EMULATORS` is set on a dev server with a `demo-` project id;
@@ -218,7 +224,7 @@ without the flag has none of that code. Chromium is told it can look up no host 
 Pyodide's CDN, and every other request is refused, listed in `classroom.outside`, and fails the test.
 (Three known extras are stopped without failing it: the app's Google Fonts stylesheet, Blockly's
 default sounds and pictures, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
-emulated, so Admin > Accounts cannot be tested here.
+emulated, so Admin > Accounts' account actions cannot be tested here.
 
 **Add a scenario:** write a test in a `*.class.js` file in `e2e/class/` (that ending keeps it out of
 `npm run test:e2e` and vitest).
@@ -237,7 +243,8 @@ test('a run still shows when the tutor opens the student later', async ({ classr
 
 - Every test starts from empty emulators, one tutor account and the lesson in `e2e/class/lesson.js`.
   For another lesson, pass it: `classroom.start(myLesson)`. For another order of arrival, use
-  `classroom.tutor()` and `classroom.student('Student One')` yourself.
+  `classroom.tutor()` and `classroom.student('Student One')` yourself. `test.use({ tutorRole: 'admin' })`
+  makes the tutor an admin account.
 - `tutor`, `one` and `two` have what a person does (`typeCode`, `run`, `lookBackAt`, `moveClassTo`,
   `openStudent`, `closeStudent`, `editCodeOf`, `removeStudent`, `endSession`, `restartSession`,
   `reload`, `reopenLink`) and `page` for the rest. A lost connection is

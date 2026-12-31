@@ -9,6 +9,7 @@ const WITH_ALT_SHIFT = {
 }
 const ALONE = { PageDown: 'next', PageUp: 'back' } // what a presentation clicker sends
 const FROM_LESSON = 'recording-key'
+const LESSON_USED = 'recording-lesson-used'
 
 function actionOf({ code, key, altKey, shiftKey, ctrlKey, metaKey }) {
   if (ctrlKey || metaKey || altKey !== shiftKey) return null
@@ -29,11 +30,37 @@ function onShortcut(act) {
   return () => window.removeEventListener('keydown', onKey, true)
 }
 
-/** In the lesson: every shortcut goes to the strip above it. Returns the clean-up. */
-export const sendShortcutsUp = () =>
-  onShortcut((action) =>
-    window.parent.dispatchEvent(new CustomEvent(FROM_LESSON, { detail: action }))
-  )
+/** In the lesson: every shortcut, and a click into it, goes to the strip above. Returns the clean-up. */
+export function sendShortcutsUp() {
+  const stop = onShortcut((action) => press(window.parent, action))
+  const used = () => window.parent.dispatchEvent(new CustomEvent(LESSON_USED))
+  window.addEventListener('focus', used)
+  return () => {
+    stop()
+    window.removeEventListener('focus', used)
+  }
+}
+
+const press = (strip, action) =>
+  strip.dispatchEvent(new CustomEvent(FROM_LESSON, { detail: action }))
+
+/** For the Stream Deck (src/app/deck/), in the strip's page: as the shortcut, or `stop`, would. */
+export const pressStrip = (action) => press(window, action)
+
+/** Presses the filmed lesson's own Next, so times and cuts are kept as ever. False: it can't yet. */
+export function pressLessonNext() {
+  const lesson = document.querySelector('iframe[data-recorded-lesson]')?.contentDocument
+  const next = lesson?.querySelector('[data-nav="next"]')
+  if (!next || next.disabled) return false
+  next.click()
+  return true
+}
+
+/** The lesson under the strip was clicked into. Returns the clean-up. */
+export function onLessonUsed(listener) {
+  window.addEventListener(LESSON_USED, listener)
+  return () => window.removeEventListener(LESSON_USED, listener)
+}
 
 /** In the strip: `act(action)` for a shortcut pressed here or in the lesson. Returns the clean-up. */
 export function onShortcuts(act) {

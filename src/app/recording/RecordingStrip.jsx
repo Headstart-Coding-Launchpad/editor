@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { downloadFile } from '../../shared/exportWork/pictures'
+import DeckLink from '../deck/DeckLink'
 import { useLatestRef } from '../hooks/useLatestRef'
 import { onShortcuts } from './keys'
 import { createObs } from './obs'
 import { ObsFile, ObsNow, ObsSetup } from './ObsLink'
 import StripScript, { Hint } from './StripScript'
 import {
+  canPause as obsCanPause,
   clockSince,
   copyList,
   currentTask,
@@ -25,6 +27,7 @@ import {
   taskStarts,
 } from './recording'
 import {
+  holdRecording,
   isGoing,
   obsSaid,
   readPauseBetween,
@@ -46,6 +49,8 @@ export default function RecordingStrip({ lessonId, recordingId, onClose }) {
   const rec = list.find((r) => r.id === chosenId) ?? list.find((r) => r.startedAt)
   const going = !!rec && isGoing(rec)
   const obs = useObs(lessonId, !!recordingId && going)
+  const openId = recordingId && going ? rec.id : null
+  useEffect(() => (openId ? holdRecording(openId) : undefined), [openId])
   const change = (fn) => updateRecording(lessonId, rec.id, fn)
   const remove = () => {
     writeRecordings(
@@ -65,6 +70,7 @@ export default function RecordingStrip({ lessonId, recordingId, onClose }) {
       // Not once it has finished: the times and the file's path are there to select and scroll.
       onMouseDown={recordingId && going ? keepTyping : undefined}
     >
+      {recordingId && going && <DeckLink page="recording" rec={rec} state={obs.state} />}
       {recordingId && going && !rec.startedAt && <Waiting {...common} onCancel={remove} />}
       {recordingId && going && rec.startedAt && <Going {...common} />}
       {!(recordingId && going) && (
@@ -218,8 +224,7 @@ function Going({ rec, change, width, obs, state }) {
   )
   const task = currentTask(rec)
   const line = scriptLine(rec)
-  // Only OBS can pause: without it the times would no longer match the file.
-  const canPause = state.linked && !!rec.obs && state.output !== 'off'
+  const canPause = obsCanPause(rec, state)
   const paused = canPause && state.output === 'paused'
 
   // Moving to another task pauses by itself, to read the script and set up.
@@ -240,9 +245,10 @@ function Going({ rec, change, width, obs, state }) {
     record: canPause ? pauseOrRecord : undefined,
     go: isPaused(rec) ? undefined : go,
     restart,
+    stop, // a Stream Deck's, held down: it does not ask again
   })
   function stop() {
-    change((r) => stopRecording(r, stopAt))
+    change((r, now) => stopRecording(r, stopAt ?? now))
     if (rec.obs) obs.stop()
   }
 

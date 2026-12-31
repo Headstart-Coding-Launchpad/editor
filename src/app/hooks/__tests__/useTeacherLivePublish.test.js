@@ -25,6 +25,7 @@ function useHarness({
   const identityRef = useRef(null)
   const sessionRef = useRef(initialSession)
   const lessonRef = useRef(lesson)
+  lessonRef.current = lesson
   const currentTaskIdRef = useRef(currentTaskId)
   const codeRef = useRef(code)
   const scratchCodeRef = useRef(scratchCode)
@@ -236,5 +237,18 @@ describe('useTeacherLivePublish — publishOutputCollapsed', () => {
     })
 
     expect(updateTeacherLive).not.toHaveBeenCalled()
+  })
+})
+
+describe('useTeacherLivePublish — before the lesson has loaded', () => {
+  it('publishes no reference with an undefined lesson type, then publishes once it has one', () => {
+    const setTeacherLiveReference = vi.fn()
+    const props = { initialSession: null, currentTaskId: 1, code: '', setTeacherLiveReference }
+    const { rerender } = renderHook((p) => useHarness(p), {
+      initialProps: { ...props, lesson: null },
+    })
+    expect(setTeacherLiveReference).not.toHaveBeenCalled()
+    rerender({ ...props, lesson: { type: 'python', tasks: [{ id: 1 }] } })
+    expect(setTeacherLiveReference).toHaveBeenCalledTimes(1)
   })
 })

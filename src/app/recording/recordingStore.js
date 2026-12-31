@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { followObs } from './recording'
 
 // A lesson's recordings, newest first, in this browser's localStorage: the strip and the lesson
@@ -72,6 +72,72 @@ export function useRecordings(lessonId) {
 /** Recording now, or waiting for Start. */
 export const isGoing = (rec) =>
   !rec.stoppedAt && (!rec.startedAt || Date.now() - rec.startedAt < STALE_MS)
+
+// The strip holds a browser lock for the recording it shows, so another tab can tell one still open
+// from one whose window was closed without Stop (or crashed).
+const OPENED = 'launchpad-recording'
+const lockOf = (id) => `${OPENED} ${id}`
+const LOOK_MS = 10_000
+const RELOAD_MS = 60_000 // gone for less than this, it may only be reloading
+
+/** While the strip shows this recording. Returns the clean-up. */
+export function holdRecording(id) {
+  if (!navigator.locks) return () => {}
+  const stopped = new AbortController()
+  let letGo = null
+  const hold = () => {
+    const channel = new BroadcastChannel(OPENED)
+    channel.postMessage('opened')
+    channel.close()
+    return new Promise((resolve) => (letGo = resolve))
+  }
+  const how = { mode: 'shared', signal: stopped.signal } // the same one may be open in two tabs
+  navigator.locks.request(lockOf(id), how, hold).catch(() => {}) // stopped
+  return () => {
+    stopped.abort()
+    letGo?.()
+  }
+}
+
+const started = () =>
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(keyOf('')))
+    .flatMap((key) => parse(localStorage.getItem(key)))
+    .filter((rec) => rec.startedAt && isGoing(rec))
+    .map((rec) => lockOf(rec.id))
+    .join()
+
+/**
+ * Is a lesson being recorded in any tab of this browser (paused counts)? Children's names stay off
+ * the Stream Deck while it is, so when in doubt the answer is yes.
+ */
+export function useAnyRecording() {
+  const going = useSyncExternalStore(subscribe, started)
+  const missing = useRef(new Map()) // lock -> since when no tab has held it
+  const [left, setLeft] = useState('') // those missing for longer than a reload takes
+  useEffect(() => {
+    if (!going || !navigator.locks) return undefined
+    async function look() {
+      const held = new Set((await navigator.locks.query()).held.map(({ name }) => name))
+      const now = Date.now()
+      const gone = going.split(',').filter((lock) => {
+        if (held.has(lock)) missing.current.delete(lock)
+        else if (!missing.current.has(lock)) missing.current.set(lock, now)
+        return now - missing.current.get(lock) >= RELOAD_MS
+      })
+      setLeft(gone.join())
+    }
+    look()
+    const id = setInterval(look, LOOK_MS)
+    const channel = new BroadcastChannel(OPENED)
+    channel.onmessage = look
+    return () => {
+      clearInterval(id)
+      channel.close()
+    }
+  }, [going])
+  return !!going && !going.split(',').every((lock) => left.split(',').includes(lock))
+}
 
 export const rememberTab = (id) => sessionStorage.setItem(TAB_KEY, String(id))
 /** The recording this tab was showing before a reload, if it is still going. */

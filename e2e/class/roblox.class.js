@@ -162,12 +162,7 @@ test('a mixed Roblox class: the code, the steps, stuck, says done and the quiz',
   const attempts = Object.values((await readDatabase(mia.log))[2])
   expect(attempts).toMatchObject([{ submission: 'b', passed: false }])
 
-  // Older than this feature and fixed on main (useTeacherLivePublish waits for the lesson's type):
-  // REMOVE this filter once main is merged into this branch, so the check covers it again.
-  const known = classroom.errors
-    .splice(0)
-    .filter((e) => !e.includes('teacherLiveReference.lessonType'))
-  expect(known).toEqual([])
+  expect(classroom.errors.splice(0)).toEqual([])
 
   // End Session: the code stops working, and Restart makes another.
   await tutor.endSession()
