@@ -143,9 +143,9 @@ test('a mixed Roblox class: the code, the steps, stuck, says done and the quiz',
   await expect(tutor.task('Make the pad speed you up')).toContainText('1 says done · 2 here')
   await tutorShots(tutor, 'tutor-4-says-done')
 
-  // The website child has the usual window, without what needs their work on this page.
+  // The website child keeps written hints; the rest, which needs their work on this page, is gone.
   await tutor.openStudent('Leo')
-  await expect(tutor.studentModal.getByRole('button', { name: /Hint|Nudge/ })).toHaveCount(0)
+  await expect(tutor.studentModal.getByRole('button', { name: /Hint|Nudge/ })).toHaveCount(1)
   await shot(tutor.page, 'tutor-3-open-website-child-desktop')
   await tutor.closeStudent()
 
