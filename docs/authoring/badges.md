@@ -76,7 +76,8 @@ These read what the class already records; nothing extra is asked of the student
 
 - 🏁 **Finisher.** Every task except information tasks needs a real pass. A poll, rating or open
   answer with no check counts once answered. A code task with no check (Make It Your Own) counts
-  once the student has made a real edit on it; an unchecked Electronics task records no edits, so a
+  once the student has made a real edit on it and pasted nothing large on it (at any time); a task
+  with tests needs a passing test run. An unchecked Electronics task records no edits, so a
   lesson with one can't earn Finisher unless the task has `badgeHints: { suppress: [finisher] }`,
   which leaves it out. The lesson needs at least 3 counted tasks.
 - 🦉 **Recap Hero.** A recap is a task group with an `informationType: recap` slide whose heading or

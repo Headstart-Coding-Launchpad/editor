@@ -330,7 +330,6 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     session,
     lesson,
     peerHelp: peerHelp.allPeerHelp,
-    decideBadge,
   })
   const badgeSuggestions = useBadgeSuggestions({
     session: badgeClass.session,
@@ -341,7 +340,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   useBadgeAutoAward({
     suggestions: badgeSuggestions.suggestions,
     settings: session?.badgeSettings,
-    decideBadge: badgeClass.decideBadge,
+    decideBadge,
   })
   // The Admin badge catalogue (manual-only badges), read once: the picker, cards, Badge Summary
   // wall and report resolve catalogue badge ids through it.
@@ -1432,7 +1431,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 suggestions={badgeSuggestions.suggestions}
                 students={studentsOf(badgeClass.session)}
                 settings={session.badgeSettings ?? null}
-                onDecideBadge={badgeClass.decideBadge}
+                onDecideBadge={decideBadge}
                 onSetBadgeSettings={setBadgeSettings}
                 open={badgePanelOpen}
                 onOpenChange={setBadgePanelOpen}

@@ -2,18 +2,10 @@
 // (and the logs the badge guards read), so the suggestions would vanish. This tab keeps the class
 // as it was, so they stay in the suggestions panel until the tutor awards or dismisses them,
 // restarts, or leaves. Nothing new is stored: a decision goes to the ended session's `badges` as
-// usual, and into the report already saved.
-import { useMemo, useRef, useState } from 'react'
+// usual, and any the saved report lacks (made after it was built) is added to it.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildSessionReport } from '../../shared/lessonReport'
 import { saveReportBadges } from '../../shared/lessonService'
-
-function mergeDecisions(a, b) {
-  const merged = { ...a }
-  for (const [studentId, byBadge] of Object.entries(b)) {
-    merged[studentId] = { ...merged[studentId], ...byBadge }
-  }
-  return merged
-}
 
 /**
  * @param {object} input
@@ -21,15 +13,14 @@ function mergeDecisions(a, b) {
  * @param {object|null} input.session the live `sessions/{key}` value
  * @param {object|null} input.lesson the session-edited lesson
  * @param {object|null} input.peerHelp the teacher's read of peer help
- * @param {Function} input.decideBadge useSession's decideBadge
- * @returns {{ session, lesson, peerHelp, hold: (reportInputs: object) => void, decideBadge }}
+ * @returns {{ session, lesson, peerHelp, hold: (reportInputs: object) => void }}
  *   `session`, `lesson` and `peerHelp` are what the badge rules should read: the live ones, or
  *   once ended, the held ones with the live decisions. `hold` takes the inputs End Session built
  *   the report from (buildSessionReport's), just before the session is ended.
  */
-export function useBadgesAfterEnd({ lessonId, session, lesson, peerHelp, decideBadge }) {
+export function useBadgesAfterEnd({ lessonId, session, lesson, peerHelp }) {
   const [held, setHeld] = useState(null)
-  const decidedRef = useRef({})
+  const reportedRef = useRef('') // the decisions the saved report has
   const ended = !!held && session?.state === 'ended' && session.createdAt === held.session.createdAt
 
   const badgeSession = useMemo(
@@ -38,34 +29,30 @@ export function useBadgesAfterEnd({ lessonId, session, lesson, peerHelp, decideB
   )
 
   function hold(reportInputs) {
-    decidedRef.current = {}
+    reportedRef.current = JSON.stringify(reportInputs.session.badges ?? {})
     setHeld(reportInputs)
   }
 
-  async function decideAndReport(studentId, badgeId, ...rest) {
-    const result = await decideBadge(studentId, badgeId, ...rest)
-    if (!ended || !result?.committed) return result
-    decidedRef.current = mergeDecisions(decidedRef.current, {
-      [studentId]: { [badgeId]: result.decision },
-    })
-    const badges = mergeDecisions(session.badges ?? {}, decidedRef.current)
+  const badges = ended ? JSON.stringify(session.badges ?? {}) : null
+  useEffect(() => {
+    if (badges === null || badges === reportedRef.current) return
+    reportedRef.current = badges
+    const decided = JSON.parse(badges)
     const report = buildSessionReport({
       ...held,
-      session: { ...held.session, badges },
-      pendingSuggestions: held.pendingSuggestions.filter((s) => !badges[s.studentId]?.[s.badgeId]),
+      session: { ...held.session, badges: decided },
+      pendingSuggestions: held.pendingSuggestions.filter((s) => !decided[s.studentId]?.[s.badgeId]),
     })
-    // The badge is the child's either way, so a failed report write doesn't fail the award.
-    await saveReportBadges(lessonId, report).catch((err) =>
+    // The badge is the child's either way, so a failed report write only warns.
+    saveReportBadges(lessonId, report).catch((err) =>
       console.warn('[badges] could not add the badge to the report', err)
     )
-    return result
-  }
+  }, [badges, held, lessonId])
 
   return {
     session: badgeSession,
     lesson: ended ? held.lesson : lesson,
     peerHelp: ended ? held.livePeerHelp : peerHelp,
     hold,
-    decideBadge: ended ? decideAndReport : decideBadge,
   }
 }

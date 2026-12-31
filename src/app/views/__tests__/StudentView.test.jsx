@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { peerHelpMock } from '../../hooks/__tests__/peerHelpMock.js'
 import StudentView from '../StudentView'
+import * as sharedPayload from '../../sharedWorkspacePayload'
 import { runPython, stopPython } from '../../../modules/python/pyodide'
 import { SOUNDS_MUTED_KEY, setSoundsMuted } from '../../soundSettings'
 import { rememberRuntime, recallRuntime } from '../../../modules/scratch/runtimeMemory.js'
@@ -186,9 +187,10 @@ vi.mock('../../../modules/filesystem/FilesystemTask', () => ({
 }))
 
 vi.mock('../../components/CheckFeedbackBanner', () => ({
-  default: ({ passed, suggestion }) => (
+  default: ({ passed, suggestion, onGoPersonalSandbox }) => (
     <div data-testid="check-feedback" data-passed={String(!!passed)} data-suggestion={suggestion}>
       Feedback
+      {onGoPersonalSandbox && <button onClick={onGoPersonalSandbox}>Go Sandbox</button>}
     </div>
   ),
 }))
@@ -780,6 +782,49 @@ describe('StudentView', () => {
       expect(recallRuntime('own', scratchLesson.tasks[0])).toBeNull()
       // Noted as a paste, so it earns the child no badge.
       expect(recordStudentPaste).toHaveBeenCalledWith('student-1', 1, { chars: expect.any(Number) })
+    })
+
+    it('records the paste before the copy can log a pass', async () => {
+      const order = []
+      const { user } = await openShare({
+        recordStudentPaste: vi.fn(async () => order.push('paste')),
+        readSharedWorkspace: vi.fn().mockResolvedValue({
+          taskId: 1,
+          lessonType: 'filesystem',
+          code: JSON.stringify({ type: 'folder', name: 'root', children: [] }),
+        }),
+      })
+      const fs = vi.spyOn(sharedPayload, 'applySharedWorkspaceCopy')
+      fs.mockImplementation(() => order.push('copy'))
+      await user.click(screen.getByRole('button', { name: 'Copy to my editor' }))
+      await user.click(screen.getByRole('button', { name: 'Replace my work' }))
+      expect(order).toEqual(['paste', 'copy'])
+    })
+
+    it('a copy into the personal sandbox is not a paste on the real task', async () => {
+      const recordStudentPaste = vi.fn()
+      const user = userEvent.setup()
+      mocks.useSession.mockReturnValue({
+        ...mkScratchSession(shared),
+        readSharedWorkspace: vi.fn().mockResolvedValue({ taskId: 1, code: '{}' }),
+        recordStudentPaste,
+      })
+      runPython.mockImplementation(() => Promise.resolve({ status: 'success' }))
+      const lesson = {
+        id: 'scratch-1-1',
+        title: 'Python',
+        type: 'python',
+        sandboxStarter: '# sandbox',
+        tasks: [{ id: 1, title: 'Run it', check: { type: 'run_attempted' } }],
+      }
+      render(<StudentView lessonId="scratch-1-1" lesson={lesson} />)
+      await user.click(await screen.findByRole('button', { name: 'Run' }))
+      await user.click(await screen.findByRole('button', { name: 'Go Sandbox' }))
+      await user.click(screen.getByRole('button', { name: /Shared work/ }))
+      await user.click(screen.getByRole('button', { name: 'Open' }))
+      await user.click(await screen.findByRole('button', { name: 'Copy to my editor' }))
+      await user.click(screen.getByRole('button', { name: 'Replace my work' }))
+      expect(recordStudentPaste).not.toHaveBeenCalled()
     })
 
     it('gives a builder preview no Scratch position memory', async () => {

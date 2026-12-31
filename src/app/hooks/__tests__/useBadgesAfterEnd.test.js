@@ -37,11 +37,9 @@ const LIVE = {
 }
 const ENDED = { ...LIVE, state: 'ended', students: null, overrideLog: null }
 
+const awarded = { status: 'awarded', badgeId: 'persistence', taskId: '1', at: 20 }
+
 function setup() {
-  const decideBadge = vi.fn(async (studentId, badgeId) => ({
-    committed: true,
-    decision: { status: 'awarded', badgeId, taskId: '1', at: 20 },
-  }))
   const hook = renderHook(
     ({ session }) => {
       const after = useBadgesAfterEnd({
@@ -49,7 +47,6 @@ function setup() {
         session,
         lesson: LESSON,
         peerHelp: null,
-        decideBadge,
       })
       const { suggestions } = useBadgeSuggestions({
         session: after.session,
@@ -71,7 +68,7 @@ function setup() {
     )
     hook.rerender({ session })
   }
-  return { hook, decideBadge, end }
+  return { hook, end }
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -95,24 +92,34 @@ describe('useBadgesAfterEnd', () => {
     expect(hook.result.current.ids).toEqual([])
   })
 
-  it('adds a badge awarded after the end to the saved report', async () => {
-    const { hook, end, decideBadge } = setup()
-    end()
-    await act(async () => {
-      await hook.result.current.after.decideBadge('alex', 'persistence', { status: 'awarded' })
-    })
-    expect(decideBadge).toHaveBeenCalledWith('alex', 'persistence', { status: 'awarded' })
+  const checkReport = () => {
     expect(saveReportBadges).toHaveBeenCalledTimes(1)
     const [lessonId, report] = saveReportBadges.mock.calls[0]
     expect(lessonId).toBe('loops')
     expect(report.badgeSummary.persistence.awarded).toBe(1)
     expect(JSON.stringify(report.students[0])).toContain('persistence')
     expect(JSON.stringify(report.students[1])).not.toContain('persistence')
+  }
+
+  it('adds a badge awarded after the end to the saved report', () => {
+    const { hook, end } = setup()
+    end()
+    expect(saveReportBadges).not.toHaveBeenCalled()
+    const session = { ...ENDED, badges: { alex: { persistence: awarded } } }
+    hook.rerender({ session })
+    hook.rerender({ session: { ...session } })
+    checkReport()
   })
 
-  it('during the class it changes nothing: the plain decideBadge, no report write', () => {
-    const { hook, decideBadge } = setup()
-    expect(hook.result.current.after.decideBadge).toBe(decideBadge)
-    expect(hook.result.current.after.session).toBe(LIVE)
+  it('adds one awarded while the session was still ending', () => {
+    const { end } = setup()
+    end({ ...ENDED, badges: { alex: { persistence: awarded } } })
+    checkReport()
+  })
+
+  it('during the class it changes nothing: the live session, no report write', () => {
+    const { hook } = setup()
+    hook.rerender({ session: { ...LIVE, badges: { alex: { persistence: awarded } } } })
+    expect(saveReportBadges).not.toHaveBeenCalled()
   })
 })

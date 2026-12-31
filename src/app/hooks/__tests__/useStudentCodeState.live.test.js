@@ -214,6 +214,38 @@ describe('teacher edit apply (teacherEditAppliedAt)', () => {
     )
   })
 
+  it('a Scratch pass after a tutor edit is logged as teacher assisted', () => {
+    const lesson = scratchLesson()
+    lesson.tasks[0].check = { type: 'output', value: 'x' }
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    h.updateStudent({
+      teacherEditAppliedAt: 1,
+      teacherEditApplyCode: JSON.stringify(scratchBlocks('teacher')),
+    })
+    actSync(() =>
+      h.result.current.handleScratchCheck(true, { workspaceStates: scratchBlocks('teacher') })
+    )
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ passed: true, teacherAssisted: true })
+    )
+  })
+
+  it('a tutor edit in the personal sandbox leaves the real task the child’s own', async () => {
+    mockModuleRun('python', () => ({ status: 'success' }))
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: 'print("ho")' })
+    actSync(() => h.result.current.exitPersonalSandbox())
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: false })
+    )
+  })
+
   it('electronics: replaces the circuit', () => {
     const h = renderStudentCodeState({ lesson: electronicsLesson(), currentTaskId: 't1' })
     h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: circuitJson('teacher') })

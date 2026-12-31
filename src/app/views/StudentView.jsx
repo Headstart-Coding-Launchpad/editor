@@ -1259,12 +1259,13 @@ export default function StudentView({
   // The one deliberate bridge from a shared workspace into the student's own work, through the
   // normal change handlers so it persists like their own typing; the rest is throwaway.
   function handleCopySharedWorkspace(copy) {
-    applySharedWorkspaceCopy(copy, cs)
-    // A classmate's work is not the child's own: noted as a paste, whatever its size.
-    if (phase === 'lesson') {
+    // A classmate's work is not the child's own: noted as a paste, whatever its size, and before
+    // the copy, which can itself log a pass. The personal sandbox's work is not the task's.
+    if (phase === 'lesson' && !cs.inPersonalSandbox) {
       const chars = (copy.code || (copy.files ?? []).map((f) => f.content).join('')).length
       recordStudentPaste(identity?.anonymousId, currentTaskId, { chars })?.catch?.(() => {})
     }
+    applySharedWorkspaceCopy(copy, cs)
     rememberRuntime() // No data: forgets, so their old sprites don't land on the copy.
     handleCloseSharedWorkspace()
   }

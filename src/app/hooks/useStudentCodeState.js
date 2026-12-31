@@ -363,7 +363,14 @@ export function useStudentCodeState({
   function logAttempt(anonymousId, taskId, fields = {}) {
     const placements =
       fields?.auto || fields?.placements !== undefined ? null : codeArrangeAttemptPlacements(taskId)
-    return logSessionAttempt?.(anonymousId, taskId, placements ? { ...fields, placements } : fields)
+    // Whichever path logs it (Run, tests, Submit, Scratch, Arcade): a task the tutor edited is
+    // never the child's unaided work.
+    const assisted = teacherAssistedTaskIdsRef.current.has(taskId)
+    return logSessionAttempt?.(anonymousId, taskId, {
+      ...fields,
+      ...(placements ? { placements } : {}),
+      ...(assisted ? { teacherAssisted: true } : {}),
+    })
   }
 
   function codeArrangeAttemptPlacements(taskId) {
@@ -2035,6 +2042,7 @@ export function useStudentCodeState({
   // apply a Scratch edit's blocks to a later task of another module). Known limit: a late edit
   // lands on whatever task/screen this device is on (no target; one would change the data model).
   const seenEditAtRef = useRef(null)
+  const sandboxEditAtRef = useRef(null)
   useEffect(() => {
     const editAt = myStudentData?.teacherEditAppliedAt
     if (!editAt) return
@@ -2045,7 +2053,14 @@ export function useStudentCodeState({
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
     // An edit made during this task (not one left from an earlier task): its pass is assisted.
-    if (phase === 'lesson' && onClassTask && editAt >= (session?.currentTaskStartedAt ?? 0)) {
+    // One made in the personal sandbox changed the sandbox, not the task.
+    if (inPersonalSandboxRef.current) sandboxEditAtRef.current = editAt
+    if (
+      phase === 'lesson' &&
+      onClassTask &&
+      sandboxEditAtRef.current !== editAt &&
+      editAt >= (session?.currentTaskStartedAt ?? 0)
+    ) {
       teacherAssistedTaskIdsRef.current.add(currentTaskId)
     }
     const actorId = effectiveIdentity?.anonymousId

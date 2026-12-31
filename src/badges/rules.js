@@ -614,9 +614,9 @@ export function quizGroupFirstTry({
 const latestOf = (list) =>
   [...list].sort((a, b) => compareAt(b, a) || compareNumbers(b.info.order, a.info.order))[0]
 
-// A code task whose passes are never logged (no check, or a playground's own tests).
+// A code task whose passes are never logged (no check and no tests).
 const isUncheckedCode = ({ task, isCode, activityId }) =>
-  isCode && activityId == null && (!task.check || task.tests?.length > 0)
+  isCode && activityId == null && !task.check && !(task.tests?.length > 0)
 
 /**
  * 🏁: every task in the lesson done by the student, optional ones included: a real pass on each
@@ -637,8 +637,11 @@ export function finishedEveryTask({ minTasks = 3 } = {}) {
         const done = []
         for (const info of tasks) {
           const edit = isUncheckedCode(info) && eventsOf(timeline, 'first_edit', info.id)[0]
+          // Nothing checks this work, so a paste at any time voids it, not only one before the edit.
           const event = edit
-            ? isRealPass({ ...edit, passed: true }, timeline) && edit
+            ? eventsOf(timeline, 'paste', info.id).length === 0 &&
+              isRealPass({ ...edit, passed: true }, timeline) &&
+              edit
             : getRealPass(timeline, info.id)
           if (!event) return []
           done.push({ info, at: event.at })

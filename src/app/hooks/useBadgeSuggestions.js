@@ -2,6 +2,7 @@
 // Suggestions are never stored: they are recomputed from the session snapshot (so they survive a
 // teacher reload), and only the tutor's decisions are written (`decideBadge` in useSession).
 import { useEffect, useMemo, useRef } from 'react'
+import { useLatestRef } from './useLatestRef'
 import { evaluateBadgeRules } from '../../badges/evaluate.js'
 import { getBadgeDefinition } from '../../badges/registry.pure.js'
 import {
@@ -157,6 +158,8 @@ export function autoAwardDecision(suggestion, bulkId = null) {
 export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
   const attemptedRef = useRef(new Set())
   const failuresRef = useRef(new Map())
+  // Not an effect dependency: the view's is new each render, which would burn the retries at once.
+  const decideBadgeRef = useLatestRef(decideBadge)
   const autoAward = !!settings?.autoAward
 
   useEffect(() => {
@@ -165,7 +168,7 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
       failuresRef.current = new Map()
       return
     }
-    if (typeof decideBadge !== 'function') return
+    if (typeof decideBadgeRef.current !== 'function') return
     const picked = pickAutoAwards(suggestions, attemptedRef.current)
     if (picked.length === 0) return
 
@@ -181,7 +184,11 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
         const key = suggestionKey(suggestion)
         attemptedRef.current.add(key)
         Promise.resolve(
-          decideBadge(suggestion.studentId, badgeId, autoAwardDecision(suggestion, bulkId))
+          decideBadgeRef.current(
+            suggestion.studentId,
+            badgeId,
+            autoAwardDecision(suggestion, bulkId)
+          )
         ).catch((error) => {
           console.warn('Auto-award failed', error)
           const failures = (failuresRef.current.get(key) ?? 0) + 1
@@ -190,5 +197,5 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
         })
       }
     }
-  }, [autoAward, suggestions, decideBadge])
+  }, [autoAward, suggestions, decideBadgeRef])
 }

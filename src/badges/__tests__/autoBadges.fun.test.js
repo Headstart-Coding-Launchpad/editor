@@ -197,3 +197,42 @@ describe('badges a child earns with nobody clicking', () => {
     expect(autoAwards(both)).toContain('code_fixer')
   })
 })
+
+describe('Finisher and Honest Check-in on unchecked and tested tasks', () => {
+  const tested = (extra = {}) => ({
+    ...LESSON,
+    tasks: LESSON.tasks.map((t) =>
+      t.id === 7 ? { ...t, check: undefined, tests: [{ name: 'a' }], ...extra } : t
+    ),
+  })
+
+  it('a task with tests needs them to pass, not one edit', () => {
+    const attempts = everything()
+    attempts[7] = log(entry('print("h")', 71, false))
+    const session = classWith(attempts, {
+      studentSignals: {
+        alex: {
+          firstEdits: {
+            7: { elapsedMs: 60000, at: 70 },
+            9: { elapsedMs: 60000, at: 90 },
+          },
+        },
+      },
+    })
+    const awarded = autoAwards(session, tested())
+    expect(awarded).not.toContain('finisher')
+    expect(awarded).not.toContain('honest_check_in')
+  })
+
+  it('passing the tests counts for both', () => {
+    const awarded = autoAwards(classWith(everything()), tested())
+    expect(awarded).toEqual(expect.arrayContaining(['finisher', 'honest_check_in']))
+  })
+
+  it('a paste on an unchecked task after the first keystroke voids Finisher', () => {
+    const session = classWith(everything(), {
+      students: { alex: { pasteLog: { 9: { count: 1, firstAt: 95 } } } },
+    })
+    expect(autoAwards(session)).not.toContain('finisher')
+  })
+})

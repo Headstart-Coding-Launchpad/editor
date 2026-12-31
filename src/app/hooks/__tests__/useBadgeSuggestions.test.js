@@ -201,6 +201,28 @@ describe('useBadgeAutoAward', () => {
     expect(decideBadge).toHaveBeenCalledTimes(1)
   })
 
+  it('does not burn the retries on re-renders that change no suggestion', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const decide = vi.fn(() => Promise.reject(new Error('no')))
+    const suggestions = [suggestion('alex', 'bug_hunter')]
+    const { rerender } = renderHook(
+      ({ list }) =>
+        useBadgeAutoAward({
+          suggestions: list,
+          settings: { autoAward: true },
+          decideBadge: (...args) => decide(...args), // new each render, as the view's is
+        }),
+      { initialProps: { list: suggestions } }
+    )
+    for (let i = 0; i < 4; i++) {
+      await act(async () => {})
+      rerender({ list: suggestions })
+    }
+    expect(decide).toHaveBeenCalledTimes(1)
+    await act(async () => rerender({ list: [...suggestions] }))
+    expect(decide).toHaveBeenCalledTimes(2)
+  })
+
   it('does nothing while the toggle is off', () => {
     const decideBadge = vi.fn()
     renderHook(() =>
