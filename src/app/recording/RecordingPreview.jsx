@@ -54,6 +54,7 @@ export default function RecordingPreview({ lessonId }) {
               <iframe
                 key={shown.id}
                 title="The lesson"
+                data-recorded-lesson=""
                 src={`${window.location.pathname}#/recording/${lessonId}`}
                 style={{ ...s.lesson, width: full, height: full, transform: `scale(${scale})` }}
               />

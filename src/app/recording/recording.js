@@ -87,6 +87,8 @@ export function scriptLine(rec) {
 
 const openPause = (rec) => rec.pauses?.find((p) => p.until == null)
 export const isPaused = (rec) => !!openPause(rec)
+/** Only OBS can pause (`state` is the link's): without it the times would no longer match the file. */
+export const canPause = (rec, state) => state.linked && !!rec.obs && state.output !== 'off'
 
 /**
  * OBS said what it is doing: nothing goes into its file while it is paused. `lengthMs` (when the

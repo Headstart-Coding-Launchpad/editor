@@ -73,6 +73,14 @@ export function useRecordings(lessonId) {
 export const isGoing = (rec) =>
   !rec.stoppedAt && (!rec.startedAt || Date.now() - rec.startedAt < STALE_MS)
 
+// Is a lesson being recorded in any tab of this browser (paused counts)? Names stay off the Stream
+// Deck while it is.
+const anyRecording = () =>
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith(keyOf('')))
+    .some((key) => parse(localStorage.getItem(key)).some((rec) => rec.startedAt && isGoing(rec)))
+export const useAnyRecording = () => useSyncExternalStore(subscribe, anyRecording)
+
 export const rememberTab = (id) => sessionStorage.setItem(TAB_KEY, String(id))
 /** The recording this tab was showing before a reload, if it is still going. */
 export const tabRecording = (lessonId) =>
