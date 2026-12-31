@@ -96,7 +96,12 @@ export default function PanelStudentWindow({
           ) : (
             screen !== 'watch' &&
             onSendHint && (
-              <PanelHintBox key={id} student={student} taskId={task.id} onSend={onSendHint} />
+              <PanelHintBox
+                key={`${id}:${task.id}`}
+                student={student}
+                taskId={task.id}
+                onSend={onSendHint}
+              />
             )
           )}
           {screen === 'studio' ? (

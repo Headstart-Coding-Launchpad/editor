@@ -140,6 +140,25 @@ describe('a Roblox class on the tutor’s page', () => {
     )
   })
 
+  it('drops a half-typed hint when the class moves on, so it cannot go to the next task', () => {
+    const tasks = [...lesson.tasks, { ...lesson.tasks[0], id: 2, title: 'Make it glow' }]
+    const on = handlers()
+    const view = (currentTaskId) => (
+      <StudentGrid
+        students={[stuck]}
+        lesson={{ ...lesson, tasks }}
+        session={{ ...session, currentTaskId }}
+        {...on}
+      />
+    )
+    const { rerender } = render(view(1))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const box = () => screen.getByRole('textbox', { name: 'Hint for Priya' })
+    fireEvent.change(box(), { target: { value: 'Line 5' } })
+    rerender(view(2))
+    expect(box()).toHaveValue('')
+  })
+
   it('says when a child is on the old panel, which cannot show a hint', () => {
     render(grid([{ ...stuck, panelVersion: '1.0' }]))
     fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))

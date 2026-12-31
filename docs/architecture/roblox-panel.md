@@ -125,7 +125,7 @@ Fields the website already had, used the same way:
 | Field | Writer | Value |
 |---|---|---|
 | `teacherHint` | tutor | `{ text, taskId, at }`: the written hint, at most 600 characters. The panel shows it while `taskId` is the class's task |
-| `studentHint` | panel | `{ text, source: "override", failStreak: 0, taskId, at }` while that hint is on the child's screen, so the tutor sees "On their panel since 10:42". `null` on **Got it** |
+| `studentHint` | panel | `{ text, source: "override", failStreak: 0, taskId, at }` while that hint is on the child's screen, so the tutor sees "On their panel since 10:42". `null` once it is not on screen (**Got it**, Pause, the panel closed) |
 | `checkPassed` | tutor | the mark (section 4) |
 
 `panelSteps` stays when the class moves on. Firebase may give `panelSteps` back as a list when the
@@ -142,7 +142,8 @@ What the panel writes, and when:
 | I've done it / Not finished yet | `panelSteps/{taskId}/doneAt` |
 | ✋ Help | `needsHelp: true`, `helpSeenAt: null`. It then says "✋ Help requested" until the tutor clears it |
 | The tutor's hint comes on screen | `studentHint` (above) |
-| Got it | `studentHint: null`; `teacherHint` stays, and the panel does not show it again |
+| The hint leaves the screen (Pause, sandbox, menu, panel closed, old-panel screen) | `studentHint: null`; written again when it shows |
+| Got it | `studentHint: null`; `teacherHint` stays, and the panel does not show it again, even after a rejoin |
 | 1.5 s after the last key in a short answer | `currentDraft: { taskId, text, at }`, at most 1,000 characters; `null` when emptied. Never per key |
 | An option tapped, or Submit Answer | the answer, below |
 
@@ -153,6 +154,9 @@ An answer is **one `PATCH` on `sessions/{sessionKey}`**, so it can never arrive 
   `lastRunStatus: "submitted"`, `lastRunAt`, `checkPassed: null`;
 - `attemptLog/{uid}/{taskId}/{key}`: `{ submission, attemptNumber, retries: 0, loggedAt }`, with
   `submission` the same text as `currentAnswer`, `attemptNumber` counting from 1, and **no `passed`**.
+
+If the reply to an answer is lost and the node shows that answer as submitted, the panel counts it as
+sent and does not write over it.
 
 What the panel reads on its own node:
 

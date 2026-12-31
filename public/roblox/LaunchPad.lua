@@ -1275,6 +1275,8 @@ end
 
 local NAME_SETTING = "LaunchPadName"
 local CODE_SETTING = "LaunchPadCode"
+local HINT_SETTING = "LaunchPadHintGone" -- the "at" of the hint they pressed Got it on
+local NOT_SENT = "That didn't send. Try again."
 
 local toolbar = plugin:CreateToolbar("LaunchPad")
 local toolbarButton = toolbar:CreateButton("LaunchPad", "Open your LaunchPad lesson", "", "LaunchPad")
@@ -1444,7 +1446,9 @@ local function answerView(view, task)
 	question(body, task)
 	local state, answer = quizState(class)
 	table.insert(body, { kind = "answer", locked = state ~= "open" and state ~= "wrong", sent = answer })
-	if state ~= "open" then
+	if state == "sending" then
+		table.insert(body, text("Sending…", { colour = "grey", centre = true }))
+	elseif state ~= "open" then
 		table.insert(body, { kind = "sent", text = answer, wrong = state == "wrong" })
 	end
 	if state == "right" or state == "wrong" then
@@ -1648,6 +1652,15 @@ local function removed(c)
 	end
 end
 
+-- An answer can save and its reply be lost: is the one we were unsure of on the node?
+local function landed(c, node)
+	local unsure = c.unsure
+	return unsure ~= nil
+		and unsure.task == tostring(c.live.taskId)
+		and node.lastRunStatus == "submitted"
+		and tostring(node.currentAnswer) == unsure.answer
+end
+
 local function readNode(c)
 	local writes = c.writes
 	local ok, node = net.request("GET", studentPath(c))
@@ -1668,6 +1681,14 @@ local function readNode(c)
 	end
 	for path, value in pairs(c.outbox) do
 		mirror(node, path, value)
+	end
+	if landed(c, node) then
+		c.answeredTask = c.unsure.task
+		c.attempts[c.unsure.task] = nil -- count the tries again
+		c.unsure = nil
+		if c.note == NOT_SENT then
+			c.note = nil
+		end
 	end
 	c.node = node
 	c.offline = false
@@ -1735,7 +1756,7 @@ local function setLive(c, live)
 	local moved = not c.live or tostring(c.live.taskId) ~= tostring(live.taskId)
 	c.live = live
 	if moved then
-		c.answeredTask, c.hintsOpen, c.typedAt = nil, false, nil
+		c.answeredTask, c.hintsOpen, c.typedAt, c.unsure = nil, false, nil, nil
 		c.note = nil
 		panel.inputs.answer = ""
 		-- The tutor's page clears these for the new task; a late write must not put them back.
@@ -1816,27 +1837,37 @@ end
 
 -- What is typed so far, for the tutor; nothing once it is the same as the answer sent.
 local function saveDraft(c)
-	c.typedAt = nil
 	local found = core.findTask(c.lesson, c.live.taskId)
 	local state, answer = quizState(c)
-	if screenOf(c) ~= "answer" or (state ~= "open" and state ~= "wrong") then
+	-- Saved during a Pause too: the tutor still wants the words.
+	if not found or found.screen ~= "answer" or (state ~= "open" and state ~= "wrong") then
+		c.typedAt = nil
 		return
 	end
 	local words = panel.inputs.answer or ""
 	local same = core.trim(words) == "" or core.trim(words) == answer
 	if same and not c.node.currentDraft then
+		c.typedAt = nil
 		return
 	end
 	write({
 		currentDraft = same and NULL or { taskId = found.id, text = core.cut(words, core.DRAFT_MAX), at = NOW },
 	})
+	c.typedAt = nil
 end
 
--- Tells the tutor their hint is on the child's screen (studentHint, as the website does).
+-- Tells the tutor their hint is on the child's screen (studentHint, as the website does), and
+-- takes it back while it is not.
 local function reportHint(c)
 	local hint = widget.Enabled and overlay == nil and hintShowing(c)
 	local said = c.node.studentHint
-	if not hint or (type(said) == "table" and said.text == hint.text) then
+	if not hint then
+		if said then
+			write({ studentHint = NULL })
+		end
+		return
+	end
+	if type(said) == "table" and said.text == hint.text then
 		return
 	end
 	write({
@@ -1920,6 +1951,7 @@ local function enter(code, name)
 		writes = 0, -- goes up as each quiz answer is sent
 		attempts = {}, -- tries per task, once counted
 		offline = false,
+		hintGone = plugin:GetSetting(HINT_SETTING),
 	}
 	local read, node = net.request("GET", studentPath(c))
 	if not read then
@@ -2032,6 +2064,7 @@ function ACTIONS.gotIt()
 	local hint = hintShowing(class)
 	if hint then
 		class.hintGone = tostring(hint.at)
+		plugin:SetSetting(HINT_SETTING, class.hintGone)
 		write({ studentHint = NULL })
 	end
 end
@@ -2043,12 +2076,17 @@ end
 -- Sends an answer with its try for the session report, both or neither: the tutor's page marks the
 -- answer only once the try is there. True when sent, or when there is no longer anything to send.
 local function postAnswer(c, id, answer)
-	local exists, name = net.request("GET", studentPath(c) .. "/displayName")
-	if exists and name == nil and current(c) then
+	local exists, node = net.request("GET", studentPath(c))
+	local there = exists and type(node) == "table" and node.displayName ~= nil
+	if exists and not there and current(c) then
 		removed(c)
 	end
-	if not exists or name == nil then
+	if not there then
 		return false
+	end
+	-- The last send got there after all: a second tap must not write over it, or over its mark.
+	if current(c) and landed(c, node) then
+		return true
 	end
 	local session = "sessions/" .. c.sessionKey
 	local log = "attemptLog/" .. c.uid .. "/" .. id
@@ -2081,8 +2119,13 @@ local function postAnswer(c, id, answer)
 	})
 	c.writes = c.writes + 1
 	if not sent then
+		c.attempts[id] = nil -- it may have saved, so count again
+		if current(c) and tostring(c.live.taskId) == id then
+			c.unsure = { task = id, answer = tostring(answer) }
+		end
 		return false
 	end
+	c.unsure = nil
 	c.attempts[id] = number
 	if current(c) and tostring(c.live.taskId) == id then
 		c.answeredTask = id
@@ -2107,7 +2150,7 @@ local function sendAnswer(answer)
 			return
 		end
 		if not (ok and sent) and tostring(c.live.taskId) == id then
-			c.note = "That didn't send. Try again."
+			c.note = NOT_SENT
 		end
 		render()
 		readNode(c) -- the mark may be in already
@@ -2165,7 +2208,7 @@ function ACTIONS.rebuild()
 end
 
 local function goOffline(c)
-	net.request("PATCH", studentPath(c), { online = NULL })
+	net.request("PATCH", studentPath(c), { online = NULL, studentHint = NULL })
 end
 
 function ACTIONS.leave()
