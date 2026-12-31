@@ -53,6 +53,7 @@ export default function TeacherSessionControls({
   goLiveDisabledReason = null,
   goLiveControl = null,
   onOpenStudent, // the Class health chip's Open (student id), while the session runs
+  classCode = null, // a Roblox lesson's code (ClassCodeChip)
 }) {
   const [showExtraTools] = useExtraClassToolsOn()
   const state = session?.state
@@ -154,6 +155,7 @@ export default function TeacherSessionControls({
 
   return (
     <div className="teacher-session-controls" data-testid="teacher-top-row">
+      {classCode}
       {isRunning && onOpenStudent && (
         <ClassHealthChip {...{ session, serverTimeOffset, onOpenStudent }} />
       )}

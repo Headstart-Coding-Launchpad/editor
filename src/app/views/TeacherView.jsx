@@ -39,6 +39,7 @@ import TeacherTimers from '../components/TeacherTimers'
 import ClassCountdownEndedStrip from '../components/ClassCountdownEndedStrip'
 import { MINUTE_MS } from '../../shared/classCountdown'
 import { nextClassTaskId } from '../../shared/classNavigation'
+import { getActivePoll } from '../../shared/classPolls'
 import TeacherSessionControls from '../components/TeacherSessionControls'
 import { APP_VERSION } from '../../shared/healthBeacon'
 import TeacherPreviewBanner from '../components/TeacherPreviewBanner'
@@ -125,12 +126,27 @@ import { exportableTasks } from '../../shared/exportWork/collect.js'
 import { shareUrl } from '../../shared/exportWork/shareLink.js'
 import { useTeacherPresence } from '../hooks/useTeacherPresence'
 import { useTutorRoom } from '../hooks/useTutorRoom'
+import { usePanelSession, useRobloxClass } from '../hooks/useRobloxClass'
+import { robloxTaskLine } from '../robloxRows'
+import { ClassCodeCard, ClassCodeChip } from '../components/roblox/ClassCode'
 import { createShareLink } from '../../shared/exportWork/shareService.js'
 import {
   SESSION_SHARE_TIMEOUT_MS,
   makeSessionShareLinks,
   withTimeout,
 } from '../../shared/exportWork/sessionShareLinks.js'
+
+// On a Roblox task the work is in Roblox Studio, so the students panel leaves off the tools that
+// act on work or a tab on the website (the rest are hidden one by one below).
+const NOT_ON_ROBLOX_TASK = {
+  onSendHint: undefined,
+  onNudgeStudent: undefined,
+  onNudgeAway: undefined,
+  onShowIt: undefined,
+  onRequestFullscreenAll: undefined,
+  onRequestFullscreenStudent: undefined,
+  classControls: null,
+}
 
 function canRecordAdvanceOverride(task) {
   if (!task || task.taskType === 'information') return false
@@ -204,7 +220,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   const navigate = useNavigate()
   const { user, role, handle } = useAuth()
   const {
-    session,
+    session: liveSession,
     loading,
     connected,
     createSessionIfAbsent,
@@ -293,6 +309,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     revokeBadge,
     setBadgeSettings,
   } = useSession(sessionKey)
+  const { session, webSession } = usePanelSession(liveSession, serverTimeOffset)
   // This tab is on the open session, so a tab that crashes leaves it marked stale, not open.
   useTeacherPresence(sessionKey, {
     open: !!session && session.state !== 'ended',
@@ -316,12 +333,20 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     [baseLesson, session?.lessonOverrideTasks]
   )
   const lesson = useMemo(() => prepareClassroomLesson(authoredLesson), [authoredLesson])
+  const roblox = useRobloxClass({
+    lesson,
+    lessonId,
+    sessionKey,
+    session,
+    uid: user?.uid,
+    serverTimeOffset,
+  })
   const [lessonLoading, setLessonLoading] = useState(true)
   const { topics } = useTopicLibrary(isComposedLesson(lesson) ? null : lesson?.type, !!lesson)
   // Live badge suggestions, recomputed from the session (never stored), and the tutor's
   // auto-award toggle. The suggestions panel and card counts read `badgeSuggestions`.
   const badgeSuggestions = useBadgeSuggestions({
-    session,
+    session: webSession,
     lesson,
     topics,
     peerHelp: peerHelp.allPeerHelp,
@@ -1236,6 +1261,11 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
           <>
             <TeacherSessionControls
               session={session}
+              classCode={
+                roblox.on && session?.state !== 'waiting' ? (
+                  <ClassCodeChip code={roblox.code} failed={roblox.failed} onRetry={roblox.retry} />
+                ) : null
+              }
               onOpenPresentationWindow={handleOpenPresentationWindow}
               onOpenReports={() => setShowReportsPanel(true)}
               onReportProblem={() => setShowProblemModal(true)}
@@ -1252,10 +1282,12 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               onRemoveAllSharedWorkspaces={removeAllSharedWorkspaces}
               onOpenSharedWorkspace={handleOpenTeacherShare}
               serverTimeOffset={serverTimeOffset}
-              onStartClassCountdown={startClassCountdown}
+              onStartClassCountdown={
+                roblox.onTask && !session.classCountdown ? undefined : startClassCountdown
+              }
               onAddClassCountdownTime={addClassCountdownTime}
               onClearClassCountdown={clearClassCountdown}
-              onLaunchPoll={launchPoll}
+              onLaunchPoll={roblox.onTask && !getActivePoll(session) ? undefined : launchPoll}
               onClosePoll={closePoll}
               onSetPollShowResults={setPollShowResults}
               onDismissPoll={dismissPoll}
@@ -1264,7 +1296,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 <TeacherPeerHelpMenu session={session} lesson={lesson} peerHelp={peerHelp} />
               }
               // The students panel's Class menu is out of reach while that panel is folded.
-              classMenuItems={rightCollapsed ? classControlItems : null}
+              classMenuItems={rightCollapsed && !roblox.onTask ? classControlItems : null}
               // Rate, in Class tools: a popover, not a panel in <main>, so it never resizes the
               // task workspace (see TaskRatingPanel).
               rateControl={
@@ -1279,7 +1311,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               }
               // Go Live is in More (the tutor goes live from the presentation window); while
               // the tutor is live, Stop live (and a dashboard live's layout) shows in the row.
-              onGoLive={session && !isInSandbox ? handleStartDashboardLive : undefined}
+              onGoLive={
+                session && !isInSandbox && !roblox.onTask ? handleStartDashboardLive : undefined
+              }
               goLiveDisabledReason={
                 session?.state !== 'active'
                   ? 'Start the session first'
@@ -1344,7 +1378,14 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 ? handleDeactivateSandbox
                 : sandboxStaging
                   ? handleCancelSandbox
-                  : handleEnterSandbox
+                  : roblox.onTask
+                    ? undefined
+                    : handleEnterSandbox
+            }
+            taskLine={
+              roblox.on
+                ? (item, isCurrent) => robloxTaskLine(lesson, item, students, isCurrent)
+                : undefined
             }
             isSandbox={isSandbox}
             sandboxStaging={sandboxStaging}
@@ -1410,6 +1451,17 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 lessonType={editorLesson.type}
               />
             </div>
+          )}
+
+          {roblox.on && session?.state === 'waiting' && (
+            <ClassCodeCard
+              code={roblox.code}
+              failed={roblox.failed}
+              onRetry={roblox.retry}
+              names={[...students]
+                .sort((a, b) => a.joinedAt - b.joinedAt)
+                .map((student) => student.displayName)}
+            />
           )}
 
           {session &&
@@ -1553,6 +1605,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             rosterStatus={rosterStatus}
             onOpenRoster={() => setShowMatchDialog(true)}
             classControls={classControls}
+            onHelpSeen={roblox.helpSeen}
+            {...(roblox.onTask ? NOT_ON_ROBLOX_TASK : null)}
           />
         </aside>
       </div>

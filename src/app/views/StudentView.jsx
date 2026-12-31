@@ -38,6 +38,7 @@ import OfflineBanner from '../components/OfflineBanner'
 import RenderErrorBoundary from '../components/RenderErrorBoundary'
 import NameEntry from '../components/NameEntry'
 import WaitingRoom from '../components/WaitingRoom'
+import { ClassCodeCard, ClassCodeChip } from '../components/roblox/ClassCode'
 import ChoiceScreen from '../components/ChoiceScreen'
 import VideoCallPrompt from '../components/VideoCallPrompt'
 import RecordingWidget from '../components/RecordingWidget'
@@ -1061,6 +1062,10 @@ export default function StudentView({
     openLessonEndPlayground(endCarry, lastLiveCodeTaskType, identity?.anonymousId)
   }
 
+  // A Roblox lesson's presentation window: the class code, big until Start, then in the top bar.
+  const classCode = teacherPresentation ? session?.classCode : null
+  if (classCode && session.state === 'waiting') return <ClassCodeCard code={classCode} fullPage />
+
   if (phase === 'choice') {
     return (
       <ChoiceScreen
@@ -1575,6 +1580,7 @@ export default function StudentView({
       : identity?.displayName
   const topBarRight = teacherPresentation ? (
     <div style={s.presentationControls} className="presentation-controls">
+      <ClassCodeChip code={classCode} />
       <ClassCountdownPill
         countdown={classCountdown}
         serverTimeOffset={serverTimeOffset}

@@ -156,7 +156,7 @@ describe('a Roblox lesson on the website', () => {
         liveState=""
       />
     )
-    expect(screen.getByText('Make the pad speed you up')).toBeVisible()
+    expect(screen.getByText('What the student sees, in Roblox Studio')).toBeVisible()
     expect(screen.getByText('WalkSpeed has a capital W.')).toBeVisible()
     expect(screen.getByText(/ask them to share their screen/)).toBeVisible()
     expect(screen.queryByText(/Read-only/)).toBeNull()

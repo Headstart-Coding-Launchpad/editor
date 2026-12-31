@@ -4,20 +4,35 @@ import { isHttpsUrl } from '../../shared/quizPictureOptions'
 // A Roblox task as a card: the same words the LaunchPad panel shows in Studio (buildPanelSteps),
 // plus the pictures the panel cannot show. Read-only for everyone: the child does the steps in
 // Roblox Studio, on another window. The hint button only opens the hints (✋ Help tells the tutor).
-// `tutor` opens the hints and says where the work is.
-export default function StepsCard({ task, tutor = false, showTitle = true }) {
+// `tutor` opens the hints and says where the work is, with what the children in the panel have
+// ticked beside each step: `ticks` for one child, `counts` ({ ticked: [5, 3, 1], of: 6 }) for all.
+// `bare` leaves off the title bar and the frame, inside the tutor's centre card.
+export default function StepsCard({
+  task,
+  tutor = false,
+  showTitle = true,
+  bare = false,
+  ticks,
+  counts,
+}) {
   const title = showTitle ? task?.title : null
   const { explainer, steps, checkIt, stuck } = buildPanelSteps(task)
   const picture = (src, alt) => isHttpsUrl(src) && <img src={src} alt={alt} style={s.image} />
   const hints = stuck?.map((hint, index) => <li key={index}>{hint}</li>)
   return (
-    <section style={s.card} aria-label="Steps to do in Roblox Studio" data-testid="roblox-steps">
-      <header style={s.header}>
-        <span style={s.heading}>{title || 'Do this in Roblox Studio'}</span>
-        {title && <span style={s.pill}>Roblox Studio</span>}
-      </header>
+    <section
+      style={bare ? null : s.card}
+      aria-label="Steps to do in Roblox Studio"
+      data-testid="roblox-steps"
+    >
+      {!bare && (
+        <header style={s.header}>
+          <span style={s.heading}>{title || 'Do this in Roblox Studio'}</span>
+          {title && <span style={s.pill}>Roblox Studio</span>}
+        </header>
+      )}
       <div style={s.body}>
-        {tutor && <p style={s.quiet}>What the student sees</p>}
+        {tutor && <p style={s.quiet}>What the student sees, in Roblox Studio</p>}
         {showTitle && explainer && <p style={s.text}>{explainer}</p>}
         {picture(task?.image, task?.title ?? '')}
         <ol style={s.steps}>
@@ -31,6 +46,12 @@ export default function StepsCard({ task, tutor = false, showTitle = true }) {
                 {step.code && <pre style={s.code}>{step.code}</pre>}
                 {picture(task.steps[index].image, step.text)}
               </div>
+              {ticks?.[index] && <span style={s.ticked}>✓ Ticked</span>}
+              {counts && (
+                <span style={s.quiet}>
+                  {counts.ticked[index]} of {counts.of} ticked
+                </span>
+              )}
             </li>
           ))}
         </ol>
@@ -47,8 +68,8 @@ export default function StepsCard({ task, tutor = false, showTitle = true }) {
         )}
         {tutor && (
           <p style={s.quiet}>
-            Their work is in Roblox Studio, not on this page. To see it, ask them to share their
-            screen.
+            Their work is in Roblox Studio, not on this page. Ticks and “Says done” are the child’s
+            own word. To see their code, ask them to share their screen.
           </p>
         )}
       </div>
@@ -93,6 +114,7 @@ const s = {
   },
   text: { margin: 0 },
   quiet: { margin: 0, fontSize: '0.85rem', color: 'var(--colour-muted)' },
+  ticked: { fontSize: '0.85rem', fontWeight: 700, color: 'var(--colour-success-text)' },
   steps: {
     listStyle: 'none',
     margin: 0,
