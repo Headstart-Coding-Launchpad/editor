@@ -1,7 +1,7 @@
 {
   "sources": {
     "countdown": "local sign = script.Parent.Gui.Words\nlocal pad1 = script.Parent.Pad1\n\n-- count down\nfor count = 3, 1, -1 do\n    sign.Text = count\n    task.wait(1)\nend\nsign.Text = \"GO!\"\npad1.Color = Color3.fromRGB(34, 197, 94)\n",
-    "messy": "for count=3,1,-1 do -- my loop\n\tprint('hi')\n\tsign.Text  =  count;\n\ttask.wait( 0.5 )\nend\n\nsign.Text = 'Run!'\npad1.Color=Color3.fromRGB( 0,255,-1 )",
+    "messy": "for count=3,1,-1 do -- my loop\n\tprint('hi')\n\tsign.Text  =  count;\n\ttask.wait( .5 )\nend\n\nsign.Text = 'Run!'\npad1.Color=Color3.fromRGB( 0,255,-1 )",
     "inLoop": "for count = 3, 1, -1 do\n    sign.Text = count\n    task.wait(1)\n    sign.Text = \"GO!\"\nend\n",
     "pad": "local pad = script.Parent\n\npad.Touched:Connect(function(hit)\n    local humanoid = hit.Parent:FindFirstChild(\"Humanoid\")\n    if humanoid then\n        humanoid.WalkSpeed = 40\n    else\n        print(\"no\")\n    end\nend)\nhumanoid.JumpPower = 90\n",
     "valueIf": "local speed = if fast then 40 else 16\nlocal function go()\n    print(speed)\nend\nprint(\"after\")",
@@ -60,6 +60,7 @@
     ["valueIf", { "line": "print(speed)", "inside": "local function go()" }, true],
     ["valueIf", { "line": "print(\"after\")", "after": "local function go()" }, true],
     ["valueIf", { "line": "print(\"after\")", "inside": "local function go()" }, false],
+    ["messy", { "line": "task.wait(<number>)" }, true],
     ["comments", { "line": "humanoid.WalkSpeed = 40" }, false],
     ["comments", { "line": "humanoid.WalkSpeed = <number>" }, true],
     ["comments", { "line": "humanoid.walkspeed = 40" }, false]

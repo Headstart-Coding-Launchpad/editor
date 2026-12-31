@@ -579,7 +579,7 @@ function core.tokens(source)
 			raw = string.match(source, "^%s+", at)
 			local wild = string.match(source, "^<any>", at) or string.match(source, "^<number>", at)
 			local word = string.match(source, "^[%a_][%w_]*", at)
-			local number = string.match(source, "^%d[%w_%.]*", at)
+			local number = string.match(source, "^%.?%d[%w_%.]*", at)
 			if wild then
 				raw = add("wild", wild, wild)
 			elseif word then

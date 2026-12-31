@@ -5,7 +5,7 @@
 // src/shared/__tests__/robloxLuaLines.cases.json. Pure and Node-safe.
 
 const TOKEN =
-  /(?<comment>--\[(?<a>=*)\[[\s\S]*?(?:\]\k<a>\]|$)|--[^\n]*)|(?<long>\[(?<b>=*)\[[\s\S]*?(?:\]\k<b>\]|$))|(?<text>"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\\n])*`?)|(?<wild><any>|<number>)|(?<word>[A-Za-z_]\w*)|(?<number>\d[\w.]*)|(?<space>\s+)|(?<symbol>\.\.\.|\.\.=|\.\.|[=~<>]=|\/\/|::|->|[+\-*/%^]=|[\s\S])/g
+  /(?<comment>--\[(?<a>=*)\[[\s\S]*?(?:\]\k<a>\]|$)|--[^\n]*)|(?<long>\[(?<b>=*)\[[\s\S]*?(?:\]\k<b>\]|$))|(?<text>"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\\n])*`?)|(?<wild><any>|<number>)|(?<word>[A-Za-z_]\w*)|(?<number>\.?\d[\w.]*)|(?<space>\s+)|(?<symbol>\.\.\.|\.\.=|\.\.|[=~<>]=|\/\/|::|->|[+\-*/%^]=|[\s\S])/g
 
 function tokenize(source) {
   const tokens = []

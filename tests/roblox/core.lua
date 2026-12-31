@@ -41,6 +41,7 @@ local fine = {
 	"return",
 	"do local x <const> = 1 end",
 	"print('it\\'s')",
+	"part.Transparency = .5",
 	"if not a then elseif b then else end;",
 	"local a = function() end",
 	"x = a and b or not c",
