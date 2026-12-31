@@ -76,6 +76,7 @@
 // Ryan OK 31 Dec 2026 ('Yes Roblox live', asked as +1,608): feature/roblox-step1, 228105 -> 229713, TeacherView.jsx 1750 -> 1812, StudentView.jsx 2446 -> 2452; 3 exhaustive-deps suppressions and 1 inline style.
 // Ryan OK 31 Dec 2026 ('Yes roblox two live', asked as +246): feature/roblox-step2, 229713 -> 229959.
 // Ryan OK 31 Dec 2026 ('Yes panel live', asked as +87): feature/roblox-step3, 229959 -> 230046.
+// Ryan OK 31 Dec 2026 ('Yes recording live', asked as +615): feature/live-recording, 230046 -> 230661.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
