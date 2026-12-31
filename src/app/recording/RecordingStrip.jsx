@@ -27,6 +27,7 @@ import {
   taskStarts,
 } from './recording'
 import {
+  holdRecording,
   isGoing,
   obsSaid,
   readPauseBetween,
@@ -48,6 +49,8 @@ export default function RecordingStrip({ lessonId, recordingId, onClose }) {
   const rec = list.find((r) => r.id === chosenId) ?? list.find((r) => r.startedAt)
   const going = !!rec && isGoing(rec)
   const obs = useObs(lessonId, !!recordingId && going)
+  const openId = recordingId && going ? rec.id : null
+  useEffect(() => (openId ? holdRecording(openId) : undefined), [openId])
   const change = (fn) => updateRecording(lessonId, rec.id, fn)
   const remove = () => {
     writeRecordings(
