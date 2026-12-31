@@ -1,11 +1,14 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import StepsCard from '../../../modules/roblox/StepsCard'
+import { isOldPanel } from '../../../shared/roblox/classCode'
 import { panelProgress, panelScreen } from '../../../shared/roblox/lesson'
+import PanelHintBox from './PanelHintBox'
 
 // The tutor's window on a child who is in the LaunchPad panel in Roblox Studio (StudentGrid opens
 // it in place of StudentModal, whose tools the panel cannot show). It follows the child live: their
 // ticks, their quiz answer, whether they are stuck. `row` is their robloxRow, `task` the class's.
+// A written hint goes to their panel, unless it is an old one or its screen says to watch.
 export default function PanelStudentWindow({
   student,
   task,
@@ -13,6 +16,7 @@ export default function PanelStudentWindow({
   row,
   onHelpSeen,
   onDismissHelp,
+  onSendHint,
   onClose,
   onPrev,
   onNext,
@@ -24,12 +28,15 @@ export default function PanelStudentWindow({
     if (needsHelp && !helpSeenAt) onHelpSeen?.(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, needsHelp, helpSeenAt])
-  const screen = task ? panelScreen(lesson, task) : 'watch'
+  const old = isOldPanel(student)
+  const shown = task ? panelScreen(lesson, task) : 'watch'
+  // The old panel says "Eyes on your tutor" for what it does not know.
+  const screen = old && ['slide', 'answer'].includes(shown) ? 'watch' : shown
   const status = !student.online
     ? 'Offline'
     : student.needsHelp
       ? 'Needs help'
-      : (row?.words?.text ?? '')
+      : (!row?.mark && row?.words?.text) || 'Online'
   const nav = (label, icon, onPress) => (
     <button
       type="button"
@@ -59,6 +66,7 @@ export default function PanelStudentWindow({
         <div style={s.header}>
           <h2 style={s.name}>{name}</h2>
           <span style={s.pill}>In Roblox Studio</span>
+          {old && <span style={s.oldPill}>Old panel</span>}
           <span style={s.status}>{status}</span>
           {nav('Previous student', '‹', onPrev)}
           {nav('Next student', '›', onNext)}
@@ -73,13 +81,31 @@ export default function PanelStudentWindow({
                 <strong>{row?.note ?? `${name} is stuck`}.</strong>
                 {helpSeenAt ? ' Their panel says you are on it.' : ''}
               </span>
-              <button type="button" className="btn-primary" onClick={onDismissHelp}>
+              <button type="button" className="btn-ghost-outline" onClick={onDismissHelp}>
                 Helped ✓
               </button>
             </div>
           )}
+          {old ? (
+            <p style={s.help}>
+              <span>
+                <strong>Old panel:</strong> it can’t show hints or text slides. Ask {name} to get
+                the new one, or say the hint out loud.
+              </span>
+            </p>
+          ) : (
+            screen !== 'watch' &&
+            onSendHint && (
+              <PanelHintBox key={id} student={student} taskId={task.id} onSend={onSendHint} />
+            )
+          )}
           {screen === 'studio' ? (
             <StepsCard task={task} tutor ticks={panelProgress(student, task).ticks} />
+          ) : screen === 'slide' ? (
+            <p style={s.text}>
+              Their panel shows the words of <strong>{task.title}</strong>
+              {task.explainer?.includes('![') ? '. The pictures are only on your screen.' : '.'}
+            </p>
           ) : screen === 'watch' ? (
             <p style={s.text}>
               Their panel says to watch your screen for{' '}
@@ -89,7 +115,8 @@ export default function PanelStudentWindow({
             <p style={s.text}>
               <strong>{task.title}</strong>
               <br />
-              Their answer: {row?.stub}
+              Their answer: <strong>{row?.stub}</strong>
+              {row?.mark && <span style={markStyle(row.mark)}>{row.mark}</span>}
             </p>
           )}
         </div>
@@ -98,6 +125,8 @@ export default function PanelStudentWindow({
     document.body
   )
 }
+
+const markStyle = (mark) => ({ ...s.mark, ...(mark === 'Right' ? s.markRight : null) })
 
 const s = {
   overlay: {
@@ -129,6 +158,15 @@ const s = {
     fontSize: '0.8rem',
     whiteSpace: 'nowrap',
   },
+  oldPill: {
+    padding: '3px 12px',
+    borderRadius: 999,
+    background: '#fde68a',
+    color: '#78350f',
+    fontWeight: 700,
+    fontSize: '0.8rem',
+    whiteSpace: 'nowrap',
+  },
   status: { flex: 1, fontWeight: 700 },
   body: {
     padding: 16,
@@ -138,6 +176,7 @@ const s = {
     gap: 14,
   },
   help: {
+    margin: 0,
     display: 'flex',
     alignItems: 'center',
     gap: 12,
@@ -147,4 +186,14 @@ const s = {
   },
   helpText: { flex: 1 },
   text: { margin: 0, fontSize: '1.05rem', lineHeight: 1.6 },
+  mark: {
+    marginLeft: 8,
+    padding: '2px 10px',
+    borderRadius: 999,
+    background: '#ece9f5',
+    fontWeight: 700,
+    fontSize: '0.8rem',
+    whiteSpace: 'nowrap',
+  },
+  markRight: { background: 'var(--colour-success-bg)', color: 'var(--colour-success-text)' },
 }

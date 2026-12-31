@@ -3,6 +3,7 @@ import { lessonToYamlText, parseYamlLesson } from '../../../cli/yaml-converter.m
 import { validateLessonForMcp } from '../../../cli/validate.mjs'
 import { validateLesson } from '../../builder/lessonUtils'
 import { decodeLessonFromFirestore, encodeLessonForFirestore } from '../lessonBlocksCodec.js'
+import { MIN_PANEL_VERSION } from '../roblox/classCode.js'
 import { buildPanelLesson, isRobloxLesson } from '../roblox/lesson.js'
 
 // The Fun moment: one YAML lesson becomes the panel's steps, its line of code and its check line.
@@ -152,18 +153,70 @@ describe('the other panel screens', () => {
     expect(JSON.stringify(panel)).not.toContain('secret')
   })
 
-  it('says "watch" for slides, and for anything the panel cannot show', () => {
-    const value = change((l) => {
-      l.tasks[0].options[0] = { id: 'a', emoji: '🚀', alt: 'A rocket' }
-    })
-    const [quiz, slide] = buildPanelLesson(value).tasks
-    expect(quiz.screen).toBe('watch')
-    expect(slide).toEqual({
+  it('shows a text slide’s words, its code apart, and says when pictures are left out', () => {
+    const slide = (explainer, over = {}) =>
+      buildPanelLesson(change((l) => Object.assign(l.tasks[1], { explainer, ...over }))).tasks[1]
+    expect(
+      slide(
+        [
+          '## Properties',
+          '',
+          'A **property** is a fact about a part.',
+          'Size is one.',
+          '',
+          '![A pad](https://x.test/pad.png)',
+          '',
+          '- `Size * 2`',
+          '- [[walk-speed|WalkSpeed]]',
+          '',
+          '> :info Bigger is faster.',
+          '',
+          '| Name | Value |',
+          '|---|---:|',
+          '| WalkSpeed | 16 |',
+          '',
+          '```lua',
+          'if pad then',
+          '    pad:Destroy()',
+          'end',
+          '```',
+        ].join('\n')
+      )
+    ).toEqual({
       id: 2,
       title: 'Watch the finished game',
       label: 'Task 2 of 3',
-      screen: 'watch',
+      screen: 'slide',
+      blocks: [
+        { text: 'Properties', bold: true },
+        { text: 'A property is a fact about a part.\nSize is one.' },
+        { text: '• Size * 2\n• WalkSpeed' },
+        { text: 'Bigger is faster.' },
+        { text: 'Name · Value\nWalkSpeed · 16' },
+        { code: 'if pad then\n    pad:Destroy()\nend' },
+      ],
+      pictures: true,
     })
+    expect(slide('Just words.').pictures).toBeUndefined()
+    expect(slide('Done.', { informationType: 'recap', leftContent: '## Recap' }).blocks).toEqual([
+      { text: 'Recap', bold: true },
+      { text: 'Done.' },
+    ])
+    // Nothing to read, or made of more than its own words: the shared screen has it.
+    expect(slide('![A pad](https://x.test/pad.png)').screen).toBe('watch')
+    expect(slide('Hi', { informationType: 'introduction' }).screen).toBe('watch')
+    expect(slide('Hi', { informationType: 'badges' }).screen).toBe('watch')
+  })
+
+  it('tells the panel the oldest version the class can use', () => {
+    expect(buildPanelLesson(lesson()).minPanelVersion).toBe(MIN_PANEL_VERSION)
+  })
+
+  it('says "watch" for anything the panel cannot show', () => {
+    const value = change((l) => {
+      l.tasks[0].options[0] = { id: 'a', emoji: '🚀', alt: 'A rocket' }
+    })
+    expect(buildPanelLesson(value).tasks[0].screen).toBe('watch')
     expectProblem(value, 'Task 1 works on the website only', 'warnings')
   })
 

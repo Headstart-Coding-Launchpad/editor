@@ -44,7 +44,7 @@ import RenderErrorBoundary from './RenderErrorBoundary'
 import { SentToast, useSentNotes } from './TutorSentToast'
 import { studentHealthProblem } from '../../shared/studentHealth'
 
-// What the LaunchPad panel in Roblox Studio cannot show, left off its children's rows.
+// What a child in the Roblox Studio panel cannot be sent from their row. A hint goes from their window.
 const NOT_IN_PANEL = {
   onThumbsUp: null,
   onNudge: null,
@@ -1117,6 +1117,7 @@ export default function StudentGrid({
           task={isSessionSandbox ? null : currentTask}
           lesson={lesson}
           row={robloxRows[expandedStudentId]}
+          onSendHint={sendHint}
           onHelpSeen={onHelpSeen}
           onDismissHelp={() => onDismissHelp?.(expandedStudentId)}
           onClose={handleClose}

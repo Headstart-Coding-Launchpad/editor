@@ -15,16 +15,23 @@ const lesson = {
       ],
       check: { type: 'answer_equals', value: 'a' },
     },
-    { id: 2, taskType: 'information', title: 'Watch' },
+    { id: 2, taskType: 'information', title: 'Watch', explainer: 'A property is a fact.' },
     {
       id: 3,
       moduleType: 'roblox',
       title: 'Speed',
       steps: [{ text: 'Open' }, { text: 'Type' }, { text: 'Play' }],
     },
+    {
+      id: 4,
+      taskType: 'quiz',
+      quizType: 'short_answer',
+      title: 'Prove it',
+      check: { type: 'answer_contains', value: 'fast' },
+    },
   ],
 }
-const [quiz, info, studio] = lesson.tasks
+const [quiz, info, studio, short] = lesson.tasks
 const panel = (over) => ({ anonymousId: 'm', client: 'studio', online: true, ...over })
 const web = (over) => ({ anonymousId: 'l', online: true, ...over })
 const online = { status: 'online', presence: 'online', stuck: null }
@@ -92,8 +99,22 @@ describe('robloxRow on a quiz', () => {
     })
     expect(row(panel(answered()), quiz, { status: 'failed' })).toMatchObject({
       state: { status: 'online' },
-      words: { text: 'Locked in' },
+      words: { text: 'Submitted' },
     })
+  })
+
+  it('shows a short answer as it is typed, and again as it is changed after a miss', () => {
+    const currentDraft = { taskId: 4, text: 'how fast you wa', at: 1 }
+    const typing = { stub: 'how fast you wa', words: { text: 'not submitted' } }
+    expect(row(panel({ currentDraft }), short)).toMatchObject(typing)
+    const missed = panel(answered({ currentAnswer: 'jump', checkPassed: false, currentDraft }))
+    expect(row(missed, short, { status: 'failed' })).toMatchObject({
+      ...typing,
+      state: { status: 'online' },
+    })
+    expect(row(panel({ currentDraft, needsHelp: true }), short, { status: 'help' }).mark).toBe(
+      'not submitted'
+    )
   })
 })
 
@@ -155,6 +176,17 @@ describe('gradePanelWork', () => {
     const earlier = [null, { k1: { submission: 'a', loggedAt: 3, passed: true } }]
     expect(gradePanelWork(lesson, session(locked('a'), earlier), 0)).toEqual({})
     expect(gradePanelWork(lesson, session(locked('a')), 0)).toEqual({})
+  })
+
+  it('marks a short answer, and a second try at the same question', () => {
+    const logs = { 4: { k1: { submission: 'jump', loggedAt: 3, passed: false } } }
+    logs[4].k2 = { submission: 'how fast', loggedAt: 9 }
+    const again = { ...session(locked('how fast'), logs), currentTaskId: 4 }
+    expect(gradePanelWork(lesson, again, 'NOW')).toEqual({
+      'students/m/checkPassed': true,
+      'attemptLog/m/4/k2/passed': true,
+      'attemptLog/m/4/k2/passedAt': 'NOW',
+    })
   })
 
   it('leaves marked work, website students and other tasks alone', () => {

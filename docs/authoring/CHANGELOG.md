@@ -47,6 +47,14 @@ Entries written before 2026-09-29 are not tagged.
   with `children` and checked against a list of allowed classes and properties. No checks yet. See
   [roblox.md](roblox.md).
   - Affects: roblox (new), quiz_multiple_choice, quiz_short_answer, cli · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: more in the Studio panel.** Multiple-choice quizzes answer on one tap and say
+  "Correct!" or "Not quite right, try again."; short-answer quizzes work, with **Submit Answer**; text
+  slides show their words (never pictures, so do not let the words depend on one); **Stuck? See a hint**
+  opens `stuck` as on the website, and **✋ Help** replaces "I'm stuck". Tutors can send a written hint
+  to a child in the panel. Slide words now count towards the panel's 100,000 characters. Children with
+  the first panel need the new file from launchpadcoding.com/roblox/LaunchPad.lua. See
+  [roblox.md](roblox.md#what-the-studio-panel-shows).
+  - Affects: roblox, information, quiz_multiple_choice, quiz_short_answer · Existing lessons: no changes needed · Resolves: none
 - **Roblox starter: more properties.** `SurfaceGui` takes `sizingMode`, `canvasSize: [w, h]` and
   `pixelsPerStud`; `SpawnLocation` takes `duration`; `Part` and `SpawnLocation` take `topSurface` and
   `bottomSurface`. A starter with its own spawn now removes the new place's default spawn pad. The

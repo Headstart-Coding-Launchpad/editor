@@ -6,7 +6,8 @@ import { readActivityAnswer } from '../activities/state.js'
 import { readAnswerDraft } from '../shared/answerDrafts.js'
 import { quizOptionDescription } from '../shared/quizPictureOptions.js'
 import { isPanelStudent } from '../shared/roblox/classCode.js'
-import { isRobloxLesson, panelProgress, panelScreen, plainLine } from '../shared/roblox/lesson.js'
+import { isRobloxLesson, panelProgress, panelScreen } from '../shared/roblox/lesson.js'
+import { plainLine } from '../shared/roblox/plainLine.js'
 import { flattenTasks } from '../shared/taskUtils.js'
 
 const RED = 'var(--colour-error)'
@@ -45,31 +46,40 @@ function answerWords(task, raw) {
   return plainLine(option ? quizOptionDescription(option) : String(raw ?? ''))
 }
 
-function quizRow(student, task, state) {
+// `mark` says how the answer stands whatever else the row is saying (they may be asking for help).
+function quizRow(student, task, state, isShort) {
   const draft = readAnswerDraft(student, task.id)
-  if (student.lastRunStatus == null || !student.currentAnswer) {
-    const words = draft ? { text: 'choosing', title: 'Not locked in yet' } : NO_WORDS
-    const quiet = state.status === 'online'
-    return { state, stub: draft ?? 'not answered yet', ...(quiet ? { words } : {}) }
+  const sent = student.lastRunStatus != null && !!student.currentAnswer
+  // The panel's short answer can be changed after a miss: what is being typed is the news.
+  const changing = isShort && isPanelStudent(student) && !!draft && student.checkPassed === false
+  if (!sent || changing) {
+    const mark = draft ? (isShort ? 'not submitted' : 'choosing') : null
+    const words = draft ? { text: mark, title: 'Not submitted yet' } : NO_WORDS
+    const now = changing && state.status === 'failed' ? { ...state, status: 'online' } : state
+    const quiet = now.status === 'online'
+    return { state: now, stub: draft ?? 'not answered yet', mark, ...(quiet ? { words } : {}) }
   }
   const stub = answerWords(task, student.currentAnswer)
-  if (state.status === 'finished') return { state, stub, words: { text: 'Right' } }
-  if (state.status !== 'failed') return { state, stub }
-  if (student.checkPassed == null && !student.checkOverridePushedAt) {
-    return { state: { ...state, status: 'online' }, stub, words: { text: 'Locked in' } }
+  const passed = student.checkOverridePushedAt ? student.checkOverridePassed : student.checkPassed
+  const mark = passed == null ? 'Submitted' : passed ? 'Right' : 'Not yet'
+  if (state.status === 'finished') return { state, stub, mark, words: { text: 'Right' } }
+  if (state.status !== 'failed') return { state, stub, mark }
+  if (passed == null) {
+    return { state: { ...state, status: 'online' }, stub, mark, words: { text: mark } }
   }
-  return { state, stub, words: { text: 'Not yet' }, colour: RED }
+  return { state, stub, mark, words: { text: 'Not yet' }, colour: RED }
 }
 
 /**
- * A student's row in a Roblox lesson: { state, stub, words, note, colour }, `state` being
+ * A student's row in a Roblox lesson: { state, stub, words, note, colour, mark }, `state` being
  * studentList.js's classifyStudentRow. Only { state }, unchanged, for any other task or lesson.
  */
 export function robloxRow(student, { lesson, task, state }) {
   if (!task || !isRobloxLesson(lesson)) return { state }
   const screen = panelScreen(lesson, task)
   if (screen === 'studio') return studioRow(student, task, state)
-  return screen === 'watch' ? { state } : quizRow(student, task, state)
+  if (screen !== 'choice' && screen !== 'answer') return { state }
+  return quizRow(student, task, state, screen === 'answer')
 }
 
 /** A Roblox task's line in the task list, or undefined for the usual one. */

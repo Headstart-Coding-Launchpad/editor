@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { isOldPanel } from '../roblox/classCode.js'
 import { STARTER_CLASSES, buildPanelStarter, validateStudio } from '../roblox/starter.js'
 
 // The LaunchPad plugin keeps its own allow-list (it trusts nothing from the network). No Lua runs
@@ -20,6 +21,13 @@ function pluginAllowed() {
     [...entries].map(([, name, value]) => [name, shared[value] ?? table(value)])
   )
 }
+
+describe('the plugin’s version', () => {
+  it('is one the website still takes', () => {
+    const version = lua.match(/\nlocal PANEL_VERSION = "([\d.]{1,20})"/)[1]
+    expect(isOldPanel({ client: 'studio', panelVersion: version })).toBe(false)
+  })
+})
 
 describe('the starter’s allow-list', () => {
   it('is the same on the website and in the plugin', () => {

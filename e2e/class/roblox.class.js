@@ -16,12 +16,13 @@ const NOW = { '.sv': 'timestamp' }
 
 /** The plugin's side of the contract, over REST as in Studio. */
 class Panel {
-  static async join(code, name) {
+  static async join(code, name, panelVersion = '1.1') {
     const { localId, idToken } = await signInAnonymously()
     const panel = new Panel()
     Object.assign(panel, { code, id: localId, token: idToken })
     const node = await panel.klass()
-    panel.path = `sessions/${node.sessionKey}/students/${localId}`
+    panel.session = `sessions/${node.sessionKey}`
+    panel.path = `${panel.session}/students/${localId}`
     panel.log = `sessions/${node.sessionKey}/attemptLog/${localId}`
     panel.lesson = JSON.parse(node.lesson)
     await panel.patch({
@@ -30,7 +31,7 @@ class Panel {
       firstJoinedAt: NOW,
       online: true,
       client: 'studio',
-      panelVersion: '1.0.0',
+      panelVersion,
       panelSeenAt: NOW,
     })
     return panel
@@ -48,10 +49,29 @@ class Panel {
     return this.patch({ [`panelSteps/${taskId}/ticks`]: ticks })
   }
 
+  /** As the 1.1 panel answers: the answer and its try in one write, on one tap or Submit Answer. */
+  answer(taskId, answer, attemptNumber = 1) {
+    const me = `students/${this.id}`
+    const attempt = { submission: answer, attemptNumber, retries: 0, loggedAt: NOW }
+    return patchDatabase(
+      this.session,
+      {
+        [`${me}/currentAnswer`]: answer,
+        [`${me}/currentDraft`]: null,
+        [`${me}/lastRunStatus`]: 'submitted',
+        [`${me}/lastRunAt`]: NOW,
+        [`${me}/checkPassed`]: null,
+        [`attemptLog/${this.id}/${taskId}/p000${attemptNumber}-x`]: attempt,
+      },
+      this.token
+    )
+  }
+
   me() {
     return readDatabase(this.path)
   }
 
+  /** As the 1.0 panel still answers. */
   async lockIn(taskId, answer) {
     await this.patch({
       currentAnswer: answer,
@@ -170,4 +190,104 @@ test('a mixed Roblox class: the code, the steps, stuck, says done and the quiz',
   await tutor.page.getByRole('button', { name: 'Restart Session' }).click()
   await expect(card.getByRole('img')).toBeVisible()
   expect(await card.getByRole('img').getAttribute('aria-label')).not.toBe(label)
+})
+
+test('the panel’s quizzes, hints and slides, beside a child still on the old panel', async ({
+  classroom,
+}) => {
+  const tutor = await classroom.tutor(ROBLOX_LESSON)
+  const label = await tutor.page
+    .getByTestId('class-code-card')
+    .getByRole('img')
+    .getAttribute('aria-label')
+  const code = label.replace('Class code ', '').replaceAll(' ', '')
+  const mia = await Panel.join(code, 'Mia')
+  const old = await Panel.join(code, 'Omar', '1.0')
+  expect(mia.lesson.minPanelVersion).toBe('1.1')
+  expect(mia.lesson.tasks.map((task) => task.screen)).toEqual([
+    'studio',
+    'choice',
+    'answer',
+    'slide',
+  ])
+  expect(JSON.stringify(mia.lesson)).not.toMatch(/answer_|"check"/)
+  await tutor.startSession()
+  await expect.poll(async () => (await mia.klass()).live.state).toBe('active')
+  const open = (name) => tutor.page.getByRole('dialog', { name })
+  // The row's 👁 shows while the pointer is on it.
+  const look = (name) =>
+    expect(async () => {
+      await tutor.studentRow(name).hover({ timeout: 1_000 })
+      const eye = tutor.studentRow(name).getByRole('button', { name: `Open ${name}`, exact: true })
+      await eye.first().click({ timeout: 1_000 })
+    }).toPass()
+  const close = (name) => open(name).getByRole('button', { name: 'Close' }).click()
+
+  // Stuck, then a written hint: it is only "on their panel" once the panel says so.
+  await mia.tick(1, [true, false, false])
+  await mia.patch({ needsHelp: true, helpSeenAt: null })
+  await tutor.studentRow('Mia').getByRole('button', { name: 'Help Mia' }).click()
+  await open('Mia').getByRole('textbox').fill('Line 5 goes inside the function, above end.')
+  await shot(tutor.page, 'step2-1-hint-typed-desktop')
+  await open('Mia').getByRole('button', { name: 'Send hint' }).click()
+  await expect(open('Mia').getByRole('status')).toContainText('Sent at')
+  const { teacherHint } = await mia.me()
+  expect(teacherHint).toMatchObject({ taskId: '1' })
+  const { text, taskId } = teacherHint
+  await mia.patch({ studentHint: { text, taskId, source: 'override', failStreak: 0, at: NOW } })
+  await expect(open('Mia').getByRole('status')).toContainText('On their panel since')
+  await shot(tutor.page, 'step2-2-hint-sent-desktop')
+  await mia.patch({ studentHint: null }) // Got it
+  await expect(open('Mia').getByRole('status')).toContainText('Sent at')
+  await close('Mia')
+
+  // Multiple choice: a miss, then another tap. The old panel still chooses, then locks in.
+  await tutor.moveClassTo('Which line makes you faster?')
+  await expect.poll(async () => (await mia.klass()).live.taskId).toBe(2)
+  await mia.answer(2, 'b')
+  await expect.poll(async () => (await mia.me()).checkPassed).toBe(false)
+  await mia.answer(2, 'a', 2)
+  await expect.poll(async () => (await mia.me()).checkPassed).toBe(true)
+  await expect(tutor.studentRow('Mia')).toContainText('Right')
+  await old.patch({ currentDraft: { taskId: 2, text: 'JumpPower = 40', at: Date.now() } })
+  await expect(tutor.studentRow('Omar')).toContainText('choosing')
+  await old.lockIn(2, 'b')
+  await expect(tutor.studentRow('Omar')).toContainText('Not yet')
+
+  // Short answer: seen while it is typed, then marked.
+  await tutor.moveClassTo('What does WalkSpeed change?')
+  await expect.poll(async () => (await mia.klass()).live.taskId).toBe(3)
+  await mia.patch({ currentDraft: { taskId: 3, text: 'how fast you wa', at: NOW } })
+  await look('Mia')
+  await expect(open('Mia')).toContainText('how fast you wanot submitted')
+  await shot(tutor.page, 'step2-3-short-answer-typing-desktop')
+  await mia.answer(3, 'how high you jump')
+  await expect(open('Mia')).toContainText('how high you jumpNot yet')
+  await mia.answer(3, 'how fast you walk', 2)
+  await expect(open('Mia')).toContainText('how fast you walkRight')
+  await shot(tutor.page, 'step2-4-short-answer-right-desktop')
+  await close('Mia')
+
+  // A text slide, and what the tutor is told about the old panel.
+  await tutor.moveClassTo('What is a property?')
+  await look('Mia')
+  await expect(open('Mia')).toContainText('Their panel shows the words of What is a property?')
+  await shot(tutor.page, 'step2-5-slide-desktop')
+  await close('Mia')
+  await look('Omar')
+  await expect(open('Omar')).toContainText('Old panel: it can’t show hints or text slides.')
+  await expect(open('Omar').getByRole('textbox')).toHaveCount(0)
+  await shot(tutor.page, 'step2-6-old-panel-desktop')
+  await close('Omar')
+  if (shots) {
+    // Below a laptop's width the students panel folds, and the window with it.
+    await tutor.page.setViewportSize({ width: 1024, height: 768 })
+    await tutor.moveClassTo('Make the pad speed you up')
+    await mia.patch({ needsHelp: true, helpSeenAt: null })
+    await tutor.page.getByRole('button', { name: 'Show the students panel' }).click()
+    await tutor.studentRow('Mia').getByRole('button', { name: 'Help Mia' }).click()
+    await open('Mia').getByRole('textbox').fill('Line 5 goes inside the function, above end.')
+    await shot(tutor.page, 'step2-1-hint-typed-tablet')
+  }
+  expect(classroom.errors.splice(0)).toEqual([])
 })

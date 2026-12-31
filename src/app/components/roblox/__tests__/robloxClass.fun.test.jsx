@@ -35,7 +35,13 @@ const lesson = {
   ],
 }
 const session = { state: 'active', currentTaskId: 1 }
-const priya = { anonymousId: 'p', displayName: 'Priya', client: 'studio', online: true }
+const priya = {
+  anonymousId: 'p',
+  displayName: 'Priya',
+  client: 'studio',
+  panelVersion: '1.1',
+  online: true,
+}
 const leo = {
   anonymousId: 'l',
   displayName: 'Leo',
@@ -108,6 +114,38 @@ describe('a Roblox class on the tutor’s page', () => {
     expect(screen.getByRole('dialog', { name: 'Leo' })).toHaveTextContent('Says done')
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('puts the tutor’s written hint in the child’s panel, and says when it is there', async () => {
+    const on = handlers()
+    const { rerender } = render(grid([stuck, leo], on))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    const box = within(card).getByRole('textbox', { name: 'Hint for Priya' })
+    const send = within(card).getByRole('button', { name: 'Send hint' })
+    expect(send).toBeDisabled()
+    fireEvent.change(box, { target: { value: ' Line 5 goes inside the function. ' } })
+    fireEvent.click(send)
+    expect(on.onSendHint).toHaveBeenCalledWith('p', 'Line 5 goes inside the function.', 1)
+    expect(box).toHaveValue('')
+
+    // Sent, but the panel has not shown it yet; then it has.
+    const hint = { text: 'Line 5 goes inside the function.', taskId: '1', at: 5 }
+    const sent = { ...stuck, teacherHint: hint }
+    rerender(grid([sent, leo], on))
+    expect(within(card).getByRole('status')).toHaveTextContent(/^Sent at/)
+    rerender(grid([{ ...sent, studentHint: { ...hint, source: 'override' } }, leo], on))
+    expect(within(card).getByRole('status')).toHaveTextContent(
+      /On their panel since .*“Line 5 goes inside the function.”/
+    )
+  })
+
+  it('says when a child is on the old panel, which cannot show a hint', () => {
+    render(grid([{ ...stuck, panelVersion: '1.0' }]))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Old panel: it can’t show hints or text slides.')
+    expect(within(card).queryByRole('textbox')).toBeNull()
   })
 
   it('offers a panel child only what the panel can show; a website child keeps the rest', () => {

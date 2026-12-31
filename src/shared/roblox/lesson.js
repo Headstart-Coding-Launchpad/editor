@@ -7,10 +7,12 @@
 import { getActivityId } from '../../activities/resolve.js'
 import { getModuleDefinition } from '../../modules/definitions.js'
 import { getTaskModuleType, isCodeTask } from '../composedLesson.js'
-import { hintPlainText } from '../hintPlainText.js'
 import { quizHasPictureOptions } from '../quizPictureOptions.js'
 import { filterTasksByMode, flattenTasks } from '../taskUtils.js'
 import { isPlainObject } from '../textUtils.js'
+import { MIN_PANEL_VERSION } from './classCode.js'
+import { plainLine } from './plainLine.js'
+import { slideBlocks } from './slide.js'
 import { buildPanelStarter, validateStudio } from './starter.js'
 
 // The most the panel's copy of a lesson may take, as a JSON string.
@@ -25,16 +27,6 @@ function isStudioTask(lesson, task) {
 
 export function isRobloxLesson(lesson) {
   return flattenTasks(lesson?.tasks ?? []).some((task) => isStudioTask(lesson, task))
-}
-
-// Markdown as one line of plain text; what is inside `code` is kept exactly.
-export function plainLine(markdown) {
-  const code = []
-  const text = String(markdown ?? '').replace(/`([^`\n]+)`/g, (_, inner) => {
-    code.push(inner)
-    return `\uE000${code.length - 1}\uE001`
-  })
-  return hintPlainText(text).replace(/\uE000(\d+)\uE001/g, (_, index) => code[index])
 }
 
 // A question's words and its fenced code, apart: the panel shows the code in its own box.
@@ -71,9 +63,20 @@ const QUIZ_SCREENS = { quiz_multiple_choice: 'choice', quiz_short_answer: 'answe
 const quizScreen = (task) =>
   quizHasPictureOptions(task) ? null : (QUIZ_SCREENS[getActivityId(task)] ?? null)
 
-// What the panel shows for a task: 'studio' (steps), 'choice', 'answer' or 'watch'.
+// A text slide's words for the panel, or null when there are none, or when the slide is made from
+// something else (the lesson's introduction, the class's badges).
+function panelSlide(task) {
+  const type = task?.informationType ?? 'standard'
+  if (task?.taskType !== 'information' || !['standard', 'recap'].includes(type)) return null
+  const left = type === 'recap' ? `${task.leftContent ?? ''}\n\n` : ''
+  const slide = slideBlocks(left + (task.explainer ?? ''))
+  return slide.blocks.length ? slide : null
+}
+
+// What the panel shows for a task: 'studio' (steps), 'choice', 'answer', 'slide' or 'watch'.
 export function panelScreen(lesson, task) {
-  return isStudioTask(lesson, task) ? 'studio' : (quizScreen(task) ?? 'watch')
+  if (isStudioTask(lesson, task)) return 'studio'
+  return quizScreen(task) ?? (panelSlide(task) ? 'slide' : 'watch')
 }
 
 // How far a panel child is on a Roblox task, from the ticks they keep in sessions/…/panelSteps.
@@ -87,6 +90,10 @@ function buildScreen(lesson, task) {
   const screen = panelScreen(lesson, task)
   if (screen === 'studio') return { screen, ...buildPanelSteps(task) }
   if (screen === 'watch') return { screen }
+  if (screen === 'slide') {
+    const { blocks, pictures } = panelSlide(task)
+    return { screen, blocks, ...(pictures ? { pictures } : {}) }
+  }
   // A broken options list is the quiz validator's to report, not a crash here.
   const options = (Array.isArray(task.options) ? task.options : [])
     .filter(isPlainObject)
@@ -107,6 +114,7 @@ export function buildPanelLesson(lesson) {
   return {
     id: lesson?.id ?? null,
     title: lesson?.title ?? '',
+    minPanelVersion: MIN_PANEL_VERSION,
     studio: lesson?.studio
       ? { folder: lesson.studio.folder, starter: buildPanelStarter(lesson.studio.starter) }
       : null,
@@ -147,7 +155,7 @@ export function validateRobloxLesson(lesson, flat, errors, warnings) {
   const size = JSON.stringify(buildPanelLesson(lesson)).length
   if (size > PANEL_LESSON_MAX) {
     errors.push(
-      `The lesson is too big for the Studio panel (${size} characters, the most is ${PANEL_LESSON_MAX}) — shorten the starter scripts`
+      `The lesson is too big for the Studio panel (${size} characters, the most is ${PANEL_LESSON_MAX}) — shorten the starter scripts or the slides`
     )
   }
 }

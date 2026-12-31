@@ -5,6 +5,10 @@ one more login-less student: it signs in anonymously, finds the class by a 4-let
 its own student node. The tutor's page does the lesson logic, marks the quizzes and decides who is
 offline. The new fields were agreed with Ryan on 31 Dec 2026 ("yes roblox data").
 
+Panels already installed are never updated for the child, so **every panel version still out there must
+keep working**: add fields and screens, never change or remove one. This page describes 1.1; what 1.0
+does differently is in section 6.
+
 Authoring: [../authoring/roblox.md](../authoring/roblox.md). Everything else about a live class:
 [../agents/runtime-model.md](../agents/runtime-model.md).
 
@@ -47,6 +51,7 @@ answer, an option's feedback or a picture. Fields marked `?` are left out when t
 {
   "id": "speed-pads",
   "title": "Speed Pads",
+  "minPanelVersion": "1.1",           // an older panel says it is old; 1.0 does not read this
   "studio": {                         // null when the lesson has no starter
     "folder": "Speed Pads",
     "starter": [
@@ -69,22 +74,34 @@ answer, an option's feedback or a picture. Fields marked `?` are left out when t
       "question": "Which line makes you faster?",
       "code": "…",                    // ?  shown in its own box
       "options": [{ "id": "a", "text": "WalkSpeed = 40" }] },
-    { "id": 2, "title": "…", "label": "Task 2 of 8", "screen": "watch" },
+    { "id": 2, "title": "What is a property?", "label": "Task 2 of 8", "screen": "slide",
+      "blocks": [                     // the slide's words, in order
+        { "text": "Properties", "bold": true },          // a heading
+        { "text": "Size is one.\n• Color is another." },  // may hold line breaks
+        { "code": "…" }],
+      "pictures": true },             // ?  the slide has pictures, which are not here
     { "id": 3, "title": "Make the pad speed you up", "label": "Task 3 of 8", "screen": "studio",
       "explainer": "…",               // ?
       "steps": [{ "text": "Open PadScript" }, { "text": "Type this line:", "code": "…" }],
       "checkIt": "You zoom off the pad.",      // ?
       "stuck": ["…"] },                        // ?
     { "id": 4, "title": "…", "label": "Prove It 1 of 1", "screen": "answer",
-      "question": "…", "code": "…" }           // short answer: no options
+      "question": "…", "code": "…" },          // short answer: no options
+    { "id": 5, "title": "…", "label": "Task 5 of 8", "screen": "watch" }
   ]
 }
 ```
 
 `type` is one of `Vector3` (3 numbers), `Color3` (3, 0 to 255), `CFrame` (12), `UDim2` (4: x scale, x
 offset, y scale, y offset), `EnumItem` (with `enum`), `boolean`, `string`, `number`. A `screen` the
-panel does not know, or does not support yet (`answer` in Step 1: multiple choice first), is shown as
-`watch`.
+panel does not know is shown as `watch`: **Eyes on your tutor**.
+
+A slide (`src/shared/roblox/slide.js`) is a `standard` or `recap` information task with words. One with
+only a picture, the introduction and the badge summary are `watch`.
+
+`minPanelVersion` is `MIN_PANEL_VERSION` (`classCode.js`). A panel older than it says **Your LaunchPad
+panel is old** after Join, with the address of the new one and **Carry on for now**; the tutor's window
+on that child says **Old panel**. Versions compare number by number (1.10 is newer than 1.9).
 
 ## 3. The child: `sessions/{sessionKey}/students/{uid}`
 
@@ -103,6 +120,14 @@ New fields:
 | `panelSteps/{taskId}/doneAt` | panel | server time on **I've done it**; `null` on **Not finished yet** |
 | `helpSeenAt` | tutor | server time when the tutor presses **I'm on it** or opens the child |
 
+Fields the website already had, used the same way:
+
+| Field | Writer | Value |
+|---|---|---|
+| `teacherHint` | tutor | `{ text, taskId, at }`: the written hint, at most 600 characters. The panel shows it while `taskId` is the class's task |
+| `studentHint` | panel | `{ text, source: "override", failStreak: 0, taskId, at }` while that hint is on the child's screen, so the tutor sees "On their panel since 10:42". `null` on **Got it** |
+| `checkPassed` | tutor | the mark (section 4) |
+
 `panelSteps` stays when the class moves on. Firebase may give `panelSteps` back as a list when the
 task ids are small numbers, so read it by task id either way.
 
@@ -115,25 +140,33 @@ What the panel writes, and when:
 | Leave, or Studio closing | `online: null` (best effort; the 45 s rule covers the rest) |
 | A tick | `panelSteps/{taskId}/ticks` |
 | I've done it / Not finished yet | `panelSteps/{taskId}/doneAt` |
-| I'm stuck | `needsHelp: true`, `helpSeenAt: null` |
-| I'm OK now | `needsHelp: null`, `helpSeenAt: null` |
-| An option chosen, not locked in | `currentDraft: { taskId, text, at }`, `text` being the option's text |
-| Lock it in | `currentAnswer` (the option's `id`, or the typed text), `currentDraft: null`, `lastRunStatus: "submitted"`, `lastRunAt`, `checkPassed: null` |
+| ✋ Help | `needsHelp: true`, `helpSeenAt: null`. It then says "✋ Help requested" until the tutor clears it |
+| The tutor's hint comes on screen | `studentHint` (above) |
+| Got it | `studentHint: null`; `teacherHint` stays, and the panel does not show it again |
+| 1.5 s after the last key in a short answer | `currentDraft: { taskId, text, at }`, at most 1,000 characters; `null` when emptied. Never per key |
+| An option tapped, or Submit Answer | the answer, below |
 
-`Lock it in` also `POST`s one attempt for the report to
-`sessions/{sessionKey}/attemptLog/{uid}/{taskId}`: `{ submission, attemptNumber, retries: 0,
-loggedAt }`, with `submission` the same text as `currentAnswer`, `attemptNumber` counting from 1, and
-**no `passed`**.
+An answer is **one `PATCH` on `sessions/{sessionKey}`**, so it can never arrive without its attempt
+(an answer with no attempt is never marked):
+
+- `students/{uid}/…`: `currentAnswer` (the option's `id`, or the typed text), `currentDraft: null`,
+  `lastRunStatus: "submitted"`, `lastRunAt`, `checkPassed: null`;
+- `attemptLog/{uid}/{taskId}/{key}`: `{ submission, attemptNumber, retries: 0, loggedAt }`, with
+  `submission` the same text as `currentAnswer`, `attemptNumber` counting from 1, and **no `passed`**.
 
 What the panel reads on its own node:
 
-- `helpSeenAt` with `needsHelp`: "Your tutor knows" becomes "Your tutor is on it".
-- `needsHelp` gone: the tutor marked the child helped, so the yellow card goes.
+- `helpSeenAt` with `needsHelp`: "Your tutor is on it." above the task, unless their hint is there.
+- `needsHelp` gone: the tutor marked the child helped, so the button says "✋ Help" again.
+- `teacherHint`: the hint, above the task (not on **Eyes on your tutor**).
+- `checkPassed`: `true` → "Correct!" and no more answers; `false` → "Not quite right, try again."; absent
+  with an answer sent → "Checking…" (a short answer says "Got it!").
 - `displayName` gone: the tutor removed the child. Stop the 15 s write and show Join.
-- `panelSteps` and `currentAnswer` on coming back, to put the ticks and answer back.
+- `panelSteps`, `currentAnswer` and `currentDraft` on coming back, to put the ticks, the answer and the
+  words not sent yet back.
 
-When the class moves on, the tutor's page clears `needsHelp`, `helpSeenAt`, `currentAnswer`,
-`currentDraft`, `lastRunStatus` and `checkPassed` for everyone.
+When the class moves on, the tutor's page clears `needsHelp`, `helpSeenAt`, `teacherHint`,
+`studentHint`, `currentAnswer`, `currentDraft`, `lastRunStatus` and `checkPassed` for everyone.
 
 ## 4. Quiz marking
 
@@ -141,10 +174,12 @@ The tutor's page sets `checkPassed` only once the class's current task has an at
 `submission`, logged at or after `lastRunAt`: a lock that lands after the class moved on is never
 marked against the next question.
 
-The panel's lesson holds no answers, so it says "Locked in", never right or wrong. The tutor's page
+The panel's lesson holds no answers, so it waits for the mark. The tutor's page
 (`src/app/hooks/useRobloxClass.js`) grades each panel answer with the quiz's own rules, then writes
 `checkPassed` on the student and `passed` (with `passedAt` when right) on the attempt. Website students
-are marked by their own page, as always. With no tutor page open nothing is marked until one opens.
+are marked by their own page, as always. With no tutor page open nothing is marked until one opens. After
+a miss the child may answer again: a new `lastRunAt`, a new attempt. A short answer with no `check` is
+never marked.
 
 ## 5. Rules
 
@@ -158,4 +193,14 @@ code.
 - The new student fields are checked for type and size. `helpSeenAt` can be set only by a teacher; the
   child may clear it.
 
+Version 1.1 needed no new rules: `teacherHint`, `studentHint`, `currentDraft` and the attempt log have
+always been the child's own or the tutor's to write.
+
 The code is a convenience, not a lock: any signed-in user can already read a live session.
+
+## 6. Panel 1.0
+
+Still installed on some PCs. It ignores `minPanelVersion`, `teacherHint` and `checkPassed`, and shows
+`answer` and `slide` as **Eyes on your tutor**. A multiple-choice tap only chooses (`currentDraft`, with
+the option's text); **Lock it in** sends the answer as a `PATCH` on the student and then `POST`s the
+attempt. **I'm OK now** writes `needsHelp: null, helpSeenAt: null`.

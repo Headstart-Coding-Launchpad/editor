@@ -19,8 +19,17 @@ Roblox lesson.
 - [ ] In a new Baseplate, a start with its own spawn leaves one spawn pad; Undo brings the default back.
 - [ ] The sign's canvas size, the spawn's Duration and smooth surfaces are set on what was built.
 - [ ] ••• then Build the start again: one folder, and Undo brings the old one back.
-- [ ] Ticks, I've done it, Not finished yet, I'm stuck, I'm on it and I'm OK now all show on both sides.
-- [ ] Quiz: the choice shows to the tutor before Lock it in; after it, "Locked in" and the mark.
+- [ ] Ticks, I've done it, Not finished yet, ✋ Help, I'm on it and Helped all show on both sides.
+- [ ] Multiple choice: one tap says "Checking…", then the mark. After a miss another tap works; after
+      "Correct!" none does.
+- [ ] Short answer: Enter makes a new line; the tutor sees the words about 2 seconds after typing stops;
+      Submit Answer; after a miss, changing the words brings the button back.
+- [ ] A hint arriving while the child types in a short answer leaves the cursor where it was.
+- [ ] A written hint tops the task within a few seconds and the tutor's window says "On their panel
+      since"; Got it puts it away on both sides.
+- [ ] Stuck? See a hint opens and shuts. A text slide shows its words.
+- [ ] Set PANEL_VERSION to 1.0 in a copy: the "panel is old" screen shows after Join, its address can be
+      selected and copied, and Carry on for now goes to the lesson.
 - [ ] Tutor moves task, Pauses, unpauses: the panel follows within a few seconds.
 - [ ] Press Play and Stop: nothing from LaunchPad runs or errors inside Play, and the panel carries on.
 - [ ] Wi-Fi off, tick a step, Wi-Fi on: banner shows, then the tick arrives.
@@ -31,4 +40,5 @@ Roblox lesson.
 ## Look
 
 - [ ] At 1366 x 768 the big button is visible without scrolling on a three-step task.
+- [ ] The top bar fits "✋ Help requested" at the panel's narrowest; ✋, 💡, ✅, ▸ and ▾ are drawn.
 - [ ] Long steps and code wrap; nothing is cut off; Studio's dark theme looks fine.

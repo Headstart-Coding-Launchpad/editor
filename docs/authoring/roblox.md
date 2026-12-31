@@ -6,7 +6,8 @@ places, and one class can mix the two:
 - **On the website:** a card with the steps, code boxes, pictures, check line and **Stuck? See a
   hint**, which opens the hints (✋ Help still tells the tutor). Quizzes, slides and every other task
   work as in any lesson.
-- **In the LaunchPad panel** (a Studio plugin): the same words beside the child's game.
+- **In the LaunchPad panel** (a Studio plugin): the same words, buttons and quizzes beside the child's
+  game, without the pictures.
 
 Nothing runs on the website: there is no editor, Run, check, sandbox or playground in a Roblox
 task, and it never holds up the class. The child says when it is done.
@@ -73,7 +74,7 @@ tasks:
 | `steps[].image`, `image` | No | An https URL (from `lessons assets upload`) for one step, or for the whole task. **Website only**: the Studio panel cannot show pictures, so the words must work alone. |
 | `explainer` | No | One line above the steps: what this adds. The panel shows it as plain text on one line. |
 | `checkIt` | No | What the child sees when it works. Shown as "Check it: …". |
-| `stuck` | No | A list of short plain-text hints, opened by **Stuck? See a hint** on the website, and shown after **I'm stuck** in the panel. |
+| `stuck` | No | A list of short plain-text hints, opened by **Stuck? See a hint** on the website and in the panel. |
 
 `title`, `estimatedMinutes`, `taskMode` and the other common fields work as usual. In step text,
 `checkIt` and `stuck`, Markdown is flattened to plain words; put code in backticks so it is kept
@@ -115,14 +116,18 @@ authoring request (it goes in `src/shared/roblox/starter.js`).
 
 | Task | In the panel |
 |---|---|
-| Roblox task | The steps, code, check line and hints |
-| Multiple-choice quiz | The question and options; a fenced code block in the question gets its own box |
-| Short-answer quiz | The question and a box to type in |
-| Anything else (slides, picture options, other quizzes, activities, Python…) | "Eyes on your tutor" |
+| Roblox task | The steps, code, check line and **Stuck? See a hint** |
+| Multiple-choice quiz | The question and options; a fenced code block in the question gets its own box. One tap answers, then "Correct!" or "Not quite right, try again." (never an option's own feedback or the check's hint) |
+| Short-answer quiz | The question, a box to type in and **Submit Answer**, marked the same way |
+| Text slide (`information`: `standard` or `recap`) | Its title and words: paragraphs, headings, lists, callouts, tables as plain lines, code in its own box. Pictures and "See an example" are left out, with "Pictures are on the shared screen." |
+| Anything else (a slide with only a picture, the introduction, the badge summary, picture options, other quizzes, activities, Python…) | "Eyes on your tutor" |
 
 The last row still works for children on the website, so validation only warns. The panel's copy of
 the lesson holds no answers and no option feedback, and can be at most 100,000 characters.
 Solo-only tasks are left out.
+
+A child who installed the first panel (1.0) sees "Eyes on your tutor" for short answers and slides, and
+no written hints, until they get the new one. The tutor's window on them says **Old panel**.
 
 ## Teacher tools
 
@@ -132,20 +137,21 @@ the website join by the usual class link, and one class can mix the two.
 
 - **Live, before anything is handed in:** the centre card shows how many panel children ticked each
   step, and each row their own ("2/3 steps", "Stuck after step 1 of 3", "Says done"). On a quiz each
-  row shows the answer, even one not locked in yet, with Right or Not yet. A child on the website
+  row shows the answer, even one still being typed, with Right or Not yet. A child on the website
   sends no ticks: their row says "on the website".
 - **Says done** is the child's own word. Nothing in Studio is checked, so to see their work, ask them
   to share their screen. The session report has no ticks.
-- **What the tutor can do for a panel child:** I'm on it (their panel says so), open their steps
-  live, Helped, rename, match, remove, and Pause. The panel cannot show hints, nudges, messages,
-  thumbs up, badges or fullscreen, so those are left off their row.
+- **What the tutor can do for a panel child:** I'm on it (their panel says so), open their steps or
+  answer live, send a written hint from that window (it tops their task, with **Got it**; the window
+  says when it is on their panel), Helped, rename, match, remove, and Pause. The panel cannot show
+  nudges, messages, thumbs up, badges or fullscreen, so those are left off their row.
 - **On a Roblox task** the class loses Sandbox, nudges, countdown, polls, Go Live from the
   dashboard, Show it, Fullscreen, Focus Class and Highlight Class. One already running can still be
   stopped. They are back on the next website task. A written hint can
   still be sent to a child on the website.
 - **Sandbox** never offers a Roblox module, so a lesson with only Roblox to sandbox has no Sandbox.
-- **A quiz answer** from the panel is marked when its attempt arrives for the question on screen; one
-  locked in just as the class moved on is left unmarked.
+- **A quiz answer** from the panel is marked by the tutor's open page, so with none open the child waits
+  on "Checking…". One sent just as the class moved on is left unmarked.
 
 ## Builder
 

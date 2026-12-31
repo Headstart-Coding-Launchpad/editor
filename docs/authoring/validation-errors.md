@@ -664,7 +664,7 @@ Any task; see [lesson-schema.md](lesson-schema.md#common-task-fields).
 | `Task … works on the website only — in the Studio panel the child is told to watch the tutor's screen (the panel shows Roblox tasks, and multiple-choice or short-answer quizzes without picture options)` (warning) | Children on the website do the task as normal; a child on the panel cannot. | Fine if you show it on the shared screen; else use a quiz the panel can show. |
 | `Task … question has a picture, which the Studio panel cannot show — its alt text is shown instead` (warning) | A quiz's explainer has an image. | Write alt text that works alone. |
 | `The lesson has studio but no Roblox tasks — it is ignored` (warning) | `studio` on a lesson with no `moduleType: roblox` task. | Remove `studio`, or set the module type. |
-| `The lesson is too big for the Studio panel (… characters, the most is …) — shorten the starter scripts` | The panel's copy of the lesson is over the limit. | Shorten the starter scripts. |
+| `The lesson is too big for the Studio panel (… characters, the most is …) — shorten the starter scripts or the slides` | The panel's copy of the lesson is over the limit. | Shorten the starter scripts, or the words on the slides. |
 | `studio must be an object with folder and starter` / `studio.folder is required (the folder the panel builds, e.g. Speed Pads)` | `studio` has the wrong shape. | Write `studio: { folder: …, starter: […] }`. |
 
 Starter messages begin with where the problem is, such as `studio.starter SpeedPad/PadScript`:

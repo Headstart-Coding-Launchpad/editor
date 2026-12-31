@@ -155,6 +155,33 @@ describe('the session', () => {
     )
   })
 
+  it('lets the 1.1 panel send an answer with its try, a draft, and that a hint is showing', async () => {
+    const answer = (uid) => ({
+      [`students/${uid}/currentAnswer`]: 'how fast you walk',
+      [`students/${uid}/currentDraft`]: null,
+      [`students/${uid}/lastRunStatus`]: 'submitted',
+      [`students/${uid}/lastRunAt`]: now,
+      [`students/${uid}/checkPassed`]: null,
+      [`attemptLog/${uid}/4/p0001-a1`]: {
+        submission: 'how fast you walk',
+        attemptNumber: 1,
+        retries: 0,
+        loggedAt: now,
+      },
+    })
+    await assertSucceeds(ref(as.student, session).update(answer(STUDENT_ID)))
+    await assertFails(ref(as.student, session).update(answer('someone-else')))
+    const hint = { text: 'Line 5.', taskId: '4', at: now }
+    await assertSucceeds(ref(tutor('sam'), `${me}/teacherHint`).set(hint))
+    await assertSucceeds(
+      ref(as.student, me).update({
+        currentDraft: { taskId: 4, text: 'how fast', at: now },
+        studentHint: { ...hint, source: 'override', failStreak: 0 },
+      })
+    )
+    await assertSucceeds(ref(as.student, `${me}/studentHint`).remove())
+  })
+
   it('refuses the wrong shapes', async () => {
     for (const [field, bad] of [
       ['client', 'web'],
