@@ -1,7 +1,7 @@
 # LaunchPad panel: Studio checklist
 
 For `public/roblox/LaunchPad.lua`. The data it shares with the website is in
-`docs/architecture/roblox-panel.md`; how to install it is in [install.html](install.html). Run this
+`docs/architecture/roblox-panel.md`; how to install it is in [install.html](../../public/roblox/install.html). Run this
 in real Studio before children use it, with the website rules deployed and a tutor page open on a
 Roblox lesson.
 

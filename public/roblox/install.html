@@ -4,13 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Add LaunchPad to Roblox Studio</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Quicksand:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
     <style>
       @page {
         size: A4;
         margin: 14mm;
       }
       body {
-        font-family: 'Segoe UI', Arial, sans-serif;
+        font-family: 'Quicksand', 'Segoe UI', Arial, sans-serif;
         color: #1a1830;
         max-width: 42rem;
         margin: 1.5rem auto;
@@ -18,6 +22,7 @@
         line-height: 1.45;
       }
       h1 {
+        font-family: 'Montserrat', 'Segoe UI', sans-serif;
         color: #6222cc;
         margin-bottom: 0.25rem;
       }
@@ -30,6 +35,23 @@
         border-radius: 8px;
         margin-top: 0.4rem;
       }
+      .download {
+        display: block;
+        text-align: center;
+        background: #6222cc;
+        color: #fff;
+        font-size: 1.35rem;
+        font-weight: 700;
+        text-decoration: none;
+        border-radius: 12px;
+        padding: 1rem;
+        margin: 1.2rem 0;
+      }
+      @media print {
+        .download {
+          display: none;
+        }
+      }
       .box {
         background: #fff4d6;
         border-radius: 8px;
@@ -40,14 +62,12 @@
   <body>
     <h1>Add LaunchPad to Roblox Studio</h1>
     <p>You do this once, on a Windows PC or a Mac. It takes about 5 minutes.</p>
+    <a class="download" href="LaunchPad.lua" download="LaunchPad.lua">⬇ Download LaunchPad</a>
     <ol>
       <li>
-        <b>Get the file.</b> Open
-        <a href="https://launchpadcoding.com/roblox/LaunchPad.lua" download
-          >launchpadcoding.com/roblox/LaunchPad.lua</a
-        >
-        and save it. If you see a page full of code, press <b>Ctrl + S</b> (Mac: <b>Cmd + S</b>).
-        The name must end in <b>.lua</b>, not .lua.txt.
+        <b>Get the file.</b> Press the purple button above, or open
+        <b>launchpadcoding.com/roblox/LaunchPad.lua</b> and save it. If you see a page full of code,
+        press <b>Ctrl + S</b> (Mac: <b>Cmd + S</b>). The name must end in <b>.lua</b>, not .lua.txt.
       </li>
       <li><b>Open Roblox Studio</b> and make a new <b>Baseplate</b>.</li>
       <li>
