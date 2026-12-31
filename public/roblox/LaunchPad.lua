@@ -3349,6 +3349,10 @@ end
 local function sendScripts(c)
 	local found = core.findTask(c.lesson, c.live.taskId)
 	if c.live.state ~= "active" or not found or found.screen ~= "studio" then
+		if c.sharing then
+			c.sharing, c.sent = false, nil
+			write({ currentFiles = NULL, currentActiveFile = NULL })
+		end
 		return
 	end
 	local scripts, isOpen = studio.scripts(core.folderName(c.lesson))
@@ -3382,7 +3386,7 @@ local function sendScripts(c)
 		return
 	end
 	local was = c.sent or {}
-	c.sent = { sight = was.sight, files = was.files, open = open }
+	c.sent, c.sharing = { sight = was.sight, files = was.files, open = open }, true
 	if fields.currentFiles then
 		c.sent.sight, c.sent.files, c.firstChange = sight, files, nil
 	end

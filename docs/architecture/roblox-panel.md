@@ -296,7 +296,7 @@ it knows keeps **I've done it**.
 - It looks in Workspace and the services a lesson uses, not only the lesson's folder, so a part the child
   made anywhere counts. The new place's own Baseplate does not. None of that is sent.
 
-**Check my work** is one `PATCH` on the session, with the try in it, sent again if the internet drops:
+**Check my work** writes the result at once and the try just after, both sent again if the internet drops:
 
 - `students/{uid}/…`: `checkPassed`; `lastRunStatus`: `"error"` for a typo, else `"success"`;
   `lastRunAt`; `lastRunError`: the typo's words or `null`; `studentHint` (`null` on a pass); and on a
@@ -308,5 +308,5 @@ it knows keeps **I've done it**.
 **Scripts** (`core.files`): only `Script`, `LocalScript` and `ModuleScript` inside the folder
 `studio.folder` names, and only while the class is on a Roblox task. A key is the path in the folder
 (`Pad › PadScript`) as `encodeFileKey` writes it, with `/ # $ [ ]` as `-`. At most 12 scripts, 20,000
-characters each and 60,000 in all; the rest is cut, and says so. They are cleared with the task and kept
-in no roster, report or export.
+characters each and 60,000 in all; the rest is cut, and says so. They are cleared when the class leaves
+the task, and kept in no roster, report or export.
