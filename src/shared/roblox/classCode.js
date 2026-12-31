@@ -11,7 +11,7 @@ export const PANEL_SILENT_MS = 45_000
 
 // The oldest panel that shows everything the website sends it (docs/architecture/roblox-panel.md).
 // Raise it with PANEL_VERSION in public/roblox/LaunchPad.lua when an older panel would miss something.
-export const MIN_PANEL_VERSION = '1.1'
+export const MIN_PANEL_VERSION = '1.2'
 
 export const classCodePath = (code) => `robloxCodes/${code}`
 export const isClassCode = (code) => typeof code === 'string' && CLASS_CODE_PATTERN.test(code)
@@ -28,6 +28,9 @@ export function isOldPanel(student, oldest = MIN_PANEL_VERSION) {
   const at = needs.findIndex((number, index) => (has[index] || 0) !== number)
   return at >= 0 && (has[at] || 0) < needs[at]
 }
+
+// A website child, or one whose panel can show a badge.
+export const canSeeBadges = (student) => !isOldPanel(student, '1.2')
 
 export function randomClassCode(random = Math.random) {
   return Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join('')

@@ -1,5 +1,10 @@
 import { findTaskById, flattenTasks } from './taskUtils.js'
-import { MODULE_TYPES, getModuleDefinition, getModuleTypesWhere } from '../modules/definitions.js'
+import {
+  MODULE_TYPES,
+  getModuleDefinition,
+  getModuleLabel,
+  getModuleTypesWhere,
+} from '../modules/definitions.js'
 import { isHostedActivityTask } from '../activities/registry.pure.js'
 
 // Membership comes from the module definitions (src/modules/definitions.js), so a new module
@@ -129,6 +134,13 @@ export function getEffectiveLessonForTask(lesson, taskOrId) {
 export function getComposedModuleTypes(lesson) {
   if (!isComposedLesson(lesson)) return []
   return [...new Set(getLessonModules(lesson).map((module) => module.type))]
+}
+
+// What kind of lesson this is, on its introduction slide: "Python", "Web Dev + Scratch".
+export function lessonTypeLabel(lesson) {
+  const label = (type) => getModuleLabel(type, 'lessonIntro') ?? (type || 'Lesson')
+  if (!isComposedLesson(lesson)) return label(lesson?.type)
+  return getComposedModuleTypes(lesson).map(label).join(' + ') || 'Lesson'
 }
 
 export function getModuleCarrySourceIds(lesson, taskOrId) {

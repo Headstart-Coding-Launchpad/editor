@@ -5,10 +5,12 @@
 // Node-safe. (Module definitions must not import this file: it reads them through
 // composedLesson.js.)
 import { getActivityId } from '../../activities/resolve.js'
+import { listAwardableBadges } from '../../badges/badgeDisplay.js'
+import { CLASS_WALL_TITLE } from '../../badges/badgeSummary.js'
 import { getModuleDefinition } from '../../modules/definitions.js'
-import { getTaskModuleType, isCodeTask } from '../composedLesson.js'
+import { getTaskModuleType, isCodeTask, lessonTypeLabel } from '../composedLesson.js'
 import { quizHasPictureOptions } from '../quizPictureOptions.js'
-import { filterTasksByMode, flattenTasks } from '../taskUtils.js'
+import { BADGE_SUMMARY_INFORMATION_TYPE, filterTasksByMode, flattenTasks } from '../taskUtils.js'
 import { isPlainObject } from '../textUtils.js'
 import { MIN_PANEL_VERSION } from './classCode.js'
 import { plainLine } from './plainLine.js'
@@ -40,6 +42,13 @@ function questionParts(task) {
   return { question: plainLine(words) || String(task.title ?? ''), ...(code ? { code } : {}) }
 }
 
+// A task's words with their bold, code and bullets, for a panel from 1.2 on. The plain fields beside
+// them are what 1.1 reads.
+function richWords(task) {
+  const { blocks } = slideBlocks(task.explainer, { alt: true })
+  return blocks.length ? { blocks } : {}
+}
+
 const filled = (value) => typeof value === 'string' && value.trim() !== ''
 
 // A Roblox task's steps as the panel shows them; the web card (StepsCard) draws the same thing.
@@ -63,20 +72,27 @@ const QUIZ_SCREENS = { quiz_multiple_choice: 'choice', quiz_short_answer: 'answe
 const quizScreen = (task) =>
   quizHasPictureOptions(task) ? null : (QUIZ_SCREENS[getActivityId(task)] ?? null)
 
-// A text slide's words for the panel, or null when there are none, or when the slide is made from
-// something else (the lesson's introduction, the class's badges).
+// A text slide's words for the panel, or null when there are none. The first `hero` blocks are a
+// recap's purple side.
 function panelSlide(task) {
-  const type = task?.informationType ?? 'standard'
-  if (task?.taskType !== 'information' || !['standard', 'recap'].includes(type)) return null
-  const left = type === 'recap' ? `${task.leftContent ?? ''}\n\n` : ''
-  const slide = slideBlocks(left + (task.explainer ?? ''))
-  return slide.blocks.length ? slide : null
+  const left = slideBlocks(task.informationType === 'recap' ? task.leftContent : '')
+  const right = slideBlocks(task.explainer)
+  const blocks = [...left.blocks, ...right.blocks]
+  if (!blocks.length) return null
+  const pictures = left.pictures || right.pictures
+  const hero = left.blocks.length
+  return { blocks, ...(hero ? { hero } : {}), ...(pictures ? { pictures } : {}) }
 }
 
-// What the panel shows for a task: 'studio' (steps), 'choice', 'answer', 'slide' or 'watch'.
+// The slides made from something else than their own words.
+const SLIDE_SCREENS = { introduction: 'intro', [BADGE_SUMMARY_INFORMATION_TYPE]: 'moments' }
+
+// What the panel shows for a task: 'studio' (steps), 'choice', 'answer', 'slide', 'intro' (the
+// lesson's introduction), 'moments' (the class's badges) or 'watch'.
 export function panelScreen(lesson, task) {
   if (isStudioTask(lesson, task)) return 'studio'
-  return quizScreen(task) ?? (panelSlide(task) ? 'slide' : 'watch')
+  if (task?.taskType !== 'information') return quizScreen(task) ?? 'watch'
+  return SLIDE_SCREENS[task.informationType] ?? (panelSlide(task) ? 'slide' : 'watch')
 }
 
 // How far a panel child is on a Roblox task, from the ticks they keep in sessions/…/panelSteps.
@@ -88,17 +104,26 @@ export function panelProgress(student, task) {
 
 function buildScreen(lesson, task) {
   const screen = panelScreen(lesson, task)
-  if (screen === 'studio') return { screen, ...buildPanelSteps(task) }
+  if (screen === 'studio') return { screen, ...buildPanelSteps(task), ...richWords(task) }
   if (screen === 'watch') return { screen }
-  if (screen === 'slide') {
-    const { blocks, pictures } = panelSlide(task)
-    return { screen, blocks, ...(pictures ? { pictures } : {}) }
+  if (screen === 'slide') return { screen, ...panelSlide(task) }
+  if (screen === 'intro') {
+    return {
+      screen,
+      heading: lesson.title ?? task.title ?? 'Lesson',
+      meta: [lesson.level, lessonTypeLabel(lesson)].filter(Boolean).map(String),
+      ...(lesson.description ? { description: lesson.description } : {}),
+    }
+  }
+  if (screen === 'moments') {
+    return { screen, heading: task.title?.trim() || CLASS_WALL_TITLE, ...richWords(task) }
   }
   // A broken options list is the quiz validator's to report, not a crash here.
   const options = (Array.isArray(task.options) ? task.options : [])
     .filter(isPlainObject)
     .map(({ id, text }) => ({ id, text: plainLine(text) }))
-  return { screen, ...questionParts(task), ...(screen === 'choice' ? { options } : {}) }
+  const question = { ...questionParts(task), ...richWords(task) }
+  return { screen, ...question, ...(screen === 'choice' ? { options } : {}) }
 }
 
 // The panel's copy of the lesson, for a live class (solo-only tasks are left out). A quiz in a
@@ -123,6 +148,13 @@ export function buildPanelLesson(lesson) {
       title: task.title ?? '',
       label: label(task),
       ...buildScreen(lesson, task),
+    })),
+    // How each badge looks, in the picker's order. An Admin badge travels on its own award.
+    badges: listAwardableBadges().map(({ id, emoji, title, blurb }) => ({
+      id,
+      emoji,
+      title,
+      blurb,
     })),
   }
 }

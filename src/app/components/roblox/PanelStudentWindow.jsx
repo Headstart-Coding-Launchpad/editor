@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import StepsCard from '../../../modules/roblox/StepsCard'
-import { isOldPanel } from '../../../shared/roblox/classCode'
+import { canSeeBadges, isOldPanel } from '../../../shared/roblox/classCode'
 import { panelProgress, panelScreen } from '../../../shared/roblox/lesson'
 import PanelHintBox from './PanelHintBox'
 
@@ -9,6 +9,7 @@ import PanelHintBox from './PanelHintBox'
 // it in place of StudentModal, whose tools the panel cannot show). It follows the child live: their
 // ticks, their quiz answer, whether they are stuck. `row` is their robloxRow, `task` the class's.
 // A written hint goes to their panel, unless it is an old one or its screen says to watch.
+// `badges` are the coding moments they hold (listMyMoments).
 export default function PanelStudentWindow({
   student,
   task,
@@ -17,6 +18,8 @@ export default function PanelStudentWindow({
   onHelpSeen,
   onDismissHelp,
   onSendHint,
+  badges = [],
+  onAwardBadge,
   onClose,
   onPrev,
   onNext,
@@ -29,9 +32,11 @@ export default function PanelStudentWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, needsHelp, helpSeenAt])
   const old = isOldPanel(student)
+  const oldest = isOldPanel(student, '1.1')
   const shown = task ? panelScreen(lesson, task) : 'watch'
-  // The old panel says "Eyes on your tutor" for what it does not know.
-  const screen = old && ['slide', 'answer'].includes(shown) ? 'watch' : shown
+  // An old panel says "Eyes on your tutor" for what it does not know.
+  const unknown = [...(old ? ['intro', 'moments'] : []), ...(oldest ? ['slide', 'answer'] : [])]
+  const screen = unknown.includes(shown) ? 'watch' : shown
   const status = !student.online
     ? 'Offline'
     : student.needsHelp
@@ -86,23 +91,38 @@ export default function PanelStudentWindow({
               </button>
             </div>
           )}
-          {old ? (
+          {old && (
             <p style={s.help}>
               <span>
-                <strong>Old panel:</strong> it can’t show hints or text slides. Ask {name} to get
-                the new one, or say the hint out loud.
+                <strong>Old panel:</strong> it can’t show{' '}
+                {oldest ? 'hints, slides or badges' : 'the opening slide or badges'}. Ask {name} to
+                get the new one{oldest ? ', or say the hint out loud' : ''}.
               </span>
             </p>
-          ) : (
-            screen !== 'watch' &&
-            onSendHint && (
-              <PanelHintBox
-                key={`${id}:${task.id}`}
-                student={student}
-                taskId={task.id}
-                onSend={onSendHint}
-              />
-            )
+          )}
+          {!oldest && screen !== 'watch' && onSendHint && (
+            <PanelHintBox
+              key={`${id}:${task.id}`}
+              student={student}
+              taskId={task.id}
+              onSend={onSendHint}
+            />
+          )}
+          {onAwardBadge && canSeeBadges(student) && (
+            <div style={s.badges}>
+              <span style={s.helpText}>
+                {badges.length
+                  ? badges.map(({ badge }) => `${badge.emoji} ${badge.title}`).join(', ')
+                  : 'No badges yet.'}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost-outline"
+                onClick={() => onAwardBadge(student)}
+              >
+                🏅 Award badge
+              </button>
+            </div>
           )}
           {screen === 'studio' ? (
             <StepsCard task={task} tutor ticks={panelProgress(student, task).ticks} />
@@ -111,6 +131,8 @@ export default function PanelStudentWindow({
               Their panel shows the words of <strong>{task.title}</strong>
               {task.explainer?.includes('![') ? '. The pictures are only on your screen.' : '.'}
             </p>
+          ) : SLIDES[screen] ? (
+            <p style={s.text}>Their panel shows {SLIDES[screen]}.</p>
           ) : screen === 'watch' ? (
             <p style={s.text}>
               Their panel says to watch your screen for{' '}
@@ -129,6 +151,11 @@ export default function PanelStudentWindow({
     </div>,
     document.body
   )
+}
+
+const SLIDES = {
+  intro: 'the lesson’s name and what it is about',
+  moments: 'their own badges, then the whole class’s',
 }
 
 const markStyle = (mark) => ({ ...s.mark, ...(mark === 'Right' ? s.markRight : null) })
@@ -190,6 +217,7 @@ const s = {
     background: '#fff4d6',
   },
   helpText: { flex: 1 },
+  badges: { display: 'flex', alignItems: 'center', gap: 12, fontWeight: 700 },
   text: { margin: 0, fontSize: '1.05rem', lineHeight: 1.6 },
   mark: {
     marginLeft: 8,

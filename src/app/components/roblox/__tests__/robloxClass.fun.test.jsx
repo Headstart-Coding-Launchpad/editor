@@ -39,13 +39,14 @@ const priya = {
   anonymousId: 'p',
   displayName: 'Priya',
   client: 'studio',
-  panelVersion: '1.1',
+  panelVersion: '1.2',
   online: true,
 }
 const leo = {
   anonymousId: 'l',
   displayName: 'Leo',
   client: 'studio',
+  panelVersion: '1.2',
   online: true,
   panelSteps: { 1: { ticks: [true, true, true], doneAt: 5 } },
 }
@@ -163,8 +164,56 @@ describe('a Roblox class on the tutor’s page', () => {
     render(grid([{ ...stuck, panelVersion: '1.0' }]))
     fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
     const card = screen.getByRole('dialog', { name: 'Priya' })
-    expect(card).toHaveTextContent('Old panel: it can’t show hints or text slides.')
+    expect(card).toHaveTextContent('Old panel: it can’t show hints, slides or badges.')
     expect(within(card).queryByRole('textbox')).toBeNull()
+    expect(within(card).queryByRole('button', { name: /Award badge/ })).toBeNull()
+  })
+
+  it('still sends hints to a 1.1 panel, which cannot show a badge', () => {
+    render(grid([{ ...stuck, panelVersion: '1.1' }]))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Old panel: it can’t show the opening slide or badges.')
+    expect(within(card).getByRole('textbox', { name: 'Hint for Priya' })).toBeVisible()
+    expect(within(card).queryByRole('button', { name: /Award badge/ })).toBeNull()
+  })
+
+  // The Fun moment: a child building in Roblox Studio earns a badge like everyone else.
+  it('awards a badge to a panel child, from their window or with the class', () => {
+    const on = handlers()
+    const badges = { p: { quiz_master: { status: 'awarded', decidedAt: 1 } } }
+    render(
+      <StudentGrid
+        students={[stuck, leo, sam]}
+        lesson={lesson}
+        session={{ ...session, badges }}
+        {...on}
+      />
+    )
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Quiz Master')
+    fireEvent.click(within(card).getByRole('button', { name: '🏅 Award badge' }))
+    fireEvent.click(screen.getByRole('button', { name: /Bug Hunter/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Award/ }))
+    expect(on.onDecideBadge).toHaveBeenCalledWith(
+      'p',
+      'bug_hunter',
+      expect.objectContaining({ status: 'awarded', source: 'manual' }),
+      expect.anything()
+    )
+  })
+
+  it('picks panel children with the class, but never puts one on Show it', () => {
+    const onShowIt = vi.fn(() => Promise.resolve())
+    const old = { ...leo, anonymousId: 'o', displayName: 'Omar', panelVersion: '1.1' }
+    render(grid([priya, old, sam], { ...handlers(), onShowIt }))
+    fireEvent.click(screen.getByRole('button', { name: /More class actions/ }))
+    fireEvent.click(screen.getByRole('button', { name: /☑ Select/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByRole('toolbar')).toHaveTextContent('2 selected')
+    fireEvent.click(screen.getByRole('button', { name: /📺 Show it/ }))
+    expect(onShowIt).toHaveBeenCalledWith(['s'])
   })
 
   it('offers a panel child only what the panel can show; a website child keeps the rest', () => {
@@ -172,7 +221,8 @@ describe('a Roblox class on the tutor’s page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Leo' }))
     const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
     expect(items().join()).toMatch(/Rename student/)
-    expect(items().join()).not.toMatch(/hint|Message|badge|fullscreen/i)
+    expect(items().join()).toMatch(/Award badge/)
+    expect(items().join()).not.toMatch(/hint|Message|fullscreen/i)
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Sam' }))
     expect(items().join()).toMatch(/Message/)
