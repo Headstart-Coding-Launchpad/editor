@@ -20,6 +20,7 @@ The Firestore `sharedWork` collection (share links from the tutor's "Export work
 The `typingHistory` session node (teacher-write-only last / best / first typing scores per matched student) was added with explicit user approval (Ryan, 2026-10-14, W3-b typing history: "the tutor client … writes a small teacher-write-only RTDB node … Student reads own") for the authoring request "Typing history: speed and accuracy across lessons on the student card"; numbers only.
 The cross-lesson carry nodes (`sessions/{lessonId}/carryStatus` and the top-level `carryInbox/{lessonId}`, both teacher-written) were added with explicit user approval (Ryan, 2026-10-14, "a carry inbox the tutor writes to" in `docs/architecture/requests-2026-10-14-plan.md`, package W3-a); see "Cross-lesson carry" under Classes below.
 The `exampleOpenLog` node was added with explicit user approval ("example opens", 2026-10-14 build plan, `docs/architecture/requests-2026-10-14-plan.md`) for the authoring request "'See example' button in explainers that opens a worked example in a pop-up"; status only, never code (see the Student writes below).
+The Roblox Studio panel's data (the top-level `robloxCodes/{CODE}` node, `classCode` on the session, and `client`, `panelVersion`, `panelSeenAt`, `panelSteps`, `helpSeenAt` on the student) was added with explicit user approval (Ryan, 31 Dec 2026, "yes roblox data"). Shapes, writers and rules: `docs/architecture/roblox-panel.md`.
 The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was added with explicit user approval (Ryan, 20 Nov 2026, sketch and build OK'd); counts and a sanitised error line only, never code (see the Student writes below).
 
 ```json
@@ -36,6 +37,7 @@ The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was a
       "endedAt": "1234567890 | null",
       "isPaused": false,
       "skipOptionalTasks": "true | absent (the tutor's Skip optional tasks switch: Next on the presentation window and the countdown's Next task jump over priority 'optional' tasks; src/shared/classNavigation.js)",
+      "classCode": "string | absent (a Roblox lesson's code for the Studio panel, robloxCodes/{CODE}; written by the tutor's useRobloxClass.js while the session is open, removed at End Session)",
       "activeStudentView": "{anonymousId} | null",
       "teacherClassPaneCommand": {
         "mode": "highlight | force",
@@ -332,6 +334,7 @@ The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was a
           "remoteRunTaskId": "number | string | null (task the Run was requested for; a request for another task is cleared without running)",
           "teacherAssistedTaskId": "number | string | null (task the teacher last edited this student's answer on; drives the teacher-only Assisted badge)",
           "needsHelp": "true | null",
+          "client": "'studio' | absent (a child in the LaunchPad panel in Roblox Studio, who also has panelVersion, panelSeenAt, panelSteps and helpSeenAt: docs/architecture/roblox-panel.md. Quiet for 45 s, the tutor's page shows them offline)",
           "inPersonalSandbox": "true | null",
           "sideQuestOpen": "0-2 | null (the side-quest open on the student's screen; student-written on open/close, cleared by setTaskId)",
           "sideQuestCode": "object | null ({ taskId, index: 0-2, openedAt, updatedAt, code? (python/turtle), files? (encoded keys, html), output?, turtleResult?, runStatus?, lastRunAt?, errorStreak? } — the open side-quest's work for the tutor's StudentModal and the side-quest panel's 'probably stuck'. Student-written: a fresh record on open (writeSideQuestOpen), merged on every Run and when the run ends (writeSideQuestCode), and per keystroke/output change only while activeStudentView is this student; cleared on close and by setTaskId)",

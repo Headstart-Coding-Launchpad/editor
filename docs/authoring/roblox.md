@@ -123,8 +123,22 @@ Solo-only tasks are left out.
 
 ## Teacher tools
 
-The tutor's centre card and the student window show the steps with the hints open. The child's work
-is in Studio, so to see it, ask them to share their screen.
+A Roblox lesson gets a new 4-letter **class code** each class: big on the tutor's page and the
+presentation window before Start, then in the top row. It stops working at End Session. Children on
+the website join by the usual class link, and one class can mix the two.
+
+- **Live, before anything is handed in:** the centre card shows how many panel children ticked each
+  step, and each row their own ("2/3 steps", "Stuck after step 1 of 3", "Says done"). On a quiz each
+  row shows the answer, even one not locked in yet, with Right or Not yet. A child on the website
+  sends no ticks: their row says "on the website".
+- **Says done** is the child's own word. Nothing in Studio is checked, so to see their work, ask them
+  to share their screen. The session report has no ticks.
+- **What the tutor can do for a panel child:** I'm on it (their panel says so), open their steps
+  live, Helped, rename, match, remove, and Pause. The panel cannot show hints, nudges, messages,
+  thumbs up, badges or fullscreen, so those are left off their row.
+- **On a Roblox task** the class loses Sandbox, hints, nudges, countdown, polls, Go Live from the
+  dashboard, Show it, Fullscreen, Focus Class and Highlight Class. One already running can still be
+  stopped. They are back on the next website task.
 
 ## Builder
 
