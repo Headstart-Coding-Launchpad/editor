@@ -4,6 +4,7 @@ import {
   createBadgeBulkId,
   resolveBadge,
   showSuggestionTaskLabel,
+  suggestionDecision,
   suggestionTaskLabel,
 } from '../../../badges/badgeDisplay'
 import { getRuleBackedBadges } from '../../../badges/registry'
@@ -121,14 +122,11 @@ export default function BadgeSuggestionsPanel({
     setNotice(null)
     const results = await Promise.allSettled(
       list.map((suggestion) =>
-        onDecideBadge(suggestion.studentId, suggestion.badgeId, {
-          status,
-          source: 'rule',
-          reason: suggestion.reason ?? null,
-          taskId: suggestion.taskId ?? null,
-          announce: status === 'awarded' ? announce : false,
-          bulkId,
-        })
+        onDecideBadge(
+          suggestion.studentId,
+          suggestion.badgeId,
+          suggestionDecision(suggestion, status, { announce, bulkId })
+        )
       )
     )
     setPendingKeys(keys, null)

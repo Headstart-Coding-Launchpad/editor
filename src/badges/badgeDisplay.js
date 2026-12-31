@@ -120,3 +120,15 @@ export function createBadgeBulkId(badgeId, prefix = 'bulk') {
   const random = Math.random().toString(36).slice(2, 8)
   return `${prefix}-${badgeId}-${Date.now().toString(36)}${random}`
 }
+
+/** What the tutor's Award or Dismiss on a suggestion writes (decideBadge in useSession). */
+export function suggestionDecision(suggestion, status, { announce = true, bulkId = null } = {}) {
+  return {
+    status,
+    source: 'rule',
+    reason: suggestion.reason ?? null,
+    taskId: suggestion.taskId ?? null,
+    announce: status === 'awarded' ? announce : false,
+    bulkId,
+  }
+}

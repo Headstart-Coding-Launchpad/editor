@@ -1,3 +1,5 @@
+import { getTaskActivity } from '../../activities/registry.pure.js'
+
 // One answer to "did this student pass, fail or crash the current task?", shared by the
 // student card (its chips) and the grid header (its counts) so the two never disagree (#242:
 // the header used to count raw checkPassed, so an overridden or submitted student was missed).
@@ -31,4 +33,28 @@ export function deriveStudentCheckStatus({
       ? student.checkOverridePassed === false
       : checkAttempted && student?.checkPassed !== true)
   return { hasCheck, checkAttempted, hasActiveOverride, passed, failed, errored }
+}
+
+/**
+ * Every student's status on the class's current task, and whether that task has anything to pass:
+ * `{ statuses, hasCheck }`, `statuses` in the order of `students`. Shared by the student grid and
+ * the Stream Deck's Done key (src/app/deck/), so they always agree.
+ */
+export function classCheckStatuses({ students, currentTask, isSessionSandbox = false }) {
+  const activity = getTaskActivity(currentTask)
+  const isNeverMarked = activity?.completion === 'none'
+  const statuses = students.map((student) =>
+    deriveStudentCheckStatus({
+      student,
+      currentTask,
+      isNeverMarked,
+      isSessionSandbox,
+      activitySubmitted: !!activity && !isSessionSandbox && student.lastRunStatus === 'submitted',
+    })
+  )
+  const hasCheck =
+    !isNeverMarked &&
+    !isSessionSandbox &&
+    (currentTask?.check != null || statuses.some((status) => status.hasCheck))
+  return { statuses, hasCheck }
 }
