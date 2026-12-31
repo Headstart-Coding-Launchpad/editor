@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLatestRef } from '../hooks/useLatestRef'
-import { no } from './deckData'
+import { FAILED, no } from './deckData'
 
 // The tutor view and the presentation window of one class talk here for the Stream Deck, inside the
 // browser: nothing goes to Firebase. The window holds a lock for as long as it is open, so the
@@ -82,7 +82,10 @@ export function usePresentationDeck(sessionKey, act) {
       if (!letGo) return
       if (data.is === 'anyone') tell({ is: 'here' })
       if (data.is === 'do') {
-        const result = await latest.current(data.command)
+        const result = await Promise.resolve(latest.current(data.command)).catch((err) => {
+          console.warn(`[deck] ${data.command.do} did not work`, err)
+          return FAILED
+        })
         if (!stopped.signal.aborted) tell({ is: 'did', id: data.id, result })
       }
     }

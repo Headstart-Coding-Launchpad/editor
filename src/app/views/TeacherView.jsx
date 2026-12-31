@@ -91,7 +91,8 @@ import PaneFocusDropdown from '../components/student-modal/PaneFocusDropdown'
 import DropdownMenu from '../components/student-modal/DropdownMenu'
 import ControlHighlightDropdown from '../components/student-modal/ControlHighlightMenu'
 import { highlightScopeForTask } from '../../shared/controlHighlight'
-import SharedWorkspaceViewer from '../components/SharedWorkspaceViewer'
+import OpenedShare from './teacher/OpenedShare'
+import DeckLink from '../deck/DeckLink'
 import { describeShareError } from '../sharedWorkspacePayload'
 import { useSandboxArchiveSnapshots } from '../hooks/useSandboxArchiveSnapshots'
 import { useBadgeAutoAward, useBadgeSuggestions } from '../hooks/useBadgeSuggestions'
@@ -1673,34 +1674,34 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
         />
       )}
 
-      {teacherShareError && !openTeacherShare && (
-        <div style={s.teacherShareErrorToast} role="alert">
-          {teacherShareError}
-          <button
-            type="button"
-            className="btn-ghost-outline"
-            style={s.teacherShareErrorDismiss}
-            onClick={() => setTeacherShareError(null)}
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      <OpenedShare
+        lesson={lesson}
+        share={openTeacherShare}
+        error={teacherShareError}
+        onClose={() => setOpenTeacherShare(null)}
+        onDismissError={() => setTeacherShareError(null)}
+      />
 
-      {/* Teacher's own read-only look at an approved share — no onCopyToMyEditor,
-          since a teacher has no editor of their own to copy into. */}
-      {openTeacherShare && (
-        <div style={s.teacherShareOverlay}>
-          <div style={s.teacherShareModal}>
-            <SharedWorkspaceViewer
-              lesson={lesson}
-              entry={openTeacherShare.entry}
-              snapshot={openTeacherShare.snapshot}
-              onClose={() => setOpenTeacherShare(null)}
-            />
-          </div>
-        </div>
-      )}
+      <DeckLink
+        page="class"
+        sessionKey={sessionKey}
+        session={session}
+        lesson={lesson}
+        tasks={flatTasks}
+        nextTaskId={classNextTaskId}
+        inSandbox={isInSandbox}
+        students={students}
+        suggestions={badgeSuggestions.suggestions}
+        actions={{
+          moveTo: handleTaskChange,
+          decideBadge,
+          nudgeAwayStudents,
+          startClassCountdown,
+          addClassCountdownTime,
+          clearClassCountdown,
+          setTeacherLive,
+        }}
+      />
     </div>
   )
 }
@@ -1711,43 +1712,6 @@ const s = {
     flexDirection: 'column',
     height: '100%',
   },
-  teacherShareOverlay: {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(0,0,0,0.45)',
-    zIndex: 1000,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  teacherShareModal: {
-    background: '#fff',
-    borderRadius: 12,
-    width: 'min(1100px, 92vw)',
-    height: '85vh',
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden',
-    boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-  },
-  teacherShareErrorToast: {
-    position: 'fixed',
-    right: 16,
-    bottom: 16,
-    zIndex: 1200,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    padding: '10px 14px',
-    borderRadius: 10,
-    background: '#fff',
-    border: '1px solid var(--colour-error, #dc2626)',
-    boxShadow: '0 12px 32px rgba(0,0,0,0.22)',
-    fontFamily: 'var(--font-body)',
-    fontSize: 13,
-  },
-  teacherShareErrorDismiss: { fontSize: 12, padding: '2px 6px' },
   body: {
     flex: 1,
     display: 'grid',
