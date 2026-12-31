@@ -133,7 +133,7 @@ The data contract between the Roblox Studio plugin and the web app: the class co
 **Load when:** changing the Studio plugin, the class code, buildPanelLesson, or how the tutor sees a panel student.
 
 ### [roblox/studio-checklist.md](roblox/studio-checklist.md)
-What to try in real Studio before children use the LaunchPad panel (`public/roblox/LaunchPad.lua`). The one-page install guide for children is `roblox/install.html`.
+What to try in real Studio before children use the LaunchPad panel (`public/roblox/LaunchPad.lua`). The one-page install guide for children is `public/roblox/install.html` (live at `/roblox/install.html`).
 
 **Load when:** changing the plugin.
 
