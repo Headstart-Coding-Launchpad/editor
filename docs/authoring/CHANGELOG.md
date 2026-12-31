@@ -37,6 +37,17 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-31
+
+- **Three more badges find themselves, and seven more can be auto-awarded.** 🏁 Finisher (every task,
+  optional ones too), 🦉 Recap Hero (every core recap question right first time) and 🌡️ Honest
+  Check-in (a low confidence rating, then a real pass on the next checked task) now have rules. With
+  Auto-award on, those three, 💯 Perfect Round, 🔨 Persistence, 🔧 Code Fixer (on tasks) and 🏋️ AI
+  Trainer are given without a click. For Recap Hero, put at least two core questions after a recap
+  slide in the same group, with "recap" in the slide's heading. See
+  [badges.md](badges.md#finisher-recap-hero-and-honest-check-in).
+  - Affects: all · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-29
 
 - **Scratch: more room to build.** The block palette tucks away once a block dragged out of it lands
