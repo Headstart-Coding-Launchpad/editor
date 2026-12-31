@@ -39,10 +39,13 @@ from the tutor's own window only when no presentation is open.
 **OBS never holds up the class.** Start Session starts it whatever OBS does. If OBS is closed, on
 another scene or already recording something else, the top row says so and offers **Try again**. If
 the link drops it is tried again every 10 seconds, and a reload picks up the recording that is going.
+Closing the tab warns first. Leaving the teacher view pauses OBS, and coming back carries it on. End
+Session while OBS is still starting stops it as soon as it starts. **Record** is not offered while a
+child's work is up.
 
 ## Names
 
-While a class is being recorded no child's name is on the deck keys, and none is in the presentation
+While a class is being recorded (until Stop, even with the tutor tab closed) no child's name is on the deck keys, and none is in the presentation
 window (`namesOff.js`: "Other Student", and short answers without their names). The tutor's own window
 keeps them, so film the presentation window only.
 

@@ -99,9 +99,9 @@ export function holdRecording(id) {
   }
 }
 
-const started = () =>
+const started = (store = '') =>
   Object.keys(localStorage)
-    .filter((key) => key.startsWith(keyOf('')))
+    .filter((key) => key.startsWith(keyOf(store)))
     .flatMap((key) => parse(localStorage.getItem(key)))
     .filter((rec) => rec.startedAt && isGoing(rec))
     .map((rec) => lockOf(rec.id))
@@ -112,7 +112,9 @@ const started = () =>
  * the Stream Deck while it is, so when in doubt the answer is yes.
  */
 export function useAnyRecording() {
-  const going = useSyncExternalStore(subscribe, started)
+  const going = useSyncExternalStore(subscribe, () => started())
+  // A live class (classRecording.js): OBS films on with the tab closed, so only Stop ends this.
+  const aClass = useSyncExternalStore(subscribe, () => !!started('class '))
   const missing = useRef(new Map()) // lock -> since when no tab has held it
   const [left, setLeft] = useState('') // those missing for longer than a reload takes
   useEffect(() => {
@@ -136,7 +138,7 @@ export function useAnyRecording() {
       channel.close()
     }
   }, [going])
-  return !!going && !going.split(',').every((lock) => left.split(',').includes(lock))
+  return aClass || (!!going && !going.split(',').every((lock) => left.split(',').includes(lock)))
 }
 
 export const rememberTab = (id) => sessionStorage.setItem(TAB_KEY, String(id))

@@ -1,9 +1,11 @@
 import { webcrypto } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TeacherSessionControls from '../../components/TeacherSessionControls'
 import TeacherTimers from '../../components/TeacherTimers'
+import { ClassRecordingControls } from '../ClassRecordingBar'
 import { useAnyRecording } from '../recordingStore'
 import { useClassRecorder } from '../useClassRecorder'
 import { fakeObs } from './fakeObs'
@@ -194,8 +196,91 @@ describe('recording a live class', () => {
     page.unmount()
     open()
     await says('explaining')
-    expect(obs.sent).toEqual(['StartRecord'])
+    expect(obs.sent).toEqual(['StartRecord', 'PauseRecord', 'ResumeRecord'])
     expect(anyRecording).toBe(true) // names stay off the Stream Deck and the presentation
+  })
+})
+
+describe('nothing is left filming', () => {
+  it('End Session while OBS is starting stops it once it starts', async () => {
+    obs.hold = true
+    open()
+    await says('OBS ready: will record')
+    await click('Start Session')
+    await waitFor(() => expect(obs.sent).toEqual(['StartRecord']))
+    await click('End Session')
+    obs.hold = false
+    act(() => obs.output('STARTED'))
+    await waitFor(() => expect(obs.state).toBe('STOPPED'))
+    expect(recorder.report()).toBeNull()
+  })
+
+  it('End Session while still looking for OBS never starts it', async () => {
+    obs.mute = true
+    open()
+    await click('Start Session')
+    await click('End Session')
+    await act(async () => obs.hello())
+    await waitFor(() => expect(recorder.starting).toBe(false))
+    expect(recorder.state.linked).toBe(true)
+    expect(obs.sent).toEqual([])
+    expect(obs.state).toBe('STOPPED')
+  })
+
+  it('leaving the teacher view mid-class pauses OBS', async () => {
+    await startClass()
+    page.unmount()
+    expect(obs.sent).toEqual(['StartRecord', 'PauseRecord'])
+    expect(obs.state).toBe('PAUSED')
+  })
+
+  it('closing the tab is warned about, and pauses OBS', async () => {
+    await startClass()
+    const leaving = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leaving)
+    expect(leaving.defaultPrevented).toBe(true)
+    expect(obs.state).toBe('STARTED') // the tutor may stay
+    act(() => void window.dispatchEvent(new Event('pagehide')))
+    expect(obs.state).toBe('PAUSED')
+  })
+
+  it('does not offer to record while a child’s work is up', async () => {
+    await startClass()
+    await click('❚❚ Pause')
+    await click('■ Stop')
+    await says('Not recording')
+    setSession({ teacherLive: CHILD_LIVE })
+    await says('Not recording · child’s work is up')
+    expect(screen.queryByRole('button', { name: '● Record' })).toBeNull()
+    await act(async () => recorder.record())
+    expect(obs.sent.filter((sent) => sent === 'StartRecord')).toHaveLength(1)
+    setSession({ teacherLive: null })
+    await click('● Record')
+    await says('explaining')
+  })
+
+  it('hides the Live chip only while how it is done is really being recorded', async () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    expect(css).toContain('.class-rec--demo ~ .teacher-go-live__chip {')
+    await startClass()
+    expect(status()).not.toHaveClass('class-rec--demo')
+    await click('Your go ▶')
+    await click('● Record demo')
+    await says("how it's done")
+    expect(status()).toHaveClass('class-rec--demo')
+    act(() => obs.toScene('Desktop'))
+    await says('Wrong OBS scene')
+    expect(status()).not.toHaveClass('class-rec--demo')
+  })
+
+  it('starts the clock at nought, however long the page has been open', () => {
+    vi.useFakeTimers({ now: 1_000_000 })
+    const recorder = { state: { linked: true, output: 'on' }, classState: 'active' }
+    const { rerender } = render(<ClassRecordingControls recorder={recorder} />)
+    vi.setSystemTime(1_090_000)
+    const rec = { startedAt: 1_090_000, obsAhead: 0, pauses: [], marks: [{ is: 'explain' }] }
+    rerender(<ClassRecordingControls recorder={{ ...recorder, rec }} />)
+    expect(status()).toHaveTextContent('REC 00:00')
   })
 })
 

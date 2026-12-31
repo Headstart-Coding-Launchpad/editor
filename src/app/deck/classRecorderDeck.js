@@ -32,7 +32,7 @@ export function recorderPresses(input) {
     const { recorder, session } = input()
     if (!recorder) return no('OBS IS NOT LINKED')
     const is = recorder.rec ? doing(recorder.rec) : session.state === 'waiting' ? 'waiting' : 'none'
-    if (!when.includes(is)) return NOT_NOW
+    if (!when.includes(is) || (is === 'none' && recorder.childWork)) return NOT_NOW
     act(recorder, is)
     return done()
   }

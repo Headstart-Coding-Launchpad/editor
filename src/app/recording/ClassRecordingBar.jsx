@@ -18,6 +18,7 @@ function useNow(running) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!running) return undefined
+    setNow(Date.now()) // or the first second is told by the time the page opened
     const id = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(id)
   }, [running])
@@ -36,7 +37,8 @@ function statusOf(recorder, now) {
     const why = whyNot(recorder)
     if (classState === 'waiting')
       return why ? ['wait', why[0]] : ['ready', 'OBS ready: will record']
-    return ['wait', why ? `Not recording · ${why[1]}` : 'Not recording']
+    const not = why?.[1] ?? (recorder.childWork && 'child’s work is up')
+    return ['wait', not ? `Not recording · ${not}` : 'Not recording']
   }
   const wrong = trouble(recorder)
   if (wrong === 'lost') return ['wait', 'OBS link lost']
@@ -45,13 +47,16 @@ function statusOf(recorder, now) {
   const is = doing(rec)
   if (RECORDS[is])
     return state.output === 'on'
-      ? ['rec', `REC ${clockSince(rec, now).padStart(5, '0')} · ${RECORDS[is]}`]
+      ? [
+          is === 'demo' ? 'demo' : 'rec',
+          `REC ${clockSince(rec, now).padStart(5, '0')} · ${RECORDS[is]}`,
+        ]
       : ['wait', 'Starting…']
   if (state.output === 'on') return ['rec', 'Pausing…']
   return ['wait', WAITING[is] ?? `PAUSED ${formatClock(pausedFor(rec, now) / 1000)}`]
 }
 
-const SIGNS = { ready: '●', rec: '●', wait: '❚❚', bad: '●' }
+const SIGNS = { ready: '●', rec: '●', demo: '●', wait: '❚❚', bad: '●' }
 
 /** In the top row, before Class health. No `onGoLive`: he cannot go live now. */
 export function ClassRecordingControls({ recorder, onGoLive }) {
@@ -69,7 +74,7 @@ export function ClassRecordingControls({ recorder, onGoLive }) {
   return (
     <>
       <span
-        className={`class-rec class-rec--${tone}`}
+        className={`class-rec class-rec--${tone}`} // --demo also hides the Live chip (index.css)
         role="status"
         aria-label="Class recording"
         title={words}
@@ -79,7 +84,9 @@ export function ClassRecordingControls({ recorder, onGoLive }) {
       {idle && !state.linked && classState !== 'ended' && (
         <Action onClick={recorder.lookAgain}>Try again</Action>
       )}
-      {idle && running && !whyNot(recorder) && <Action onClick={recorder.record}>● Record</Action>}
+      {idle && running && !recorder.childWork && !whyNot(recorder) && (
+        <Action onClick={recorder.record}>● Record</Action>
+      )}
       {RECORDS[is] && <Action onClick={recorder.pause}>❚❚ Pause</Action>}
       {RECORDS[is] && !(is === 'demo' && rec.live) && (
         <Action main onClick={recorder.yourGo}>

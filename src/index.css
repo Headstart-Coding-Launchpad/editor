@@ -1575,6 +1575,7 @@ section:has(> .ui-tabs--ideas) {
 }
 
 .class-rec--rec,
+.class-rec--demo,
 .class-rec--bad {
   background: #dc2626;
   color: #fff;
@@ -1619,7 +1620,8 @@ section:has(> .ui-tabs--ideas) {
   order: -2;
 }
 
-.teacher-session-controls--rec .teacher-go-live__chip {
+/* Only while how it is done really is being recorded: REC then says he is live. */
+.class-rec--demo ~ .teacher-go-live__chip {
   display: none !important;
 }
 

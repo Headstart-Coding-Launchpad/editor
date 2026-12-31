@@ -48,6 +48,7 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
   const filmed = useRef(null) // the presentation window
   const windowOpen = useRef(false)
   const asked = useRef(false) // Start was asked for and OBS has not said yes yet, or no
+  const dropped = useRef(false) // stopped since: a start still on its way is not to film
   const working = useRef(false) // OBS has been asked to pause or go on
   const seen = session?.state ? { ...classNow(session), wrongScene } : null
   const latest = useLatestRef(seen)
@@ -61,12 +62,32 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
     [store, going]
   )
 
-  useEffect(() => obs.close, [obs])
+  // Leaving the teacher view or closing the tab pauses OBS: nothing here would pause it again for
+  // a child's work. Coming back carries it on.
+  useEffect(() => {
+    const leave = () => {
+      if (!going() || obs.get().output !== 'on') return
+      change((r, now) => classObsSaid(r, 'paused', now, { asked: true }))
+      working.current = true // so the pause is not taken for a press in OBS
+      obs.pause().finally(() => (working.current = false))
+    }
+    const warn = (event) => going() && event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      window.removeEventListener('pagehide', leave)
+      leave()
+      obs.close()
+    }
+  }, [obs, going, change])
+
   useEffect(
     () =>
       obs.onOutput((said, lengthMs) => {
         if (said === 'on' && asked.current && !going()) {
           asked.current = false
+          if (dropped.current) return void obs.stop()
           const first = newClassRecording(latest.current, Date.now())
           writeRecordings(store, [first, ...readRecordings(store)])
         } else {
@@ -102,7 +123,8 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
   useEffect(() => (id ? holdRecording(id) : undefined), [id])
 
   const stop = useCallback(() => {
-    asked.current = false
+    dropped.current = true
+    if (asked.current) setStopped(true)
     if (!going()) return
     change(finish)
     setStopped(true)
@@ -110,7 +132,8 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
   }, [obs, going, change])
 
   const { taskId, live, childWork } = seen ?? {}
-  const over = !!id && ['ended', 'waiting'].includes(session?.state) // from here or anywhere else
+  // Ended from here or anywhere else, even with OBS still starting.
+  const over = session?.state === 'ended' || (!!id && session?.state === 'waiting')
   useEffect(() => {
     if (over) stop()
     else if (id && taskId !== undefined) {
@@ -140,11 +163,12 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
   }, [wants, linked, output, sync])
 
   async function start() {
-    if (starting || going()) return
+    if (starting || going() || latest.current?.childWork) return
+    dropped.current = false
     setStarting(true)
     if (!obs.get().linked) await obs.relink()
     const { linked: is, output: does, scene } = obs.get()
-    if (is && does === 'off' && isClassScene(scene)) {
+    if (!dropped.current && is && does === 'off' && isClassScene(scene)) {
       asked.current = true
       const answer = (ours) => ours || (asked.current = false)
       await obs.start(answer, { title: `Class - ${lesson?.title ?? ''}` })
@@ -159,6 +183,7 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
     starting,
     stopped,
     wrongScene,
+    childWork,
     classState: session?.state,
     /** Start Session: the class starts whatever OBS does. */
     startClass() {
