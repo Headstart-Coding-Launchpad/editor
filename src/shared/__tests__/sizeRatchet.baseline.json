@@ -1,12 +1,12 @@
 {
   "files": {
     "modules/scratch/ScratchWorkspace.jsx": {
-      "lines": 5120,
+      "lines": 5161,
       "suppressions": 6,
       "inlineStyles": 20
     },
     "app/hooks/useStudentCodeState.js": {
-      "lines": 4208,
+      "lines": 4211,
       "suppressions": 18,
       "inlineStyles": 0
     },
@@ -21,7 +21,7 @@
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2575,
+      "lines": 2579,
       "suppressions": 3,
       "inlineStyles": 3
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 226603,
+    "lines": 226748,
     "suppressions": 163,
     "inlineStyles": 1040
   }
