@@ -8,7 +8,11 @@ export function countCurrentTaskDone(session) {
     ([id]) => id !== TEACHER_PRESENTER_ID
   )
   const done = students.filter(
-    ([, s]) => s?.checkPassed === true || s?.checkOverridePassed === true
+    ([, s]) =>
+      s?.checkPassed === true ||
+      s?.checkOverridePassed === true ||
+      // Pressed I've done it in the panel in Roblox Studio.
+      !!s?.panelSteps?.[session.currentTaskId]?.doneAt
   ).length
   return { done, total: students.length }
 }

@@ -27,7 +27,7 @@ export function isRobloxLesson(lesson) {
 }
 
 // Markdown as one line of plain text; what is inside `code` is kept exactly.
-function plainLine(markdown) {
+export function plainLine(markdown) {
   const code = []
   const text = String(markdown ?? '').replace(/`([^`\n]+)`/g, (_, inner) => {
     code.push(inner)
@@ -70,10 +70,22 @@ const QUIZ_SCREENS = { quiz_multiple_choice: 'choice', quiz_short_answer: 'answe
 const quizScreen = (task) =>
   quizHasPictureOptions(task) ? null : (QUIZ_SCREENS[getActivityId(task)] ?? null)
 
+// What the panel shows for a task: 'studio' (steps), 'choice', 'answer' or 'watch'.
+export function panelScreen(lesson, task) {
+  return isStudioTask(lesson, task) ? 'studio' : (quizScreen(task) ?? 'watch')
+}
+
+// How far a panel child is on a Roblox task, from the ticks they keep in sessions/…/panelSteps.
+export function panelProgress(student, task) {
+  const saved = student?.panelSteps?.[task?.id]
+  const ticks = (task?.steps ?? []).map((_, index) => saved?.ticks?.[index] === true)
+  return { ticks, ticked: ticks.filter(Boolean).length, saysDone: !!saved?.doneAt }
+}
+
 function buildScreen(lesson, task) {
-  if (isStudioTask(lesson, task)) return { screen: 'studio', ...buildPanelSteps(task) }
-  const screen = quizScreen(task)
-  if (!screen) return { screen: 'watch' }
+  const screen = panelScreen(lesson, task)
+  if (screen === 'studio') return { screen, ...buildPanelSteps(task) }
+  if (screen === 'watch') return { screen }
   const options = (task.options ?? []).map(({ id, text }) => ({ id, text: plainLine(text) }))
   return { screen, ...questionParts(task), ...(screen === 'choice' ? { options } : {}) }
 }

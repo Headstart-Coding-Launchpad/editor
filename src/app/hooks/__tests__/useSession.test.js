@@ -1679,6 +1679,7 @@ describe('useSession', () => {
         checkOverrideHint: null,
         checkOverridePushedAt: null,
         needsHelp: null,
+        helpSeenAt: null,
         currentTopicId: null,
         sentToTopicId: null,
         sentToTopicPushedAt: null,

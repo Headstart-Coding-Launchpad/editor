@@ -1,0 +1,115 @@
+// A Roblox lesson on the tutor's page (docs/architecture/roblox-panel.md): what each row of the
+// students panel says, the task list's counts, and the marks for quizzes answered in the panel.
+// Pure and Node-safe.
+import { getTaskActivity } from '../activities/registry.pure.js'
+import { readActivityAnswer } from '../activities/state.js'
+import { readAnswerDraft } from '../shared/answerDrafts.js'
+import { quizOptionDescription } from '../shared/quizPictureOptions.js'
+import { isPanelStudent } from '../shared/roblox/classCode.js'
+import { isRobloxLesson, panelProgress, panelScreen, plainLine } from '../shared/roblox/lesson.js'
+import { flattenTasks } from '../shared/taskUtils.js'
+
+const RED = 'var(--colour-error)'
+const NO_WORDS = { text: '' }
+
+function stuckNote({ ticks, ticked }) {
+  const at = ticks.indexOf(false)
+  if (at < 0) return `All ${ticked} steps ticked`
+  return at === 0
+    ? `Stuck at step 1 of ${ticks.length}`
+    : `Stuck after step ${at} of ${ticks.length}`
+}
+
+function studioRow(student, task, state) {
+  const help = state.status === 'help'
+  if (!isPanelStudent(student)) {
+    // Doing the steps in Studio takes them off this tab, so Away would always be on.
+    const here = state.presence === 'away' ? { ...state, presence: 'online' } : state
+    return {
+      state: here.status === 'away' ? { ...here, status: 'online' } : here,
+      stub: 'on the website',
+    }
+  }
+  const progress = panelProgress(student, task)
+  const stub = `${progress.ticked}/${progress.ticks.length} steps`
+  if (help) return { state, stub, note: stuckNote(progress) }
+  if (!progress.saysDone) return { state, stub, ...(student.online ? { words: NO_WORDS } : {}) }
+  const title = 'Pressed I’ve done it. Their own word: nothing is checked'
+  return { state: { ...state, status: 'says_done' }, stub, words: { text: 'Says done', title } }
+}
+
+// The words of a quiz answer: the option's text, or what they typed.
+function answerWords(task, raw) {
+  const answer = readActivityAnswer(task, raw)
+  const option = (task.options ?? []).find(({ id }) => id === answer)
+  return plainLine(option ? quizOptionDescription(option) : String(raw ?? ''))
+}
+
+function quizRow(student, task, state) {
+  const draft = readAnswerDraft(student, task.id)
+  if (student.lastRunStatus == null || !student.currentAnswer) {
+    const words = draft ? { text: 'choosing', title: 'Not locked in yet' } : NO_WORDS
+    const quiet = state.status === 'online'
+    return { state, stub: draft ?? 'not answered yet', ...(quiet ? { words } : {}) }
+  }
+  const stub = answerWords(task, student.currentAnswer)
+  if (state.status === 'finished') return { state, stub, words: { text: 'Right' } }
+  if (state.status !== 'failed') return { state, stub }
+  if (student.checkPassed == null && !student.checkOverridePushedAt) {
+    return { state: { ...state, status: 'online' }, stub, words: { text: 'Locked in' } }
+  }
+  return { state, stub, words: { text: 'Not yet' }, colour: RED }
+}
+
+/**
+ * A student's row in a Roblox lesson: { state, stub, words, note, colour }, `state` being
+ * studentList.js's classifyStudentRow. Only { state }, unchanged, for any other task or lesson.
+ */
+export function robloxRow(student, { lesson, task, state }) {
+  if (!task || !isRobloxLesson(lesson)) return { state }
+  const screen = panelScreen(lesson, task)
+  if (screen === 'studio') return studioRow(student, task, state)
+  return screen === 'watch' ? { state } : quizRow(student, task, state)
+}
+
+/** A Roblox task's line in the task list, or undefined for the usual one. */
+export function robloxTaskLine(lesson, task, students, isCurrent) {
+  if (panelScreen(lesson, task) !== 'studio') return undefined
+  const done = students.filter((student) => panelProgress(student, task).saysDone).length
+  if (!isCurrent) return done ? `${done} done` : null
+  const here = students.filter((student) => student.online).length
+  return `${done} ${done === 1 ? 'says' : 'say'} done · ${here} here`
+}
+
+/**
+ * The marks to write for quizzes answered in the panel, which holds no answers: paths under the
+ * session, {} when all is marked. Website students are marked by their own page.
+ */
+export function gradePanelWork(lesson, session, timestamp) {
+  const marks = {}
+  const tasks = flattenTasks(lesson?.tasks ?? [])
+  const grade = (task, raw) =>
+    getTaskActivity(task).grade(task, readActivityAnswer(task, raw)).passed === true
+  const isQuiz = (task) =>
+    ['choice', 'answer'].includes(panelScreen(lesson, task)) && getTaskActivity(task).isGraded(task)
+  for (const [id, student] of Object.entries(session?.students ?? {})) {
+    if (!isPanelStudent(student)) continue
+    const now = tasks.find((task) => String(task.id) === String(session.currentTaskId))
+    const locked = student.lastRunStatus === 'submitted' && student.currentAnswer != null
+    if (locked && student.checkPassed == null && now && isQuiz(now)) {
+      marks[`students/${id}/checkPassed`] = grade(now, student.currentAnswer)
+    }
+    for (const [taskId, attempts] of Object.entries(session.attemptLog?.[id] ?? {})) {
+      const task = tasks.find((candidate) => String(candidate.id) === taskId)
+      if (!task || !isQuiz(task)) continue
+      for (const [key, attempt] of Object.entries(attempts ?? {})) {
+        if (!attempt || attempt.passed != null) continue
+        const passed = grade(task, attempt.submission)
+        const path = `attemptLog/${id}/${taskId}/${key}`
+        marks[`${path}/passed`] = passed
+        if (passed) marks[`${path}/passedAt`] = timestamp
+      }
+    }
+  }
+  return marks
+}
