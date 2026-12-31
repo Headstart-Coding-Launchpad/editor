@@ -28,7 +28,7 @@ const quietly = (promise, what) =>
 
 /**
  * The live session with silent panels offline, and `webSession`, the same without the panel
- * children (badges: the panel cannot show one). Both are the very session given, unless it has a
+ * children (badge suggestions: the rules read work the panel does not record). Both are the very session given, unless it has a
  * child in the panel.
  */
 export function usePanelSession(session, serverTimeOffset) {

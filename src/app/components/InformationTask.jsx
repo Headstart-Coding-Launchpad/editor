@@ -1,25 +1,12 @@
 import React from 'react'
 import { MarkdownRenderer } from '../../shared/markdown'
 import ExplainerPanel from './ExplainerPanel'
-import { isComposedLesson, getComposedModuleTypes } from '../../shared/composedLesson'
-import { getModuleLabel } from '../../modules/definitions'
+import { lessonTypeLabel } from '../../shared/composedLesson'
 import { BADGE_SUMMARY_INFORMATION_TYPE } from '../../shared/taskUtils'
 import BadgeSummaryTask from './badges/BadgeSummaryTask'
 import { firstViewKey, useFirstView } from '../../shared/motion'
 import InkSurface from '../liveInk/InkSurface'
 import { SURFACE_KINDS, surfaceId } from '../liveInk/liveInkData'
-
-function singleTypeLabel(type) {
-  return getModuleLabel(type, 'lessonIntro') ?? (type || 'Lesson')
-}
-
-// A composed lesson's own `.type` is just 'composed' — describe it by the
-// mix of modules its code tasks actually use instead.
-function lessonTypeLabel(lesson) {
-  if (!isComposedLesson(lesson)) return singleTypeLabel(lesson?.type)
-  const types = getComposedModuleTypes(lesson)
-  return types.length ? types.map(singleTypeLabel).join(' + ') : 'Lesson'
-}
 
 // `badgeWall` (Badge Summary tasks only): `{ decisions, students, viewerId, variant,
 // catalogueBadges }` from the live session; see BadgeSummaryTask. Left out, the task renders its

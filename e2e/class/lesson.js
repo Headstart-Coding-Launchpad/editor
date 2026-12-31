@@ -83,5 +83,7 @@ export const ROBLOX_LESSON = {
       explainer:
         'A property is a fact about a part.\n\n![A pad](/station/phase-1/captain-badge-glow.png)',
     },
+    { id: 5, taskType: 'information', informationType: 'introduction', title: 'What we will make' },
+    { id: 6, taskType: 'information', informationType: 'badges', title: 'Our moments' },
   ],
 }

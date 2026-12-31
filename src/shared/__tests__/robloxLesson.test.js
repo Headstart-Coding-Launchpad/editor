@@ -3,6 +3,8 @@ import { lessonToYamlText, parseYamlLesson } from '../../../cli/yaml-converter.m
 import { validateLessonForMcp } from '../../../cli/validate.mjs'
 import { validateLesson } from '../../builder/lessonUtils'
 import { decodeLessonFromFirestore, encodeLessonForFirestore } from '../lessonBlocksCodec.js'
+import { listAwardableBadges } from '../../badges/badgeDisplay.js'
+import { CLASS_WALL_TITLE } from '../../badges/badgeSummary.js'
 import { MIN_PANEL_VERSION } from '../roblox/classCode.js'
 import { buildPanelLesson, isRobloxLesson } from '../roblox/lesson.js'
 
@@ -77,6 +79,7 @@ describe('a Roblox lesson, from YAML to the Studio panel', () => {
       label: 'Task 3 of 3',
       screen: 'studio',
       explainer: 'The pad sets your speed.',
+      blocks: [{ text: 'The pad sets your speed.', rich: 'The pad sets your <b>speed</b>.' }],
       steps: [
         { text: 'Open PadScript' },
         { text: 'Type this line on line 5:', code: 'humanoid.WalkSpeed = 40' },
@@ -122,6 +125,9 @@ describe('the other panel screens', () => {
       label: 'Task 1 of 3',
       screen: 'choice',
       question: 'Which line makes you faster?',
+      blocks: [
+        { text: 'Which line makes you faster?', rich: 'Which line makes you <b>faster</b>?' },
+      ],
       options: [
         { id: 'a', text: 'WalkSpeed = 4 * 5 * 2' },
         { id: 'b', text: 'JumpPower = 40' },
@@ -149,6 +155,7 @@ describe('the other panel screens', () => {
       screen: 'answer',
       question: 'What does this do?',
       code: 'if pad then\n    pad:Destroy()\nend',
+      blocks: [{ text: 'What does this do?' }, { code: 'if pad then\n    pad:Destroy()\nend' }],
     })
     expect(JSON.stringify(panel)).not.toContain('secret')
   })
@@ -189,8 +196,11 @@ describe('the other panel screens', () => {
       screen: 'slide',
       blocks: [
         { text: 'Properties', bold: true },
-        { text: 'A property is a fact about a part.\nSize is one.' },
-        { text: '• Size * 2\n• WalkSpeed' },
+        {
+          text: 'A property is a fact about a part.\nSize is one.',
+          rich: 'A <b>property</b> is a fact about a part.\nSize is one.',
+        },
+        { text: '• Size * 2\n• WalkSpeed', rich: '• <c>Size * 2</c>\n• WalkSpeed' },
         { text: 'Bigger is faster.' },
         { text: 'Name · Value\nWalkSpeed · 16' },
         { code: 'if pad then\n    pad:Destroy()\nend' },
@@ -198,14 +208,69 @@ describe('the other panel screens', () => {
       pictures: true,
     })
     expect(slide('Just words.').pictures).toBeUndefined()
-    expect(slide('Done.', { informationType: 'recap', leftContent: '## Recap' }).blocks).toEqual([
-      { text: 'Recap', bold: true },
-      { text: 'Done.' },
-    ])
+    // A recap's purple side is the first `hero` blocks.
+    expect(slide('Done.', { informationType: 'recap', leftContent: '## Recap' })).toMatchObject({
+      blocks: [{ text: 'Recap', bold: true }, { text: 'Done.' }],
+      hero: 1,
+    })
+    expect(slide('Done.').hero).toBeUndefined()
     // Nothing to read, or made of more than its own words: the shared screen has it.
     expect(slide('![A pad](https://x.test/pad.png)').screen).toBe('watch')
-    expect(slide('Hi', { informationType: 'introduction' }).screen).toBe('watch')
-    expect(slide('Hi', { informationType: 'badges' }).screen).toBe('watch')
+  })
+
+  it('escapes what the panel would read as its own marks', () => {
+    const value = change((l) => (l.tasks[1].explainer = 'If **a** < `b > 1 & c`'))
+    expect(buildPanelLesson(value).tasks[1].blocks).toEqual([
+      { text: 'If a < b > 1 & c', rich: 'If <b>a</b> &lt; <c>b &gt; 1 &amp; c</c>' },
+    ])
+  })
+
+  // The Fun moment: the lesson opens in the panel as it does on the website.
+  it('opens the lesson with its own title, level, kind and description', () => {
+    const value = change((l) => {
+      l.level = 'Roblox Level 1'
+      Object.assign(l.tasks[1], { informationType: 'introduction', explainer: undefined })
+    })
+    expect(buildPanelLesson(value).tasks[1]).toEqual({
+      id: 2,
+      title: 'Watch the finished game',
+      label: 'Task 2 of 3',
+      screen: 'intro',
+      heading: 'Speed Pads',
+      meta: ['Roblox Level 1', 'Roblox Studio'],
+      description: 'Build a pad that makes you zoom.',
+    })
+    delete value.title
+    delete value.level
+    delete value.description
+    expect(buildPanelLesson(value).tasks[1]).toMatchObject({
+      heading: 'Watch the finished game',
+      meta: ['Roblox Studio'],
+    })
+    expect(buildPanelLesson(value).tasks[1]).not.toHaveProperty('description')
+  })
+
+  it('has the class’s coding moments slide, and every badge the tutor can award', () => {
+    const value = change((l) => Object.assign(l.tasks[1], { informationType: 'badges' }))
+    const panel = buildPanelLesson(value)
+    expect(panel.tasks[1]).toMatchObject({
+      screen: 'moments',
+      heading: 'Watch the finished game',
+      blocks: [{ text: 'The hook.' }],
+    })
+    Object.assign(value.tasks[1], { title: ' ', explainer: '' })
+    expect(buildPanelLesson(value).tasks[1].heading).toBe(CLASS_WALL_TITLE)
+    expect(buildPanelLesson(value).tasks[1]).not.toHaveProperty('blocks')
+    // In the picker's order, which is the wall's.
+    expect(panel.badges.map((badge) => badge.id)).toEqual(
+      listAwardableBadges().map((badge) => badge.id)
+    )
+    expect(panel.badges[0]).toEqual({
+      id: 'bug_hunter',
+      emoji: '🐛',
+      title: 'Bug Hunter',
+      blurb: 'Found and fixed a bug.',
+    })
   })
 
   it('tells the panel the oldest version the class can use', () => {
