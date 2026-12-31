@@ -187,6 +187,33 @@ describe('teacher edit apply (teacherEditAppliedAt)', () => {
     )
   })
 
+  it('logs that task’s runs as teacher assisted, so they earn no badge', async () => {
+    mockModuleRun('python', (callbacks) => {
+      callbacks.onOutput('ho\n', 'stdout')
+      return { status: 'success' }
+    })
+    const lesson = pythonLesson()
+    lesson.tasks.find((task) => task.id === 't2').check = lesson.tasks[0].check
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: 'print("ho")' })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: true })
+    )
+
+    // The session keeps the edit; the class's next task is the child's own again.
+    h.updateSession({ currentTaskId: 't2', currentTaskStartedAt: 2 })
+    h.update({ currentTaskId: 't2' })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenLastCalledWith(
+      ANON,
+      't2',
+      expect.objectContaining({ teacherAssisted: false })
+    )
+  })
+
   it('electronics: replaces the circuit', () => {
     const h = renderStudentCodeState({ lesson: electronicsLesson(), currentTaskId: 't1' })
     h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: circuitJson('teacher') })

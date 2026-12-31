@@ -740,11 +740,12 @@ describe('StudentView', () => {
     const shared = {
       sharedWorkspaces: { s1: { sharerName: 'Sam', sharerId: 'student-2', taskId: 1 } },
     }
-    const openShare = async () => {
+    const openShare = async (commands = {}) => {
       const user = userEvent.setup()
       mocks.useSession.mockReturnValue({
         ...mkScratchSession(shared),
         readSharedWorkspace: vi.fn().mockResolvedValue({ taskId: 1, code: '{}' }),
+        ...commands,
       })
       const props = await latestRuntime()
       await user.click(screen.getByRole('button', { name: /Shared work/ }))
@@ -770,12 +771,15 @@ describe('StudentView', () => {
     })
 
     it("forgets the student's sprites when they copy a classmate's work over their own", async () => {
-      const { user } = await openShare()
+      const recordStudentPaste = vi.fn()
+      const { user } = await openShare({ recordStudentPaste })
       // What their own workspace saved as the classmate's opened (it is mocked here).
       rememberRuntime('own', scratchLesson.tasks[0], { spriteStates: {} })
       await user.click(screen.getByRole('button', { name: 'Copy to my editor' }))
       await user.click(screen.getByRole('button', { name: 'Replace my work' }))
       expect(recallRuntime('own', scratchLesson.tasks[0])).toBeNull()
+      // Noted as a paste, so it earns the child no badge.
+      expect(recordStudentPaste).toHaveBeenCalledWith('student-1', 1, { chars: expect.any(Number) })
     })
 
     it('gives a builder preview no Scratch position memory', async () => {

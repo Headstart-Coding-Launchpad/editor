@@ -2044,6 +2044,10 @@ export function useStudentCodeState({
     // Modules without workSlot.teacherEdit (filesystem, desktop) never apply teacher edits.
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
+    // An edit made during this task (not one left from an earlier task): its pass is assisted.
+    if (phase === 'lesson' && onClassTask && editAt >= (session?.currentTaskStartedAt ?? 0)) {
+      teacherAssistedTaskIdsRef.current.add(currentTaskId)
+    }
     const actorId = effectiveIdentity?.anonymousId
     const fresh = seenEditAtRef.current !== editAt
     // Code and files: one seen in a tutor sandbox never goes over task work, reload or not.

@@ -1260,6 +1260,11 @@ export default function StudentView({
   // normal change handlers so it persists like their own typing; the rest is throwaway.
   function handleCopySharedWorkspace(copy) {
     applySharedWorkspaceCopy(copy, cs)
+    // A classmate's work is not the child's own: noted as a paste, whatever its size.
+    if (phase === 'lesson') {
+      const chars = (copy.code || (copy.files ?? []).map((f) => f.content).join('')).length
+      recordStudentPaste(identity?.anonymousId, currentTaskId, { chars })?.catch?.(() => {})
+    }
     rememberRuntime() // No data: forgets, so their old sprites don't land on the copy.
     handleCloseSharedWorkspace()
   }
