@@ -52,6 +52,7 @@ async function pretendObs(context, obs) {
       const responseData = {
         outputActive: obs.output !== 'STOPPED',
         outputPaused: obs.output === 'PAUSED',
+        outputDuration: 0, // real OBS always says; without it a pause reads as pressed in OBS
         currentProgramSceneName: obs.scene,
       }
       const answer = { requestType: d.requestType, requestId: d.requestId, responseData }
