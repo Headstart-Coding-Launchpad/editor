@@ -1554,10 +1554,12 @@ local function drawHeader(root, view, act)
 	local wanted = TextService:GetTextSize(view.name, 17, Enum.Font.GothamBold, Vector2.new(1000, 30)).X + 4
 	local function fit()
 		local room = header.AbsoluteSize.X - 104 - helpWidth - 8 - 6 - right
-		local width = math.clamp(wanted, 0, math.max(0, room))
+		-- No room for even the start of it: the button takes its place.
+		local width = room < 24 and 0 or math.min(wanted, room)
+		name.Visible = width > 0
 		name.Position = UDim2.new(1, -right, 0, 0)
 		name.Size = UDim2.new(0, width, 1, 0)
-		help.Position = UDim2.new(1, -(right + width + 6), 0.5, 0)
+		help.Position = UDim2.new(1, -(right + (width > 0 and width + 6 or 0)), 0.5, 0)
 	end
 	fit()
 	header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
