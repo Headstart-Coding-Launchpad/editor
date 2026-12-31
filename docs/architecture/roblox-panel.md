@@ -289,7 +289,8 @@ it knows keeps **I've done it**.
 
 - **Nothing is run.** The panel cuts scripts into words and symbols and compares them (`core.luaLines`,
   `core.hasLine`). `src/shared/roblox/luaLines.js` is the same reader for the website's validation; both
-  are held to `src/shared/__tests__/robloxLuaLines.cases.json`. A `property` is read only when it is on
+  are held to `src/shared/__tests__/robloxLuaLines.cases.json` (the panel's by hand, with
+  `tests/roblox/run.mjs`). A `property` is read only when it is on
   the panel's own allow-list.
 - **Typos** (`core.typo`) come first, for each script a check names. It is a small reader of Lua's
   grammar; what it does not know, such as types, counts as fine.

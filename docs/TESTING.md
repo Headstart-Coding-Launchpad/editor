@@ -212,6 +212,13 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. With `DECK=plugin` the same tests press the keys of the real plugin (below). |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
 
+**The Roblox Studio plugin** has no browser to run in. `node tests/roblox/run.mjs path/to/luau.exe`
+runs its real Lua through a class in a pretend Studio: joining, building the start, sending scripts,
+**Check my work**, the tutor's hint and the class moving on, with the internet dropping once. Run it by
+hand when `public/roblox/LaunchPad.lua` changes, with Roblox's own `luau` (github.com/luau-lang/luau,
+Releases; not a dependency, so CI does not run it). Real Studio still needs
+`docs/roblox/studio-checklist.md`.
+
 **The Stream Deck plugin** runs in the same tests, as its own process inside a pretend Stream Deck app
 (`stream-deck/test/app.js`). Once: `npm install` in `stream-deck/`. Then `npm run build` there after
 each change, and `DECK=plugin npm run test:class -- deck.class` here (PowerShell:
