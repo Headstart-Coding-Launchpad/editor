@@ -25,6 +25,8 @@ export default [
       'playwright-report/**',
       'test-results/**',
       '.claude/**',
+      'stream-deck/build/**',
+      'stream-deck/*.sdPlugin/bin/**',
     ],
   },
   js.configs.recommended,
@@ -103,6 +105,17 @@ export default [
     },
     settings: {
       react: { version: '18.3' },
+    },
+  },
+
+  // The Stream Deck plugin: its src/ runs in Node, in the pretend deck's page and (settings.js) in
+  // the Stream Deck app's settings page
+  {
+    files: ['stream-deck/**/*.{js,mjs}'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
     },
   },
 

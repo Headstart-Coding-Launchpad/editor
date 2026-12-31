@@ -1,6 +1,6 @@
-// What each of the 15 keys shows and does, from the summary LaunchPad writes
-// (docs/architecture/stream-deck.md): Ryan's layout, approved 31 Dec 2026. Pure, so the real Stream
-// Deck plugin can start from it.
+// What each key (keys.js) shows and does, from the summary LaunchPad writes
+// (docs/architecture/stream-deck.md): Ryan's layout, approved 31 Dec 2026. Pure: the plugin and the
+// pretend deck (dev/pretend-deck/) both draw these (deck.js).
 //
 // A face: { tone, icon, ring, bar, lines: [[text, size, faint]], tap, hold }. `tap` and `hold` are
 // the press it sends, { do, seen }. null is a dark key.
@@ -217,12 +217,19 @@ function moveKeys({ task, next, back, asking }) {
 function classFaces(entry, now) {
   const [badge, award, notNow] = badgeKeys(entry)
   const [back, next] = moveKeys(entry)
-  // prettier-ignore
-  return [
-    taskKey(entry, now), doneKey(entry.counts), needsKey(entry), badge, BLANK,
-    countdownKey(entry, now), nudgeKey(entry), liveKey(entry), award, BLANK,
-    back, BLANK, BLANK, notNow, next,
-  ]
+  return {
+    task: taskKey(entry, now),
+    done: doneKey(entry.counts),
+    'needs-you': needsKey(entry),
+    badges: badge,
+    award,
+    'not-now': notNow,
+    countdown: countdownKey(entry, now),
+    nudge: nudgeKey(entry),
+    'go-live': liveKey(entry),
+    'back-task': back,
+    'next-task': next,
+  }
 }
 
 function recordingFaces(entry, now) {
@@ -317,48 +324,75 @@ function recordingFaces(entry, now) {
       ['OBS', 34],
     ]),
   }[obs]
-  // prettier-ignore
-  return [
-    top, taskKey(entry, now), line ? tell(of('LINE', line), { bar: line.number / line.of }) : BLANK,
-    tell([['THIS TASK', 16, true], [`Take ${take}`, 30], [cuts ? `${cuts} cut so far` : 'no cuts', 16]]), obsKey,
-    going ? red('stop', [['STOP', 22]], { hold: { do: 'rec.stop' } }) : BLANK, BLANK,
-    going ? { tone: 'amber', icon: 'again', lines: [['RESTART', 20], ['this task', 17]], hold: { do: 'restart', seen: String(task.number) } } : BLANK, BLANK,
-    going ? act([['YOUR GO', 21], ['mark it', 17]], { icon: 'flag', tap: { do: 'go' } }) : BLANK,
-    busy ? BLANK : record, BLANK, BLANK,
-    line?.number > 1 ? act([['BACK', 22], ['LINE', 18]], { icon: 'back', tap: { do: 'line.back', seen } }) : BLANK,
-    onward,
-  ]
-}
-
-/** The 15 faces, row by row. `entry` null: no LaunchPad page is open, or no deck is linked. */
-export function facesOf(entry, now) {
-  if (entry) return entry.kind === 'class' ? classFaces(entry, now) : recordingFaces(entry, now)
-  const faces = Array(15).fill(BLANK)
-  faces[7] = {
-    tone: 'dark',
-    lines: [
-      ['OPEN', 18, true],
-      ['LAUNCHPAD', 18, true],
-    ],
+  return {
+    'rec-time': top,
+    'rec-task': taskKey(entry, now),
+    'rec-line': line ? tell(of('LINE', line), { bar: line.number / line.of }) : BLANK,
+    'rec-take': tell([
+      ['THIS TASK', 16, true],
+      [`Take ${take}`, 30],
+      [cuts ? `${cuts} cut so far` : 'no cuts', 16],
+    ]),
+    'rec-obs': obsKey,
+    'rec-pause': busy ? BLANK : record,
+    'rec-stop': going ? red('stop', [['STOP', 22]], { hold: { do: 'rec.stop' } }) : BLANK,
+    'rec-restart': going
+      ? {
+          tone: 'amber',
+          icon: 'again',
+          lines: [
+            ['RESTART', 20],
+            ['this task', 17],
+          ],
+          hold: { do: 'restart', seen: String(task.number) },
+        }
+      : BLANK,
+    'rec-your-go': going
+      ? act(
+          [
+            ['YOUR GO', 21],
+            ['mark it', 17],
+          ],
+          { icon: 'flag', tap: { do: 'go' } }
+        )
+      : BLANK,
+    'rec-back-line':
+      line?.number > 1
+        ? act(
+            [
+              ['BACK', 22],
+              ['LINE', 18],
+            ],
+            { icon: 'back', tap: { do: 'line.back', seen } }
+          )
+        : BLANK,
+    'rec-next-line': onward,
   }
-  return faces
 }
 
-/** Not linked: the code to type into LaunchPad, "K7QP-M4XD", across two keys. */
-export function codeFaces(code) {
+/** Every key's face for the page that is open, by the key's id. */
+export const facesOf = (entry, now) =>
+  entry.kind === 'class' ? classFaces(entry, now) : recordingFaces(entry, now)
+
+// What the whole deck says when there is no page to show, on one key (deck.js picks it).
+
+const notice = (...lines) => ({
+  tone: 'dark',
+  lines: lines.map(([word, size]) => [word, size, true]),
+})
+
+/** Linked, and no LaunchPad page is open. */
+export const NO_PAGE = notice(['OPEN', 18], ['LAUNCHPAD', 18])
+
+/** Firebase has not been heard from for a while. */
+export const LOST = notice(["CAN'T REACH", 18], ['LAUNCHPAD', 18], ['trying again', 15])
+
+/** Not linked: the code to type into LaunchPad, "K7QP-M4XD". */
+export function codeFace(code) {
   const [first, second] = code.split('-')
-  const faces = Array(15).fill(BLANK)
-  const half = (word, letters) =>
-    wants([
-      [word, 16],
-      [letters, 38],
-    ])
-  faces[6] = half('LINK CODE', first)
-  faces[7] = half('and', second)
-  faces[8] = tell([
-    ['TYPE IT IN', 18],
-    ['Admin,', 18, true],
-    ['Accounts', 18, true],
+  return wants([
+    ['LINK CODE', 16],
+    [first, 36],
+    [second, 36],
   ])
-  return faces
 }

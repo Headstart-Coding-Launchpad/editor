@@ -1,179 +1,65 @@
-import { initializeApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth'
-import {
-  connectDatabaseEmulator,
-  getDatabase,
-  onValue,
-  push,
-  ref,
-  remove,
-  serverTimestamp,
-  set,
-} from 'firebase/database'
-import { deckPath } from '../../src/app/deck/deckData'
-import { draw } from './draw'
-import { codeFaces, facesOf } from './faces'
+import { createDatabase } from '../../stream-deck/src/database.js'
+import { LOOK_EVERY_MS, createDeck } from '../../stream-deck/src/deck.js'
+import { draw } from '../../stream-deck/src/draw.js'
+import emulators from '../../stream-deck/src/emulators.js'
+import { APPROVED, KEYS, jobsOf } from '../../stream-deck/src/keys.js'
+import { createLink } from '../../stream-deck/src/link.js'
 
-// A pretend Stream Deck for the class test (`npm run test:class`, e2e/class/deck.class.js): what the
-// real plugin will do, with its own sign-in, through the same database paths and rules. It is not
-// part of the build (vite.config.js builds index.html only), and works on the emulators only.
-// Opened as /dev/pretend-deck/ it shows a code to type into Admin > Accounts, as the real one will.
-// With ?tutor=<uid> it skips that, and the test links `window.deckUid` itself.
+// A pretend Stream Deck for the class test (`npm run test:class`, e2e/class/deck.class.js): 15 keys
+// in a page, running the plugin's own code against the emulators, with its own sign-in. It shows a
+// code to type into Admin > Accounts, as the real one does. It is not part of the build
+// (vite.config.js builds index.html only).
+// With ?plugin=<port> it runs nothing itself: it is the keys of the pretend Stream Deck app
+// (stream-deck/test/app.js), which has the real plugin plugged into it.
 
-const env = import.meta.env
-if (!env.VITE_FIREBASE_EMULATORS || !env.VITE_FIREBASE_PROJECT_ID?.startsWith('demo-'))
-  throw new Error('The pretend deck needs the emulators (npm run test:class).')
-
-const HOLD_MS = 500
-const ANSWER_MS = 2000
-const SAID_MS = 2000
-const CODE_MS = 4.5 * 60_000 // a new code before the 5 minutes the rules give one are up
-const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // no I, O, 0 or 1
-
-const app = initializeApp(
-  {
-    apiKey: env.VITE_FIREBASE_API_KEY,
-    projectId: env.VITE_FIREBASE_PROJECT_ID,
-    databaseURL: env.VITE_FIREBASE_DATABASE_URL,
-  },
-  'pretend-deck'
-)
-const auth = getAuth(app)
-const db = getDatabase(app)
-connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
-connectDatabaseEmulator(db, '127.0.0.1', 9000)
-
-let tutor = new URLSearchParams(location.search).get('tutor')
-let code = null // shown until a tutor has typed it in
-let tabs = {} // every open page's summary, by id
-let entry = null // the page used last, as { id, ...summary }
-let offset = 0
-let faces = []
-let pressed = null // { index, at }
-let waiting = null // { id, tab, index, until }
-let said = null // { index, lines, until }
-
-const twoLines = (words) => {
-  const all = words.split(' ')
-  const lines = ['']
-  for (const word of all) {
-    if (`${lines.at(-1)} ${word}`.length > 12 && lines.at(-1)) lines.push('')
-    lines[lines.length - 1] = `${lines.at(-1)} ${word}`.trim()
-  }
-  return lines
-}
-const say = (index, words) =>
-  (said = { index, lines: twoLines(words), until: Date.now() + SAID_MS })
+const port = new URLSearchParams(location.search).get('plugin')
+const press = port ? pluginKeys(port) : ownKeys()
 
 const keys = Array.from({ length: 15 }, (_, index) => {
   const key = document.createElement('button')
-  key.addEventListener('pointerdown', () => (pressed = { index, at: Date.now() }))
-  key.addEventListener('pointerup', () => {
-    if (pressed?.index !== index) return
-    const face = faces[index]
-    if (face?.tap) send(index, face.tap)
-    pressed = null
-  })
-  key.addEventListener('pointerleave', () => (pressed = null))
+  for (const type of ['down', 'up', 'leave'])
+    key.addEventListener(`pointer${type}`, () => press(type, index))
   return document.getElementById('deck').appendChild(key)
 })
 
-async function send(index, press) {
-  const command = push(ref(db, deckPath(tutor, 'commands')), {
-    from: auth.currentUser.uid,
-    tab: entry.id,
-    at: serverTimestamp(),
-    ...press,
-  })
-  waiting = { id: command.key, tab: entry.id, index, until: Date.now() + ANSWER_MS }
-  await command.catch(() => say(index, 'NOT LINKED'))
+function show(index, picture) {
+  const key = keys[index]
+  if (key.dataset.picture === picture) return
+  key.dataset.picture = picture
+  key.innerHTML = picture
+  key.setAttribute('aria-label', key.firstChild.getAttribute('aria-label'))
 }
 
-function show() {
-  const now = Date.now()
-  faces = code ? codeFaces(code) : facesOf(entry, now + offset)
-  const holding = pressed && faces[pressed.index]?.hold
-  const held = holding ? Math.min(1, (now - pressed.at) / HOLD_MS) : 0
-  if (held === 1) {
-    send(pressed.index, holding)
-    pressed = null
-  }
-  const page = waiting && tabs[waiting.tab]
-  if (waiting && !page) {
-    waiting = null // the page has gone (STOP does that), and the keys show it: that is the answer
-  } else if (waiting && page.last?.id === waiting.id) {
-    if (page.last.say) say(waiting.index, page.last.say)
-    waiting = null
-  } else if (waiting && now > waiting.until) {
-    say(waiting.index, 'NO ANSWER')
-    waiting = null
-  }
-  if (said && now > said.until) said = null
-  keys.forEach((key, index) => {
-    const face = faces[index]
-    const words = said?.index === index ? said.lines : null
-    const picture = draw(face, { held: pressed?.index === index ? held : 0, said: words })
-    const label = (words ?? face?.lines.map(([line]) => line) ?? []).join(' ')
-    if (key.dataset.picture === picture) return
-    key.dataset.picture = picture
-    key.innerHTML = picture
-    key.setAttribute('aria-label', label)
+function ownKeys() {
+  const database = createDatabase(emulators, { remember() {} })
+  const deck = createDeck({ press: (command) => link.press(command) })
+  const link = createLink(database, {
+    remember() {},
+    show: (next) => deck.show(next, database.offset),
   })
-}
-
-const { user } = await signInAnonymously(auth)
-window.deckUid = user.uid
-onValue(ref(db, '.info/serverTimeOffset'), (snap) => (offset = snap.val() ?? 0))
-// Not linked yet is a refusal, and a refused listener is over: ask again while this is the tutor.
-function listen(uid) {
-  if (uid !== tutor) return
-  onValue(
-    ref(db, deckPath(uid, 'tabs')),
-    (snap) => {
-      tabs = snap.val() ?? {}
-      const newest = Object.entries(tabs).sort(([, a], [, b]) => b.usedAt - a.usedAt)[0]
-      entry = newest ? { id: newest[0], ...newest[1] } : null
-    },
-    () => {
-      tabs = {}
-      entry = null
-      setTimeout(listen, 500, uid)
-    }
+  link.run()
+  // The approved layout, with nothing on the two keys left for his own.
+  const jobs = (id) => (id ? jobsOf(KEYS.find((key) => key.id === id)) : {})
+  const laidOut = APPROVED.map((id, index) => {
+    return { id: index, at: { row: Math.floor(index / 5), column: index % 5 }, ...jobs(id) }
+  })
+  setInterval(
+    () => deck.look(laidOut).forEach((picture, index) => show(index, picture ?? draw(null))),
+    LOOK_EVERY_MS
   )
+  const does = { down: deck.down, up: deck.up, leave: deck.cancel }
+  return (type, index) => does[type](laidOut[index])
 }
 
-// Linking: the code on the keys, a new one before it runs out, until a tutor's name is on it. Then
-// that tutor's until they unlink it, when it asks again.
-async function askForLink() {
-  tutor = null
-  const letters = [...crypto.getRandomValues(new Uint8Array(8))]
-    .map((n) => LETTERS[n % 32])
-    .join('')
-  const mine = `${letters.slice(0, 4)}-${letters.slice(4)}`
-  const place = ref(db, `deckPairing/${mine}`)
-  await set(place, { deckUid: user.uid, createdAt: serverTimestamp() })
-  code = mine
-  const again = setTimeout(() => {
-    stop()
-    remove(place)
-    askForLink()
-  }, CODE_MS)
-  const stop = onValue(place, (snap) => {
-    const owner = snap.val()?.ownerUid
-    if (!owner) return
-    clearTimeout(again)
-    setTimeout(() => stop())
-    remove(place)
-    code = null
-    tutor = owner
-    listen(owner)
-    const stopLink = onValue(ref(db, deckPath(owner, 'paired', user.uid)), (link) => {
-      if (link.exists()) return
-      setTimeout(() => stopLink())
-      askForLink()
-    })
+function pluginKeys(port) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/`)
+  socket.addEventListener('open', () => socket.send(JSON.stringify({ event: 'keysPage' })))
+  socket.addEventListener('message', ({ data }) => {
+    const { index, picture } = JSON.parse(data)
+    show(index, picture)
   })
+  // A real key has no "slid off": letting go is all there is.
+  const events = { down: 'keyDown', up: 'keyUp' }
+  return (type, index) =>
+    events[type] && socket.send(JSON.stringify({ event: events[type], index }))
 }
-if (tutor) listen(tutor)
-else askForLink()
-setInterval(show, 50)
