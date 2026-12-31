@@ -124,6 +124,7 @@ written.
 |------|-------------|
 | `DeckLink.jsx` | Rendered by `TeacherView` and `RecordingStrip`: draws nothing, loads the page's part once a deck is linked (`useDeckLink.js`), and keeps a fault in it away from the page |
 | `DeckClass.jsx`, `classDeck.js` | The live class: `createClassDeck({ show })` works out what the keys show and answers each press through TeacherView's own handlers |
+| `classRecorderDeck.js` | The class recording's two keys: what they show, and their presses through `useClassRecorder` |
 | `classFigures.js` | Pure: the class's place, the task clock, the counts, who needs the tutor (by `needsYou.js`) |
 | `firstNames.js` | First names for the keys, "Maya 2" for a second one; `clip` |
 | `DeckRecording.jsx`, `recordingDeck.js` | Recording a lesson: the summary, and presses passed to the strip's own controls (`recording/keys.js`) |
@@ -150,7 +151,7 @@ app imports nothing from it.
 
 ### Recording mode (`src/app/recording/`)
 
-Docs: `docs/authoring/recording.md`.
+Docs: `docs/authoring/recording.md`; for a live class `docs/architecture/class-recording.md`.
 
 | File | What it does |
 |------|-------------|
@@ -164,6 +165,9 @@ Docs: `docs/authoring/recording.md`.
 | `RecordLessonButton.jsx` | Record lesson / Carry on recording / Recording times, inside `TimingRunControl`'s idle bar |
 | `recorderContext.js` | `RecorderContext`: the recorder those buttons use; `TimingRunControl` renders nothing while `recording`; `lesson` and `keepWork` carry the lesson and the other tasks' work over Restart task (`useLessonLoader`, `useCleanPreviewStore`) |
 | `recording.js` | Pure: `newRecording` (waiting, `startedAt: null`), `startRecording`, `currentTask`, `reachTask`, `markYourGo`, `stepLine` / `scriptLine`, `followObs` / `isPaused` / `inFileTime` (paused time taken out), `restartTask` / `lastRestart` / `cutSpans` (the bad takes), `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |
+| `useClassRecorder.js`, `classRecording.js` | A live class recorded with OBS, for `TeacherView`: the hook (null unless OBS is linked), and the pure part (`newClassRecording`, `followClass`, `yourGo`, `pauseByHand`, `recordNow`, `classObsSaid`, `trouble`, `forReport`) |
+| `ClassRecordingBar.jsx` | `ClassRecordingControls` in `TeacherSessionControls`, `ClassRecordingLine` in `TeacherTimers` |
+| `namesOff.js` | `useNamesOff`: the session without children's names, for the presentation window while anything is recorded |
 | `recordingStore.js` | localStorage list per lesson shared by the strip and the frame (`useRecordings`, `readRecordings`, `writeRecordings`, `updateRecording`), the Pause between tasks choice, and the tab's own recording in sessionStorage; `useAnyRecording` (any lesson, any tab still open: the strip's `holdRecording` lock) |
 
 ## Classroom Components (`src/app/components/`)

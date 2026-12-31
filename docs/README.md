@@ -147,6 +147,11 @@ Design of the Space station activity (Phase 1, Mouse and Keyboard Lessons 1-4): 
 
 **Load when:** building or changing the station activity, its carry slot or its tutor views.
 
+### [architecture/class-recording.md](architecture/class-recording.md)
+Recording a live class with OBS from the tutor's screen: setting OBS up, what records and what pauses it, names, the times kept in the session report and how to cut by them.
+
+**Load when:** changing the class recorder, what the presentation window shows of a child, or working on cutting class recordings.
+
 ### [architecture/stream-deck.md](architecture/stream-deck.md)
 A tutor's Stream Deck: how it links, what the keys can show (first names and when never), every key press and what it does, the plugin (its keys, building, installing) and the pretend deck.
 

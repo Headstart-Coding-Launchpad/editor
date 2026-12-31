@@ -2,7 +2,8 @@
 
 For Ryan recording a solo lesson with OBS. A strip of fixed height sits above the lesson with the
 script and every control; he crops it off in OBS once. Below it the lesson looks exactly like a
-child's solo view. Teachers and admins only.
+child's solo view. Teachers and admins only. (A live class records itself:
+[class-recording.md](../architecture/class-recording.md).)
 
 ## Using it
 

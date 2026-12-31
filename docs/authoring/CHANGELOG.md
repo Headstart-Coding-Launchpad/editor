@@ -39,6 +39,11 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-31
 
+- **Session reports: new field `recording`.** When a tutor records a live class with OBS, the report
+  keeps the times to cut it by: `files[]`, each with `startedAt`, `stoppedAt`, `pauses[]` and `marks[]`
+  (`{ at, taskId, is }`: `explain`, `demo`, `theirGo`, `paused`, `childWork`, `wrongScene`). No names.
+  See [session-reports.md](session-reports.md#recording).
+  - Affects: session reports · Existing lessons: no changes needed · Resolves: none
 - **Roblox lessons: new task type `moduleType: roblox`.** The child builds in Roblox Studio and
   LaunchPad shows the task: `steps` (1 to 6 `{ text, code?, image? }`), `checkIt`, a `stuck` list of
   hints, an optional `image`, and a one-line `explainer`. The website shows it all as a card, so a

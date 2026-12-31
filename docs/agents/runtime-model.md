@@ -832,6 +832,8 @@ Each task result carries `timeOnTaskMs`: the gap between `taskStartTimes[taskId]
 
 The report's top-level `taskTimeline: [{ taskId, startedAt }]` comes from the session's `taskTimeline` (`buildTaskTimeline`): oldest first, every task the class was moved onto (information tasks included), consecutive repeats collapsed; omitted when the session has none (sessions before 2026-10-09). Code tasks (not quizzes or activities) carry each student's `typing` from their `typingLog` (`typingReportFields` in `src/shared/typingStats.js`: the stored counts plus `charsPerMin`, null under 5 s of active typing); the task summary adds `typingSummary` (`charsPerMin { medianPerMin, minPerMin, maxPerMin, studentCount }`, omitted when no student has a rate, and `correctionsMedian`), omitted when nobody typed. Field reference: `docs/authoring/session-reports.md`.
 
+The report's top-level `recording` (optional, 2026-12-31) is the times of a class recorded with OBS, no names and no path. It comes from this browser's localStorage list `headstart_recordings_class <session key>`, not from the session. See `docs/architecture/class-recording.md`.
+
 Read/write access mirrors the `feedback` subcollection: teacher or admin only (see `firestore.rules`; the rule's recursive wildcard already supports admin-wide `collectionGroup()` reads). Teachers view reports via `TeacherReportModal` (shown right after ending a session) and `TeacherReportsPanel` (a persistent list reachable any time from the lesson's Reports button, querying the subcollection ordered by `startedAt` desc; while a session is running, `TeacherView` also passes it a `liveReport` built from the live session, shown as an "In progress" row above the saved reports). Admins browse saved reports from the **Lessons** tab: expand a lesson row to see report counts and a collapsible report list. Export to YAML uses `reportToYamlText` with the same `js-yaml` options as `cli/yaml-converter.mjs`.
 
 ```json
@@ -1133,6 +1135,7 @@ Do not deviate from these key formats.
 | `headstart_obs_password` | The OBS WebSocket password (plain text), on the computer that records lessons only; absent until OBS is linked in the recording strip, removed by **Forget OBS** or when OBS refuses it. Read and written only through `src/app/recording/obs.js`. See `docs/authoring/recording.md` |
 | `headstart_obs_folder` | Recording mode's **Save to folder**, sent to OBS at Start. Through `src/app/recording/obs.js` |
 | `headstart_obs_put_back` | OBS's own file name and folder while a recording borrows them; removed once they are put back. Through `src/app/recording/obs.js` |
+| `headstart_recordings_class <session key>` | The live class being recorded with OBS (or the last one), in the recording strip's own list format: times and reasons, no names. Only where OBS is linked; emptied at the next Start Session. Through `src/app/recording/recordingStore.js` |
 | `headstart_recording_pause_between` | `0` when **Pause between tasks** is unticked in recording mode. Through `src/app/recording/recordingStore.js` |
 | `headstart_nudge_notifications_dismissed` | `'1'` once a student chose "Not now" on the nudge notification prompt (`NudgePermissionPrompt`); stops the prompt reappearing |
 

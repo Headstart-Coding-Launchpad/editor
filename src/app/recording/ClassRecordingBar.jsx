@@ -135,7 +135,8 @@ export function ClassRecordingLine({ recorder }) {
     return (
       <div role="alert" className="class-rec-line class-rec-line--alert">
         <span>
-          Still not recording ({Math.floor(seconds / 60)} min {seconds % 60}).
+          Still not recording ({Math.floor(seconds / 60)} min{' '}
+          {String(seconds % 60).padStart(2, '0')}).
         </span>
         <button type="button" className="class-rec-line__again" onClick={recorder.record}>
           ● Record again

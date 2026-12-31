@@ -422,6 +422,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 
 ---
 
+### Recording a live class
+- Tutors only, in a browser where OBS is linked: the class is recorded from **Start Session** to **End Session**. **Your go** pauses it; Go Live or the next task starts it again. It pauses by itself while a child's work is on the presentation, and no child's name shows there or on the Stream Deck while it records. The top row says when it is not recording and why; OBS never holds up the class. The times go in the session report. See `docs/architecture/class-recording.md`
+
 ### Recording mode
 - **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson becomes exactly a child's solo view, on a clean start with nothing saved, under a strip of fixed height that is cropped off in OBS. The strip shows the task's `script` a line at a time (what to say, what comes next, the code to type), the recording time, Pause, Your go, Restart task and Stop, with keys that work while typing. With OBS linked it starts, pauses (by itself between tasks) and stops OBS and names the file. Afterwards: each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`
 

@@ -208,7 +208,7 @@ test('the plugin started again is still linked, and keeps no name', async ({ cla
   app.keysAre('willDisappear')
   app.sent.length = 0
   app.keysAre('willAppear')
-  await expect.poll(() => new Set(app.sent.map(({ index }) => index)).size).toBe(11)
+  await expect.poll(() => new Set(app.sent.map(({ index }) => index)).size).toBe(13)
 
   // Held down, a key fills no faster than Elgato allows: 10 pictures a second.
   app.sent.length = 0

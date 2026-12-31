@@ -122,6 +122,22 @@ export async function tryDocumentWrite(path, data, idToken) {
   return (await send('PATCH', `${DOCUMENTS}/${path}`, toDocument(data), idToken)).status
 }
 
+/** A lesson's saved session reports, past the rules. */
+export async function readReports(lessonId) {
+  const { documents = [] } = await admin('GET', `${DOCUMENTS}/lessons/${lessonId}/sessionReports`)
+  return documents.map(({ fields }) => fromFirestoreValue({ mapValue: { fields } }))
+}
+
+function fromFirestoreValue(value) {
+  const [[kind, is]] = Object.entries(value)
+  if (kind === 'mapValue')
+    return Object.fromEntries(
+      Object.entries(is.fields ?? {}).map(([key, one]) => [key, fromFirestoreValue(one)])
+    )
+  if (kind === 'arrayValue') return (is.values ?? []).map(fromFirestoreValue)
+  return kind === 'integerValue' ? Number(is) : is
+}
+
 function setDocument(path, data) {
   return admin('PATCH', `${DOCUMENTS}/${path}`, toDocument(data))
 }

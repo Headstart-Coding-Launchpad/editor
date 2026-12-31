@@ -10,7 +10,7 @@ const WAIT_MS = 5000
 const ASK_MS = 2000 // a setting that OBS does not answer about is left alone
 const FIRST_LINK_MS = 30000 // Chrome may first ask to allow local network access
 const OUTPUTS = 1 << 6 // events asked for: recording started, stopped, paused
-const SCENES = 1 << 2 // and, for a live class, the scene OBS films
+const SCENES = 1 << 2 // and, for a live class, which scene it films
 const OUTPUT = { STARTED: 'on', RESUMED: 'on', PAUSED: 'paused', STOPPED: 'off' }
 
 const NO_ANSWER =

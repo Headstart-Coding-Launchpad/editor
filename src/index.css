@@ -1606,13 +1606,13 @@ section:has(> .ui-tabs--ideas) {
 .teacher-session-controls .class-rec__live {
   background: #fff;
   color: var(--colour-primary-dark);
-  box-shadow: 0 0 0 3px #ffd43b;
+  outline: 3px solid #ffd43b; /* not a shadow: hovering takes that away */
 }
 
 /* The next press is Start Session, or Stop live: it is ringed too. REC already says he is live. */
 .teacher-session-controls--rec .teacher-top-row__start {
   order: -1;
-  box-shadow: 0 0 0 3px #ffd43b;
+  outline: 3px solid #ffd43b;
 }
 
 .teacher-session-controls--rec > .class-rec {
@@ -1624,7 +1624,7 @@ section:has(> .ui-tabs--ideas) {
 }
 
 .teacher-session-controls--rec .teacher-go-live__chip + .btn-danger {
-  box-shadow: 0 0 0 3px #ffd43b;
+  outline: 3px solid #ffd43b;
 }
 
 .class-rec-line {
@@ -1647,6 +1647,7 @@ section:has(> .ui-tabs--ideas) {
 
 .class-rec-line--alert {
   justify-content: space-between;
+  padding-block: 1px; /* as tall as the clocks, so nothing under it moves */
   border-color: #b45309;
   background: #f9a408;
   font-size: 15px;
@@ -1655,7 +1656,7 @@ section:has(> .ui-tabs--ideas) {
 
 .class-rec-line__again {
   flex: none;
-  padding: 6px 24px;
+  padding: 4px 24px;
   background: #dc2626;
   color: #fff;
   font-size: 15px;
