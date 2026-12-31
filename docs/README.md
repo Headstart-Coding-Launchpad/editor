@@ -127,6 +127,11 @@ Agreed build plan for the five LG-P6 wave 1c requests from Ryan's sandbox click-
 
 **Load when:** building or changing any of those features.
 
+### [architecture/roblox-panel.md](architecture/roblox-panel.md)
+The data contract between the Roblox Studio plugin and the web app: the class code node, the panel's lesson JSON, the student fields the panel writes, quiz marking and the rules.
+
+**Load when:** changing the Studio plugin, the class code, buildPanelLesson, or how the tutor sees a panel student.
+
 ### [architecture/runtime-flows.md](architecture/runtime-flows.md)
 High-level route, student phase, persistence, teacher-live, and Firebase ownership diagrams.
 
