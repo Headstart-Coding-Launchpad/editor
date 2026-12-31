@@ -81,6 +81,15 @@ describe('useBadgesAfterEnd', () => {
     expect(hook.result.current.ids).toEqual(['alex:persistence'])
   })
 
+  it('tells the rules the class has ended, though it keeps the class as it was', () => {
+    const { hook, end } = setup()
+    end()
+    expect(hook.result.current.after.session).toMatchObject({
+      state: 'ended',
+      students: LIVE.students,
+    })
+  })
+
   it('takes one off once it is decided, and drops them all for a new class', () => {
     const { hook, end } = setup()
     end()

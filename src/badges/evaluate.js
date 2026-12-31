@@ -31,6 +31,7 @@ function sortByTime(candidates) {
  * @property {string} reason the badge's reasonText, ready to store on the decision
  * @property {'task'|'sandbox'|'personal'} context
  * @property {number|null} at when it happened (for ordering; null when unknown)
+ * @property {true} [hold] not to be auto-awarded yet (the tutor can still award it)
  */
 
 /**
@@ -82,6 +83,7 @@ export function evaluateBadgeRules({ timelines, lesson, decisions = {}, options 
         reason: badge.reasonText(found.values),
         context: found.context,
         at: found.at ?? null,
+        ...(found.hold ? { hold: true } : {}),
       })
     }
   }

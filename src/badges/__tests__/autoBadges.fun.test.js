@@ -99,7 +99,7 @@ function autoAwards(session, lesson = LESSON) {
     timelines: buildLiveTimelines({ session, lesson }),
     lesson: liveBadgeLesson(lesson),
     decisions: session.badges ?? {},
-    options: { currentTaskId: session.currentTaskId },
+    options: { currentTaskId: session.currentTaskId, sessionEnded: session.state === 'ended' },
   })
   return pickAutoAwards(suggestions).map((s) => s.badgeId)
 }
@@ -107,7 +107,7 @@ function autoAwards(session, lesson = LESSON) {
 function classWith(attempts, rest = {}) {
   return {
     state: 'active',
-    currentTaskId: 9,
+    currentTaskId: 8,
     students: { alex: { displayName: 'Alex' } },
     attemptLog: { alex: attempts },
     studentSignals: { alex: { firstEdits: { 9: { elapsedMs: 60000, at: 90 } } } },
@@ -168,6 +168,34 @@ describe('badges a child earns with nobody clicking', () => {
     const awarded = autoAwards(session)
     expect(awarded).not.toContain('finisher')
     expect(awarded).toContain('recap_hero')
+  })
+
+  // One keystroke is all a task with no check shows: the tutor may still write the rest, or a
+  // big paste may follow, and an award can't be taken back by either.
+  it('holds Finisher while the class is still on a task with no check', () => {
+    const session = classWith(everything(), { currentTaskId: 9 })
+    const awarded = autoAwards(session)
+    expect(awarded).not.toContain('finisher')
+    expect(awarded).toContain('recap_hero')
+    // Still suggested, for the tutor to award by hand.
+    const suggested = evaluateBadgeRules({
+      timelines: buildLiveTimelines({ session, lesson: LESSON }),
+      lesson: liveBadgeLesson(LESSON),
+      options: { currentTaskId: 9 },
+    }).map((s) => s.badgeId)
+    expect(suggested).toContain('finisher')
+  })
+
+  it('gives it when the class moves off that task, or the session ends on it', () => {
+    // Moving on records every unpassed student, after their edit.
+    const moved = classWith(everything(), {
+      overrideLog: { alex: { 9: { taskId: 9, overriddenAt: 99, source: 'class_advance' } } },
+    })
+    expect(autoAwards(moved)).toContain('finisher')
+    const ended = classWith(everything(), { currentTaskId: 9, state: 'ended' })
+    expect(autoAwards(ended)).toContain('finisher')
+    const helped = { alex: { teacherEditedTasks: { 9: true } } }
+    expect(autoAwards({ ...ended, students: helped })).not.toContain('finisher')
   })
 
   it('Finisher waits for the optional tasks and the ones with no check', () => {

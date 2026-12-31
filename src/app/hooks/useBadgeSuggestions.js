@@ -119,7 +119,8 @@ const suggestionKey = (suggestion) => `${suggestion.studentId}:${suggestion.badg
 export function pickAutoAwards(suggestions, attempted = new Set()) {
   return (suggestions ?? []).filter((suggestion) => {
     const badge = getBadgeDefinition(suggestion.badgeId)
-    if (!badge?.autoAwardable || attempted.has(suggestionKey(suggestion))) return false
+    if (!badge?.autoAwardable || suggestion.hold || attempted.has(suggestionKey(suggestion)))
+      return false
     return badge.autoAwardContexts?.includes(suggestion.context) ?? true
   })
 }

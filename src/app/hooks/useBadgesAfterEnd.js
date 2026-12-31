@@ -24,7 +24,7 @@ export function useBadgesAfterEnd({ lessonId, session, lesson, peerHelp }) {
   const ended = !!held && session?.state === 'ended' && session.createdAt === held.session.createdAt
 
   const badgeSession = useMemo(
-    () => (ended ? { ...held.session, badges: session.badges ?? null } : session),
+    () => (ended ? { ...held.session, state: 'ended', badges: session.badges ?? null } : session),
     [ended, held, session]
   )
 

@@ -107,8 +107,10 @@ export function getFirstTryRealPass(timeline, taskId) {
   return first && isRealPass(first, timeline) ? first : null
 }
 
-function candidate(studentId, info, { at = null, context = 'task', values = {} } = {}) {
+// `hold`: suggested for the tutor, but not to be auto-awarded yet.
+function candidate(studentId, info, { at = null, context = 'task', values = {}, hold } = {}) {
   return {
+    ...(hold ? { hold } : {}),
     studentId,
     taskId: info ? info.id : null,
     context,
@@ -622,13 +624,14 @@ const isUncheckedCode = ({ task, isCode, activityId }) =>
  * 🏁: every task in the lesson done by the student, optional ones included: a real pass on each
  * (for a poll, rating or unchecked answer, their response), and on a code task with no check
  * their own first real edit, with the same guards. Information tasks don't count. A lesson with
- * fewer than `minTasks` such tasks never suggests it. Values: `count`.
+ * fewer than `minTasks` such tasks never suggests it. Values: `count`. Held from auto-award
+ * while the class is on one of those unchecked tasks: one keystroke isn't finished work.
  */
 export function finishedEveryTask({ minTasks = 3 } = {}) {
   return Object.freeze({
     kind: 'finishedEveryTask',
     hintable: false,
-    evaluate({ badgeId, timelines, index }) {
+    evaluate({ badgeId, timelines, index, options }) {
       const tasks = index.tasks.filter(
         (info) => info.task.taskType !== 'information' && taskAllowsBadge(info, badgeId)
       )
@@ -645,10 +648,14 @@ export function finishedEveryTask({ minTasks = 3 } = {}) {
               edit
             : getRealPass(timeline, info.id)
           if (!event) return []
-          done.push({ info, at: event.at })
+          done.push({ info, at: event.at, unchecked: !!edit })
         }
         const last = latestOf(done)
-        return [candidate(studentId, last.info, { at: last.at, values: { count: done.length } })]
+        const hold =
+          !options?.sessionEnded &&
+          done.some((d) => d.unchecked && sameId(d.info.id, options?.currentTaskId))
+        const values = { count: done.length }
+        return [candidate(studentId, last.info, { at: last.at, values, hold })]
       })
     },
   })
