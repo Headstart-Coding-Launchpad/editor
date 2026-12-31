@@ -72,6 +72,7 @@
 // Ryan OK 30 Dec 2026 ('Yes merge scratch', asked as +206): feature/scratch-room, 226376 -> 226582, ScratchWorkspace.jsx 5087 -> 5120, LessonTaskContent.jsx 1583 -> 1642.
 // Ryan OK 31 Dec 2026 ('Yes merge carry', asked as +21): fix/scratch-carry-push, 226582 -> 226603, useStudentCodeState.js 4187 -> 4208.
 // Ryan OK 31 Dec 2026 ('Yes merge variables' +101, 'Yes merge loading' +44): integrate/31-dec, 226603 -> 226748, ScratchWorkspace.jsx 5120 -> 5161, useStudentCodeState.js 4208 -> 4211, StudentModal.jsx 2575 -> 2579.
+// Ryan OK 31 Dec 2026 ('yes merge deck', asked as about 1,400): feature/stream-deck, 226748 -> 228105, StudentView.jsx 2506 -> 2446, TeacherView.jsx 1782 -> 1750.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
