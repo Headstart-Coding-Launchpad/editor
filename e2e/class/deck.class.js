@@ -51,6 +51,10 @@ class Deck {
   key(words) {
     return this.page.getByRole('button', { name: words, exact: true })
   }
+  /** He changes profile. */
+  async profile(name) {
+    await this.page.getByRole('button', { name: `${name} profile`, exact: true }).click()
+  }
   async tap(words) {
     await this.key(words).click()
   }
@@ -68,7 +72,7 @@ class Deck {
     const key = this.page.getByRole('button', { name: /^LINK CODE [A-Z2-9]{4} [A-Z2-9]{4}$/ })
     return (await key.getAttribute('aria-label')).slice(-9).replace(' ', '-')
   }
-  /** Longer than the deck waits for an answer. */
+  /** It never comes up. */
   async neverSays(words) {
     const said = this.key(words).waitFor({ timeout: 2500 })
     await expect(said).rejects.toThrow(/Timeout/)
@@ -78,10 +82,10 @@ class Deck {
   }
 }
 
-// `layout` moves the plugin's keys about (stream-deck/test/app.js).
-async function openDeck(classroom, { linked = true, layout } = {}) {
+// `profiles` moves the plugin's keys about (stream-deck/test/app.js).
+async function openDeck(classroom, { linked = true, profiles } = {}) {
   const deck = new Deck(await classroom.arrive('deck'))
-  if (PLUGIN) app = await startStreamDeckApp(layout)
+  if (PLUGIN) app = await startStreamDeckApp(profiles)
   await deck.page.goto(`dev/pretend-deck/${app ? `?plugin=${app.port}` : ''}`)
   const code = await deck.code()
   if (linked) {
@@ -204,7 +208,7 @@ test('the plugin started again is still linked, and keeps no name', async ({ cla
   app.keysAre('willDisappear')
   app.sent.length = 0
   app.keysAre('willAppear')
-  await expect.poll(() => new Set(app.sent.map(({ index }) => index)).size).toBe(13)
+  await expect.poll(() => new Set(app.sent.map(({ index }) => index)).size).toBe(11)
 
   // Held down, a key fills no faster than Elgato allows: 10 pictures a second.
   app.sent.length = 0
@@ -220,16 +224,15 @@ test('the plugin started again is still linked, and keeps no name', async ({ cla
 test('keys he has rearranged do the same jobs, in a class and a recording', async ({
   classroom,
 }) => {
-  test.skip(!PLUGIN, 'the pretend deck has the approved layout only')
-  // Two keys swapped from corner to corner, Award on the top row, and one job while recording changed.
+  test.skip(!PLUGIN, 'the pretend deck has the approved profiles only')
+  // Keys moved from corner to corner, Award on the top row, and class and recording keys side by side.
   const layout = Array(15).fill(null)
-  Object.assign(layout, { 0: 'next-task', 2: 'award', 6: 'needs-you', 11: 'badges' })
-  Object.assign(layout, { 13: ['done', { also: 'rec-your-go' }], 14: 'task' })
-  const deck = await openDeck(classroom, { layout })
+  Object.assign(layout, { 0: 'next-task', 2: 'award', 6: 'needs-you', 11: 'badges', 14: 'task' })
+  Object.assign(layout, { 1: 'rec-next-line', 3: 'rec-stop', 13: 'rec-your-go' })
+  const deck = await openDeck(classroom, { profiles: { class: layout } })
   const place = (index) => deck.page.locator('#deck button').nth(index)
   const { tutor, one } = await startClass(classroom)
   await expect(place(0)).toHaveAccessibleName('NEXT to task 2')
-  await expect(place(13)).toHaveAccessibleName('0/2 DONE')
   await one.page.getByRole('button', { name: 'Ask for help' }).first().click()
   await expect(place(6)).toHaveAccessibleName('MAYA NEEDS YOU')
 
@@ -249,14 +252,13 @@ test('keys he has rearranged do the same jobs, in a class and a recording', asyn
   const other = await tutor.page.context().newPage()
   await other.goto(`#/lesson/${LESSON.id}?preview=true`)
   await other.getByRole('button', { name: /Record lesson/ }).click()
-  await expect(place(0)).toHaveAccessibleName('NEXT LINE')
+  await expect(place(1)).toHaveAccessibleName('NEXT LINE')
+  await expect(place(0)).toHaveAccessibleName('NEXT to task 2') // the class keys keep the class
   await other.getByRole('button', { name: /Start recording/ }).click()
   await expect(place(13)).toHaveAccessibleName('YOUR GO mark it')
   await place(13).click()
   await deck.shows('MARKED')
-  // Changed in the Stream Deck app: at once.
-  app.setSettings(13, { also: 'rec-stop' })
-  await expect(place(13)).toHaveAccessibleName('STOP')
+  await expect(place(3)).toHaveAccessibleName('STOP')
   await deck.shot('14-rearranged-recording')
 })
 
@@ -434,6 +436,8 @@ test('a lesson recorded from the deck', async ({ classroom }) => {
   await page.reload()
   if (await page.getByLabel('Email').isVisible()) await signIn(page)
   await page.getByRole('button', { name: /Record lesson/ }).click()
+  await deck.shows('NO CLASS OPEN')
+  await deck.profile('Recording')
   await deck.shows('NOT RECORDING', 'TASK 1 of 3 Code', 'LINE 1 of 2', 'RECORD this lesson')
   await shotOf(page, 'strip-ready')
 
@@ -469,13 +473,16 @@ test('a lesson recorded from the deck', async ({ classroom }) => {
   await deck.neverSays('NO ANSWER') // the keys go dark with the strip: that is the answer
 })
 
-test('two tabs: the keys follow the one he used last, and recording hides every name', async ({
+test('two tabs: each profile has its own page, and recording hides every name', async ({
   classroom,
 }) => {
   const deck = await openDeck(classroom)
   const { tutor, one } = await startClass(classroom)
   await one.page.getByRole('button', { name: 'Ask for help' }).first().click()
   await deck.shows('MAYA NEEDS YOU')
+  await deck.profile('Recording')
+  await deck.shows('NO RECORDING OPEN')
+  await deck.shot('12-no-recording')
 
   const other = await tutor.page.context().newPage()
   await other.goto(`#/lesson/${LESSON.id}?preview=true`)
@@ -484,13 +491,13 @@ test('two tabs: the keys follow the one he used last, and recording hides every 
   await deck.tap('RECORD this lesson')
   await deck.shows('STOP')
 
-  const use = (page) => page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
-  await use(tutor.page)
-  await deck.shows('1 NEEDS YOU no names')
+  await deck.profile('Class')
+  await deck.shows('1 NEEDS YOU no names', 'NEXT to task 2')
   expect(JSON.stringify(await decksNode(classroom))).not.toMatch(/Maya/)
   await deck.shot('12-no-names')
-  await use(other)
+  await deck.profile('Recording')
   await deck.hold('STOP')
+  await deck.profile('Class')
   await deck.shows('MAYA NEEDS YOU')
 })
 
@@ -507,14 +514,13 @@ test('a recording window closed without Stop gives the names back; a reload does
   await other.goto(`#/lesson/${LESSON.id}?preview=true`)
   await other.getByRole('button', { name: /Record lesson/ }).click()
   await other.getByRole('button', { name: /Start recording/ }).click()
-  const use = () => tutor.page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
+  await deck.profile('Recording')
   await deck.shows('STOP')
-  await use()
+  await deck.profile('Class')
   await deck.shows('1 NEEDS YOU no names')
 
   await other.reload()
   await deck.page.waitForTimeout(75_000) // well past the minute: it came back
-  await use()
   await deck.shows('1 NEEDS YOU no names')
   await other.close()
   await deck.page.waitForTimeout(40_000)

@@ -39,11 +39,11 @@ const ICONS = {
     `<path fill="${GOLD}" d="M8 0h10l8 16-7 4ZM40 0H30l-8 16 7 4Z"/><circle cx="24" cy="31" r="16" fill="${GOLD}"/><path fill="#1a1a22" d="m24 21 3 7h7l-6 5 2 7-6-4-6 4 2-7-6-5h7Z"/>`,
 }
 
+// A name can be cut through an emoji, and half of one cannot go in a picture's address.
 const escape = (text) =>
-  String(text).replace(
-    /[&<>"]/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]
-  )
+  String(text)
+    .toWellFormed()
+    .replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
 function text([words, size, faint, colour], y, [, ink, faded = ink]) {
   // Long names and titles shrink to the key.

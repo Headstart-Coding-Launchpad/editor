@@ -1,4 +1,4 @@
-import { SERVER_TIME } from './database.js'
+import { LATE_MS, SERVER_TIME } from './database.js'
 
 // Whose deck this is, and what LaunchPad says to show on it (docs/architecture/stream-deck.md).
 
@@ -93,6 +93,12 @@ export function createLink(database, { tutor, remember, show, trouble = () => {}
       }
       await follow('code', () => place, over.signal, seen, LOST_MS)
       clearTimeout(timer)
+      // It may have been claimed without the line saying so: look once before giving it up.
+      if (!owner)
+        owner = await database.read(place).then(
+          (shown) => shown?.ownerUid,
+          () => null
+        )
       database.write(place, null).catch(() => {}) // it runs out by itself
       if (owner) return owner
     }
@@ -123,10 +129,15 @@ export function createLink(database, { tutor, remember, show, trouble = () => {}
         await remember(tutor)
       }
     },
-    /** Sends a press: { id, tab, do, seen }. Throws if it did not get there. */
+    /**
+     * Sends a press: { id, tab, do, seen }. Throws if it did not get there. LaunchPad times it from
+     * when it arrives, so one that cannot arrive in time of the finger is not sent at all.
+     */
     async press({ id, ...command }) {
+      const by = Date.now() + LATE_MS
       const from = await database.uid()
-      await database.write(`decks/${tutor}/commands/${id}`, { from, at: SERVER_TIME, ...command })
+      const place = `decks/${tutor}/commands/${id}`
+      await database.write(place, { from, at: SERVER_TIME, ...command }, by)
     },
   }
 }

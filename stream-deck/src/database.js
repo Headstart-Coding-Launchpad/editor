@@ -5,7 +5,7 @@
 
 const SOON_MS = 5 * 60_000 // a token this near its end is renewed first
 const SLOW_MS = 10_000
-const LATE_MS = 3000 // a press slower than this is dropped, as LaunchPad would drop it
+export const LATE_MS = 3000 // a press slower than this is dropped, as LaunchPad would drop it
 const SILENT_MS = 45_000 // Firebase says something at least every 30 seconds
 const NO_LONGER_ANYONE = /TOKEN_EXPIRED|USER_NOT_FOUND|USER_DISABLED|INVALID_REFRESH_TOKEN/
 
@@ -115,14 +115,27 @@ export function createDatabase(config, { refreshToken, remember }) {
       return (await signIn()).uid
     },
 
-    /** Writes `value`; null deletes. Throws if Firebase refused it or did not answer in time. */
-    async write(path, value) {
-      const response = await fetch(await urlOf(path), {
+    /**
+     * Writes `value`; null deletes. Throws if Firebase refused it or did not answer in time. `by` is
+     * a time after which it must not be sent or waited for.
+     */
+    async write(path, value, by) {
+      const url = await urlOf(path)
+      const left = by === undefined ? LATE_MS : by - Date.now()
+      if (left <= 0) throw new Error('Too slow to send')
+      const response = await fetch(url, {
         method: 'PUT',
         body: JSON.stringify(value),
-        signal: AbortSignal.timeout(LATE_MS),
+        signal: AbortSignal.timeout(left),
       })
       if (!response.ok) refused(response.status)
+    },
+
+    /** What is at a path, once. */
+    async read(path) {
+      const response = await fetch(await urlOf(path), { signal: AbortSignal.timeout(SLOW_MS) })
+      if (!response.ok) refused(response.status)
+      return response.json()
     },
 
     /**

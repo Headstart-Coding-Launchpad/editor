@@ -37,13 +37,7 @@ const plugin = (release, folder) => ({
   ],
 })
 
-// The settings page (ui/key.html), which the Stream Deck app opens as a file.
-const settings = (folder) => ({
-  input: 'src/settings.js',
-  output: { file: `${folder}/settings.js`, format: 'iife' },
-})
-
 export default ({ configRelease }) => {
   const folder = configRelease ? 'com.headstartcoding.launchpad.sdPlugin/bin' : 'build'
-  return [plugin(configRelease, folder), settings(folder)]
+  return plugin(configRelease, folder)
 }

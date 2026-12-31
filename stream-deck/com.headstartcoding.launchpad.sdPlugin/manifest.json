@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.headstartcoding.launchpad",
   "Name": "LaunchPad",
-  "Version": "1.0.0.0",
+  "Version": "1.0.1.0",
   "Author": "Headstart Coding",
   "Description": "Runs a live LaunchPad class, or a lesson being recorded, from the keys.",
   "Category": "LaunchPad",
@@ -397,6 +397,5 @@
         }
       ]
     }
-  ],
-  "PropertyInspectorPath": "ui/key.html"
+  ]
 }

@@ -1,20 +1,19 @@
 // Every key there is, in the order of Stream Deck's action list (the manifest has the same ones:
-// test/keys.test.js). He can put each where he likes. A key has a job in a class and one while
-// recording a lesson, so one set of keys does for both: `also` is its job on the other page until he
-// picks another in its settings (settings.js), and by default that is the approved layout's.
+// test/keys.test.js). He can put each where he likes. A key does what its name says and nothing else:
+// a class key works on a live class, a recording key on a lesson being recorded.
 
 export const KEYS = [
-  { id: 'task', page: 'class', name: 'Task', also: 'rec-time' },
-  { id: 'done', page: 'class', name: 'Done', also: 'rec-task' },
-  { id: 'needs-you', page: 'class', name: 'Needs you', also: 'rec-line' },
-  { id: 'badges', page: 'class', name: 'Badges', also: 'rec-take' },
+  { id: 'task', page: 'class', name: 'Task' },
+  { id: 'done', page: 'class', name: 'Done' },
+  { id: 'needs-you', page: 'class', name: 'Needs you' },
+  { id: 'badges', page: 'class', name: 'Badges' },
   { id: 'award', page: 'class', name: 'Award badge' },
-  { id: 'not-now', page: 'class', name: 'Badge: not now', also: 'rec-back-line' },
-  { id: 'countdown', page: 'class', name: 'Countdown', also: 'rec-stop' },
+  { id: 'not-now', page: 'class', name: 'Badge: not now' },
+  { id: 'countdown', page: 'class', name: 'Countdown' },
   { id: 'nudge', page: 'class', name: 'Nudge' },
-  { id: 'go-live', page: 'class', name: 'Go Live', also: 'rec-restart' },
-  { id: 'back-task', page: 'class', name: 'Back task', also: 'rec-pause' },
-  { id: 'next-task', page: 'class', name: 'Next task', also: 'rec-next-line' },
+  { id: 'go-live', page: 'class', name: 'Go Live' },
+  { id: 'back-task', page: 'class', name: 'Back task' },
+  { id: 'next-task', page: 'class', name: 'Next task' },
   { id: 'rec-time', page: 'recording', name: 'Recording: time' },
   { id: 'rec-task', page: 'recording', name: 'Recording: task' },
   { id: 'rec-line', page: 'recording', name: 'Recording: line' },
@@ -28,18 +27,20 @@ export const KEYS = [
   { id: 'rec-next-line', page: 'recording', name: 'Recording: next line' },
 ]
 
-export const otherPage = { class: 'recording', recording: 'class' }
-
-/** What a key shows on each page. `settings.also` is his own choice, '' for nothing. */
-export const jobsOf = ({ id, page, also }, settings) => ({
-  [page]: id,
-  [otherPage[page]]: settings?.also ?? also ?? '',
-})
-
-/** Ryan's layout, approved 31 Dec 2026, row by row. null: his own keys (Meet mute). */
+/**
+ * Ryan's layout, approved 31 Dec 2026, row by row, as his two profiles: the class keys, and the
+ * matching recording keys in the same positions. null: empty, or his own keys (Meet mute).
+ */
 // prettier-ignore
-export const APPROVED = [
-  'task', 'done', 'needs-you', 'badges', 'rec-obs',
-  'countdown', 'nudge', 'go-live', 'award', 'rec-your-go',
-  'back-task', null, null, 'not-now', 'next-task',
-]
+export const APPROVED = {
+  class: [
+    'task', 'done', 'needs-you', 'badges', null,
+    'countdown', 'nudge', 'go-live', 'award', null,
+    'back-task', null, null, 'not-now', 'next-task',
+  ],
+  recording: [
+    'rec-time', 'rec-task', 'rec-line', 'rec-take', 'rec-obs',
+    'rec-stop', null, 'rec-restart', null, 'rec-your-go',
+    'rec-pause', null, null, 'rec-back-line', 'rec-next-line',
+  ],
+}

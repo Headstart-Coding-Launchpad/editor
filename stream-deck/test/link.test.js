@@ -8,11 +8,16 @@ function pretendDatabase() {
   return {
     lines,
     writes: [],
+    held: {}, // path -> what a read finds there
     down: false,
     uid: async () => 'deck1',
-    async write(path, value) {
-      if (this.down) throw new Error('no internet')
+    async read(path) {
+      return this.held[path] ?? null
+    },
+    async write(path, value, by) {
+      if (this.down || by <= Date.now()) throw new Error('not sent')
       this.writes.push([path, value])
+      this.by = by
     },
     async *listen(pathFor, signal) {
       if (this.down) throw new Error('no internet')
@@ -89,6 +94,42 @@ describe('a deck nobody has linked', () => {
     const [second] = database.writes.at(-1)
     expect(second).not.toBe(first)
     expect(database.writes).toContainEqual([first, null])
+  })
+})
+
+it('a code claimed as it runs out is not thrown away', async () => {
+  await run()
+  const [place] = database.writes[0]
+  line(place).send({ deckUid: 'deck1' })
+  await settle()
+  database.held[place] = { deckUid: 'deck1', ownerUid: 'ryan' } // the line never said
+  await settle(4.6 * 60_000)
+  expect(remember).toHaveBeenLastCalledWith('ryan')
+  expect(database.writes.at(-1)).toEqual([place, null])
+})
+
+describe('a press', () => {
+  const linkFor = () => createLink(database, { tutor: 'ryan', remember: vi.fn(), show: () => {} })
+
+  it('has 3 seconds from the finger to arrive', async () => {
+    const link = linkFor()
+    link.run()
+    const pressed = Date.now()
+    database.uid = () => new Promise((resolve) => setTimeout(resolve, 2000, 'deck1'))
+    const sending = link.press({ id: 'c1', tab: 't1', do: 'nudge' })
+    await settle(2000)
+    await sending
+    expect(database.by).toBe(pressed + 3000)
+  })
+
+  it('that waited too long for a sign-in is never written', async () => {
+    const link = linkFor()
+    link.run()
+    database.uid = () => new Promise((resolve) => setTimeout(resolve, 4000, 'deck1'))
+    const sending = expect(link.press({ id: 'c1', tab: 't1', do: 'nudge' })).rejects.toThrow()
+    await settle(4000)
+    await sending
+    expect(database.writes).toEqual([])
   })
 })
 

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { facesOf } from '../src/faces.js'
-import { APPROVED, KEYS, jobsOf } from '../src/keys.js'
+import { APPROVED, KEYS } from '../src/keys.js'
 
 const FOLDER = join(import.meta.dirname, '../com.headstartcoding.launchpad.sdPlugin')
 const read = (name) => readFileSync(join(FOLDER, name), 'utf8')
@@ -30,60 +30,23 @@ describe('the keys', () => {
     }
   })
 
-  it('make both approved pages between them', () => {
-    const jobs = APPROVED.map((id) => (id ? jobsOf(KEYS.find((key) => key.id === id)) : {}))
+  it('make the two approved profiles, matching keys in the same positions', () => {
+    const rows = ({ class: inClass, recording }) => inClass.map((id, i) => [id, recording[i]])
     // prettier-ignore
-    expect(jobs.map((job) => job.recording || null)).toEqual([
-      'rec-time', 'rec-task', 'rec-line', 'rec-take', 'rec-obs',
-      'rec-stop', null, 'rec-restart', null, 'rec-your-go',
-      'rec-pause', null, null, 'rec-back-line', 'rec-next-line',
+    expect(rows(APPROVED)).toEqual([
+      ['task', 'rec-time'], ['done', 'rec-task'], ['needs-you', 'rec-line'],
+      ['badges', 'rec-take'], [null, 'rec-obs'],
+      ['countdown', 'rec-stop'], ['nudge', null], ['go-live', 'rec-restart'],
+      ['award', null], [null, 'rec-your-go'],
+      ['back-task', 'rec-pause'], [null, null], [null, null],
+      ['not-now', 'rec-back-line'], ['next-task', 'rec-next-line'],
     ])
-    expect(jobs[4].class || jobs[9].class).toBeFalsy()
-  })
-})
-
-describe("a key's settings page", () => {
-  afterEach(() => vi.unstubAllGlobals())
-
-  const open = async (id, settings) => {
-    const sent = []
-    vi.stubGlobal(
-      'WebSocket',
-      class extends EventTarget {
-        send = (message) => sent.push(JSON.parse(message))
-      }
-    )
-    document.body.innerHTML = /<body>([\s\S]*)<script/.exec(read('ui/key.html'))[1]
-    await import('../src/settings.js')
-    const about = {
-      action: `com.headstartcoding.launchpad.${id}`,
-      context: 'key-1',
-      payload: { settings },
-    }
-    globalThis.connectElgatoStreamDeckSocket(1, 'page', 'register', '{}', JSON.stringify(about))
-    return { list: document.querySelector('select'), sent }
-  }
-
-  it('says what a key does while recording, and changes it', async () => {
-    const { list, sent } = await open('go-live', {})
-    expect(document.body.textContent).toContain('While recording, this key is')
-    expect(list.value).toBe('rec-restart')
-    list.value = 'rec-stop'
-    list.dispatchEvent(new Event('change'))
-    expect(sent).toEqual([
-      {
-        event: 'setSettings',
-        action: 'com.headstartcoding.launchpad.go-live',
-        context: 'key-1',
-        payload: { also: 'rec-stop' },
-      },
-    ])
+    for (const [page, ids] of Object.entries(APPROVED))
+      for (const id of ids.filter(Boolean))
+        expect(KEYS.find((key) => key.id === id).page).toBe(page)
   })
 
-  it('gives a recording key a job in a class, or none', async () => {
-    expect((await open('rec-your-go', {})).list.value).toBe('')
-    expect((await open('rec-your-go', { also: 'nudge' })).list.value).toBe('nudge')
-    expect((await open('go-live', { also: '' })).list.value).toBe('')
-    expect(document.body.textContent).toContain('While recording')
+  it('have nothing to set: a key is what its name says', () => {
+    expect(read('manifest.json')).not.toMatch(/PropertyInspector/)
   })
 })

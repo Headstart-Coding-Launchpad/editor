@@ -75,6 +75,14 @@ it('a refused write throws, and the next one signs in afresh', async () => {
   expect(asked.filter((url) => url.includes('securetoken'))).toHaveLength(2)
 })
 
+it('a write past its time is never sent, and a read gives what is there', async () => {
+  const database = createDatabase(LIVE, { refreshToken: 'r1', remember: vi.fn() })
+  await expect(database.write('open', 1, Date.now())).rejects.toThrow('Too slow')
+  expect(asked.filter((url) => url.includes('x.example'))).toEqual([])
+  vi.stubGlobal('fetch', async () => reply(200, { ownerUid: 'ryan' }))
+  expect(await database.read('deckPairing/AAAA-BBBB')).toEqual({ ownerUid: 'ryan' })
+})
+
 describe('listening', () => {
   it('puts events back together however they were cut up', async () => {
     const wire = 'event: put\ndata: {"path":"/","data":"é"}\n\nevent: keep-alive\ndata: null\n\n'

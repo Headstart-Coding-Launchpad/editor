@@ -3,7 +3,7 @@ import config from 'launchpad-config' // written in by rollup.config.mjs
 import { createDatabase } from './database.js'
 import { LOOK_EVERY_MS, createDeck, linesOf } from './deck.js'
 import { draw } from './draw.js'
-import { KEYS, jobsOf } from './keys.js'
+import { KEYS } from './keys.js'
 import { createLink } from './link.js'
 
 // The Stream Deck side (docs/architecture/stream-deck.md): each of keys.js is an action of its own,
@@ -31,13 +31,9 @@ class LaunchPadKey extends SingletonAction {
     this.key = key
   }
   onWillAppear({ action, payload }) {
-    const jobs = jobsOf(this.key, payload.settings)
+    const { id: job, page, name } = this.key
     const { id } = action
-    onShow.set(id, { id, at: payload.coordinates, ...jobs, action, name: this.key.name })
-    showKeys()
-  }
-  onDidReceiveSettings({ action, payload }) {
-    Object.assign(onShow.get(action.id) ?? {}, jobsOf(this.key, payload.settings))
+    onShow.set(id, { id, at: payload.coordinates, job, page, action, name })
     showKeys()
   }
   onWillDisappear({ action }) {

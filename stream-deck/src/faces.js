@@ -1,5 +1,5 @@
 // What each key (keys.js) shows and does, from the summary LaunchPad writes
-// (docs/architecture/stream-deck.md): Ryan's layout, approved 31 Dec 2026. Pure: the plugin and the
+// (docs/architecture/stream-deck.md). Pure: the plugin and the
 // pretend deck (dev/pretend-deck/) both draw these (deck.js).
 //
 // A face: { tone, icon, ring, bar, lines: [[text, size, faint]], tap, hold }. `tap` and `hold` are
@@ -383,6 +383,12 @@ const notice = (...lines) => ({
 
 /** Linked, and no LaunchPad page is open. */
 export const NO_PAGE = notice(['OPEN', 18], ['LAUNCHPAD', 18])
+
+/** Only the other kind of page is open, so every key he can see is dark: what these keys need. */
+export const NOT_OPEN = {
+  class: notice(['NO CLASS', 18], ['OPEN', 18]),
+  recording: notice(['NO', 18], ['RECORDING', 18], ['OPEN', 18]),
+}
 
 /** Firebase has not been heard from for a while. */
 export const LOST = notice(["CAN'T REACH", 18], ['LAUNCHPAD', 18], ['trying again', 15])

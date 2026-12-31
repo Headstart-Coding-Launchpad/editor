@@ -108,8 +108,7 @@ export default [
     },
   },
 
-  // The Stream Deck plugin: its src/ runs in Node, in the pretend deck's page and (settings.js) in
-  // the Stream Deck app's settings page
+  // The Stream Deck plugin: its src/ runs in Node and in the pretend deck's page
   {
     files: ['stream-deck/**/*.{js,mjs}'],
     languageOptions: {
