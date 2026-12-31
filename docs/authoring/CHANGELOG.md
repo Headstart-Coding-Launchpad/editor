@@ -43,7 +43,8 @@ Entries written before 2026-09-29 are not tagged.
   inside, after or before another), a script with no typo, an object that is there, was created, resized
   or moved, or a property such as colour, material or anchored. A child in the Studio panel presses
   **Check my work** and gets your `hint`, or "Correct!"; typos are found by themselves. A check that
-  already passes on the starter is an error. Children need the new panel file (1.3) from
+  already passes on the starter is an error (except beside `script_no_error`: typos cannot be read there).
+  Children need the new panel file (1.3) from
   launchpadcoding.com/roblox/LaunchPad.lua; until then, and on the website, nothing is checked. The tutor
   sees each panel child's scripts live. See [roblox.md](roblox.md#checks).
   - Affects: roblox · Existing lessons: no changes needed; add a `check` where a task has one clear result · Resolves: none

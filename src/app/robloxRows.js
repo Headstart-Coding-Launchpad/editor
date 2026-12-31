@@ -99,11 +99,19 @@ export function robloxRow(student, { lesson, task, state }) {
 /** A Roblox task's line in the task list, or undefined for the usual one. */
 export function robloxTaskLine(lesson, task, students, isCurrent) {
   if (panelScreen(lesson, task) !== 'studio') return undefined
-  const done = students.filter((student) => panelProgress(student, task).saysDone).length
-  if (!isCurrent) return done ? `${done} ${task.check ? 'passed' : 'done'}` : null
-  const here = students.filter((student) => student.online).length
-  if (task.check) return `${done} passed · ${here} here`
-  return `${done} ${done === 1 ? 'says' : 'say'} done · ${here} here`
+  const done = students.filter((student) => panelProgress(student, task).saysDone)
+  const says = (count) => `${count} ${count === 1 ? 'says' : 'say'} done`
+  const here = `${students.filter((student) => student.online).length} here`
+  if (!task.check) {
+    if (!isCurrent) return done.length ? `${done.length} done` : null
+    return `${says(done.length)} · ${here}`
+  }
+  // An older panel cannot check: its "I've done it" is the child's own word.
+  const said = done.filter((student) => isOldPanel(student, '1.3')).length
+  const passed = done.length - said
+  const parts = [(passed || (isCurrent && !said)) && `${passed} passed`, said && says(said)]
+  if (isCurrent) parts.push(here)
+  return parts.filter(Boolean).join(' · ') || null
 }
 
 /**

@@ -137,6 +137,7 @@ eq("key", files["Pad › a__dot__b-c"], "x")
 eq("name", names[2], "Pad › a.b-c (2)")
 eq("cut", #files["Pad › a__dot__b-c (2)"] < 41000, true)
 eq("none", (core.files({})), nil)
+eq("no name", (core.files({ { name = "", source = "x" } }))["script"], "x")
 local many = {}
 for i = 1, 40 do many[i] = { name = "s" .. i, source = string.rep("x", 19000) } end
 local all, count, total = core.files(many), 0, 0

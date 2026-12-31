@@ -190,10 +190,36 @@ describe('a Roblox task’s checks, from YAML to the Studio panel', () => {
     const object = 'Start Line'
     const typed = { type: 'script_line', script: 'CountdownScript', line: 'local sign = <any>' }
     expectProblem(typed, already)
-    expectProblem({ type: 'script_no_error', script: 'CountdownScript' }, already)
     expectProblem({ type: 'object_exists', object }, already)
     expectProblem({ type: 'object_property', object, property: 'size', value: [11, 1, 2] }, already)
     expectClean([typed, { type: 'object_resized', object }])
+  })
+
+  it('lets a “fix the typo” task be written: the validator cannot read typos', () => {
+    const value = withCheck({ type: 'script_no_error', script: 'CountdownScript', hint: 'Fix it.' })
+    value.studio.starter[0].children[0].source = 'print("hi"'
+    expect(validateLessonForMcp(value)).toEqual({ valid: true, errors: [], warnings: [] })
+    value.tasks[0].check = [
+      value.tasks[0].check,
+      { type: 'script_line', script: 'CountdownScript', line: 'print("hi"', hint: 'Keep it.' },
+    ]
+    expect(validateLesson(value).errors).toEqual([])
+  })
+
+  it('does not pass a new SpawnLocation on the new place’s own spawn pad', () => {
+    const spawn = { type: 'object_created', class: 'SpawnLocation' }
+    expect(sent(spawn)).toEqual([{ kind: 'object', class: 'SpawnLocation', more: 1 }])
+    const value = withCheck(spawn)
+    value.studio.starter.push({ class: 'SpawnLocation', name: 'Home' })
+    // The starter's own takes the default pad away.
+    expect(buildPanelLesson(value).tasks[0].checks[0].more).toBe(1)
+  })
+
+  it('reports an empty entry in the list of checks without crashing', () => {
+    const typed = { type: 'script_line', script: 'CountdownScript', line: 'task.wait(1)' }
+    expectProblem([null, typed], 'check 1 has type ""')
+    expect(sent([null, typed])).toHaveLength(1)
+    expect(buildPanelLesson(withCheck([null, typed])).tasks[0].checkedSteps).toEqual([2])
   })
 
   // The examples lesson authors copy, on what a child would really type.

@@ -1215,6 +1215,7 @@ function core.files(scripts)
 			break
 		end
 		local base = core.cut(string.gsub(script.name, "[%c#%$/%[%]]", "-"), 80)
+		base = base ~= "" and base or "script" -- the database has no empty keys
 		local name, try = base, 1
 		while files[string.gsub(name, "%.", "__dot__")] do
 			try = try + 1
@@ -2028,7 +2029,7 @@ end
 -- The website's check card: green, amber, or a gentle blue once the child has changed something.
 function DRAW.mark(parent, item)
 	local colours = item.right and PASS or item.settled and TUTOR or FAIL
-	local words = item.right and "Correct!" or item.rich or "Not quite right, try again."
+	local words = item.right and "Correct!" or item.rich and core.rich(item.rich) or "Not quite right, try again."
 	symbolRow(notice(parent, colours), item.right and "✓" or "!", words, colours[3], WORDS, 1, item.rich ~= nil)
 end
 
@@ -3305,8 +3306,10 @@ local function openStreams(c)
 		end
 	end)
 	c.nodeStream = net.stream(studentPath(c), function(words)
-		-- The panel's own "still here" and script writes are not news.
-		local own = string.find(words, '"panelSeenAt"', 1, true) or string.find(words, '"currentFiles":{', 1, true)
+		-- The panel's own "still here" and script writes are not news. The whole node, sent again when
+		-- the stream reconnects, holds both and may hold a hint: only it has the name.
+		local own = not string.find(words, '"displayName"', 1, true)
+			and (string.find(words, '"panelSeenAt"', 1, true) or string.find(words, '"currentFiles":{', 1, true))
 		if current(c) and not own then
 			task.spawn(readNode, c)
 		end
@@ -3662,6 +3665,10 @@ end
 -- The try at a check, for the session report: what was said, never the script. Pressing again
 -- with nothing changed is another go at the same try, as on the website.
 local function logCheck(c, result)
+	while c.logging do
+		task.wait(0.1) -- one at a time, so two presses cannot take the same number
+	end
+	c.logging = true
 	local id = result.task
 	local last = c.lastTry
 	local entry = {
@@ -3676,13 +3683,18 @@ local function logCheck(c, result)
 	if last and last.task == id and last.sight == result.sight then
 		entry.attemptNumber, entry.retries = last.entry.attemptNumber, last.entry.retries + 1
 	else
-		local number = (countTries(c, id) or 0) + 1
-		c.attempts[id] = number
+		-- A count that could not be read is not kept: it is asked for again next time.
+		local counted = countTries(c, id)
+		local number = (counted or (last and last.task == id and last.entry.attemptNumber) or 0) + 1
+		if counted then
+			c.attempts[id] = number
+		end
 		entry.attemptNumber = number
 		last = { path = id .. "/" .. string.format("p%04d-%s", number, HttpService:GenerateGUID(false)) }
 	end
 	c.lastTry = { task = id, sight = result.sight, path = last.path, entry = entry }
 	c.log[last.path] = entry
+	c.logging = false
 	flush(c, false)
 end
 

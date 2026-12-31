@@ -104,7 +104,7 @@ for a missing bracket or quote."
 | Type | Fields | Passes when |
 |---|---|---|
 | `script_line` | `script`, `line`, and `inside`, `after` or `before` | The script has the line, in the right place |
-| `script_no_error` | `script` | The script is there and reads as Lua. On its own it passes on the starter, so pair it with another check |
+| `script_no_error` | `script` | The script is there and reads as Lua. For a “fix the typo” task; if the starter has no typo it passes straight away, so pair it with another check |
 | `object_exists` | `object`, `class` | There is an object with that name |
 | `object_created` | `class`, `object`, `count` | There is one more of that class (and name) than in the starter, or `count` more |
 | `object_resized` | `object`; `axis` with `atLeast` or `atMost` | Its size is not the starter's; or that side is at least or at most so many studs |
@@ -128,7 +128,7 @@ starter does not have. `property` is a name from the starter table below (`color
 changes that). To accept any colour, material or size the child likes, leave `value` out.
 
 Validation stops a check that already passes on the starter, and warns about a name the starter does not
-have.
+have. It cannot read typos, so with a `script_no_error` check among them it does not say “already passes”.
 
 Worked examples, for a lesson whose starter has the script `CountdownScript` in the part `Start Line`:
 

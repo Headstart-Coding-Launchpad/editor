@@ -13,7 +13,9 @@ DB.robloxCodes.KMTR.lesson = TEXTS({ id = "race", title = "Race", studio = { fol
 		checks = { { kind = "line", name = "CountdownScript", parent = "Start Line", line = "for count = 3, 1, -1 do", hint = "Your loop needs `three` numbers." },
 			{ kind = "property", class = "Part", name = "Start Line", property = "Size", type = "Vector3", ["not"] = { { 10, 1, 2 } }, within = 0.05, hint = "Make it longer." } } },
 	{ id = 2, title = "Watch", label = "Task 2 of 3", screen = "watch" },
-	{ id = 3, title = "Play", label = "Task 3 of 3", screen = "studio", steps = { { text = "Play" } } } } })
+	{ id = 3, title = "Play", label = "Task 3 of 3", screen = "studio", steps = { { text = "Play" } } },
+	{ id = 4, title = "Again", label = "Extra", screen = "studio", steps = { { text = "Type" } }, checks = { { kind = "line", name = "CountdownScript", line = "nope()" } } },
+	{ id = 5, title = "More", label = "Extra", screen = "studio", steps = { { text = "Type" } }, checks = { { kind = "line", name = "CountdownScript", line = "nope()" } } } } })
 RUN(1)
 for _, i in ipairs(WIDGET:GetDescendants()) do if i.ClassName == "TextBox" then boxes = (boxes or 0) + 1 end end
 panel.inputs.code, panel.inputs.name = "KMTR", "Mia"
@@ -51,7 +53,7 @@ PRESS("Check my work") RUN(2) n = 0 for _, t in pairs(GET("sessions/race/attempt
 
 -- wrong, then the lesson's hint
 script.Draft = START .. "for count = 3, 1 do\nend" RUN(3) PRESS("Check my work") RUN(2)
-has("hint", SCREEN(), "Your loop needs ") has("hint code", SCREEN(), "three") eq("tutor sees it", me("studentHint").text, "Your loop needs `three` numbers.") eq("status", me("lastRunStatus"), "success") eq("no error now", me("lastRunError"), nil)
+has("hint", SCREEN(), "Your loop needs ") has("hint code", SCREEN(), '<font face="RobotoMono" size="17"') lacks("no raw mark", SCREEN(), "<c>") eq("tutor sees it", me("studentHint").text, "Your loop needs `three` numbers.") eq("status", me("lastRunStatus"), "success") eq("no error now", me("lastRunError"), nil)
 -- the tutor's hint goes over it, then Check puts it away
 SET(ME .. "/teacherHint", { text = "Look at line 3", taskId = "1", at = 5 }) RUN(20)
 has("tutor hint", SCREEN(), "Look at line 3") lacks("over the result", SCREEN(), "Your loop needs") eq("told", me("studentHint").source, "override")
@@ -77,4 +79,34 @@ move(3) RUN(30) has("no check: done", SCREEN(), "I've done it") has("scripts aga
 move(1) RUN(30) has("back: still Correct", SCREEN(), "Correct!") eq("no stale hint", me("studentHint"), nil)
 SET("robloxCodes/KMTR/live/paused", true) RUN(30) has("pause", SCREEN(), "Eyes on your tutor")
 SET("robloxCodes/KMTR/live/paused", false) SET("robloxCodes/KMTR/live/state", "sandbox") RUN(30) eq("no scripts in sandbox", me("currentFiles"), nil)
+-- the tries cannot be read for one check: nothing is remembered from that
+SET("robloxCodes/KMTR/live/state", "active") move(4) RUN(30)
+SET("sessions/race/attemptLog/kid/4", { a = { attemptNumber = 1 }, b = { attemptNumber = 2 } })
+local http, READS, FAIL = game:GetService("HttpService"), 0, false
+local request = http.RequestAsync
+function http:RequestAsync(o)
+	if o.Method == "GET" and string.find(o.Url, "students/kid.json", 1, true) then READS += 1 end
+	if FAIL and o.Method == "GET" and string.find(o.Url, "attemptLog/kid/4.json", 1, true) then return { Success = false, StatusCode = 500, Body = "null" } end
+	return request(self, o)
+end
+local function highest(id) local top = 0 for _, t in pairs(GET("sessions/race/attemptLog/kid/" .. id)) do top = math.max(top, t.attemptNumber) end return top end
+FAIL = true PRESS("Check my work") RUN(3) FAIL = false
+script.Draft = script.Draft .. "\nprint(1)" RUN(3) PRESS("Check my work") RUN(3)
+eq("counted again", highest(4), 4)
+
+-- two checks before the first has counted
+move(5) RUN(30)
+PRESS("Check my work") script.Draft = script.Draft .. "\nprint(2)" PRESS("Check my work") RUN(5)
+eq("one at a time", highest(5), 2)
+
+-- the stream starting again sends the whole node: that is news, our own writes are not
+local node = STREAMS[#STREAMS - 1]
+RUN(10)
+local reads = READS
+node.MessageReceived:Fire('event: patch\ndata: {"path":"/","data":{"panelSeenAt":1}}')
+eq("own write", READS, reads)
+node.MessageReceived:Fire('event: put\ndata: {"path":"/","data":{"displayName":"Mia","panelSeenAt":1,"currentFiles":{"a":"b"}}}')
+eq("snapshot read", READS, reads + 1)
+RUN(2)
+
 print(good .. " good, " .. bad .. " bad, " .. (ERRORS or 0) .. " errors")

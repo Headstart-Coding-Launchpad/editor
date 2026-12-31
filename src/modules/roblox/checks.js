@@ -66,7 +66,15 @@ function buildObject(check, starter, known) {
     ...(check.object ? { name: check.object } : {}),
     ...(check.in ? { parent: check.in } : {}),
   }
-  const more = known ? starter.filter(isThing(wanted)).length + (check.count ?? 1) - 1 : 0
+  // A new place has its own spawn pad, which stays unless the starter brings one.
+  const spare =
+    known &&
+    check.class === 'SpawnLocation' &&
+    isThing(wanted)({ class: 'SpawnLocation', name: 'SpawnLocation', parent: 'Workspace' }) &&
+    !starter.some((node) => node.class === 'SpawnLocation')
+  const more = known
+    ? starter.filter(isThing(wanted)).length + (check.count ?? 1) - 1 + (spare ? 1 : 0)
+    : 0
   return { kind: 'object', ...wanted, more }
 }
 
@@ -261,6 +269,8 @@ export function validateChecksOnStarter(task, n, starter, errors, warnings) {
     return !!problem
   })
   if (problems.some(Boolean)) return
+  // Only the panel reads typos, so a starter with one to fix may look right here.
+  if (checks.some(({ type }) => type === 'script_no_error')) return
   if (checks.every((check) => holds(typeOf(check).build(check, starter), starter))) {
     errors.push(`Task ${n} check already passes on the starter, before the child does anything`)
   }
@@ -286,7 +296,7 @@ export function buildRobloxChecks(task, starter) {
 // the child's to tick.
 export function checkedSteps(task) {
   const lines = listOf(task?.check).filter(
-    ({ type, line }) => type === 'script_line' && isOneLine(line)
+    (check) => check?.type === 'script_line' && isOneLine(check.line)
   )
   return (task?.steps ?? []).flatMap((step, index) =>
     lines.some(({ line }) => hasLine(step?.code, { line })) ? [index + 1] : []

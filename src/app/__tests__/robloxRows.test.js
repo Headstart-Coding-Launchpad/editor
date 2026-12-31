@@ -106,6 +106,16 @@ describe('robloxRow on a Roblox task with a check', () => {
     expect(robloxTaskLine(lesson, task, students, true)).toBe('1 passed · 2 here')
     expect(robloxTaskLine(lesson, task, students, false)).toBe('1 passed')
   })
+
+  it('does not count an older panel’s “I’ve done it” as passed', () => {
+    const panelSteps = { 3: { ticks: [true], doneAt: 5 } }
+    const older = child({ panelVersion: '1.2', panelSteps })
+    const students = [child({ panelSteps }), older]
+    expect(robloxTaskLine(lesson, task, students, true)).toBe('1 passed · 1 says done · 2 here')
+    expect(robloxTaskLine(lesson, task, students, false)).toBe('1 passed · 1 says done')
+    expect(robloxTaskLine(lesson, task, [older], false)).toBe('1 says done')
+    expect(robloxTaskLine(lesson, task, [web()], false)).toBe(null)
+  })
 })
 
 describe('robloxRow on a quiz', () => {
