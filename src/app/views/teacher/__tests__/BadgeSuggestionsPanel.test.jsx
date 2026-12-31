@@ -38,6 +38,7 @@ const SUGGESTIONS = [
 
 function Harness({ initialOpen = true, ...props }) {
   const [open, setOpen] = useState(initialOpen)
+  const [announceOff, setAnnounceOff] = useState(() => new Set())
   return (
     <BadgeSuggestionsPanel
       suggestions={SUGGESTIONS}
@@ -47,6 +48,8 @@ function Harness({ initialOpen = true, ...props }) {
       onSetBadgeSettings={vi.fn(async () => {})}
       open={open}
       onOpenChange={setOpen}
+      announceOff={announceOff}
+      onAnnounceOffChange={setAnnounceOff}
       {...props}
     />
   )

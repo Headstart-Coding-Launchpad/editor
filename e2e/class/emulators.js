@@ -57,20 +57,38 @@ export async function refuseStudentWrites(refuse) {
   await admin('PUT', databaseUrl('.settings/rules'), refuse ? rules : real)
 }
 
-/** A tutor as Admin > Accounts makes one (functions/index.js): custom claims plus a users doc. */
-export async function createTutor({ email, password, displayName, handle }) {
+/**
+ * A tutor as Admin > Accounts makes one (functions/index.js): custom claims plus a users doc.
+ * Returns the account's uid.
+ */
+export async function createTutor({ email, password, displayName, handle, role = 'teacher' }) {
   const accounts = `${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`
   const { localId } = await admin('POST', accounts, { email, password, displayName })
   await admin('POST', `${accounts}:update`, {
     localId,
-    customAttributes: JSON.stringify({ role: 'teacher', handle }),
+    customAttributes: JSON.stringify({ role, handle }),
   })
-  await setDocument(`users/${localId}`, { email, role: 'teacher', displayName, handle })
+  await setDocument(`users/${localId}`, { email, role, displayName, handle })
+  return localId
 }
 
 /** Publishes a lesson in the stored form (answers sealed), like the Builder and the CLI. */
 export function publishLesson(lesson) {
   return setDocument(`lessons/${lesson.id}`, encodeLessonForFirestore(lesson))
+}
+
+/** Links the deck showing this code to a tutor, past the linking screen. */
+export async function linkDeck(tutorUid, code) {
+  const { deckUid } = await readDatabase(`deckPairing/${code}`)
+  return admin('PATCH', databaseUrl(''), {
+    [`deckPairing/${code}/ownerUid`]: tutorUid,
+    [`decks/${tutorUid}/paired/${deckUid}`]: { label: 'Pretend deck', pairedAt: Date.now() },
+  })
+}
+
+/** A link code on some deck's keys since `createdAt`. */
+export function showDeckCode(code, createdAt) {
+  return admin('PUT', databaseUrl(`deckPairing/${code}`), { deckUid: 'some-deck', createdAt })
 }
 
 /** Reads a Realtime Database path, past the rules. Check what was stored; flows assert screens. */

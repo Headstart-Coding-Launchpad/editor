@@ -120,7 +120,7 @@ import { getModuleDefinition } from '../../modules/definitions'
 import { decodeSessionFiles } from '../../shared/workspaceData'
 import { BadgeSignalsContext } from '../../shared/badgeSignalsContext'
 import LiveInkProvider from '../liveInk/LiveInkProvider'
-import PresentationDrawButton from '../liveInk/PresentationDrawButton'
+import PresentationControls from '../components/PresentationControls'
 import { isShowItOptedOut } from '../../shared/showIt'
 
 // The layout a presentation-window Go Live forces on students. The bar has no Explainer /
@@ -1580,53 +1580,17 @@ export default function StudentView({
       ? null
       : identity?.displayName
   const topBarRight = teacherPresentation ? (
-    <div style={s.presentationControls} className="presentation-controls">
-      <ClassCountdownPill
-        countdown={classCountdown}
-        serverTimeOffset={serverTimeOffset}
-        variant="presentation"
-        hideWhenExpired
-      />
-      <button
-        className="btn-ghost presentation-header-btn"
-        style={s.presentationBtn}
-        disabled={currentIndex <= 0}
-        onClick={() => handleSoloNavigate(flatTasks[currentIndex - 1]?.id)}
-        aria-label="Previous"
-        title="Previous task"
-      >
-        ‹ Prev
-      </button>
-      <span style={s.presentationTaskLabel}>
-        Task {currentIndex + 1} / {flatTasks.length}
-      </span>
-      <button
-        className="btn-ghost presentation-header-btn"
-        style={s.presentationBtn}
-        disabled={presenterNextTaskId == null}
-        onClick={() => handleSoloNavigate(presenterNextTaskId)}
-        aria-label="Next"
-        title="Next task"
-      >
-        Next ›
-      </button>
-      <button
-        className={`${isTeacherLiveActive ? 'btn-danger' : 'btn-primary'} presentation-header-btn`}
-        style={s.presentationBtn}
-        onClick={handleToggleTeacherLive}
-        aria-label={isTeacherLiveActive ? 'Stop Live to Students' : 'Go Live to Students'}
-        title={isTeacherLiveActive ? 'Stop Live to Students' : 'Go Live to Students'}
-      >
-        {isTeacherLiveActive ? '■ Stop Live' : '📡 Go Live'}
-      </button>
-      {/* The Pointer / Ink / Highlight toolbar opens from here (closed by default). The
-          Explainer / Both / Code layout switch is gone from this bar (calm presenter, sketch
-          v2): Go Live uses PRESENTER_LAYOUT ('both'). */}
-      <PresentationDrawButton
-        className="btn-ghost presentation-header-btn"
-        style={s.presentationBtn}
-      />
-    </div>
+    <PresentationControls
+      sessionKey={sessionKey}
+      countdown={classCountdown}
+      serverTimeOffset={serverTimeOffset}
+      tasks={flatTasks}
+      taskId={currentTaskId}
+      nextTaskId={presenterNextTaskId}
+      onGoTo={handleSoloNavigate}
+      live={isTeacherLiveActive}
+      onToggleLive={handleToggleTeacherLive}
+    />
   ) : (
     <StudentBarControls
       lead={isPlayground && playgroundControls}
@@ -2366,30 +2330,6 @@ const s = {
     overflow: 'auto',
     padding: '8px 16px',
     minHeight: 0,
-  },
-  presentationControls: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    justifyContent: 'flex-end',
-    minWidth: 0,
-  },
-  presentationBtn: {
-    fontSize: 13,
-    padding: '5px 10px',
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
-  },
-  presentationTaskLabel: {
-    fontFamily: 'var(--font-body)',
-    fontWeight: 600,
-    fontSize: 13,
-    color: '#fff',
-    opacity: 0.9,
-    minWidth: 72,
-    textAlign: 'center',
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
   },
   downloadCodeBtn: {
     fontSize: 13,

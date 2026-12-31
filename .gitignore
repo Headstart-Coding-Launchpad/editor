@@ -20,3 +20,8 @@ headstartcoding-repl-*.json
 .claude
 .codex
 logs/
+
+# The Stream Deck plugin (its dist/ and node_modules/ are covered above)
+stream-deck/build/
+stream-deck/*.sdPlugin/bin/
+stream-deck/*.sdPlugin/logs/

@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions'
 import { firestore, functions } from '../shared/firebase'
 import { useAuth } from '../auth/useAuth'
 import { AdminBadge, AdminCell, AdminTable } from './AdminUi'
+import StreamDeckCard from './StreamDeckCard'
 
 const createAccount = httpsCallable(functions, 'createAccount')
 const setUserRole = httpsCallable(functions, 'setUserRole')
@@ -93,6 +94,7 @@ export default function AccountManagement() {
 
   return (
     <section style={s.section}>
+      <StreamDeckCard />
       <div style={s.header}>
         <h2 style={s.title}>Account Management</h2>
         <button

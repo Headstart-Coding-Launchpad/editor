@@ -253,10 +253,17 @@ export function useTeacherLivePublish({
   // independent of whether the "Go Live" force takeover (teacherLive) is toggled on —
   // see setTeacherLiveReference in useSession.js.
   useEffect(() => {
-    if (!teacherPresentation || !setTeacherLiveReference) return
+    if (!teacherPresentation || !setTeacherLiveReference || !lesson?.type) return
     setTeacherLiveReference(currentTeacherLivePayload())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teacherPresentation, currentTaskId, code, JSON.stringify(files), referenceWorkValue])
+  }, [
+    teacherPresentation,
+    lesson?.type,
+    currentTaskId,
+    code,
+    JSON.stringify(files),
+    referenceWorkValue,
+  ])
 
   // Clear it the moment Presentation View closes, so it never outlives the window.
   // setTeacherLiveReference is deliberately excluded from the deps below — like every

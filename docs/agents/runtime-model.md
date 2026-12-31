@@ -638,6 +638,15 @@ peerHelp/{lessonId}/{requestId}/
 - When the class moves to another task, the teacher's client ends every open request from an earlier task (`endedBy: 'task_changed'`) and clears their opt-ins.
 - **Deploying the rules is required**: the four nodes are new top-level paths, denied by default until `firebase deploy --only database` runs.
 
+## Stream Deck (`decks/{tutorUid}`, `deckPairing/{code}`)
+
+Top-level nodes for a tutor's linked Stream Deck (Ryan OK 31 Dec 2026): `paired`, `names`, `tabs` (what
+the keys show, sometimes a child's first name) and `commands` (key presses). Shapes and commands are in
+`docs/architecture/stream-deck.md`; code in `src/app/deck/`. Only that tutor (admin accounts only for
+now) and a deck they linked can read it; children, other tutors and other admins cannot. An entry goes
+when the class ends or its tab closes. With no deck linked, nothing here is written. **The database
+rules must be live first:** until then every read is refused and nothing happens.
+
 ## Presentation Annotations (`liveInk/{lessonId}`)
 
 The teacher's live pointer, fading ink and text highlights from the Presentation window (see `docs/agents/classroom-behaviours.md`, "Presentation Annotations"). A **top-level** node, never under `sessions/{lessonId}`: every client streams the whole session node, and the pointer moves at ~12Hz, so keeping it there would re-render every student's view on every mouse move. Code: `src/app/liveInk/` (`liveInkData.js` is the shape, `liveInkWriter.js` the writes); `useSession.js` exposes `subscribeLiveInk(callback)` and `createLiveInkWriter()` for `LiveInkProvider`.

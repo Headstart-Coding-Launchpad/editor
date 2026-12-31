@@ -340,9 +340,11 @@ class Classroom {
 }
 
 export const test = base.extend({
-  classroom: async ({ browser }, use, testInfo) => {
+  /** 'admin' for Ryan's own kind of account: `test.use({ tutorRole: 'admin' })`. */
+  tutorRole: ['teacher', { option: true }],
+  classroom: async ({ browser, tutorRole }, use, testInfo) => {
     await resetEmulators()
-    await createTutor(TUTOR)
+    const tutorUid = await createTutor({ ...TUTOR, role: tutorRole })
     await publishLesson(CLASS_LESSON)
 
     const people = []
@@ -360,7 +362,7 @@ export const test = base.extend({
       return page
     }
 
-    await use(new Classroom(arrive, outside, errors))
+    await use(Object.assign(new Classroom(arrive, outside, errors), { tutorUid }))
 
     // Three browsers: say whose screen each failure picture is. Known bugs (`test.fail`) get theirs
     // too, as the picture is what shows the bug.

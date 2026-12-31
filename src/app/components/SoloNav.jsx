@@ -96,6 +96,7 @@ export default function SoloNav({
       {!cs.inPersonalSandbox && (
         <button
           ref={nextRef}
+          data-nav="next"
           className={`btn-secondary${nextSuccess ? ' btn-next-success' : ''}${compact ? ' tap-44' : ''}`}
           style={{
             ...btnStyle,

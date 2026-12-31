@@ -21,6 +21,138 @@
       }
     },
 
+    // A tutor's Stream Deck (docs/architecture/stream-deck.md). `tabs` is what the keys show, with
+    // a child's first name on it at times, so only that tutor and a deck they linked can read it:
+    // no child, no other tutor, no other admin. Admin accounts only for now (Ryan, Dec 2026).
+    "decks": {
+      "$tutorUid": {
+        ".read": "auth != null && auth.uid === $tutorUid && auth.token.role === 'admin'",
+
+        // { deckUid: { label, pairedAt } }: a deck is an anonymous sign-in, linked by the tutor.
+        "paired": {
+          "$deckUid": {
+            ".read": "auth != null && auth.uid === $deckUid",
+            ".write": "auth != null && auth.uid === $tutorUid && auth.token.role === 'admin'",
+            ".validate": "newData.hasChildren(['label', 'pairedAt'])",
+            "label": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "pairedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // false: no first names on the keys.
+        "names": {
+          ".write": "auth != null && auth.uid === $tutorUid && auth.token.role === 'admin'",
+          ".validate": "newData.isBoolean()"
+        },
+
+        "tabs": {
+          ".read": "auth != null && data.parent().child('paired').child(auth.uid).exists()",
+          "$tabId": {
+            ".write": "auth != null && auth.uid === $tutorUid && auth.token.role === 'admin'",
+            // A name (needs, badge) only for a class, and never while anything is being recorded.
+            ".validate": "$tabId.matches(/^t[a-z0-9]{1,12}$/) && newData.hasChildren(['kind', 'task', 'rec', 'usedAt']) && ((!newData.hasChild('needs') && !newData.hasChild('badge')) || (newData.child('kind').val() === 'class' && newData.child('rec/state').val() === 'off'))",
+            "kind": { ".validate": "newData.val() === 'class' || newData.val() === 'recording'" },
+            "usedAt": { ".validate": "newData.isNumber()" },
+            "state": { ".validate": "newData.isString() && newData.val().length <= 12" },
+            "task": {
+              ".validate": "newData.hasChildren(['number', 'of'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(Code|Read|Activity)$/)"
+              },
+              "$figure": {
+                ".validate": "newData.isNumber() && $figure.matches(/^(number|of|startedAt|endsAt)$/)"
+              }
+            },
+            "line": {
+              "$figure": { ".validate": "newData.isNumber() && $figure.matches(/^(number|of)$/)" }
+            },
+            "counts": {
+              "hasCheck": { ".validate": "newData.isBoolean()" },
+              "$count": {
+                ".validate": "newData.isNumber() && $count.matches(/^(here|done|away|needs|badges)$/)"
+              }
+            },
+            // A first name is one word, numbered when two children share it ("Maya 2").
+            "needs": {
+              ".validate": "newData.hasChildren(['ref', 'name']) && newData.parent().child('kind').val() === 'class' && newData.parent().child('rec/state').val() === 'off'",
+              "ref": { ".validate": "newData.isString() && newData.val().length <= 12" },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 30 && newData.val().matches(/^[^ ]+( [0-9]+)?$/)"
+              },
+              "$other": { ".validate": false }
+            },
+            "badge": {
+              ".validate": "newData.hasChildren(['ref', 'name', 'title']) && newData.parent().child('kind').val() === 'class' && newData.parent().child('rec/state').val() === 'off'",
+              "ref": { ".validate": "newData.isString() && newData.val().length <= 12" },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 30 && newData.val().matches(/^[^ ]+( [0-9]+)?$/)"
+              },
+              "title": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "$other": { ".validate": false }
+            },
+            "rec": {
+              ".validate": "newData.child('state').isString() && newData.child('state').val().matches(/^(off|on|paused)$/)",
+              "state": { ".validate": true },
+              "$figure": { ".validate": "newData.isNumber() && $figure.matches(/^(since|ms)$/)" }
+            },
+            // The answer to the last press.
+            "last": {
+              ".validate": "newData.hasChildren(['id', 'ok'])",
+              "id": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "ok": { ".validate": "newData.isBoolean()" },
+              "say": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "$other": { ".validate": false }
+            },
+            // Everything else is a number, a yes/no or one of a few short words.
+            "$other": {
+              ".validate": "($other.matches(/^(next|back|countdownEndsAt|take|cuts)$/) && newData.isNumber()) || ($other.matches(/^(canPause|busy)$/) && newData.isBoolean()) || ($other === 'live' && newData.isString() && newData.val().matches(/^(off|on|child|noWindow)$/)) || ($other === 'asking' && newData.val() === 'mustSee') || ($other === 'then' && newData.isString() && newData.val().matches(/^(line|task|end)$/)) || ($other === 'obs' && newData.isString() && newData.val().matches(/^(on|off|problem)$/))"
+            }
+          }
+        },
+
+        // A key press: only a linked deck makes one, for a tab that is there, and only the tutor's
+        // page takes it away. Nothing here can end a class.
+        "commands": {
+          "$commandId": {
+            ".write": "auth != null && ((!data.exists() && newData.exists() && data.parent().parent().child('paired').child(auth.uid).exists()) || (data.exists() && !newData.exists() && auth.uid === $tutorUid && auth.token.role === 'admin'))",
+            ".validate": "$commandId.length <= 40 && newData.hasChildren(['from', 'tab', 'do', 'at'])",
+            "from": { ".validate": "newData.val() === auth.uid" },
+            "tab": {
+              ".validate": "newData.isString() && root.child('decks').child($tutorUid).child('tabs').child(newData.val()).exists()"
+            },
+            "do": {
+              ".validate": "newData.isString() && newData.val().matches(/^(task\\.(next|back)|needs\\.next|badges\\.(open|close|award|notNow)|countdown\\.(start|add|clear)|live\\.(start|stop)|nudge|rec\\.(start|pause|resume|stop)|line\\.(next|back)|go|restart)$/)"
+            },
+            // Which face the press was meant for ("4", "4 mustSee", "r2", "3:1").
+            "seen": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "$other": { ".validate": false }
+      }
+    },
+
+    // Linking a deck: the deck shows a code for 5 minutes, the tutor types it in and becomes its
+    // owner here, and the deck learns whose it is. Codes cannot be listed.
+    "deckPairing": {
+      "$code": {
+        ".read": "auth != null && (auth.token.role === 'admin' || data.child('deckUid').val() === auth.uid)",
+        ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('createdAt').val() < now - 300000) && newData.child('createdAt').val() === now && !newData.hasChild('ownerUid')) || (newData.exists() && auth.token.role === 'admin' && data.child('createdAt').val() >= now - 300000 && !data.hasChild('ownerUid') && newData.child('deckUid').val() === data.child('deckUid').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('ownerUid').val() === auth.uid) || (!newData.exists() && (data.child('deckUid').val() === auth.uid || data.child('ownerUid').val() === auth.uid)))",
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/) && newData.hasChildren(['deckUid', 'createdAt'])",
+        "deckUid": {
+          ".validate": "newData.isString() && (newData.val() === auth.uid || newData.val() === data.val())"
+        },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "ownerUid": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    },
+
     "sessions": {
       // Admins can list every session at once (Admin Portal Sessions panel).
       // Per-lesson reads below need a sign-in (students sign in anonymously; #288).

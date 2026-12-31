@@ -4,6 +4,7 @@ import {
   createBadgeBulkId,
   resolveBadge,
   showSuggestionTaskLabel,
+  suggestionDecision,
   suggestionTaskLabel,
 } from '../../../badges/badgeDisplay'
 import { getRuleBackedBadges } from '../../../badges/registry'
@@ -39,6 +40,9 @@ const AUTO_AWARD_TITLE = `Award these without a click: ${getRuleBackedBadges()
  * @param {Function} props.onSetBadgeSettings useSession's setBadgeSettings
  * @param {boolean} props.open
  * @param {(open: boolean) => void} props.onOpenChange
+ * @param {Set<string>} props.announceOff rows with Announce unticked (`studentId:badgeId`), kept by
+ *   TeacherView because an award from the Stream Deck heeds it too
+ * @param {Function} props.onAnnounceOffChange its state setter
  * @param {number} [props.focusRequest] bump to open, scroll to and focus the panel
  */
 export default function BadgeSuggestionsPanel({
@@ -49,10 +53,11 @@ export default function BadgeSuggestionsPanel({
   onSetBadgeSettings,
   open,
   onOpenChange,
+  announceOff,
+  onAnnounceOffChange,
   focusRequest = 0,
 }) {
   const headerRef = useRef(null)
-  const [announceOff, setAnnounceOff] = useState(() => new Set())
   const [pending, setPending] = useState(() => new Map())
   const [done, setDone] = useState(() => new Set())
   const [notice, setNotice] = useState(null)
@@ -121,14 +126,11 @@ export default function BadgeSuggestionsPanel({
     setNotice(null)
     const results = await Promise.allSettled(
       list.map((suggestion) =>
-        onDecideBadge(suggestion.studentId, suggestion.badgeId, {
-          status,
-          source: 'rule',
-          reason: suggestion.reason ?? null,
-          taskId: suggestion.taskId ?? null,
-          announce: status === 'awarded' ? announce : false,
-          bulkId,
-        })
+        onDecideBadge(
+          suggestion.studentId,
+          suggestion.badgeId,
+          suggestionDecision(suggestion, status, { announce, bulkId })
+        )
       )
     )
     setPendingKeys(keys, null)
@@ -153,7 +155,7 @@ export default function BadgeSuggestionsPanel({
   }
 
   function toggleAnnounce(key) {
-    setAnnounceOff((prev) => {
+    onAnnounceOffChange((prev) => {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
       else next.add(key)

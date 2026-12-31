@@ -3,3 +3,6 @@
 # width, which reflows whole files on any edit and buys nothing - `npm run docs:check`
 # is what actually governs these. Formatting is for code.
 *.md
+
+# Elgato's packer writes this one in its own format
+stream-deck/*.sdPlugin/manifest.json
