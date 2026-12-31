@@ -70,6 +70,7 @@
 // Ryan OK 29 Dec 2026 ('Yes merge small fixes', asked as +36): integrate/small-fixes-29-dec, 226307 -> 226343.
 // Ryan OK 30 Dec 2026 ('Cool yes merge class link', asked as +33): fix/class-link-rejoin, 226343 -> 226376.
 // Ryan OK 30 Dec 2026 ('Yes merge scratch', asked as +206): feature/scratch-room, 226376 -> 226582, ScratchWorkspace.jsx 5087 -> 5120, LessonTaskContent.jsx 1583 -> 1642.
+// Ryan OK 31 Dec 2026 ('Yes merge carry', asked as +21): fix/scratch-carry-push, 226582 -> 226603, useStudentCodeState.js 4187 -> 4208.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

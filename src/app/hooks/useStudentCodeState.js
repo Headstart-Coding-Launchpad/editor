@@ -263,6 +263,9 @@ export function useStudentCodeState({
   const [sandboxPushedWork, setSandboxPushedWork] = useState(null)
   const [pushedWork, setPushedWork] = useState(null)
   const [pushedStageIndex, setPushedStageIndex] = useState(null)
+  // A tutor's complete code sent during a cross-lesson carry hold: its task id, until the
+  // workspace loads it (reported then) or it is dropped.
+  const heldCompleteTaskRef = useRef(null)
   // Generic work slot (module contract v2, plan steps 4.3–4.5; every definition declares
   // `workSlot` + `checking`): the work value tagged with its module and task, a code string,
   // Arcade's `{ code, arcadeDesign }`, html's `{ files, activeFile }`, Scratch's reported states, a
@@ -513,6 +516,7 @@ export function useStudentCodeState({
     const restoredCode = workSlot.stored(restored)?.work
     restoredCodeRef.current = typeof restoredCode === 'string' ? restoredCode : null
     if (workSlot.workspaceOwned) {
+      heldCompleteTaskRef.current = null
       setPushedWork(restored)
       if (stageIndex !== undefined) setPushedStageIndex(stageIndex)
     } else {
@@ -1048,16 +1052,24 @@ export function useStudentCodeState({
     if (reason) recordCarryFallback(crossLessonFallbackRecord(taskId, carry, reason))
     // The hold ended: load the task again, now from the carried work or the starter. Nothing
     // was editable while held, so nothing of the student's is replaced.
+    if (previous.taskId !== taskId || previous.state !== 'hold' || state === 'hold') return
+    // Work pushed during the hold must not load over the child's carried work. With nothing
+    // carried it stays for the workspace (Scratch) to load over the starter.
+    const carried = state === 'found'
+    if (carried) {
+      heldCompleteTaskRef.current = null
+      setPushedWork(null)
+      setPushedStageIndex(null)
+    }
     if (
-      previous.taskId === taskId &&
-      previous.state === 'hold' &&
-      state !== 'hold' &&
       (phase === 'lesson' || phase === 'solo') &&
       effectiveIdentity &&
       lesson &&
       !inPersonalSandboxRef.current
     ) {
       loadTaskContent(taskId)
+      // The load forgets the stage of pushed work that is still waiting.
+      if (!carried) setPushedStageIndex(pushedStageIndex)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [crossLessonCarry.state, crossLessonCarry.taskId])
@@ -1656,6 +1668,7 @@ export function useStudentCodeState({
     // Clear any work pushed to a workspace-owned module (reset/stage/solution/teacher edit) so
     // it can't overwrite the next task's initial blocks after the workspace remounts.
     setPushedWork(null)
+    heldCompleteTaskRef.current = null
   }
 
   function updateTargetedStageOffer(task, evaluation, passed) {
@@ -1891,14 +1904,15 @@ export function useStudentCodeState({
     // A reset to the complete code (the Complete tab, or a stage whose role is complete) puts
     // the answer in front of the student: a pass after it is not a real pass.
     const resetStage = action.match(/^stage_(\d+)$/)
-    if (
+    const showsComplete =
       action === 'complete' ||
       (resetStage && getStageRole(task.codeStages?.[parseInt(resetStage[1], 10)]) === 'complete')
-    ) {
-      badgeSignals.reportCompleteShown(currentTaskId, 'teacherReset')
-    }
-
     const slotDefinition = workSlotDefinition(lesson.type)
+    // Sent during a carry hold it is not on screen yet, and may never be (Arcade saves it).
+    const held =
+      crossLessonCarryFor(currentTaskId)?.state === 'hold' &&
+      !slotDefinition?.workSlot.remoteResetPersists
+    if (showsComplete && !held) badgeSignals.reportCompleteShown(currentTaskId, 'teacherReset')
     if (slotDefinition) {
       // A workspace-owned module (Scratch) also learns which stage is now active (null for the
       // starter or complete).
@@ -1907,6 +1921,7 @@ export function useStudentCodeState({
         slotDefinition.workSlot.fromResetTarget(target, task, action),
         { stageIndex: target.stageIndex }
       )
+      if (showsComplete && held) heldCompleteTaskRef.current = currentTaskId
       // Only a module whose extras have no other save on reset (Arcade's design) persists the
       // reset and, while watched, mirrors the extras; everyone else's record is left until the
       // next edit or snapshot.
@@ -4117,7 +4132,13 @@ export function useStudentCodeState({
     handleScratchChange,
     readTeacherSandboxWork: () => scratchStore.readSandbox(),
     memorySandbox,
-    consumePushedWork: (sandbox) => (sandbox ? setSandboxPushedWork : setPushedWork)(null),
+    consumePushedWork: (sandbox) => {
+      if (sandbox) return setSandboxPushedWork(null)
+      if (heldCompleteTaskRef.current === currentTaskId)
+        badgeSignals.reportCompleteShown(currentTaskId, 'teacherReset')
+      heldCompleteTaskRef.current = null
+      setPushedWork(null)
+    },
     handleScratchCheck,
     reportRun,
     handleWorkChange,
