@@ -67,6 +67,7 @@ export function watchPresentation(sessionKey, { onOpen, onUsed }) {
 export function usePresentationDeck(sessionKey, act) {
   const latest = useLatestRef(act)
   useEffect(() => {
+    if (!window.BroadcastChannel) return undefined // an old browser: only the deck goes without
     const channel = new BroadcastChannel(nameOf(sessionKey))
     const tell = (message) => channel.postMessage(message)
     const stopped = new AbortController()

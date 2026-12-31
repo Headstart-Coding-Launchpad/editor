@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pretend Stream Deck</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #f3f3f8;
+        font-family: 'Segoe UI', sans-serif;
+      }
+      #deck {
+        display: grid;
+        grid-template-columns: repeat(5, 144px);
+        gap: 18px;
+        width: max-content;
+        padding: 26px;
+        border-radius: 28px;
+        background: #26262e;
+      }
+      #deck button {
+        width: 144px;
+        height: 144px;
+        padding: 0;
+        border: 0;
+        border-radius: 18px;
+        background: none;
+        cursor: pointer;
+        touch-action: none;
+      }
+      #deck svg {
+        display: block;
+        border-radius: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="deck" aria-label="Stream Deck"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

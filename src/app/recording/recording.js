@@ -1,10 +1,12 @@
 import { completeCodeOf, starterCodeOf } from '../../modules/moduleContract.js'
+import { getTaskActivity } from '../../activities/registry.pure.js'
+import { isCodeTask } from '../../shared/composedLesson.js'
 import { filterTasksByMode, flattenTasks } from '../../shared/taskUtils.js'
 import { getTaskScript } from '../../shared/taskScript.js'
 import { formatClock } from '../timingRun/timingRun.js'
 
 // Recording mode: pure functions over one recording, { id, lessonId, lessonTitle, startedAt,
-// stoppedAt, tasks: [{ taskId, title }], visits: [{ taskId, at }], goes: { [taskId]: at } }.
+// stoppedAt, tasks: [{ taskId, title, kind }], visits: [{ taskId, at }], goes: { [taskId]: at } }.
 // Restart task adds a visit with `restart` and marks the task's earlier ones `cut` (a bad take).
 // With OBS linked: obs (Start asked OBS to record), obsFile (the file OBS says it saved).
 // Until Start recording is pressed, startedAt is null and the one visit is the task on screen.
@@ -30,6 +32,7 @@ export function newRecording(lesson, lessonId, now) {
       return {
         taskId: t.id,
         title: t.title || `Task ${i + 1}`,
+        kind: getTaskActivity(t) ? 'Activity' : isCodeTask(t) ? 'Code' : 'Read', // Stream Deck
         ...(script.length && { script, had }),
       }
     }),

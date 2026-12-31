@@ -27,7 +27,7 @@ const CLASS = {
 const RECORDING = {
   kind: 'recording',
   usedAt: 1000,
-  task: { number: 1, of: 3 },
+  task: { number: 1, of: 3, kind: 'Code' },
   line: { number: 1, of: 2 },
   then: 'line',
   take: 2,

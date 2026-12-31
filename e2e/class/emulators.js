@@ -57,20 +57,30 @@ export async function refuseStudentWrites(refuse) {
   await admin('PUT', databaseUrl('.settings/rules'), refuse ? rules : real)
 }
 
-/** A tutor as Admin > Accounts makes one (functions/index.js): custom claims plus a users doc. */
-export async function createTutor({ email, password, displayName, handle }) {
+/**
+ * A tutor as Admin > Accounts makes one (functions/index.js): custom claims plus a users doc.
+ * Returns the account's uid.
+ */
+export async function createTutor({ email, password, displayName, handle, role = 'teacher' }) {
   const accounts = `${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`
   const { localId } = await admin('POST', accounts, { email, password, displayName })
   await admin('POST', `${accounts}:update`, {
     localId,
-    customAttributes: JSON.stringify({ role: 'teacher', handle }),
+    customAttributes: JSON.stringify({ role, handle }),
   })
-  await setDocument(`users/${localId}`, { email, role: 'teacher', displayName, handle })
+  await setDocument(`users/${localId}`, { email, role, displayName, handle })
+  return localId
 }
 
 /** Publishes a lesson in the stored form (answers sealed), like the Builder and the CLI. */
 export function publishLesson(lesson) {
   return setDocument(`lessons/${lesson.id}`, encodeLessonForFirestore(lesson))
+}
+
+/** Links a pretend Stream Deck to a tutor, as the linking screen will. */
+export function linkDeck(tutorUid, deckUid) {
+  const link = { label: 'Pretend deck', pairedAt: Date.now() }
+  return admin('PUT', databaseUrl(`decks/${tutorUid}/paired/${deckUid}`), link)
 }
 
 /** Reads a Realtime Database path, past the rules. Check what was stored; flows assert screens. */

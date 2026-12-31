@@ -18,11 +18,12 @@ function clockOf(rec, offset) {
 function summaryOf({ rec, state, offset }) {
   const task = currentTask(rec)
   const line = scriptLine(rec)
+  const { kind } = rec.tasks[task.number - 1]
   const restarts = rec.visits.filter((v) => v.restart && v.taskId === task.taskId).length
   const more = line && line.number < line.of
   return {
     kind: 'recording',
-    task: { number: task.number, of: rec.tasks.length },
+    task: { number: task.number, of: rec.tasks.length, ...(kind && { kind }) },
     ...(line && { line: { number: line.number, of: line.of } }),
     then: more ? 'line' : task.number < rec.tasks.length ? 'task' : 'end',
     take: restarts + 1,

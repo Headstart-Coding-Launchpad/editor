@@ -106,6 +106,16 @@ export default [
     },
   },
 
+  // The pretend Stream Deck, a page only the dev server serves (docs/TESTING.md)
+  {
+    files: ['dev/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.browser },
+    },
+  },
+
   // Playwright e2e tests
   {
     files: ['e2e/**/*.spec.js', 'e2e/class/**/*.js'],

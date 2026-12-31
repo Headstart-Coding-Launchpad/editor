@@ -59,6 +59,9 @@
             "state": { ".validate": "newData.isString() && newData.val().length <= 12" },
             "task": {
               ".validate": "newData.hasChildren(['number', 'of'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(Code|Read|Activity)$/)"
+              },
               "$figure": {
                 ".validate": "newData.isNumber() && $figure.matches(/^(number|of|startedAt|endsAt)$/)"
               }

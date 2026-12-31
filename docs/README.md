@@ -137,6 +137,11 @@ Design of the Space station activity (Phase 1, Mouse and Keyboard Lessons 1-4): 
 
 **Load when:** building or changing the station activity, its carry slot or its tutor views.
 
+### [architecture/stream-deck.md](architecture/stream-deck.md)
+A tutor's Stream Deck: how it links, what the keys can show (first names and when never), every key press and what it does, and the pretend deck.
+
+**Load when:** changing `src/app/deck/`, the `decks` database rules, or a button a key presses (moving the class, Go Live, countdown, badges, nudge, the recording strip), or building the plugin.
+
 ### [architecture/scratch-block-icons-plan.md](architecture/scratch-block-icons-plan.md)
 Accepted implementation reference for the readable emoji/icon cues on Scratch blocks across Markdown, editor pickers, and Blockly labels.
 

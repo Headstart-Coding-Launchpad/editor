@@ -208,6 +208,7 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
+| `e2e/class/deck.class.js` | A class and a recording run from a pretend Stream Deck (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
 
 **Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
@@ -236,7 +237,8 @@ test('a run still shows when the tutor opens the student later', async ({ classr
 
 - Every test starts from empty emulators, one tutor account and the lesson in `e2e/class/lesson.js`.
   For another lesson, pass it: `classroom.start(myLesson)`. For another order of arrival, use
-  `classroom.tutor()` and `classroom.student('Student One')` yourself.
+  `classroom.tutor()` and `classroom.student('Student One')` yourself. `test.use({ tutorRole: 'admin' })`
+  makes the tutor an admin account.
 - `tutor`, `one` and `two` have what a person does (`typeCode`, `run`, `lookBackAt`, `moveClassTo`,
   `openStudent`, `closeStudent`, `editCodeOf`, `removeStudent`, `endSession`, `restartSession`,
   `reload`, `reopenLink`) and `page` for the rest. A lost connection is
