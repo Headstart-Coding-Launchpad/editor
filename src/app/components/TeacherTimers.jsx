@@ -5,9 +5,10 @@ import {
   getTotalEstimatedMinutes,
 } from '../../shared/taskUtils'
 import { formatClock } from '../../shared/timeAgo'
+import { ClassRecordingLine } from '../recording/ClassRecordingBar'
 import ClassCountdownPill from './ClassCountdownPill'
 
-export default function TeacherTimers({ session, task, tasks, serverTimeOffset = 0 }) {
+export default function TeacherTimers({ session, task, tasks, serverTimeOffset = 0, recorder }) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export default function TeacherTimers({ session, task, tasks, serverTimeOffset =
           variant="teacher"
         />
       )}
+      {recorder && <ClassRecordingLine recorder={recorder} />}
       {showTaskCountdown && (
         <div
           className={`teacher-timer-card teacher-timer-card--task${taskExpired ? ' teacher-timer-card--expired' : ''}`}

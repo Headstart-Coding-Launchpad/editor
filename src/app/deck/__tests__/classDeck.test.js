@@ -424,3 +424,65 @@ it('a command that is not one of the class keys does nothing', async () => {
   expect((await press('session.end')).ok).toBe(false)
   expect((await press('constructor')).ok).toBe(false)
 })
+
+describe('recording the class', () => {
+  const recorder = (is, more) => ({
+    state: { saved: true, linked: true, busy: false, output: is ? 'on' : 'off', problem: null },
+    rec: is && {
+      startedAt: 900_000,
+      pauses: is === 'explain' ? [] : [{ at: 960_000, until: null }],
+      marks: [{ at: 960_000, taskId: 't2', is }],
+    },
+    startClass: vi.fn(),
+    record: vi.fn(),
+    pause: vi.fn(),
+    yourGo: vi.fn(),
+    ...more,
+  })
+  const paused = (is, more) =>
+    recorder(is, { state: { ...recorder(is).state, output: 'paused' }, ...more })
+
+  it('is not on the keys of a tutor who never linked OBS', async () => {
+    expect(shown).not.toHaveProperty('obs')
+    expect(await press('rec.start')).toMatchObject({ ok: false, say: 'OBS IS NOT LINKED' })
+  })
+
+  it('starts the class, then one press a task', async () => {
+    const waiting = recorder(null)
+    set({ recorder: waiting, session: { ...input.session, state: 'waiting' } })
+    expect(shown).toMatchObject({ obs: 'on', rec: { state: 'off' } })
+    await press('rec.start')
+    expect(waiting.startClass).toHaveBeenCalledOnce()
+
+    const going = recorder('explain')
+    set({ recorder: going, recording: true, session: { ...input.session, state: 'active' } })
+    expect(shown.rec).toEqual({ state: 'on', since: 900_000 })
+    expect(shown).not.toHaveProperty('needs')
+    await press('go')
+    expect(going.yourGo).toHaveBeenCalledOnce()
+    expect(await press('rec.start')).toMatchObject({ ok: false })
+    expect(going.record).not.toHaveBeenCalled()
+  })
+
+  it('says why it is paused, and never records a child’s work from a press', async () => {
+    set({ recording: true, recorder: paused('theirGo') })
+    expect(shown).toMatchObject({ canPause: true, rec: { state: 'paused', ms: 60_000 } })
+    expect(shown.rec).not.toHaveProperty('since')
+    set({ recorder: paused('paused') })
+    expect(shown.rec).toEqual({ state: 'paused', ms: 60_000, since: 960_000 })
+    const child = paused('childWork')
+    set({ recorder: child })
+    expect(shown.canPause).toBe(false)
+    expect(await press('rec.resume')).toMatchObject({ ok: false })
+    expect(child.record).not.toHaveBeenCalled()
+  })
+
+  it('says CHECK OBS when it is on the wrong scene or the link dropped', () => {
+    set({ recorder: recorder(null, { wrongScene: true }) })
+    expect(shown.obs).toBe('problem')
+    const lost = recorder('explain')
+    set({ recording: true, recorder: { ...lost, state: { ...lost.state, linked: false } } })
+    expect(shown.obs).toBe('problem')
+    expect(shown.rec.state).not.toBe('off') // so no name can be on a key
+  })
+})

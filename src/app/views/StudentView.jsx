@@ -122,6 +122,7 @@ import { decodeSessionFiles } from '../../shared/workspaceData'
 import { BadgeSignalsContext } from '../../shared/badgeSignalsContext'
 import LiveInkProvider from '../liveInk/LiveInkProvider'
 import PresentationControls from '../components/PresentationControls'
+import { useNamesOff } from '../recording/namesOff'
 import { isShowItOptedOut } from '../../shared/showIt'
 
 // The layout a presentation-window Go Live forces on students. The bar has no Explainer /
@@ -254,10 +255,11 @@ export default function StudentView({
   })
   // A session its tutor left without ending (crashed tab) is no session: students get the
   // Join/Solo choice instead of waiting for a tutor who isn't coming (staleSessions.js).
-  const session = useMemo(
+  const freshSession = useMemo(
     () => (isStaleSession(liveSession, Date.now(), { byAge: false }) ? null : liveSession),
     [liveSession]
   )
+  const session = useNamesOff(freshSession, teacherPresentation) // while OBS films it
   const {
     identity,
     loaded: identityLoaded,
@@ -286,8 +288,7 @@ export default function StudentView({
       ),
     [baseLesson, session?.lessonOverrideTasks, classCopyCodeKey, ownCopyCodeKey]
   )
-  // Derive firstTaskId from the post-override lesson so solo-mode students start on a valid task.
-  // If an explicit initialTaskId was provided (e.g. builder preview), honour it over the lesson's first task.
+  // From the post-override lesson, so solo students start on a valid task; an initialTaskId wins.
   const firstTaskId = useMemo(
     () =>
       initialTaskId ??
@@ -561,7 +562,6 @@ export default function StudentView({
     soundsOff: !!session?.badgeSettings?.soundsOff,
   })
   // "Show complete" fills in the answer, which passes the checks: that pass isn't celebrated.
-  // (cs is a new object every render, so this wrapper costs nothing extra.)
   const runtimeAwayRef = useRuntimeAway(
     `${lessonId}|${phase}|${currentTaskId}|${viewingTaskId}|${cs.inPersonalSandbox}`
   )

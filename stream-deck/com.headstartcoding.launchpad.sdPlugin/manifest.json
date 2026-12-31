@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.headstartcoding.launchpad",
   "Name": "LaunchPad",
-  "Version": "1.0.1.0",
+  "Version": "1.1.0.0",
   "Author": "Headstart Coding",
   "Description": "Runs a live LaunchPad class, or a lesson being recorded, from the keys.",
   "Category": "LaunchPad",
@@ -198,6 +198,40 @@
       "UUID": "com.headstartcoding.launchpad.next-task",
       "Icon": "imgs/keys/next-task",
       "Tooltip": "Hold to move the class on.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Class recording: pause, record",
+      "UUID": "com.headstartcoding.launchpad.class-rec",
+      "Icon": "imgs/keys/class-rec",
+      "Tooltip": "Whether the class is being recorded. Press to pause or record.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "SupportedInKeyLogicActions": false,
+      "States": [
+        {
+          "Image": "imgs/key"
+        }
+      ]
+    },
+    {
+      "Name": "Class recording: start, your go",
+      "UUID": "com.headstartcoding.launchpad.class-rec-next",
+      "Icon": "imgs/keys/class-rec-next",
+      "Tooltip": "The next press: start class, your go, Go Live, stop live or record.",
       "Controllers": [
         "Keypad"
       ],

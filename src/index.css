@@ -1558,6 +1558,109 @@ section:has(> .ui-tabs--ideas) {
   background: #f3efff;
 }
 
+/* Recording the class with OBS (ClassRecordingBar.jsx), only on a computer with OBS linked: the
+   status and its buttons lead the top row, and one line sits between the clocks under it. */
+.class-rec {
+  overflow: hidden;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #f9a408;
+  color: #1c1526;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.class-rec--rec,
+.class-rec--bad {
+  background: #dc2626;
+  color: #fff;
+}
+
+.class-rec--ready {
+  background: #fff;
+  color: #166534;
+}
+
+.teacher-session-controls .class-rec__main,
+.teacher-session-controls .class-rec__live,
+.class-rec-line__again {
+  border: 0;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.teacher-session-controls .class-rec__main {
+  padding: 8px 14px;
+  background: #ffd43b;
+  color: #1c1526;
+  font-size: 15px;
+}
+
+.teacher-session-controls .class-rec__live {
+  background: #fff;
+  color: var(--colour-primary-dark);
+  box-shadow: 0 0 0 3px #ffd43b;
+}
+
+/* The next press is Start Session, or Stop live: it is ringed too. REC already says he is live. */
+.teacher-session-controls--rec .teacher-top-row__start {
+  order: -1;
+  box-shadow: 0 0 0 3px #ffd43b;
+}
+
+.teacher-session-controls--rec > .class-rec {
+  order: -2;
+}
+
+.teacher-session-controls--rec .teacher-go-live__chip {
+  display: none !important;
+}
+
+.teacher-session-controls--rec .teacher-go-live__chip + .btn-danger {
+  box-shadow: 0 0 0 3px #ffd43b;
+}
+
+.class-rec-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 12px;
+  border: 2px solid #d97706;
+  border-radius: 8px;
+  background: #fff6de;
+  color: #1c1526;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.class-rec-line--alert {
+  justify-content: space-between;
+  border-color: #b45309;
+  background: #f9a408;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.class-rec-line__again {
+  flex: none;
+  padding: 6px 24px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 15px;
+}
+
 /* Class tools (ClassToolsMenu.jsx): the menu button, a chip per tool in use (time left, poll
    answers, the task's rating, a saved call), and the tools' popovers under its right edge. */
 .class-tools {

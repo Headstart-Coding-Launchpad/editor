@@ -286,3 +286,59 @@ describe('the answer', () => {
     expect(words(Date.now())[NEEDS]).toBe('NOT SENT')
   })
 })
+
+describe('recording the class', () => {
+  const REC = 4
+  const NEXT_PRESS = 9
+  const recording = (more) => {
+    show({}) // the last press is not waited for any more
+    words(0)
+    show({ t1: { ...CLASS, needs: undefined, obs: 'on', ...more } })
+  }
+  const both = (now) => [REC, NEXT_PRESS].map((index) => words(now)[index])
+  const tap = (index, now = 0) => {
+    deck.down(keys[index], now)
+    deck.up(keys[index], now)
+    return sent().at(-1).do
+  }
+
+  it('is dark until OBS is linked', () => {
+    show({ t1: CLASS })
+    expect(both(0)).toEqual(['', ''])
+  })
+
+  it('shows what it is doing, and the press that comes next', () => {
+    recording({ state: 'waiting' })
+    expect(both(0)).toEqual(['off', 'START class'])
+    expect(tap(NEXT_PRESS)).toBe('rec.start')
+
+    recording({ canPause: true, rec: { state: 'on', since: 0 } })
+    expect(both(250_000)).toEqual(['4:10', 'YOUR GO'])
+    expect(tap(NEXT_PRESS)).toBe('go')
+    expect(tap(REC)).toBe('rec.pause')
+
+    recording({ canPause: true, rec: { state: 'paused', ms: 250_000 } })
+    expect(both(0)).toEqual(['their go', 'GO LIVE'])
+
+    recording({ live: 'on', canPause: true, rec: { state: 'on', since: 0 } })
+    expect(both(302_000)).toEqual(['5:02', 'LIVE hold to stop'])
+
+    recording({ live: 'child', canPause: false, rec: { state: 'paused', ms: 1 } })
+    expect(both(0)).toEqual(['PAUSED', 'no names'])
+  })
+
+  it('flashes when he paused it and forgot', () => {
+    recording({ canPause: true, rec: { state: 'paused', ms: 1, since: 0 } })
+    expect(both(119_000)).toEqual(['PAUSED', 'RECORD'])
+    expect(both(120_000)).toEqual(['STILL PAUSED', 'RECORD'])
+    expect(deck.look([keys[REC]], 120_000)).not.toEqual(deck.look([keys[REC]], 120_500))
+    expect(tap(NEXT_PRESS)).toBe('rec.resume')
+  })
+
+  it('says to check OBS, and still starts the class', () => {
+    recording({ obs: 'problem', state: 'waiting' })
+    expect(both(0)).toEqual(['CHECK OBS', 'START class'])
+    recording({ obs: 'problem' })
+    expect(both(0)).toEqual(['CHECK OBS', ''])
+  })
+})

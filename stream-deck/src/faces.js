@@ -214,9 +214,69 @@ function moveKeys({ task, next, back, asking }) {
   ]
 }
 
+const FORGOT_MS = 2 * 60 * 1000 // paused by hand this long, the key flashes
+const PAUSED = 'PAUSED'
+
+// Recording the class (sketch 2, Ryan OK 31 Dec 2026): what it is doing, and beside it the press
+// that comes next. Dark for a tutor who has not linked OBS, who sends no `obs`.
+function classRecordingKeys(entry, now) {
+  const { state, rec, obs, canPause, live } = entry
+  if (!obs) return [BLANK, BLANK]
+  const red = (icon, lines, more) => ({ tone: 'rec', icon, lines, ...more })
+  const start = act(
+    [
+      ['START', 24],
+      ['class', 18],
+    ],
+    { tap: { do: 'rec.start' } }
+  )
+  const record = (what) => red('dot', [['RECORD', 22]], { tap: { do: what } })
+  const next = {
+    off: state === 'waiting' ? start : record('rec.start'),
+    on:
+      live === 'on'
+        ? liveKey(entry)
+        : wants(
+            [
+              ['YOUR', 26],
+              ['GO', 20],
+            ],
+            { tap: { do: 'go' } }
+          ),
+  }
+  if (obs === 'problem')
+    return [
+      wants([
+        ['CHECK', 24],
+        ['OBS', 34],
+      ]),
+      state === 'waiting' ? start : BLANK,
+    ]
+  if (rec.state === 'off') return [tell([['off', 20, true]], { icon: 'ring' }), next.off]
+  if (rec.state === 'on')
+    return [red('dot', [[clock(now - rec.since), 28]], { tap: { do: 'rec.pause' } }), next.on]
+  const paused = (lines, more) => wants(lines, { icon: 'pause', ...more })
+  if (!canPause) return [paused([[PAUSED, 20]]), tell([['no names', 18, true]])]
+  const tap = { do: 'rec.resume' }
+  if (rec.since == null) return [paused([['their go', 20]], { tap }), liveKey(entry)]
+  const forgot = now - rec.since >= FORGOT_MS
+  const face = forgot
+    ? {
+        tone: Math.floor(now / 500) % 2 ? 'wants' : 'live',
+        lines: [
+          ['STILL', 26],
+          [PAUSED, 22],
+        ],
+        tap,
+      }
+    : paused([[PAUSED, 20]], { tap })
+  return [face, record('rec.resume')]
+}
+
 function classFaces(entry, now) {
   const [badge, award, notNow] = badgeKeys(entry)
   const [back, next] = moveKeys(entry)
+  const [classRec, classRecNext] = classRecordingKeys(entry, now)
   return {
     task: taskKey(entry, now),
     done: doneKey(entry.counts),
@@ -229,6 +289,8 @@ function classFaces(entry, now) {
     'go-live': liveKey(entry),
     'back-task': back,
     'next-task': next,
+    'class-rec': classRec,
+    'class-rec-next': classRecNext,
   }
 }
 
