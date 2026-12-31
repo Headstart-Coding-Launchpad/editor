@@ -41,13 +41,20 @@ export default function TaskNavigator({
   // optional tasks. Their rows stay visible, greyed, and still preview when clicked.
   skipOptional = false,
   onSkipOptionalChange,
+  // (task, isCurrent) => a task's own line, null for none, undefined for the usual one (a Roblox
+  // lesson's "1 says done · 6 here"; robloxTaskLine).
+  taskLine,
 }) {
   const total = students.length
   const runCount = students.filter((st) => st.lastRunStatus != null && st.lastRunAt).length
   const checkCount = students.filter((st) => st.checkPassed).length
-  // The current task's line under its title. An information task has nothing to run, so it
+  // A task's line under its title (only the current one has the usual one). An information task has nothing to run, so it
   // has no line (it used to say "0/2 run"); a quiz or activity counts answers, not runs.
   function statLine(task) {
+    if (total === 0) return null
+    const isCurrent = task.id === currentTaskId
+    const own = taskLine?.(task, isCurrent)
+    if (own !== undefined || !isCurrent) return own
     if (task?.taskType === 'information') return null
     const checked = task?.check != null ? ` · ${checkCount} ✅` : ''
     if (isHostedActivityTask(task)) {
@@ -59,6 +66,7 @@ export default function TaskNavigator({
   const flatTasks = flattenTasks(tasks)
   const optionalCount = countOptionalTasks(flatTasks)
   const optionalAhead = countOptionalAhead(flatTasks, currentTaskId)
+  const hasFooter = isSandbox || !!onSandbox || (optionalCount > 0 && !!onSkipOptionalChange)
   const isSkipped = (task) => skipOptional && isOptionalTask(task) && task.id !== currentTaskId
   // While the tutor previews another task, the class's own row says so.
   const previewing = previewTaskId != null && previewTaskId !== currentTaskId
@@ -150,9 +158,7 @@ export default function TaskNavigator({
                           {isCurrent && previewing && (
                             <span style={s.classHereTag}>class is here</span>
                           )}
-                          {isCurrent && total > 0 && statLine(task) && (
-                            <span style={s.stat}>{statLine(task)}</span>
-                          )}
+                          {statLine(task) && <span style={s.stat}>{statLine(task)}</span>}
                         </div>
                         {isCurrent && <span style={s.arrow}>◀</span>}
                         {isPreview && !isCurrent && <span style={s.previewEye}>👁</span>}
@@ -186,9 +192,7 @@ export default function TaskNavigator({
                 <span style={s.taskTitle}>{item.title}</span>
                 <OptionalBadge task={item} skipped={skipped} />
                 {isCurrent && previewing && <span style={s.classHereTag}>class is here</span>}
-                {isCurrent && total > 0 && statLine(item) && (
-                  <span style={s.stat}>{statLine(item)}</span>
-                )}
+                {statLine(item) && <span style={s.stat}>{statLine(item)}</span>}
               </div>
               {isCurrent && <span style={s.arrow}>◀</span>}
               {isPreview && !isCurrent && <span style={s.previewEye}>👁</span>}
@@ -201,7 +205,7 @@ export default function TaskNavigator({
           the preview (TeacherView). The class moves from the presentation window, the
           countdown's Next task or the preview banner's Move class here. */}
       {/* Footer: the Skip optional tasks setting (a switch, not a task row) above Sandbox. */}
-      <div style={s.sandboxArea} data-testid="task-nav-footer">
+      <div style={hasFooter ? s.sandboxArea : null} data-testid="task-nav-footer">
         {optionalCount > 0 && onSkipOptionalChange && (
           <button
             type="button"
@@ -249,17 +253,19 @@ export default function TaskNavigator({
             Cancel Sandbox
           </button>
         ) : (
-          <button
-            className="btn-ghost-outline"
-            style={{
-              width: '100%',
-              color: 'var(--colour-primary)',
-              border: '1px solid var(--colour-primary)',
-            }}
-            onClick={onSandbox}
-          >
-            Sandbox
-          </button>
+          onSandbox && (
+            <button
+              className="btn-ghost-outline"
+              style={{
+                width: '100%',
+                color: 'var(--colour-primary)',
+                border: '1px solid var(--colour-primary)',
+              }}
+              onClick={onSandbox}
+            >
+              Sandbox
+            </button>
+          )
         )}
       </div>
     </div>

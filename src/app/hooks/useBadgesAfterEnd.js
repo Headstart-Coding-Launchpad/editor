@@ -7,6 +7,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildSessionReport } from '../../shared/lessonReport'
 import { saveReportBadges } from '../../shared/lessonService'
+import { isPanelStudent } from '../../shared/roblox/classCode'
+
+// The rules read web children only, as during the class (usePanelSession).
+const webStudents = (students) =>
+  Object.fromEntries(Object.entries(students ?? {}).filter(([, s]) => !isPanelStudent(s)))
 
 /**
  * @param {object} input
@@ -27,7 +32,15 @@ export function useBadgesAfterEnd({ lessonId, session, lesson, peerHelp }) {
   const ended = !!held && session?.state === 'ended' && session.createdAt === held.session.createdAt
 
   const badgeSession = useMemo(
-    () => (ended ? { ...held.session, state: 'ended', badges: session.badges ?? null } : session),
+    () =>
+      ended
+        ? {
+            ...held.session,
+            students: webStudents(held.session.students),
+            state: 'ended',
+            badges: session.badges ?? null,
+          }
+        : session,
     [ended, held, session]
   )
 

@@ -644,6 +644,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       updates[`students/${anonymousId}/checkOverrideHint`] = null
       updates[`students/${anonymousId}/checkOverridePushedAt`] = null
       updates[`students/${anonymousId}/needsHelp`] = null
+      updates[`students/${anonymousId}/helpSeenAt`] = null
       updates[`students/${anonymousId}/currentTopicId`] = null
       updates[`students/${anonymousId}/sentToTopicId`] = null
       updates[`students/${anonymousId}/sentToTopicPushedAt`] = null

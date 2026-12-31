@@ -18,6 +18,12 @@ describe('countCurrentTaskDone', () => {
     expect(countCurrentTaskDone(session)).toEqual({ done: 2, total: 3 })
     expect(countCurrentTaskDone(null)).toEqual({ done: 0, total: 0 })
   })
+
+  it('counts a child who said they are done in the Roblox panel, on this task only', () => {
+    const students = { m: { client: 'studio', panelSteps: { 3: { doneAt: 5 } } } }
+    expect(countCurrentTaskDone({ currentTaskId: 3, students })).toEqual({ done: 1, total: 1 })
+    expect(countCurrentTaskDone({ currentTaskId: 4, students })).toEqual({ done: 0, total: 1 })
+  })
 })
 
 describe('ClassProgressStrip', () => {

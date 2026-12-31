@@ -1,6 +1,7 @@
 import { usePresentationDeck } from '../deck/presentationLink'
 import { FAILED, NOT_NOW, done, no } from '../deck/deckData'
 import PresentationDrawButton from '../liveInk/PresentationDrawButton'
+import { ClassCodeChip } from './roblox/ClassCode'
 import ClassCountdownPill from './ClassCountdownPill'
 
 /**
@@ -10,6 +11,7 @@ import ClassCountdownPill from './ClassCountdownPill'
  */
 export default function PresentationControls({
   sessionKey,
+  classCode, // a Roblox class only
   countdown,
   serverTimeOffset,
   tasks,
@@ -35,6 +37,7 @@ export default function PresentationControls({
 
   return (
     <div style={s.bar} className="presentation-controls">
+      <ClassCodeChip code={classCode} />
       <ClassCountdownPill
         countdown={countdown}
         serverTimeOffset={serverTimeOffset}

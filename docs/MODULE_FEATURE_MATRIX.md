@@ -1,6 +1,6 @@
 # Lesson Module Feature Matrix
 
-This is a product-facing overview of the eight lesson modules registered in `src/modules/`. It records features that differ by module and clarifies the distinction between a **landing-page playground**, a **lesson sandbox**, and a teacher editing a student's current work.
+This is a product-facing overview of the nine lesson modules registered in `src/modules/`. It records features that differ by module and clarifies the distinction between a **landing-page playground**, a **lesson sandbox**, and a teacher editing a student's current work.
 
 ## At a glance
 
@@ -14,6 +14,7 @@ This is a product-facing overview of the eight lesson modules registered in `src
 | Filesystem | Virtual file-manager workspace | No | Yes | Yes | No | Yes | Yes | No | Yes | Yes | Yes |
 | Desktop | Windowed desktop shell with File Manager, Text Editor, Image Viewer, Paint, and Browser apps | No | Yes | Yes | No | Yes | Yes | No | Yes | Yes | No |
 | Electronics | Breadboard, wiring, components, and optional MicroPython | Yes | Yes | Yes | No | Yes | Yes | No | Yes | Yes | Yes |
+| Roblox Studio | A card of steps to do in Roblox Studio; nothing runs on the website | No | No | No | No | No | No | No | No | No | No |
 
 **Yes** means the feature is implemented. **No** means it is not currently available for that module.
 

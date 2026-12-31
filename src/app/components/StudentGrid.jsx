@@ -3,6 +3,7 @@ import { useLatestRef } from '../hooks/useLatestRef'
 import { useLiveViewReconnect } from '../hooks/useLiveViewReconnect'
 import StudentListRow from './StudentListRow'
 import StudentModal from './StudentModal'
+import PanelStudentWindow from './roblox/PanelStudentWindow'
 import MessageCompose from './student-modal/MessageCompose'
 import { deriveTaskContext, findTaskById } from '../../shared/taskUtils'
 import { getEffectiveLessonForTask } from '../../shared/composedLesson'
@@ -37,9 +38,22 @@ import {
   sameOutputSummary,
   summariseRowStates,
 } from '../studentList.js'
+import { isPanelStudent } from '../../shared/roblox/classCode'
+import { robloxRow } from '../robloxRows.js'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import { SentToast, useSentNotes } from './TutorSentToast'
 import { studentHealthProblem } from '../../shared/studentHealth'
+
+// What the LaunchPad panel in Roblox Studio cannot show, left off its children's rows.
+const NOT_IN_PANEL = {
+  onThumbsUp: null,
+  onNudge: null,
+  onAwardBadge: null,
+  onSendHint: null,
+  onSendMessage: null,
+  onRequestFullscreen: null,
+  selectMode: false,
+}
 
 export default function StudentGrid({
   students = [],
@@ -61,6 +75,7 @@ export default function StudentGrid({
   onRemoteReset,
   onOverrideCheck,
   onDismissHelp,
+  onHelpSeen, // tells a child in the Roblox panel "your tutor is on it"
   peerHelp = null,
   onSendToTopic,
   onSendTopicToAll,
@@ -186,7 +201,8 @@ export default function StudentGrid({
   // The header's ⋯ menu: occasional class actions, kept off the always-visible line.
   const showNudgeItem = !!onNudgeAway && (sessionLive || awayCount > 0)
   const showSuggestionsItem = !!onOpenBadgeSuggestions && (sessionLive || suggestionCount > 0)
-  const showSelectItem = !!onDecideBadge && students.length > 0
+  const selectable = students.filter((st) => !isPanelStudent(st))
+  const showSelectItem = !!onDecideBadge && selectable.length > 0
   const showItMenuItem = !!onShowIt
   const showItNow = getShowIt(session)
   const showItReason = showItDisabledReason(students.length)
@@ -313,6 +329,7 @@ export default function StudentGrid({
   const trackStuck = session?.state === 'active'
   const errorRuns = {}
   const rowStates = {}
+  const robloxRows = {}
   const liveKeys = new Set()
   students.forEach((student, i) => {
     const id = student.anonymousId
@@ -322,11 +339,16 @@ export default function StudentGrid({
       hasCheck: trackStuck && hasCheck,
       errorRuns: trackStuck ? errorRuns[id] : undefined,
     })
-    const state = classifyStudentRow(student, {
-      checkStatus: checkStatuses[i],
-      needs,
-      errorRuns: errorRuns[id],
+    robloxRows[id] = robloxRow(student, {
+      lesson,
+      task: isSessionSandbox ? null : currentTask,
+      state: classifyStudentRow(student, {
+        checkStatus: checkStatuses[i],
+        needs,
+        errorRuns: errorRuns[id],
+      }),
     })
+    const { state } = robloxRows[id]
     rowStates[id] = state
     for (const key of [
       state.status === 'help' ? `${id}:help` : null,
@@ -351,7 +373,7 @@ export default function StudentGrid({
     }
   }
   const helpSince = (id) => seenAtRef.current[`${id}:help`] ?? null
-  const isAcked = (id) => ackedHelp.has(`${id}:${helpSince(id)}`)
+  const isAcked = (id) => ackedHelp.has(`${id}:${helpSince(id)}`) || !!studentsById[id]?.helpSeenAt
   const order = orderStudentRows(students, {
     groupOf: (student) => rowGroup(rowStates[student.anonymousId]),
     prev: orderRef.current,
@@ -366,6 +388,7 @@ export default function StudentGrid({
   const nudge = sent.wrap('nudge', onNudgeStudent)
   const ordered = order.ids.map((id) => studentsById[id]).filter(Boolean)
   const counts = summariseRowStates(Object.values(rowStates))
+  const saysDone = Object.values(rowStates).filter((state) => state.status === 'says_done').length
   // The Finished filter only applies while someone is finished: when the count drops to 0 its
   // Show all control goes, so the filter goes with it (and is reset for next time).
   const finishedFilterOn = finishedOnly && counts.finished > 0
@@ -620,6 +643,11 @@ export default function StudentGrid({
   // The header's plain count line (finished, stuck, failed, error, away, offline): it replaces
   // the old check / cross / warning chips and the Needs you strip's Finished line.
   const summaryParts = [
+    saysDone > 0 && {
+      key: 'says_done',
+      text: `${saysDone} ${saysDone === 1 ? 'says' : 'say'} done`,
+      title: 'Pressed I’ve done it in Roblox Studio',
+    },
     counts.finished > 0 && {
       key: 'finished',
       text: `${counts.finished} finished`,
@@ -694,9 +722,11 @@ export default function StudentGrid({
           }
           activityAt={activityRef.current[id]?.at ?? null}
           helpAcked={isAcked(id)}
-          onAckHelp={(studentId) =>
+          onAckHelp={(studentId) => {
             setAckedHelp((prev) => new Set(prev).add(`${studentId}:${helpSince(studentId)}`))
-          }
+            onHelpSeen?.(studentId)
+          }}
+          roblox={robloxRows[id]}
           open={openId === id}
           onToggleOpen={(studentId) =>
             setOpenRowId((prev) => (prev === studentId ? null : studentId))
@@ -736,6 +766,7 @@ export default function StudentGrid({
             badgeAwardedCount: badgeSuggestions?.awardedCountByStudent?.[id] ?? 0,
             rosterName: rosterStatus?.namesByStudent?.[id] ?? null,
           }}
+          {...(isPanelStudent(student) ? NOT_IN_PANEL : null)}
         />
       </RenderErrorBoundary>
     )
@@ -891,13 +922,13 @@ export default function StudentGrid({
                 style={s.selectBtn}
                 onClick={() =>
                   setSelectedIds(
-                    selectedStudents.length === students.length
+                    selectedStudents.length === selectable.length
                       ? new Set()
-                      : new Set(students.map((st) => st.anonymousId))
+                      : new Set(selectable.map((st) => st.anonymousId))
                   )
                 }
               >
-                {selectedStudents.length === students.length ? 'Clear' : 'All'}
+                {selectedStudents.length === selectable.length ? 'Clear' : 'All'}
               </button>
               {onDecideBadge && (
                 <button
@@ -1080,7 +1111,20 @@ export default function StudentGrid({
         />
       )}
 
-      {expandedStudent && (
+      {isPanelStudent(expandedStudent) && (
+        <PanelStudentWindow
+          student={expandedStudent}
+          task={isSessionSandbox ? null : currentTask}
+          lesson={lesson}
+          row={robloxRows[expandedStudentId]}
+          onHelpSeen={onHelpSeen}
+          onDismissHelp={() => onDismissHelp?.(expandedStudentId)}
+          onClose={handleClose}
+          onPrev={expandedIndex > 0 ? handlePrev : null}
+          onNext={expandedIndex < ordered.length - 1 ? handleNext : null}
+        />
+      )}
+      {expandedStudent && !isPanelStudent(expandedStudent) && (
         <StudentModal
           student={expandedStudent}
           lesson={lesson}

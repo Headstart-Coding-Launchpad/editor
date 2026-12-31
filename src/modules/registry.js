@@ -6,6 +6,7 @@ import electronicsModule from './electronics/index.js'
 import arcadeModule from './arcade/index.js'
 import turtleModule from './turtle/index.js'
 import desktopModule from './desktop/index.js'
+import robloxModule from './roblox/index.js'
 import { MODULE_TYPES, getModuleDefinition } from './definitions.js'
 
 const MODULES = {
@@ -17,6 +18,7 @@ const MODULES = {
   arcade: arcadeModule,
   turtle: turtleModule,
   desktop: desktopModule,
+  roblox: robloxModule,
 }
 
 // Order and labels come from each module's definition.js (meta.order / meta.label).

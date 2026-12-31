@@ -127,6 +127,16 @@ Agreed build plan for the five LG-P6 wave 1c requests from Ryan's sandbox click-
 
 **Load when:** building or changing any of those features.
 
+### [architecture/roblox-panel.md](architecture/roblox-panel.md)
+The data contract between the Roblox Studio plugin and the web app: the class code node, the panel's lesson JSON, the student fields the panel writes, quiz marking and the rules.
+
+**Load when:** changing the Studio plugin, the class code, buildPanelLesson, or how the tutor sees a panel student.
+
+### [roblox/studio-checklist.md](roblox/studio-checklist.md)
+What to try in real Studio before children use the LaunchPad panel (`public/roblox/LaunchPad.lua`). The one-page install guide for children is `roblox/install.html`.
+
+**Load when:** changing the plugin.
+
 ### [architecture/runtime-flows.md](architecture/runtime-flows.md)
 High-level route, student phase, persistence, teacher-live, and Firebase ownership diagrams.
 
@@ -437,6 +447,11 @@ Desktop module code-task authoring reference: the windowed desktop shell around 
 Electronics module code-task field reference: editable breadboard circuit shape, `starterCircuit`, `completeCircuit`, role-based `codeStages`, `carryCircuitFrom`, checks, and MicroPython code tab fields.
 
 **Load when:** authoring or editing an electronics breadboard task.
+
+### [authoring/roblox.md](authoring/roblox.md)
+Roblox Studio tasks: steps, check line, hints, the `studio` starter, what the Studio panel shows, and a complete validated example lesson.
+
+**Load when:** authoring a Roblox lesson, or changing `src/modules/roblox/` or `src/shared/roblox/`.
 
 ### [authoring/scratch.md](authoring/scratch.md)
 Scratch module code-task fields, sprite and backdrop objects, block opcodes accepted by the interpreter, toolbox configuration, and Scratch check field names.

@@ -78,6 +78,18 @@ const KNOWN_GAPS = {
     CopyCodePanel: 'Intentional: no code to copy.',
     'editorOptions getCodeBlockOptions': 'Intentional: no module language for code blocks.',
   },
+  // The work happens in Roblox Studio: the website only shows the steps.
+  roblox: {
+    PLAYGROUND_LESSON_TYPES: 'Intentional: nothing runs on the website.',
+    SIDE_EXPLAINER_TYPES: 'Intentional: the explainer is one line above the steps.',
+    MODULE_PANES_TYPES: 'Intentional: one card, no panes to report.',
+    TEACHER_LIVE_REFERENCE_TYPES: 'Intentional: the tutor demos in Studio, not on the website.',
+    teacherLiveReferenceDisplayState: 'Intentional: see TEACHER_LIVE_REFERENCE_TYPES.',
+    CopyCodePanel: 'Intentional: a step carries its own code box.',
+    'editorOptions getCodeBlockOptions': 'Intentional: no module language for code blocks.',
+    deriveTaskContext:
+      'Intentional: read deriveTaskContext().moduleType and the capabilities, not an is<Type> flag.',
+  },
 }
 
 // ─── Parity lists ─────────────────────────────────────────────────────────────

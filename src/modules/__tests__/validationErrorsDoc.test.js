@@ -51,6 +51,8 @@ const VALIDATOR_FILES = [
   'src/shared/composedLesson.js',
   'src/shared/draftLesson.js',
   'src/shared/topicAudit.js',
+  'src/shared/roblox/lesson.js',
+  'src/shared/roblox/starter.js',
   'src/badges/validation.js',
 ]
 

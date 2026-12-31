@@ -47,6 +47,19 @@ Entries written before 2026-09-29 are not tagged.
   slide in the same group, with "recap" in the slide's heading. See
   [badges.md](badges.md#finisher-recap-hero-and-honest-check-in).
   - Affects: all · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: new task type `moduleType: roblox`.** The child builds in Roblox Studio and
+  LaunchPad shows the task: `steps` (1 to 6 `{ text, code?, image? }`), `checkIt`, a `stuck` list of
+  hints, an optional `image`, and a one-line `explainer`. The website shows it all as a card, so a
+  class can mix children on the website with children on the Studio panel (coming next). The new
+  lesson field `studio: { folder, starter }` is the parts and scripts the panel will build, nested
+  with `children` and checked against a list of allowed classes and properties. No checks yet. See
+  [roblox.md](roblox.md).
+  - Affects: roblox (new), quiz_multiple_choice, quiz_short_answer, cli · Existing lessons: no changes needed · Resolves: none
+- **Roblox starter: more properties.** `SurfaceGui` takes `sizingMode`, `canvasSize: [w, h]` and
+  `pixelsPerStud`; `SpawnLocation` takes `duration`; `Part` and `SpawnLocation` take `topSurface` and
+  `bottomSurface`. A starter with its own spawn now removes the new place's default spawn pad. The
+  Builder no longer offers Roblox for a task, and the Sandbox never offers a Roblox module.
+  - Affects: roblox · Existing lessons: no changes needed · Resolves: none
 
 ## 2026-12-29
 

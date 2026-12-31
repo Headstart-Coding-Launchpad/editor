@@ -42,6 +42,7 @@ const EDGE = {
   away: 'repeating-linear-gradient(180deg, #f59e0b 0 4px, transparent 4px 7px)',
   online: '#3b82f6',
   offline: 'transparent',
+  says_done: 'var(--colour-success)',
 }
 
 const STATUS_COLOUR = {
@@ -53,6 +54,7 @@ const STATUS_COLOUR = {
   away: 'var(--colour-warning-text)',
   offline: '#9ca3af',
   online: '#6b7280',
+  says_done: 'var(--colour-success-text)',
 }
 
 // Where the student is (Task 2 of 7), for the opened row.
@@ -298,6 +300,8 @@ export default function StudentListRow({
   badgePendingCount = 0,
   isCodeTask = false,
   isInformation = false,
+  // A Roblox lesson's own stub, words, second line and colour (robloxRow, robloxRows.js).
+  roblox = {},
   // Everything StudentCard needs for the More fold.
   cardProps = {},
 }) {
@@ -361,14 +365,10 @@ export default function StudentListRow({
   const examplesOpened = exampleOpenCount(session, id, taskId)
   const sideQuest = activities.find((activity) => activity.kind === 'side_quest') ?? null
   const output = rowOutputText(student, { isInformation })
-  const stub = outputStub(output)
-  const words = rowStatusWords(state, {
-    now,
-    since,
-    lastRunAt: student.lastRunAt,
-    activityAt,
-    typing,
-  })
+  const stub = roblox.stub ?? outputStub(output)
+  const words =
+    roblox.words ??
+    rowStatusWords(state, { now, since, lastRunAt: student.lastRunAt, activityAt, typing })
   const offline = state.presence === 'offline'
   const showHover = hover && !selectMode && !renaming
   // The row's icons on the name line: on hover, on keyboard focus, and while the row is open.
@@ -406,24 +406,26 @@ export default function StudentListRow({
     : null
 
   // The one second line, most useful first.
-  const note = shownHint
-    ? {
-        icon: '💬',
-        text: `${shownHint.source === 'override' ? 'Your hint' : 'Hint showing'}: “${hintPlainText(shownHint.text)}”`,
-      }
-    : paste?.count > 0
+  const note = roblox.note
+    ? { icon: '✋', text: roblox.note }
+    : shownHint
       ? {
-          icon: '📋',
-          text: `Pasted${paste.count > 1 ? ` ×${paste.count}` : ''}, ${paste.chars ?? 0} characters${paste.lastAt ? ` · ${ageWords(paste.lastAt, now)} ago` : ''}`.replace(
-            ' · now ago',
-            ' · just now'
-          ),
+          icon: '💬',
+          text: `${shownHint.source === 'override' ? 'Your hint' : 'Hint showing'}: “${hintPlainText(shownHint.text)}”`,
         }
-      : codePaneHidden(student, { isCodeTask })
-        ? { icon: '🙈', text: 'Code pane not on their screen' }
-        : sideQuest
-          ? { icon: sideQuest.icon, text: sideQuest.text }
-          : null
+      : paste?.count > 0
+        ? {
+            icon: '📋',
+            text: `Pasted${paste.count > 1 ? ` ×${paste.count}` : ''}, ${paste.chars ?? 0} characters${paste.lastAt ? ` · ${ageWords(paste.lastAt, now)} ago` : ''}`.replace(
+              ' · now ago',
+              ' · just now'
+            ),
+          }
+        : codePaneHidden(student, { isCodeTask })
+          ? { icon: '🙈', text: 'Code pane not on their screen' }
+          : sideQuest
+            ? { icon: sideQuest.icon, text: sideQuest.text }
+            : null
 
   function startRename() {
     setNameValue(name)
@@ -684,7 +686,7 @@ export default function StudentListRow({
         ...s.status,
         ...(showIcons && !statusOnOpenLine ? s.statusSqueezed : null),
         ...(statusOnOpenLine ? s.statusOpen : null),
-        color: STATUS_COLOUR[state.status],
+        color: roblox.colour ?? STATUS_COLOUR[state.status],
       }}
       title={words.title ? `${words.text ? `${words.text}: ` : ''}${words.title}` : undefined}
       data-testid="row-status"
@@ -747,7 +749,10 @@ export default function StudentListRow({
         if (!event.currentTarget.contains(event.relatedTarget)) setKeyFocus(false)
       }}
     >
-      <span aria-hidden="true" style={{ ...s.edge, background: EDGE[state.status] }} />
+      <span
+        aria-hidden="true"
+        style={{ ...s.edge, background: roblox.colour ?? EDGE[state.status] }}
+      />
       <div style={s.line}>
         {renaming ? (
           // Outside the row's button, so clicking or typing in the box never toggles the row.

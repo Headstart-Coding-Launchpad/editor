@@ -59,6 +59,10 @@ function formatAuditTime(value) {
   return date.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+const BUILDER_MODULE_TYPES = LESSON_MODULE_TYPES.filter(
+  (type) => !getModuleDefinition(type).capabilities.studioPanel
+)
+
 export default function TaskEditor({
   task,
   lesson,
@@ -243,6 +247,10 @@ export default function TaskEditor({
       'copyAfter',
       'copyBefore',
       'copyIdeas',
+      'steps',
+      'checkIt',
+      'stuck',
+      'image',
     ])
       delete next[field]
     onUpdate(next)
@@ -682,25 +690,30 @@ export default function TaskEditor({
         hint="Choose the workspace for this task. Changing it clears code, checks, stages, and carry-through settings."
       >
         <div className="te-info-type-grid">
-          {(moduleActivity?.hostModules ?? LESSON_MODULE_TYPES).map((moduleType) => {
-            const active = task.moduleType === moduleType
-            const { icon, shortLabel, pickerHint } = getModuleDefinition(moduleType).meta
-            return (
-              <button
-                key={moduleType}
-                type="button"
-                className={
-                  active ? 'te-info-type-btn te-info-type-btn--active' : 'te-info-type-btn'
-                }
-                onClick={() => handleModuleChange(moduleType)}
-              >
-                <span className="te-info-type-label">
-                  {icon} {shortLabel}
-                </span>
-                <span className="te-info-type-hint">{pickerHint}</span>
-              </button>
+          {(moduleActivity?.hostModules ?? BUILDER_MODULE_TYPES)
+            // A Roblox task has no step editor, so it is only offered where one already is.
+            .concat(
+              getModuleDefinition(task.moduleType)?.capabilities.studioPanel ? task.moduleType : []
             )
-          })}
+            .map((moduleType) => {
+              const active = task.moduleType === moduleType
+              const { icon, shortLabel, pickerHint } = getModuleDefinition(moduleType).meta
+              return (
+                <button
+                  key={moduleType}
+                  type="button"
+                  className={
+                    active ? 'te-info-type-btn te-info-type-btn--active' : 'te-info-type-btn'
+                  }
+                  onClick={() => handleModuleChange(moduleType)}
+                >
+                  <span className="te-info-type-label">
+                    {icon} {shortLabel}
+                  </span>
+                  <span className="te-info-type-hint">{pickerHint}</span>
+                </button>
+              )
+            })}
         </div>
       </Field>
     )

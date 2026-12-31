@@ -1,0 +1,138 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import StudentGrid from '../../StudentGrid'
+import TaskNavigator from '../../TaskNavigator'
+import { robloxTaskLine } from '../../../robloxRows.js'
+
+vi.mock('../../StudentModal', () => ({
+  default: ({ student, onSendHint, onNudge }) => (
+    <div data-testid="website-window">
+      {student.displayName}
+      {onSendHint && <button>Hint</button>}
+      {onNudge && <button>Nudge</button>}
+    </div>
+  ),
+}))
+
+// The Fun moment: a class building in Roblox Studio, seen from the tutor's page as it happens. The
+// child ticks a step, says they are stuck, hears "on it", and says done; next to them is a child
+// on the website.
+const lesson = {
+  id: 'pads',
+  type: 'composed',
+  title: 'Speed Pads',
+  tasks: [
+    {
+      id: 1,
+      moduleType: 'roblox',
+      title: 'Make the pad speed you up',
+      steps: [
+        { text: 'Open PadScript' },
+        { text: 'Type this line', code: 'humanoid.WalkSpeed = 40' },
+        { text: 'Press Play' },
+      ],
+    },
+  ],
+}
+const session = { state: 'active', currentTaskId: 1 }
+const priya = { anonymousId: 'p', displayName: 'Priya', client: 'studio', online: true }
+const leo = {
+  anonymousId: 'l',
+  displayName: 'Leo',
+  client: 'studio',
+  online: true,
+  panelSteps: { 1: { ticks: [true, true, true], doneAt: 5 } },
+}
+const sam = { anonymousId: 's', displayName: 'Sam', online: true, windowFocused: false }
+const stuck = { ...priya, needsHelp: true, panelSteps: { 1: { ticks: [true, false, false] } } }
+
+const handlers = () => ({
+  onGoLive: vi.fn(),
+  onDismissHelp: vi.fn(),
+  onHelpSeen: vi.fn(),
+  onRename: vi.fn(),
+  onRemove: vi.fn(),
+  onSendMessage: vi.fn(),
+  onSendHint: vi.fn(),
+  onNudgeStudent: vi.fn(),
+  onThumbsUpStudent: vi.fn(),
+  onDecideBadge: vi.fn(),
+  onRequestFullscreenStudent: vi.fn(),
+})
+const grid = (students, on = handlers()) => (
+  <StudentGrid students={students} lesson={lesson} session={{ ...session }} {...on} />
+)
+const rowOf = (name) =>
+  screen.getAllByTestId('student-row').find((row) => row.dataset.studentName === name)
+
+describe('a Roblox class on the tutor’s page', () => {
+  it('follows a child from a tick, to stuck, to on it, to says done', () => {
+    const on = handlers()
+    const ticked = { ...priya, panelSteps: { 1: { ticks: [true, false, false] } } }
+    const { rerender } = render(grid([ticked, leo, sam], on))
+    expect(rowOf('Priya')).toHaveTextContent('1/3 steps')
+    expect(rowOf('Leo')).toHaveTextContent('3/3 steps')
+    expect(rowOf('Leo')).toHaveTextContent('Says done')
+    expect(rowOf('Leo')).not.toHaveTextContent('Finished')
+    expect(rowOf('Sam')).toHaveTextContent('on the website')
+    expect(rowOf('Sam')).not.toHaveTextContent('Away')
+    expect(screen.getByTestId('student-list-summary')).toHaveTextContent('1 says done')
+
+    rerender(grid([stuck, leo, sam], on))
+    expect(rowOf('Priya')).toHaveTextContent('Needs help')
+    expect(rowOf('Priya')).toHaveTextContent('Stuck after step 1 of 3')
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: "I'm on it" }))
+    expect(on.onHelpSeen).toHaveBeenCalledWith('p')
+
+    // The tutor's page reloads: the child was told, so the card still says so.
+    rerender(<div />)
+    rerender(grid([{ ...stuck, helpSeenAt: 9 }, leo, sam], on))
+    expect(rowOf('Priya')).toHaveTextContent("You're helping")
+  })
+
+  it('opens a panel child on their steps, live, with what the tutor can do', () => {
+    const on = handlers()
+    const { rerender } = render(grid([stuck, leo], on))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    expect(on.onHelpSeen).toHaveBeenCalledWith('p')
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    const steps = within(card).getAllByRole('listitem')
+    expect(steps[0]).toHaveTextContent('Ticked')
+    expect(steps[1]).not.toHaveTextContent('Ticked')
+    expect(steps[1]).toHaveTextContent('humanoid.WalkSpeed = 40')
+    rerender(grid([{ ...stuck, panelSteps: { 1: { ticks: [true, true, false] } } }, leo], on))
+    expect(within(card).getAllByRole('listitem')[1]).toHaveTextContent('Ticked')
+    fireEvent.click(within(card).getByRole('button', { name: 'Helped ✓' }))
+    expect(on.onDismissHelp).toHaveBeenCalledWith('p')
+    fireEvent.click(within(card).getByRole('button', { name: 'Next student' }))
+    expect(screen.getByRole('dialog', { name: 'Leo' })).toHaveTextContent('Says done')
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers a panel child only what the panel can show; a website child keeps the rest', () => {
+    render(grid([leo, sam]))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Leo' }))
+    const items = () => screen.getAllByRole('menuitem').map((item) => item.textContent)
+    expect(items().join()).toMatch(/Rename student/)
+    expect(items().join()).not.toMatch(/hint|Message|badge|fullscreen/i)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Sam' }))
+    expect(items().join()).toMatch(/Message/)
+  })
+
+  it('counts who says done in the task list, and has no Sandbox button without a sandbox', () => {
+    const students = [leo, stuck, sam]
+    render(
+      <TaskNavigator
+        tasks={lesson.tasks}
+        currentTaskId={1}
+        session={session}
+        students={students}
+        taskLine={(task, current) => robloxTaskLine(lesson, task, students, current)}
+      />
+    )
+    expect(screen.getByText('1 says done · 3 here')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sandbox' })).toBeNull()
+  })
+})

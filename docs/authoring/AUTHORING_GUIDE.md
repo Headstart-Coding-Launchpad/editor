@@ -11,6 +11,7 @@ YAML-first reference for writing HSC lessons and topics. Use the CLI to convert 
 - Filesystem: `docs/authoring/filesystem.md`
 - Desktop: `docs/authoring/desktop.md`
 - Electronics: `docs/authoring/electronics.md`
+- Roblox Studio: `docs/authoring/roblox.md`
 
 **Other references:** `docs/authoring/CHANGELOG.md` · `docs/authoring/validation-errors.md` · `docs/authoring/feedback-cli.md` · `docs/authoring/quiz-tasks.md` · `docs/authoring/lesson-schema.md` · `docs/authoring/lesson-schema-yaml.md` · `docs/authoring/lesson-assets-cli.md` · `docs/authoring/markdown-renderer.md`
 
@@ -96,7 +97,7 @@ tasks: []                    # required — ordered task list (see below)
 
 Don't set `version`: LaunchPad manages it on save. Use `levelId` (an id from `lessonLevels/`) for the level; a plain `level` is legacy, and publishing it creates a new level record.
 
-Each code task in a composed lesson needs `moduleType`: `python`, `arcade`, `turtle`, `html`, `scratch`, `filesystem`, `desktop`, or `electronics`. Add `modules` plus task `moduleId` when a lesson needs named or repeated workspace instances. Put module-specific sandbox configuration in `modules[].sandbox`; see `lesson-schema-yaml.md` for the full model.
+Each code task in a composed lesson needs `moduleType`: `python`, `arcade`, `turtle`, `html`, `scratch`, `filesystem`, `desktop`, `electronics`, or `roblox`. Add `modules` plus task `moduleId` when a lesson needs named or repeated workspace instances. Put module-specific sandbox configuration in `modules[].sandbox`; see `lesson-schema-yaml.md` for the full model.
 
 ---
 

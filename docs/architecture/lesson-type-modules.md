@@ -70,7 +70,8 @@ python, turtle, html), `errorHelp` (a crashed run shows Python's own error, then
 report's `typing` measures), `previewInspector` (a task's `inspector` field adds the HTML Inspector
 to the preview; `src/modules/html/inspector/`; html), `stageChangeView` (a Complete code stage, unless
 `show: 'full'`, shows only what changes from the lesson's step before; `src/shared/stageChange.js`,
-`SupportStagePanel`; python).
+`SupportStagePanel`; python), `studioPanel` (the child works in Roblox Studio: the website shows the
+task's steps only, and the tutor's centre card has no code tabs; `src/shared/roblox/lesson.js`; roblox).
 
 Optional (default none): `scrub` (live number / colour scrubbing in the code editor for a
 task's `scrub` field: `{ liveRerun: 'preview' | 'none', needsImport, inputCall }`, checked by

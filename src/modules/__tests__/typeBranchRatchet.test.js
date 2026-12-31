@@ -38,6 +38,7 @@ const TYPE_NAMES = [
   'arcade',
   'quiz',
   'code_arrange',
+  'roblox',
 ]
 const names = TYPE_NAMES.join('|')
 

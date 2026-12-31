@@ -143,3 +143,21 @@ describe('useBadgesAfterEnd', () => {
     expect(saveReportBadges).not.toHaveBeenCalled()
   })
 })
+
+// A child in the Roblox panel has no web screen, so no badge is offered for them after the end
+// either; the report still keeps them.
+describe('useBadgesAfterEnd with a panel child', () => {
+  it('leaves the panel child out of the held class', () => {
+    const { hook } = setup()
+    const students = { ...LIVE.students, rob: { displayName: 'Rob', client: 'studio' } }
+    act(() =>
+      hook.result.current.after.hold({
+        session: { ...LIVE, students },
+        lesson: LESSON,
+        pendingSuggestions: [],
+      })
+    )
+    hook.rerender({ session: ENDED })
+    expect(Object.keys(hook.result.current.after.session.students)).not.toContain('rob')
+  })
+})

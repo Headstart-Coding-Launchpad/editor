@@ -509,6 +509,27 @@ const CLICK_THROUGH = {
     await screen.findByText('Not quite, try again!')
     await user.click(screen.getByRole('button', { name: 'Stop' }))
   },
+
+  // The work is in Roblox Studio: the only control is the hints.
+  roblox: async () => {
+    const { user, session } = renderLesson({
+      id: 'roblox-click',
+      title: 'Roblox Studio click',
+      type: 'roblox',
+      tasks: [
+        {
+          id: 1,
+          title: 'Open the script',
+          steps: [{ text: 'Open PadScript' }],
+          stuck: ['Look in Explorer'],
+        },
+      ],
+    })
+    expect(await screen.findByText('Open PadScript')).toBeVisible()
+    await user.click(screen.getByText('Stuck? See a hint'))
+    expect(screen.getByText('Look in Explorer')).toBeVisible()
+    expect(session.writeStudentRun).not.toHaveBeenCalled()
+  },
 }
 
 async function createFolder(name) {
