@@ -1,0 +1,177 @@
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
+import { contexts, createTestEnvironment, STUDENT_ID } from './setup.js'
+
+// The class code for the Roblox Studio panel and the fields the panel writes
+// (docs/architecture/roblox-panel.md).
+const HOUR = 3_600_000
+const CODE = 'robloxCodes/KMTR'
+
+let testEnv
+let as
+
+beforeAll(async () => {
+  testEnv = await createTestEnvironment()
+  as = contexts(testEnv)
+})
+afterAll(async () => {
+  await testEnv?.cleanup()
+})
+beforeEach(async () => {
+  await testEnv.clearDatabase()
+})
+
+const ref = (ctx, path) => ctx.database().ref(path)
+const tutor = (handle) =>
+  testEnv.authenticatedContext(`teacher-${handle ?? 'none'}`, {
+    role: 'teacher',
+    ...(handle ? { handle } : {}),
+  })
+const code = (handle, extra = {}) => ({
+  sessionKey: handle ? `pads~${handle}` : 'pads',
+  lessonId: 'pads',
+  tutorUid: `teacher-${handle ?? 'none'}`,
+  createdAt: Date.now(),
+  expiresAt: Date.now() + 12 * HOUR,
+  live: { state: 'waiting', taskId: 1, paused: false },
+  lesson: '{"id":"pads"}',
+  ...extra,
+})
+const seed = (path, value) =>
+  testEnv.withSecurityRulesDisabled((ctx) => ctx.database().ref(path).set(value))
+
+describe('robloxCodes: the tutor', () => {
+  it('makes, updates and removes a code for their own class', async () => {
+    await assertSucceeds(ref(tutor('sam'), CODE).set(code('sam')))
+    await assertSucceeds(
+      ref(tutor('sam'), `${CODE}/live`).set({ state: 'active', taskId: 'two', paused: true })
+    )
+    await assertSucceeds(ref(tutor('sam'), `${CODE}/lesson`).set('{}'))
+    await assertSucceeds(ref(tutor('sam'), CODE).remove())
+    await assertSucceeds(ref(tutor('ryan'), CODE).set(code(null, { tutorUid: 'teacher-ryan' })))
+  })
+
+  it('cannot make one for another tutor’s class, or in another tutor’s name', async () => {
+    await assertFails(ref(tutor('sam'), CODE).set(code('ryan')))
+    await assertFails(ref(tutor('sam'), CODE).set(code(null)))
+    await assertFails(ref(tutor(null), CODE).set(code('sam')))
+    await assertFails(ref(tutor('sam'), CODE).set(code('sam', { tutorUid: 'teacher-jo' })))
+    await assertSucceeds(ref(as.admin, CODE).set(code('sam', { tutorUid: 'admin-1' })))
+  })
+
+  it('takes over a code only when it has expired', async () => {
+    await seed(CODE, code('jo'))
+    await assertFails(ref(tutor('sam'), CODE).set(code('sam')))
+    await assertFails(ref(tutor('sam'), CODE).remove())
+    await assertFails(ref(tutor('sam'), `${CODE}/live/paused`).set(true))
+    await seed(CODE, code('jo', { expiresAt: Date.now() - 1000 }))
+    await assertSucceeds(ref(tutor('sam'), CODE).set(code('sam')))
+  })
+
+  it('cannot bring back part of a removed code with a late write', async () => {
+    await assertFails(ref(tutor('sam'), `${CODE}/live`).set(code('sam').live))
+    await assertFails(ref(as.admin, `${CODE}/live`).set(code('sam').live))
+  })
+
+  it('keeps the shape: letters, 12 hours, known states, a capped lesson, nothing extra', async () => {
+    const sam = tutor('sam').database()
+    for (const bad of ['KMT', 'KMTRS', 'KMTA', 'kmtr', 'KM1R']) {
+      await assertFails(sam.ref(`robloxCodes/${bad}`).set(code('sam')))
+    }
+    for (const bad of [
+      { expiresAt: Date.now() + 13 * HOUR },
+      { live: { state: 'ended', taskId: 1, paused: false } },
+      { live: { state: 'active', taskId: true, paused: false } },
+      { live: null },
+      { lesson: 'x'.repeat(100_001) },
+      { lesson: null },
+      { names: 'Mia' },
+    ]) {
+      await assertFails(sam.ref(CODE).set(code('sam', bad)))
+    }
+    await assertSucceeds(sam.ref(CODE).set(code('sam', { lesson: 'x'.repeat(100_000) })))
+  })
+})
+
+describe('robloxCodes: a child', () => {
+  it('reads a code they know, never an expired one or the list, and writes none', async () => {
+    await assertSucceeds(ref(as.student, CODE).once('value'))
+    await seed(CODE, code('sam'))
+    await assertSucceeds(ref(as.student, CODE).once('value'))
+    await assertFails(ref(as.anonymous, CODE).once('value'))
+    await assertFails(ref(as.student, 'robloxCodes').once('value'))
+    await assertFails(ref(tutor('sam'), 'robloxCodes').once('value'))
+    await assertFails(ref(as.student, CODE).set(code('sam')))
+    await assertFails(ref(as.student, `${CODE}/live/taskId`).set(3))
+    await seed(CODE, code('sam', { expiresAt: Date.now() - 1000 }))
+    await assertFails(ref(as.student, CODE).once('value'))
+    await assertSucceeds(ref(tutor('jo'), CODE).once('value'))
+  })
+})
+
+describe('the session', () => {
+  const session = 'sessions/pads~sam'
+  const me = `${session}/students/${STUDENT_ID}`
+  const now = { '.sv': 'timestamp' }
+
+  it('lets only its tutor set the class code', async () => {
+    await assertSucceeds(ref(tutor('sam'), `${session}/classCode`).set('KMTR'))
+    await assertFails(ref(tutor('sam'), `${session}/classCode`).set('nope'))
+    await assertFails(ref(as.student, `${session}/classCode`).set('KMTR'))
+  })
+
+  it('lets the panel write what the contract says', async () => {
+    await assertSucceeds(
+      ref(as.student, me).update({
+        displayName: 'Mia',
+        joinedAt: now,
+        firstJoinedAt: now,
+        online: true,
+        client: 'studio',
+        panelVersion: '1.0.0',
+        panelSeenAt: now,
+      })
+    )
+    await assertSucceeds(ref(as.student, `${me}/panelSteps/3/ticks`).set([true, false, false]))
+    await assertSucceeds(ref(as.student, `${me}/panelSteps/3/doneAt`).set(now))
+    await assertSucceeds(ref(as.student, `${me}/panelSteps/3/doneAt`).remove())
+    await assertSucceeds(ref(as.student, me).update({ needsHelp: true, helpSeenAt: null }))
+    await assertSucceeds(
+      ref(as.student, me).update({
+        currentAnswer: 'a',
+        currentDraft: null,
+        lastRunStatus: 'submitted',
+        lastRunAt: now,
+        checkPassed: null,
+      })
+    )
+    await assertSucceeds(
+      ref(as.student, `${session}/attemptLog/${STUDENT_ID}/1`).push({
+        submission: 'a',
+        attemptNumber: 1,
+        retries: 0,
+        loggedAt: now,
+      })
+    )
+  })
+
+  it('refuses the wrong shapes', async () => {
+    for (const [field, bad] of [
+      ['client', 'web'],
+      ['panelVersion', 'x'.repeat(21)],
+      ['panelSeenAt', Date.now() + HOUR],
+      ['panelSteps/3/ticks/0', 'yes'],
+      ['panelSteps/3/ticks/6', true],
+      ['panelSteps/3/note', 'hi'],
+      ['panelSteps/3/doneAt', 'now'],
+    ]) {
+      await assertFails(ref(as.student, `${me}/${field}`).set(bad))
+    }
+  })
+
+  it('lets only the tutor say they are on it; the child can clear it', async () => {
+    await assertFails(ref(as.student, `${me}/helpSeenAt`).set(now))
+    await assertSucceeds(ref(tutor('sam'), `${me}/helpSeenAt`).set(now))
+    await assertSucceeds(ref(as.student, `${me}/helpSeenAt`).remove())
+  })
+})
