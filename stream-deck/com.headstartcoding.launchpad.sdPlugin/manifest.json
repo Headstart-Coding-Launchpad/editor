@@ -28,7 +28,9 @@
       "UUID": "com.headstartcoding.launchpad.task",
       "Icon": "imgs/keys/task",
       "Tooltip": "Task x of y, and the time left.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -43,7 +45,9 @@
       "UUID": "com.headstartcoding.launchpad.done",
       "Icon": "imgs/keys/done",
       "Tooltip": "How many here have done it.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -58,7 +62,9 @@
       "UUID": "com.headstartcoding.launchpad.needs-you",
       "Icon": "imgs/keys/needs-you",
       "Tooltip": "Who needs you. Press for the next child.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -73,7 +79,9 @@
       "UUID": "com.headstartcoding.launchpad.badges",
       "Icon": "imgs/keys/badges",
       "Tooltip": "How many badges wait. Press to see the first, then Award badge or Badge: not now.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -88,7 +96,9 @@
       "UUID": "com.headstartcoding.launchpad.award",
       "Icon": "imgs/keys/award",
       "Tooltip": "Gives the badge on the Badges key. Dark until you press Badges.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -103,7 +113,9 @@
       "UUID": "com.headstartcoding.launchpad.not-now",
       "Icon": "imgs/keys/not-now",
       "Tooltip": "Skips the badge on the Badges key. Dark until you press Badges.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -118,7 +130,9 @@
       "UUID": "com.headstartcoding.launchpad.countdown",
       "Icon": "imgs/keys/countdown",
       "Tooltip": "Starts 2 minutes. Again adds a minute, hold clears it.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -133,7 +147,9 @@
       "UUID": "com.headstartcoding.launchpad.nudge",
       "Icon": "imgs/keys/nudge",
       "Tooltip": "Nudges the students who are away.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -148,7 +164,9 @@
       "UUID": "com.headstartcoding.launchpad.go-live",
       "Icon": "imgs/keys/go-live",
       "Tooltip": "Hold to share the presentation window. Hold to stop.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -163,7 +181,9 @@
       "UUID": "com.headstartcoding.launchpad.back-task",
       "Icon": "imgs/keys/back-task",
       "Tooltip": "Hold to move the class back.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -178,7 +198,9 @@
       "UUID": "com.headstartcoding.launchpad.next-task",
       "Icon": "imgs/keys/next-task",
       "Tooltip": "Hold to move the class on.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -193,7 +215,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-time",
       "Icon": "imgs/keys/rec-time",
       "Tooltip": "How long the recording is.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -208,7 +232,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-task",
       "Icon": "imgs/keys/rec-task",
       "Tooltip": "Which task you are recording.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -223,7 +249,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-line",
       "Icon": "imgs/keys/rec-line",
       "Tooltip": "Which script line you are on.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -238,7 +266,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-take",
       "Icon": "imgs/keys/rec-take",
       "Tooltip": "Which take, and the cuts so far.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -253,7 +283,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-obs",
       "Icon": "imgs/keys/rec-obs",
       "Tooltip": "Dark unless OBS is not connected or has a problem.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -268,7 +300,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-pause",
       "Icon": "imgs/keys/rec-pause",
       "Tooltip": "Records, pauses and carries on.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -283,7 +317,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-stop",
       "Icon": "imgs/keys/rec-stop",
       "Tooltip": "Hold to stop recording.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -298,7 +334,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-restart",
       "Icon": "imgs/keys/rec-restart",
       "Tooltip": "Hold to do this task again.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -313,7 +351,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-your-go",
       "Icon": "imgs/keys/rec-your-go",
       "Tooltip": "Marks the moment the student has a go.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -328,7 +368,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-back-line",
       "Icon": "imgs/keys/rec-back-line",
       "Tooltip": "Back a script line.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
@@ -343,7 +385,9 @@
       "UUID": "com.headstartcoding.launchpad.rec-next-line",
       "Icon": "imgs/keys/rec-next-line",
       "Tooltip": "Next script line, then the next task.",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": false,
       "SupportedInKeyLogicActions": false,
