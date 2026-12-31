@@ -5,8 +5,9 @@ buttons LaunchPad already has. Ryan approved the key layout on 31 December 2026.
 the classroom: every key calls the function a button on screen calls.
 
 **Built so far:** LaunchPad's side (`src/app/deck/`), the linking screen, the database rules (**not
-live yet**) and a pretend deck for testing. **Not built:** the real Elgato plugin, recording a live
-class. A Mute key would be the plugin's own business; LaunchPad does not know about his microphone.
+live yet**), the plugin (`stream-deck/`, **not yet tried on a real deck**) and a pretend deck for
+testing. **Not built:** recording a live class. A Mute key for Meet is not ours: two keys are left free
+for his own.
 
 ## How it fits together
 
@@ -87,11 +88,62 @@ The deck writes `deckPairing/{code}` (`XXXX-XXXX`, no I, O, 0 or 1; `{ deckUid, 
 (`src/admin/StreamDeckCard.jsx`, `linking.js`). In one write LaunchPad sets `ownerUid` on the code and
 adds `paired/{deckUid}`: the rules refuse both for a code that is wrong, taken or has run out. The deck
 reads whose it is, deletes the code and listens to its own `paired/{deckUid}`; when that goes (Unlink)
-it shows a new code. The linked card also has "First names on keys" (`names`). Unlink removes every
+it clears its keys and shows a new code. The linked card also has "First names on keys" (`names`). Unlink removes every
 deck of that tutor.
+
+## The plugin (`stream-deck/`)
+
+Built with Elgato's official kit, with a `package.json` of its own: the web app gets no new packages.
+
+- **Every key is an action of its own** in Stream Deck's list (`src/keys.js`): Task, Done, Needs you, Go
+  Live, Recording: stop and so on. He drags each to any key, on any size of deck, in any profile or
+  folder, and leaves out what he does not want. Nothing depends on where a key is, but for the link code
+  and OPEN LAUNCHPAD: those show on the middle key if it is one of ours, or else on the first that is.
+- **The two pages swap by themselves.** A key has a job in a class and another while recording, and shows
+  the one for the page he used last. A class key brings its partner from the approved layout (Go Live is
+  Restart while recording). Click the key in the app to change it: "While recording, this key is". A
+  Recording key does nothing in a class unless given a job there.
+- **Keys that change together** look at what LaunchPad says, not at each other. The Badges key shows
+  whose badge it is once pressed, and only then do Award badge and Badge: not now light up, wherever
+  they are. Without an Award badge key the deck can only look at badges. Countdown is one key (start,
+  add a minute, hold to clear), so is Record / Pause / Carry on, and Next line turns into Next task and
+  THE END by itself.
+- **A dark key has its name on it in the app's window**, not on the deck, so he can see what he is moving.
+- **No profiles are bundled.** A profile file can only be exported from Elgato's app, and its format is
+  not documented, so none is made by hand: he lays the keys out once. Exported from his app, that layout
+  can then be packaged with the plugin. Keys 2 and 3 of the bottom row are free in the approved layout.
+- **It talks to Firebase only:** the sign-in service and the Realtime Database, over HTTPS (`database.js`).
+  A press that has not arrived in 3 seconds is dropped, never saved up.
+- **What it keeps:** its anonymous sign-in's refresh token and the tutor's uid, in Elgato's global
+  settings. No password. Names are in memory only and never in its log.
+- **When the line drops** the keys stay as they are for 10 seconds, then clear and say CAN'T REACH
+  LAUNCHPAD until it is back. A line that dies in silence is noticed within 45 seconds; waking the PC
+  checks at once. No internet never unlinks it.
+- If Firebase ever forgets the sign-in (old anonymous users cleaned up), the deck shows a new code
+  while LaunchPad still says Linked: press Unlink there, then type the code.
+
+**Making a new version:** raise `Version` in the manifest. In `stream-deck/`, with
+`VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_DATABASE_URL` set as for the website's build, run
+`npm run release`. It leaves `dist/com.headstartcoding.launchpad.streamDeckPlugin`: double-click to
+install or update. Plain `npm run build` makes the emulators' version for the tests, in `build/`, which
+is never packaged.
+
+**Setting up a deck** (needs the rules and the branch live, and Stream Deck 7.1 or later):
+
+1. Double-click the `.streamDeckPlugin` file and press Install.
+2. In the Stream Deck app, drag the keys under LaunchPad onto the deck. The approved layout, which does
+   the recording page too:
+
+   | | | | | |
+   |---|---|---|---|---|
+   | Task | Done | Needs you | Badges | Recording: OBS problem |
+   | Countdown | Nudge | Go Live | Award badge | Recording: your go |
+   | Back task | *his own* | *his own* | Badge: not now | Next task |
+3. The middle key shows a code. In LaunchPad, open Admin → Accounts, type it into the Stream Deck card
+   and press Link. The deck says OPEN LAUNCHPAD until a class or a recording is open.
 
 ## Trying it
 
-`npm run test:class -- deck.class` links the pretend deck, then runs a class and a recording from it
-(`dev/pretend-deck/`, served by the dev server only; `docs/TESTING.md`). `faces.js` there is the
-approved layout as a pure function, for the plugin to start from.
+`npm run test:class -- deck.class` links a deck, then runs a class and a recording from it, with the
+pretend deck (`dev/pretend-deck/`, served by the dev server only) or, with `DECK=plugin`, the plugin
+itself (`docs/TESTING.md`). Both run the same `stream-deck/src/`.

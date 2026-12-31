@@ -208,8 +208,13 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
-| `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. |
+| `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. With `DECK=plugin` the same tests press the keys of the real plugin (below). |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
+
+**The Stream Deck plugin** runs in the same tests, as its own process inside a pretend Stream Deck app
+(`stream-deck/test/app.js`). Once: `npm install` in `stream-deck/`. Then `npm run build` there after
+each change, and `DECK=plugin npm run test:class -- deck.class` here (PowerShell:
+`$env:DECK = 'plugin'` first). That build knows only the emulators.
 
 **Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
 the emulators only when `VITE_FIREBASE_EMULATORS` is set on a dev server with a `demo-` project id;

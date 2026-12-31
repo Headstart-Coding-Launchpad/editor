@@ -77,10 +77,13 @@ export function publishLesson(lesson) {
   return setDocument(`lessons/${lesson.id}`, encodeLessonForFirestore(lesson))
 }
 
-/** Links a pretend Stream Deck to a tutor, past the linking screen. */
-export function linkDeck(tutorUid, deckUid) {
-  const link = { label: 'Pretend deck', pairedAt: Date.now() }
-  return admin('PUT', databaseUrl(`decks/${tutorUid}/paired/${deckUid}`), link)
+/** Links the deck showing this code to a tutor, past the linking screen. */
+export async function linkDeck(tutorUid, code) {
+  const { deckUid } = await readDatabase(`deckPairing/${code}`)
+  return admin('PATCH', databaseUrl(''), {
+    [`deckPairing/${code}/ownerUid`]: tutorUid,
+    [`decks/${tutorUid}/paired/${deckUid}`]: { label: 'Pretend deck', pairedAt: Date.now() },
+  })
 }
 
 /** A link code on some deck's keys since `createdAt`. */

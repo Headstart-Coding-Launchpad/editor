@@ -130,7 +130,23 @@ written.
 | `presentationLink.js` | The tutor view and the presentation window of one class talk inside the browser: `watchPresentation`, `usePresentationDeck` |
 | `linking.js` | `linkDeck(uid, code)`, `unlinkDecks`, `setNamesOnKeys`, for `src/admin/StreamDeckCard.jsx` |
 | `deckData.js` | Database paths, limits and answers |
-| `dev/pretend-deck/` (`index.html`, `main.js`, `faces.js`, `draw.js`) | A 15-key deck in a page, for `e2e/class/deck.class.js`. Dev server and emulators only, never in the build |
+| `dev/pretend-deck/` (`index.html`, `main.js`) | A 15-key deck in a page, for `e2e/class/deck.class.js`: runs the plugin's own `src/`, or shows the keys of the real plugin (`?plugin=<port>`). Dev server and emulators only, never in the build |
+
+The plugin has a folder of its own, `stream-deck/`, with its own `package.json` (Elgato's kit); the web
+app imports nothing from it.
+
+| File | What it does |
+|------|-------------|
+| `src/keys.js` | Every key there is (one action each in Stream Deck's list), its job on the other page, and Ryan's approved layout |
+| `src/faces.js`, `src/draw.js` | What each key shows and sends, and its picture (SVG) |
+| `src/deck.js` | The keys as a whole: tap and hold, waiting for LaunchPad's answer, which page is shown |
+| `src/link.js` | Pairing by code, following the tutor's `tabs`, being unlinked, a line that drops |
+| `src/database.js` | Firebase with nothing but `fetch`: the anonymous sign-in, a write, listening to a path |
+| `src/plugin.js` | Elgato's side: an action for each of `keys.js`; saves the sign-in token and the tutor's uid |
+| `src/settings.js` | A key's settings in the Stream Deck app (`ui/key.html`): its job on the other page |
+| `com.headstartcoding.launchpad.sdPlugin/` | The manifest (the same keys as `keys.js`), settings page and icons that are packaged |
+| `rollup.config.mjs` | `npm run build` (emulators only) and `npm run release` (the live project, packaged) |
+| `test/` | Unit tests (run with the root suite), and `app.js`, a pretend Stream Deck app for the class tests |
 
 ### Recording mode (`src/app/recording/`)
 

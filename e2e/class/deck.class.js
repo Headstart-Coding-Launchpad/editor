@@ -1,9 +1,20 @@
 import { test, expect, TUTOR } from './classTest.js'
 import { linkDeck, publishLesson, readDatabase, showDeckCode } from './emulators.js'
 
-// A pretend Stream Deck (dev/pretend-deck/) running a real class and recording a lesson, through
-// the real database rules: every press goes the way the plugin's will. Pictures of the keys are
-// saved beside the test's results (test-results/).
+// A Stream Deck running a real class and recording a lesson, through the real database rules.
+// Pictures of the keys are saved beside the test's results (test-results/). The deck is the pretend
+// one (dev/pretend-deck/), or with DECK=plugin the real plugin, built for the emulators, in a
+// pretend Stream Deck app (stream-deck/test/app.js). docs/TESTING.md has the commands.
+
+const PLUGIN = process.env.DECK === 'plugin'
+const { startStreamDeckApp } = PLUGIN ? await import('../../stream-deck/test/app.js') : {}
+
+let app = null
+test.afterEach(async () => {
+  await app?.close()
+  if (app) expect(app.problems).toBe('')
+  app = null
+})
 
 test.use({ tutorRole: 'admin' }) // only admin accounts can have a deck for now
 
@@ -52,6 +63,11 @@ class Deck {
   async shows(...faces) {
     for (const words of faces) await expect(this.key(words)).toBeVisible()
   }
+  /** The link code on the keys now. */
+  async code() {
+    const key = this.page.getByRole('button', { name: /^LINK CODE [A-Z2-9]{4} [A-Z2-9]{4}$/ })
+    return (await key.getAttribute('aria-label')).slice(-9).replace(' ', '-')
+  }
   /** Longer than the deck waits for an answer. */
   async neverSays(words) {
     const said = this.key(words).waitFor({ timeout: 2500 })
@@ -62,13 +78,17 @@ class Deck {
   }
 }
 
-async function openDeck(classroom, { linked = true } = {}) {
-  const page = await classroom.arrive('deck')
-  await page.goto(`dev/pretend-deck/?tutor=${classroom.tutorUid}`)
-  await page.waitForFunction(() => !!globalThis.deckUid)
-  const deckUid = await page.evaluate(() => globalThis.deckUid)
-  if (linked) await linkDeck(classroom.tutorUid, deckUid)
-  return Object.assign(new Deck(page), { deckUid })
+// `layout` moves the plugin's keys about (stream-deck/test/app.js).
+async function openDeck(classroom, { linked = true, layout } = {}) {
+  const deck = new Deck(await classroom.arrive('deck'))
+  if (PLUGIN) app = await startStreamDeckApp(layout)
+  await deck.page.goto(`dev/pretend-deck/${app ? `?plugin=${app.port}` : ''}`)
+  const code = await deck.code()
+  if (linked) {
+    await linkDeck(classroom.tutorUid, code)
+    await deck.shows('OPEN LAUNCHPAD')
+  }
+  return deck
 }
 async function startClass(classroom) {
   const [tutor, one, two] = await Promise.all([
@@ -107,22 +127,14 @@ test('a tutor with no deck linked writes nothing for one', async ({ classroom })
   await one.run()
   await expect(one.output).toContainText('Hello')
   await expect(tutor.studentRow('Maya Brown')).toBeVisible()
-  await deck.shows('OPEN LAUNCHPAD')
+  await deck.code() // still asking to be linked
   await shotOf(tutor.page, 'tutor-no-deck')
   expect(await decksNode(classroom)).toBeNull()
 })
 
 test('linking a deck by the code on its keys, and unlinking it', async ({ classroom }) => {
-  const deck = new Deck(await classroom.arrive('deck'))
-  await deck.page.goto('dev/pretend-deck/')
-  const codeOnKeys = async () => {
-    const half = async (word) => {
-      const key = deck.page.getByRole('button', { name: new RegExp(`^${word} [A-Z2-9]{4}$`) })
-      return (await key.getAttribute('aria-label')).slice(-4)
-    }
-    return `${await half('LINK CODE')}-${await half('and')}`
-  }
-  const code = await codeOnKeys()
+  const deck = await openDeck(classroom, { linked: false })
+  const code = await deck.code()
   await deck.shot('0-link-code')
 
   const page = await classroom.arrive('tutor')
@@ -171,8 +183,81 @@ test('linking a deck by the code on its keys, and unlinking it', async ({ classr
   // Unlinked: nothing of the class is left, and the deck asks again with a new code.
   await card.getByRole('button', { name: 'Unlink' }).click()
   await expect(box).toHaveValue('')
-  expect(await codeOnKeys()).not.toBe(code)
+  expect(await deck.code()).not.toBe(code)
   await expect.poll(() => decksNode(classroom)).toEqual({ names: true })
+})
+
+test('the plugin started again is still linked, and keeps no name', async ({ classroom }) => {
+  test.skip(!PLUGIN, 'only the plugin has anything to start again')
+  const deck = await openDeck(classroom)
+  const { one } = await startClass(classroom)
+  await one.page.getByRole('button', { name: 'Ask for help' }).first().click()
+  await deck.shows('MAYA NEEDS YOU')
+  expect(Object.keys(app.settings).sort()).toEqual(['refreshToken', 'tutor'])
+
+  await app.stopPlugin()
+  await expect(deck.key('MAYA NEEDS YOU')).toHaveCount(0)
+  app.startPlugin()
+  await deck.shows('MAYA NEEDS YOU')
+
+  // He looks at another profile and comes back: the keys are drawn afresh.
+  app.keysAre('willDisappear')
+  app.sent.length = 0
+  app.keysAre('willAppear')
+  await expect.poll(() => new Set(app.sent.map(({ index }) => index)).size).toBe(13)
+
+  // Held down, a key fills no faster than Elgato allows: 10 pictures a second.
+  app.sent.length = 0
+  await deck.hold('NEXT to task 2')
+  await one.expectTask('Say goodbye')
+  const fills = app.sent.filter(({ index }) => index === 14)
+  expect(fills.length).toBeGreaterThan(3)
+  expect(fills.filter(({ at }) => at < fills[0].at + 1000).length).toBeLessThan(11)
+  expect(app.log()).toMatch(/Linked/)
+  expect(app.log()).not.toMatch(/maya/i)
+})
+
+test('keys he has rearranged do the same jobs, in a class and a recording', async ({
+  classroom,
+}) => {
+  test.skip(!PLUGIN, 'the pretend deck has the approved layout only')
+  // Two keys swapped from corner to corner, Award on the top row, and one job while recording changed.
+  const layout = Array(15).fill(null)
+  Object.assign(layout, { 0: 'next-task', 2: 'award', 6: 'needs-you', 11: 'badges' })
+  Object.assign(layout, { 13: ['done', { also: 'rec-your-go' }], 14: 'task' })
+  const deck = await openDeck(classroom, { layout })
+  const place = (index) => deck.page.locator('#deck button').nth(index)
+  const { tutor, one } = await startClass(classroom)
+  await expect(place(0)).toHaveAccessibleName('NEXT to task 2')
+  await expect(place(13)).toHaveAccessibleName('0/2 DONE')
+  await one.page.getByRole('button', { name: 'Ask for help' }).first().click()
+  await expect(place(6)).toHaveAccessibleName('MAYA NEEDS YOU')
+
+  await one.typeCode('print("Hello")')
+  await one.run()
+  await expect(place(11)).toHaveAccessibleName(/^\d+ BADGES?$/, { timeout: 60_000 })
+  await place(11).click()
+  await expect(place(11)).toHaveAccessibleName(/MAYA$/)
+  await expect(place(2)).toHaveAccessibleName('AWARD')
+  await deck.shot('13-rearranged')
+  await deck.page.waitForTimeout(1100)
+  await place(2).click()
+  await expect
+    .poll(async () => JSON.stringify((await readDatabase(classroom.sessionPath)).badges ?? null))
+    .toMatch(/"awarded"/)
+
+  const other = await tutor.page.context().newPage()
+  await other.goto(`#/lesson/${LESSON.id}?preview=true`)
+  await other.getByRole('button', { name: /Record lesson/ }).click()
+  await expect(place(0)).toHaveAccessibleName('NEXT LINE')
+  await other.getByRole('button', { name: /Start recording/ }).click()
+  await expect(place(13)).toHaveAccessibleName('YOUR GO mark it')
+  await place(13).click()
+  await deck.shows('MARKED')
+  // Changed in the Stream Deck app: at once.
+  app.setSettings(13, { also: 'rec-stop' })
+  await expect(place(13)).toHaveAccessibleName('STOP')
+  await deck.shot('14-rearranged-recording')
 })
 
 test('a class run from the deck', async ({ classroom }) => {
