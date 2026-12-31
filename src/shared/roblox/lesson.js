@@ -8,6 +8,13 @@ import { getActivityId } from '../../activities/resolve.js'
 import { listAwardableBadges } from '../../badges/badgeDisplay.js'
 import { CLASS_WALL_TITLE } from '../../badges/badgeSummary.js'
 import { getModuleDefinition } from '../../modules/definitions.js'
+import {
+  buildRobloxChecks,
+  checkedSteps,
+  starterThings,
+  validateChecksOnStarter,
+  validateRobloxChecks,
+} from '../../modules/roblox/checks.js'
 import { getTaskModuleType, isCodeTask, lessonTypeLabel } from '../composedLesson.js'
 import { quizHasPictureOptions } from '../quizPictureOptions.js'
 import { BADGE_SUMMARY_INFORMATION_TYPE, filterTasksByMode, flattenTasks } from '../taskUtils.js'
@@ -47,6 +54,19 @@ function questionParts(task) {
 function richWords(task) {
   const { blocks } = slideBlocks(task.explainer, { alt: true })
   return blocks.length ? { blocks } : {}
+}
+
+// The starter's things in one list, for the checks that compare with it.
+const starterOf = ({ studio }) =>
+  starterThings(buildPanelStarter(studio?.starter), studio?.folder ?? null)
+
+// What "Check my work" looks for, for a panel from 1.3 on (an older one says I've done it), and the
+// steps a pass ticks.
+function panelChecks(lesson, task) {
+  const checks = buildRobloxChecks(task, starterOf(lesson))
+  const checked = checkedSteps(task)
+  if (!checks.length) return {}
+  return { checks, ...(checked.length ? { checkedSteps: checked } : {}) }
 }
 
 const filled = (value) => typeof value === 'string' && value.trim() !== ''
@@ -104,7 +124,9 @@ export function panelProgress(student, task) {
 
 function buildScreen(lesson, task) {
   const screen = panelScreen(lesson, task)
-  if (screen === 'studio') return { screen, ...buildPanelSteps(task), ...richWords(task) }
+  if (screen === 'studio') {
+    return { screen, ...buildPanelSteps(task), ...richWords(task), ...panelChecks(lesson, task) }
+  }
   if (screen === 'watch') return { screen }
   if (screen === 'slide') return { screen, ...panelSlide(task) }
   if (screen === 'intro') {
@@ -170,9 +192,16 @@ export function validateRobloxLesson(lesson, flat, errors, warnings) {
   }
   const errorsBefore = errors.length
   if (lesson.studio != null) validateStudio(lesson.studio, errors)
+  const starter = errors.length > errorsBefore ? null : starterOf(lesson)
   flat.forEach((task, index) => {
     const n = index + 1
-    if (isStudioTask(lesson, task) || task?.taskType === 'information') return
+    if (task?.taskType === 'information') return
+    if (isStudioTask(lesson, task)) {
+      if (starter && validateRobloxChecks(task, n, [], [])) {
+        validateChecksOnStarter(task, n, starter, errors, warnings)
+      }
+      return
+    }
     if (!quizScreen(task)) {
       warnings.push(
         `Task ${n} works on the website only — in the Studio panel the child is told to watch the tutor's screen (the panel shows Roblox tasks, and multiple-choice or short-answer quizzes without picture options)`

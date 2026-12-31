@@ -25,6 +25,7 @@ import { CHECKS as PYTHON_CHECKS, PYTHON_CHECK_TYPES } from '../python/checks.js
 import { CHECKS as HTML_CHECKS, HTML_CHECK_TYPES } from '../html/checks.js'
 import { CHECKS as ELECTRONICS_CHECKS } from '../electronics/checks.js'
 import { ELECTRONICS_CHECK_TYPES } from '../electronics/circuit.js'
+import { CHECKS as ROBLOX_CHECKS } from '../roblox/checks.js'
 import { CHECKS as TURTLE_CHECKS, TURTLE_CHECK_TYPES } from '../turtle/checks.js'
 import { CHECKS as INPUT_CHECKS, INPUT_CHECK_TYPES } from '../../shared/input/checks.js'
 import {
@@ -348,6 +349,7 @@ describe('check registry — ownership', () => {
     ...HTML_CHECKS,
     ...ELECTRONICS_CHECKS,
     ...TURTLE_CHECKS,
+    ...ROBLOX_CHECKS,
     ...INPUT_CHECKS,
   ]
   const EXPECTED_OWNERS = [
