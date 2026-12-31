@@ -4,8 +4,8 @@ A tutor's Stream Deck (15 keys) shows a live class, or a lesson being recorded, 
 buttons LaunchPad already has. Ryan approved the key layout on 31 December 2026. It adds nothing to
 the classroom: every key calls the function a button on screen calls.
 
-**Built so far:** LaunchPad's side (`src/app/deck/`), the database rules (**not live yet**) and a
-pretend deck for testing. **Not built:** the linking screen, the real Elgato plugin, recording a live
+**Built so far:** LaunchPad's side (`src/app/deck/`), the linking screen, the database rules (**not
+live yet**) and a pretend deck for testing. **Not built:** the real Elgato plugin, recording a live
 class. A Mute key would be the plugin's own business; LaunchPad does not know about his microphone.
 
 ## How it fits together
@@ -29,7 +29,9 @@ tutor view / recording strip  --summary-->  decks/{tutorUid}/tabs/{tabId}  -->  
 First names only, "Maya 2" for a second Maya; the rules refuse a second word. A name is on `needs`
 and `badge` and nowhere else, and never:
 
-- while a lesson is being recorded in any tab of this browser (the count stays)
+- while a lesson is being recorded in any tab of this browser (the count stays). The strip holds a
+  browser lock while it is open, so a window closed without Stop gives the names back after a minute or
+  two (a reload is back well before that). **OBS may still be recording then:** LaunchPad cannot tell
 - when `decks/{tutorUid}/names` is `false`
 - after the class ends or the tab goes: the page deletes its entry, and Firebase does if the page
   cannot (`onDisconnect`, set before the first write)
@@ -70,16 +72,26 @@ old answers TOO LATE.
 | `restart` | task number | Restart task |
 
 Two presses in a row are safe: Next task turns green for a second before it works, and a new badge
-cannot be awarded in its first second. Ending the class is not a command.
+cannot be awarded in its first second. Ending the class is not a command. An award from the deck
+heeds Announce being unticked for that suggestion on screen.
 
-## Linking (rules only so far)
+Every press is answered in `last`, unless its tab goes first: STOP ends the recording and its entry
+with it. So a deck waiting for an answer from a tab that is no longer there stops waiting and says
+nothing. The presentation window says at once that it heard a press and answers when it has finished
+(up to 10 seconds), so slow wifi is never taken for a window that is not open.
 
-The deck writes `deckPairing/{code}` (`XXXX-XXXX`, `{ deckUid, createdAt }`), good for 5 minutes. The
-tutor types the code; LaunchPad sets `ownerUid` on it and writes `paired/{deckUid}`; the deck reads
-whose it is and deletes the code.
+## Linking
+
+The deck writes `deckPairing/{code}` (`XXXX-XXXX`, no I, O, 0 or 1; `{ deckUid, createdAt }`), good for
+5 minutes, and shows it. The tutor types it into the Stream Deck card at the top of Admin → Accounts
+(`src/admin/StreamDeckCard.jsx`, `linking.js`). In one write LaunchPad sets `ownerUid` on the code and
+adds `paired/{deckUid}`: the rules refuse both for a code that is wrong, taken or has run out. The deck
+reads whose it is, deletes the code and listens to its own `paired/{deckUid}`; when that goes (Unlink)
+it shows a new code. The linked card also has "First names on keys" (`names`). Unlink removes every
+deck of that tutor.
 
 ## Trying it
 
-`npm run test:class -- deck.class` runs a class and a recording from the pretend deck
+`npm run test:class -- deck.class` links the pretend deck, then runs a class and a recording from it
 (`dev/pretend-deck/`, served by the dev server only; `docs/TESTING.md`). `faces.js` there is the
 approved layout as a pure function, for the plugin to start from.

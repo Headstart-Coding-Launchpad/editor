@@ -1,5 +1,5 @@
 import { test, expect, TUTOR } from './classTest.js'
-import { linkDeck, readDatabase } from './emulators.js'
+import { linkDeck, publishLesson, readDatabase, showDeckCode } from './emulators.js'
 
 // A pretend Stream Deck (dev/pretend-deck/) running a real class and recording a lesson, through
 // the real database rules: every press goes the way the plugin's will. Pictures of the keys are
@@ -51,6 +51,11 @@ class Deck {
   }
   async shows(...faces) {
     for (const words of faces) await expect(this.key(words)).toBeVisible()
+  }
+  /** Longer than the deck waits for an answer. */
+  async neverSays(words) {
+    const said = this.key(words).waitFor({ timeout: 2500 })
+    await expect(said).rejects.toThrow(/Timeout/)
   }
   shot(name) {
     return this.page.locator('#deck').screenshot({ path: test.info().outputPath(`${name}.png`) })
@@ -107,6 +112,69 @@ test('a tutor with no deck linked writes nothing for one', async ({ classroom })
   expect(await decksNode(classroom)).toBeNull()
 })
 
+test('linking a deck by the code on its keys, and unlinking it', async ({ classroom }) => {
+  const deck = new Deck(await classroom.arrive('deck'))
+  await deck.page.goto('dev/pretend-deck/')
+  const codeOnKeys = async () => {
+    const half = async (word) => {
+      const key = deck.page.getByRole('button', { name: new RegExp(`^${word} [A-Z2-9]{4}$`) })
+      return (await key.getAttribute('aria-label')).slice(-4)
+    }
+    return `${await half('LINK CODE')}-${await half('and')}`
+  }
+  const code = await codeOnKeys()
+  await deck.shot('0-link-code')
+
+  const page = await classroom.arrive('tutor')
+  await page.goto('#/admin/accounts')
+  await signIn(page)
+  const card = page.getByRole('region', { name: 'Stream Deck' })
+  const box = card.getByLabel('Code on your deck')
+  await expect(box).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('cell', { name: TUTOR.email })).toBeVisible()
+  await shotOf(page, 'link-1-not-linked')
+
+  // A code nobody shows, then one that has run out.
+  const wrong = 'That code is wrong or has run out. Try the one on your deck now.'
+  await box.fill('K7QP-M4XD')
+  await card.getByRole('button', { name: 'Link' }).click()
+  await expect(card.getByRole('alert')).toHaveText(wrong)
+  await shotOf(page, 'link-2-wrong-code')
+  await showDeckCode('AAAA-BBBB', Date.now() - 6 * 60_000)
+  await box.fill('aaaabbbb')
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  await box.press('Enter')
+  await expect(card.getByRole('alert')).toHaveText(wrong)
+  expect(await decksNode(classroom)).toBeNull()
+
+  await box.fill(code.toLowerCase())
+  await box.press('Enter')
+  await expect(card.getByText('✓ Linked')).toBeVisible()
+  await deck.shows('OPEN LAUNCHPAD')
+  await shotOf(page, 'link-3-linked')
+  await expect.poll(() => readDatabase(`deckPairing/${code}`)).toBeNull()
+
+  // The class he then opens is on the keys, and First names on keys is heeded there at once.
+  const classTab = await page.context().newPage()
+  await classTab.goto(`#/lesson/${classroom.lesson.id}?teacher=true`)
+  await classTab.getByRole('button', { name: 'Start Session' }).click({ timeout: 30_000 })
+  const child = await classroom.student('Maya Brown')
+  await child.page.getByRole('button', { name: 'Ask for help' }).first().click()
+  await deck.shows('MAYA NEEDS YOU')
+  await card.getByLabel('First names on keys').uncheck()
+  await deck.shows('1 NEEDS YOU no names')
+  await card.getByLabel('First names on keys').check()
+  await deck.shows('MAYA NEEDS YOU')
+  await page.reload()
+  await expect(card.getByText('✓ Linked')).toBeVisible({ timeout: 30_000 })
+
+  // Unlinked: nothing of the class is left, and the deck asks again with a new code.
+  await card.getByRole('button', { name: 'Unlink' }).click()
+  await expect(box).toHaveValue('')
+  expect(await codeOnKeys()).not.toBe(code)
+  await expect.poll(() => decksNode(classroom)).toEqual({ names: true })
+})
+
 test('a class run from the deck', async ({ classroom }) => {
   const deck = await openDeck(classroom)
   await deck.shows('OPEN LAUNCHPAD')
@@ -133,6 +201,13 @@ test('a class run from the deck', async ({ classroom }) => {
     timeout: 60_000,
   })
   await deck.shows('1/2 DONE')
+  // Announce unticked on his screen counts here too.
+  const announce = tutor.page.getByRole('checkbox', {
+    name: /^Announce .* for Maya Brown to class$/,
+  })
+  if (!(await announce.first().isVisible()))
+    await tutor.page.getByRole('button', { name: /Badge suggestions/ }).click()
+  for (const box of await announce.all()) await box.uncheck()
   await deck.page.getByRole('button', { name: /^\d+ BADGES?$/ }).click()
   await deck.shows('AWARD', 'NOT NOW')
   await deck.shot('4-badge')
@@ -140,7 +215,7 @@ test('a class run from the deck', async ({ classroom }) => {
   await deck.tap('AWARD')
   await expect
     .poll(async () => JSON.stringify((await readDatabase(classroom.sessionPath)).badges ?? null))
-    .toContain('"awarded"')
+    .toMatch(/"announce":false.*"awarded"/)
 
   await deck.tap('2 MIN COUNTDOWN')
   await expect(deck.page.getByRole('button', { name: /\+1 MIN hold to clear/ })).toBeVisible()
@@ -191,6 +266,48 @@ test('a class run from the deck', async ({ classroom }) => {
   await tutor.endSession()
   await deck.shows('OPEN LAUNCHPAD')
   expect((await decksNode(classroom)).tabs).toBeUndefined()
+})
+
+test('Go Live on slow wifi never says to open a presentation that is open', async ({
+  classroom,
+}) => {
+  const deck = await openDeck(classroom)
+  const page = await classroom.arrive('tutor')
+  // What the presentation window sends to the database takes 2.5 seconds; the tutor view is fine.
+  let slow = false
+  await page.context().routeWebSocket(/:9000\//, (socket) => {
+    const server = socket.connectToServer()
+    const delay = slow ? 2500 : 0
+    socket.onMessage((message) => void setTimeout(() => server.send(message), delay))
+  })
+  await publishLesson(LESSON)
+  await page.goto(`#/lesson/${LESSON.id}?teacher=true`)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Start Session' }).click({ timeout: 30_000 })
+  await deck.shows('GO LIVE')
+  slow = true
+  const opened = page.waitForEvent('popup')
+  await page
+    .getByRole('button', { name: /presentation/i })
+    .first()
+    .click()
+  const presentation = await opened
+  await expect(presentation.getByRole('button', { name: 'Go Live to Students' })).toBeVisible({
+    timeout: 60_000,
+  })
+  await deck.page.evaluate(() => {
+    globalThis.said = []
+    const { document, MutationObserver } = globalThis
+    new MutationObserver(() => {
+      for (const key of document.querySelectorAll('#deck button'))
+        globalThis.said.push(key.getAttribute('aria-label'))
+    }).observe(document.getElementById('deck'), { subtree: true, childList: true })
+  })
+  await deck.hold('GO LIVE')
+  await deck.shows('LIVE hold to stop')
+  expect(await deck.page.evaluate(() => globalThis.said)).not.toContain(
+    'OPEN THE PRESENTATION FIRST'
+  )
 })
 
 test("closing the tutor's tab clears the keys", async ({ classroom }) => {
@@ -264,6 +381,7 @@ test('a lesson recorded from the deck', async ({ classroom }) => {
   await deck.hold('STOP')
   await deck.shows('OPEN LAUNCHPAD')
   expect((await decksNode(classroom)).tabs).toBeUndefined()
+  await deck.neverSays('NO ANSWER') // the keys go dark with the strip: that is the answer
 })
 
 test('two tabs: the keys follow the one he used last, and recording hides every name', async ({
@@ -289,4 +407,32 @@ test('two tabs: the keys follow the one he used last, and recording hides every 
   await use(other)
   await deck.hold('STOP')
   await deck.shows('MAYA NEEDS YOU')
+})
+
+test('a recording window closed without Stop gives the names back; a reload does not', async ({
+  classroom,
+}) => {
+  test.setTimeout(300_000) // a window gone for a minute is closed, not reloading
+  const deck = await openDeck(classroom)
+  const { tutor, one } = await startClass(classroom)
+  await one.page.getByRole('button', { name: 'Ask for help' }).first().click()
+  await deck.shows('MAYA NEEDS YOU')
+  const other = await tutor.page.context().newPage()
+  other.on('dialog', (dialog) => dialog.accept()) // "Leave site?"
+  await other.goto(`#/lesson/${LESSON.id}?preview=true`)
+  await other.getByRole('button', { name: /Record lesson/ }).click()
+  await other.getByRole('button', { name: /Start recording/ }).click()
+  const use = () => tutor.page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
+  await deck.shows('STOP')
+  await use()
+  await deck.shows('1 NEEDS YOU no names')
+
+  await other.reload()
+  await deck.page.waitForTimeout(75_000) // well past the minute: it came back
+  await use()
+  await deck.shows('1 NEEDS YOU no names')
+  await other.close()
+  await deck.page.waitForTimeout(40_000)
+  await deck.shows('1 NEEDS YOU no names')
+  await expect(deck.key('MAYA NEEDS YOU')).toBeVisible({ timeout: 60_000 })
 })

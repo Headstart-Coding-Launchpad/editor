@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { get, ref, remove, serverTimestamp, set, update } from 'firebase/database'
 import { contexts, createTestEnvironment } from './setup.js'
@@ -200,6 +200,26 @@ describe('linking', () => {
       await assertSucceeds(update(ref(tutor, CODE), { ownerUid: 'admin-1' }))
       await assertFails(update(ref(stranger.admin, CODE), { ownerUid: 'admin-2' }))
       await assertSucceeds(remove(ref(deck, CODE)))
+    })
+
+    it('the linking screen claims it and links the deck in one go, or does neither', async () => {
+      const link = (uid) => ({
+        [`${CODE}/ownerUid`]: uid,
+        [`decks/${uid}/paired/deck-3`]: { label: 'Stream Deck', pairedAt: serverTimestamp() },
+      })
+      const linked = async () => (await get(ref(tutor, 'decks/admin-1/paired/deck-3'))).exists()
+      await seed(CODE, { deckUid: 'deck-3', createdAt: Date.now() - 301_000 })
+      await assertFails(update(ref(tutor), link('admin-1')))
+      expect(await linked()).toBe(false)
+      await seed(CODE, { deckUid: 'deck-3', createdAt: Date.now() })
+      await assertFails(update(ref(stranger.admin), link('admin-1')))
+      await assertFails(update(ref(stranger.tutor), link('teacher-1')))
+      await assertSucceeds(update(ref(tutor), link('admin-1')))
+      expect(await linked()).toBe(true)
+      await assertFails(update(ref(stranger.admin), link('admin-2'))) // it is taken
+      await assertSucceeds(
+        update(ref(tutor, 'decks/admin-1/paired'), { 'deck-1': null, 'deck-3': null })
+      )
     })
 
     it('runs out after 5 minutes, and the code can then be used again', async () => {

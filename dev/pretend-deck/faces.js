@@ -343,3 +343,22 @@ export function facesOf(entry, now) {
   }
   return faces
 }
+
+/** Not linked: the code to type into LaunchPad, "K7QP-M4XD", across two keys. */
+export function codeFaces(code) {
+  const [first, second] = code.split('-')
+  const faces = Array(15).fill(BLANK)
+  const half = (word, letters) =>
+    wants([
+      [word, 16],
+      [letters, 38],
+    ])
+  faces[6] = half('LINK CODE', first)
+  faces[7] = half('and', second)
+  faces[8] = tell([
+    ['TYPE IT IN', 18],
+    ['Admin,', 18, true],
+    ['Accounts', 18, true],
+  ])
+  return faces
+}

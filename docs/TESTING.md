@@ -208,7 +208,7 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
-| `e2e/class/deck.class.js` | A class and a recording run from a pretend Stream Deck (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. |
+| `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
 
 **Why it cannot touch the live project:** the project is the made-up `demo-hsc-test`. The app uses
@@ -218,7 +218,7 @@ without the flag has none of that code. Chromium is told it can look up no host 
 Pyodide's CDN, and every other request is refused, listed in `classroom.outside`, and fails the test.
 (Three known extras are stopped without failing it: the app's Google Fonts stylesheet, Blockly's
 default sounds and pictures, and the test picture Firestore asks Google for when it is offline.) Cloud Functions are not
-emulated, so Admin > Accounts cannot be tested here.
+emulated, so Admin > Accounts' account actions cannot be tested here.
 
 **Add a scenario:** write a test in a `*.class.js` file in `e2e/class/` (that ending keeps it out of
 `npm run test:e2e` and vitest).

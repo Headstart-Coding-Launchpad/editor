@@ -77,10 +77,15 @@ export function publishLesson(lesson) {
   return setDocument(`lessons/${lesson.id}`, encodeLessonForFirestore(lesson))
 }
 
-/** Links a pretend Stream Deck to a tutor, as the linking screen will. */
+/** Links a pretend Stream Deck to a tutor, past the linking screen. */
 export function linkDeck(tutorUid, deckUid) {
   const link = { label: 'Pretend deck', pairedAt: Date.now() }
   return admin('PUT', databaseUrl(`decks/${tutorUid}/paired/${deckUid}`), link)
+}
+
+/** A link code on some deck's keys since `createdAt`. */
+export function showDeckCode(code, createdAt) {
+  return admin('PUT', databaseUrl(`deckPairing/${code}`), { deckUid: 'some-deck', createdAt })
 }
 
 /** Reads a Realtime Database path, past the rules. Check what was stored; flows assert screens. */
