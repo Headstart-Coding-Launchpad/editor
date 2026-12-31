@@ -322,6 +322,20 @@ select:focus {
   box-shadow: var(--ui-focus) !important;
 }
 
+/* The code off a Stream Deck's keys (StreamDeckCard), over the two rules above. */
+#deck-code {
+  width: 150px;
+  padding: 8px 10px;
+  font-family: var(--font-code) !important;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+#deck-code[aria-invalid='true'] {
+  border-color: #dc2626 !important;
+}
+
 select {
   appearance: none;
   padding-right: 34px !important;

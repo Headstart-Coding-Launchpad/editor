@@ -33,6 +33,7 @@ vi.mock('../../shared/firebase', () => ({
   firestore: {},
   functions: {},
 }))
+vi.mock('../StreamDeckCard', () => ({ default: () => null })) // StreamDeckCard.fun.test.jsx
 vi.mock('../../auth/useAuth', () => ({
   useAuth: () => ({ user: { uid: 'current-admin' } }),
 }))

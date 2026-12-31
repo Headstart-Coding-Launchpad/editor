@@ -4,19 +4,20 @@ import { db } from '../../shared/firebase'
 import { deckPath } from './deckData'
 
 /**
- * The tutor's linked Stream Deck, `{ names }` (false: no first names on its keys), or null: none is
- * linked, it is not known yet, or this account may not have one. `uid` null looks nothing up.
+ * The tutor's linked Stream Deck, `{ names, decks }` (`names` false: no first names on its keys;
+ * `decks` as stored, by deck uid). null: none is linked, or this account may not have one.
+ * undefined: not known yet. `uid` null looks nothing up.
  */
 export function useDeckLink(uid) {
-  const [linked, setLinked] = useState(false)
-  const [names, setNames] = useState(null)
+  const [decks, setDecks] = useState()
+  const [names, setNames] = useState()
   useEffect(() => {
     if (!uid) return undefined
     const stops = [
       onValue(
         ref(db, deckPath(uid, 'paired')),
-        (snap) => setLinked(snap.exists()),
-        () => setLinked(false)
+        (snap) => setDecks(snap.val()),
+        () => setDecks(null)
       ),
       onValue(
         ref(db, deckPath(uid, 'names')),
@@ -26,9 +27,10 @@ export function useDeckLink(uid) {
     ]
     return () => {
       stops.forEach((stop) => stop())
-      setLinked(false)
-      setNames(null)
+      setDecks(undefined)
+      setNames(undefined)
     }
   }, [uid])
-  return linked && names != null ? { names } : null
+  if (decks === undefined || names === undefined) return undefined
+  return decks && { names, decks }
 }
