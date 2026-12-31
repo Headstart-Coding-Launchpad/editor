@@ -62,7 +62,18 @@ vi.mock('../../components/TopBar', () => ({
 }))
 // The calm top row renders the Rate control beside Countdown (rateControl).
 vi.mock('../../components/TeacherSessionControls', () => ({
-  default: ({ rateControl }) => <>{rateControl}</>,
+  default: (props) => {
+    captured.sessionControls = props
+    return <>{props.rateControl}</>
+  },
+}))
+vi.mock('../teacher/BadgeSuggestionsPanel', async (importOriginal) => ({
+  ...(await importOriginal()),
+  default: capture('badgePanel'),
+}))
+vi.mock('../../../shared/lessonService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  saveSessionReport: vi.fn(async () => {}),
 }))
 vi.mock('../../components/student-modal/PaneFocusDropdown', () => ({ default: () => null }))
 vi.mock('../../components/StudentGrid', () => ({
@@ -156,6 +167,39 @@ describe('TeacherView with a Python Turtle task', () => {
     await act(async () => captured.sandboxBanner.onPush())
     expect(sessionCommands.pushSandboxCode).toHaveBeenCalledWith('turtle.left(90)')
     expect(sessionCommands.pushSandboxFiles).not.toHaveBeenCalled()
+  })
+})
+
+describe('TeacherView ending a class with badges waiting', () => {
+  it('still shows them after End Session', async () => {
+    for (const key of Object.keys(sessionCommands)) delete sessionCommands[key]
+    const attempt = (submission, passed, loggedAt) => ({ submission, passed, loggedAt })
+    const live = {
+      state: 'active',
+      createdAt: 1,
+      startedAt: 1,
+      currentTaskId: 1,
+      students: { alex: { displayName: 'Alex' } },
+      attemptLog: {
+        alex: {
+          1: { a: attempt('x', false, 10), b: attempt('y', false, 11), c: attempt('z', true, 12) },
+        },
+      },
+    }
+    mockSession = live
+    const view = await renderTeacherView(turtleLesson())
+    sessionCommands.readSessionArchive = vi.fn(async () => null)
+    sessionCommands.endSession = vi.fn(async () => {
+      mockSession = { ...live, state: 'ended', students: null }
+    })
+    act(() => captured.sessionControls.onEndSession())
+    await userEvent.click(screen.getByRole('button', { name: 'End Session' }))
+    await waitFor(() => expect(sessionCommands.endSession).toHaveBeenCalled())
+    await act(async () => view.rerender(<TeacherView lessonId="turtle-lesson" />))
+    expect(captured.badgePanel.suggestions.map((s) => [s.studentId, s.badgeId])).toEqual([
+      ['alex', 'persistence'],
+    ])
+    expect(captured.badgePanel.students.map((s) => s.displayName)).toEqual(['Alex'])
   })
 })
 

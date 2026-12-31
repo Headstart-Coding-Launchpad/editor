@@ -95,6 +95,7 @@ import SharedWorkspaceViewer from '../components/SharedWorkspaceViewer'
 import { describeShareError } from '../sharedWorkspacePayload'
 import { useSandboxArchiveSnapshots } from '../hooks/useSandboxArchiveSnapshots'
 import { useBadgeAutoAward, useBadgeSuggestions } from '../hooks/useBadgeSuggestions'
+import { useBadgesAfterEnd } from '../hooks/useBadgesAfterEnd'
 import { useBadgeCatalogue } from '../hooks/useBadgeCatalogue'
 import { firstViewKey } from '../../shared/motion'
 import { usePeerHelp } from '../hooks/usePeerHelp'
@@ -196,6 +197,9 @@ function previewKeyOwnedElsewhere(event) {
   }
   return !!document.querySelector(OPEN_LAYERS)
 }
+
+const studentsOf = (session) =>
+  Object.entries(session?.students ?? {}).map(([id, s]) => ({ ...s, anonymousId: id }))
 
 export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   // The Realtime Database key of this tutor's live class (src/shared/sessionKey.js); the lesson
@@ -320,16 +324,24 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   const { topics } = useTopicLibrary(isComposedLesson(lesson) ? null : lesson?.type, !!lesson)
   // Live badge suggestions, recomputed from the session (never stored), and the tutor's
   // auto-award toggle. The suggestions panel and card counts read `badgeSuggestions`.
-  const badgeSuggestions = useBadgeSuggestions({
+  // Those still waiting at End Session stay in the panel (useBadgesAfterEnd).
+  const badgeClass = useBadgesAfterEnd({
+    lessonId,
     session,
     lesson,
-    topics,
     peerHelp: peerHelp.allPeerHelp,
+    decideBadge,
+  })
+  const badgeSuggestions = useBadgeSuggestions({
+    session: badgeClass.session,
+    lesson: badgeClass.lesson,
+    topics,
+    peerHelp: badgeClass.peerHelp,
   })
   useBadgeAutoAward({
     suggestions: badgeSuggestions.suggestions,
     settings: session?.badgeSettings,
-    decideBadge,
+    decideBadge: badgeClass.decideBadge,
   })
   // The Admin badge catalogue (manual-only badges), read once: the picker, cards, Badge Summary
   // wall and report resolve catalogue badge ids through it.
@@ -791,7 +803,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     if (session?.startedAt) {
       const sessionArchive = await readSessionArchive({ endedAt: Date.now() }).catch(() => null)
       const peerHelpLog = await peerHelp.readPeerHelpForReport().catch(() => null)
-      report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
+      const reportInputs = sessionReportInputs(sessionArchive, peerHelpLog)
+      report = buildSessionReport(reportInputs)
+      badgeClass.hold({ ...reportInputs, livePeerHelp: peerHelp.allPeerHelp })
       // A share link per student for parents (request #77), made from the live work before
       // endSession wipes it. A failure or a slow write never stops the session ending.
       const shareLinks = await withTimeout(
@@ -979,9 +993,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       ? (taskCodeStages[teacherActiveStageIndex] ?? null)
       : null
   const isInformationTask = task?.taskType === 'information'
-  const students = session
-    ? Object.entries(session.students ?? {}).map(([id, s]) => ({ ...s, anonymousId: id }))
-    : []
+  const students = studentsOf(session)
   const joiningStudents = useMemo(
     () => listJoiningStudents(session?.joiningStudents),
     [session?.joiningStudents]
@@ -1418,9 +1430,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               badgeSuggestions.suggestions.length > 0) && (
               <BadgeSuggestionsPanel
                 suggestions={badgeSuggestions.suggestions}
-                students={students}
+                students={studentsOf(badgeClass.session)}
                 settings={session.badgeSettings ?? null}
-                onDecideBadge={decideBadge}
+                onDecideBadge={badgeClass.decideBadge}
                 onSetBadgeSettings={setBadgeSettings}
                 open={badgePanelOpen}
                 onOpenChange={setBadgePanelOpen}

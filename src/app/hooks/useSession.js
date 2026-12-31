@@ -54,7 +54,7 @@ import {
 import { findShownResponse, normalizeShownText } from '../../shared/shownResponses'
 import { AUTO_CHECK_LEAVE, AUTO_CHECK_RESULTS, countedAttemptEntries } from '../../shared/autoCheck'
 import { liveInkPath } from '../liveInk/liveInkData'
-import { lessonIdOfKey } from '../../shared/sessionKey'
+import { handleOfKey, lessonIdOfKey } from '../../shared/sessionKey'
 import { normalizePollDraft, pollChoiceIndex } from '../../shared/classPolls.js'
 import { createLiveInkWriter as createLessonLiveInkWriter } from '../liveInk/liveInkWriter'
 import { buildClassCountdown, extendClassCountdown } from '../../shared/classCountdown'
@@ -116,6 +116,9 @@ function countAttemptRuns(entries) {
 // writeStudentHealth: a rejected write is tried again up to this many times, this far apart.
 const HEALTH_RETRY_LIMIT = 3
 const HEALTH_RETRY_MS = 2000
+
+// Each tutor's last Auto-award choice in this tab (tutor handle → on), for their next class.
+const lastAutoAward = new Map()
 
 // Closing the tab on an ended class removes it. A restart from any tab or device must cancel that,
 // or the next drop deletes the running class. cancel() also drops handlers queued on child paths.
@@ -225,6 +228,12 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   // ─── Teacher helpers ──────────────────────────────────────────────────────
 
+  // Auto-award stays as the tutor left it: this class's setting, else their last one in this tab.
+  function keptBadgeSettings() {
+    const on = session?.badgeSettings?.autoAward ?? lastAutoAward.get(handleOfKey(lessonId))
+    return on ? { autoAward: true } : null
+  }
+
   // A fresh session's fields: Restart always writes them, createSessionIfAbsent only if absent.
   function initialSessionData() {
     return {
@@ -268,9 +277,9 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       showIt: null,
       // Shown short answers (src/shared/shownResponses.js) belong to one session.
       shownResponses: null,
-      // Live badge decisions, toggles and signals are session-scoped (listed to be explicit).
+      // Live badge decisions and signals are session-scoped (listed to be explicit).
       badges: null,
-      badgeSettings: null,
+      badgeSettings: keptBadgeSettings(),
       studentSignals: null,
       // Side-quest status (src/shared/sideQuests.js) belongs to one session.
       sideQuestLog: null,
@@ -354,6 +363,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function endSession() {
     const endedAt = Date.now()
+    lastAutoAward.set(handleOfKey(lessonId), !!keptBadgeSettings())
     // Ending from the teacher sandbox: the open archive visit ends when the session does.
     if (session?.state === 'sandbox' && session?.sandboxEnteredAt != null) {
       await archiveQuietly(
@@ -974,6 +984,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     if (autoAward !== undefined) updates.autoAward = !!autoAward
     if (soundsOff !== undefined) updates.soundsOff = !!soundsOff
     if (Object.keys(updates).length === 0) return
+    if (autoAward !== undefined) lastAutoAward.set(handleOfKey(lessonId), !!autoAward)
     await update(ref(db, `sessions/${lessonId}/badgeSettings`), updates)
   }
 
