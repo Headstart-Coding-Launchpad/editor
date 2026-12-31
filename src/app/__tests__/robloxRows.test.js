@@ -134,16 +134,27 @@ describe('gradePanelWork', () => {
 
   it('marks a panel answer and its attempt with the quiz’s own rules', () => {
     // Firebase gives task 1's attempts back in a list.
-    const attempts = [null, { k1: { submission: 'b' }, k2: { submission: 'a' } }]
+    const attempts = [null, { k1: { submission: 'b' }, k2: { submission: 'a', loggedAt: 9 } }]
     expect(gradePanelWork(lesson, session(locked('a'), attempts), 'NOW')).toEqual({
       'students/m/checkPassed': true,
       'attemptLog/m/1/k1/passed': false,
       'attemptLog/m/1/k2/passed': true,
       'attemptLog/m/1/k2/passedAt': 'NOW',
     })
-    expect(gradePanelWork(lesson, session(locked('b')), 'NOW')).toEqual({
+    const logged = [null, { k1: { submission: 'b', loggedAt: 10, passed: false } }]
+    expect(gradePanelWork(lesson, session(locked('b'), logged), 'NOW')).toEqual({
       'students/m/checkPassed': false,
     })
+  })
+
+  it('never marks an answer against a question it was not logged for', () => {
+    // Locked in just as the tutor moved on: the attempt is under the last question.
+    const late = { 2: { k1: { submission: 'a', loggedAt: 10, passed: true } } }
+    expect(gradePanelWork(lesson, session(locked('a'), late), 0)).toEqual({})
+    // The same words from an earlier visit to this question do not count either.
+    const earlier = [null, { k1: { submission: 'a', loggedAt: 3, passed: true } }]
+    expect(gradePanelWork(lesson, session(locked('a'), earlier), 0)).toEqual({})
+    expect(gradePanelWork(lesson, session(locked('a')), 0)).toEqual({})
   })
 
   it('leaves marked work, website students and other tasks alone', () => {

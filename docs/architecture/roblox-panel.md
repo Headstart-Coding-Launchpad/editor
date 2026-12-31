@@ -137,6 +137,10 @@ When the class moves on, the tutor's page clears `needsHelp`, `helpSeenAt`, `cur
 
 ## 4. Quiz marking
 
+The tutor's page sets `checkPassed` only once the class's current task has an attempt with the same
+`submission`, logged at or after `lastRunAt`: a lock that lands after the class moved on is never
+marked against the next question.
+
 The panel's lesson holds no answers, so it says "Locked in", never right or wrong. The tutor's page
 (`src/app/hooks/useRobloxClass.js`) grades each panel answer with the quiz's own rules, then writes
 `checkPassed` on the student and `passed` (with `passedAt` when right) on the attempt. Website students

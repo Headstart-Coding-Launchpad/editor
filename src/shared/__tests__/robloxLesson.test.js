@@ -425,3 +425,16 @@ describe('task rules', () => {
     for (const result of both(draft)) expect(result.errors.join('\n')).not.toContain('steps')
   })
 })
+
+describe('a quiz with a broken options list', () => {
+  it('is left to the validator, not a crash', () => {
+    for (const options of [[null, { id: 'a', text: 'A' }], 'a, b']) {
+      const tasks = [
+        { id: 1, moduleType: 'roblox', title: 'Speed', steps: [{ text: 'Open' }] },
+        { id: 2, taskType: 'quiz', title: 'Recap', options },
+      ]
+      const broken = { id: 'pads', type: 'composed', title: 'Pads', tasks }
+      expect(() => buildPanelLesson(broken)).not.toThrow()
+    }
+  })
+})

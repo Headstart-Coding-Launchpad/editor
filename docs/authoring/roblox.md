@@ -98,12 +98,15 @@ place cannot share a name. Properties go in `properties`, or straight beside `na
 | Class | Properties |
 |---|---|
 | `Folder` | none |
-| `Part` | `size`, `position`, `rotation` (degrees) as `[x, y, z]`; or `cframe` (12 numbers) in place of position and rotation; `color` `[r, g, b]` 0 to 255; `material`; `transparency` 0 to 1; `anchored`; `canCollide` |
-| `SpawnLocation` | as `Part`, and `neutral` |
+| `Part` | `size`, `position`, `rotation` (degrees) as `[x, y, z]`; or `cframe` (12 numbers) in place of position and rotation; `color` `[r, g, b]` 0 to 255; `material`; `transparency` 0 to 1; `anchored`; `canCollide`; `topSurface`, `bottomSurface`: `Smooth`, `Studs`, `Inlet`, `Weld`, `Glue`, `Universal` or `SmoothNoOutlines` |
+| `SpawnLocation` | as `Part`, and `neutral`; `duration` (seconds of force field on spawning, 0 for none) |
 | `Script` | none; its text is `source` |
-| `SurfaceGui` | `face`: `Top`, `Bottom`, `Front`, `Back`, `Left` or `Right` |
+| `SurfaceGui` | `face`: `Top`, `Bottom`, `Front`, `Back`, `Left` or `Right`; `sizingMode`: `FixedSize` or `PixelsPerStud`; `canvasSize` `[width, height]` in pixels (with `FixedSize`); `pixelsPerStud` (with `PixelsPerStud`) |
 | `TextLabel` | `text`, `font`, `textColor`, `textSize`, `textScaled`; `size` and `position` as `[xScale, xOffset, yScale, yOffset]` (`size: [1, 0, 1, 0]` fills the sign; without a size it cannot be seen); `color` and `transparency` of its background |
 | `Sparkles` | `color`, `enabled` |
+
+A starter with its own `SpawnLocation` also takes away the new place's default spawn pad (the one
+in Workspace still called `SpawnLocation`), so the two do not overlap; one Undo brings it back.
 
 Anything else is refused, with the list of what is allowed. To add a class or property, write an
 authoring request (it goes in `src/shared/roblox/starter.js`).
@@ -136,9 +139,13 @@ the website join by the usual class link, and one class can mix the two.
 - **What the tutor can do for a panel child:** I'm on it (their panel says so), open their steps
   live, Helped, rename, match, remove, and Pause. The panel cannot show hints, nudges, messages,
   thumbs up, badges or fullscreen, so those are left off their row.
-- **On a Roblox task** the class loses Sandbox, hints, nudges, countdown, polls, Go Live from the
+- **On a Roblox task** the class loses Sandbox, nudges, countdown, polls, Go Live from the
   dashboard, Show it, Fullscreen, Focus Class and Highlight Class. One already running can still be
-  stopped. They are back on the next website task.
+  stopped. They are back on the next website task. A written hint can
+  still be sent to a child on the website.
+- **Sandbox** never offers a Roblox module, so a lesson with only Roblox to sandbox has no Sandbox.
+- **A quiz answer** from the panel is marked when its attempt arrives for the question on screen; one
+  locked in just as the class moved on is left unmarked.
 
 ## Builder
 

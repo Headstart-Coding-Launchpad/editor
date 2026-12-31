@@ -45,6 +45,19 @@ export function getLessonModules(lesson) {
   return [...modules.values()]
 }
 
+// The modules with something to sandbox: a Roblox module's work is in Studio, not on the website.
+export function getSandboxModules(lesson) {
+  return getLessonModules(lesson).filter(
+    ({ type }) => !getModuleDefinition(type).capabilities.studioPanel
+  )
+}
+
+export function hasSandbox(lesson) {
+  if (getSandboxModules(lesson).length > 0) return true
+  if (getLessonModules(lesson).length > 0) return false
+  return !getModuleDefinition(lesson?.type)?.capabilities.studioPanel
+}
+
 export function getTaskModuleType(lesson, taskOrId) {
   if (!lesson) return null
   if (!isComposedLesson(lesson)) return lesson.type ?? null

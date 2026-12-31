@@ -10,6 +10,7 @@ import { getTaskModuleType, isCodeTask } from '../composedLesson.js'
 import { hintPlainText } from '../hintPlainText.js'
 import { quizHasPictureOptions } from '../quizPictureOptions.js'
 import { filterTasksByMode, flattenTasks } from '../taskUtils.js'
+import { isPlainObject } from '../textUtils.js'
 import { buildPanelStarter, validateStudio } from './starter.js'
 
 // The most the panel's copy of a lesson may take, as a JSON string.
@@ -86,7 +87,10 @@ function buildScreen(lesson, task) {
   const screen = panelScreen(lesson, task)
   if (screen === 'studio') return { screen, ...buildPanelSteps(task) }
   if (screen === 'watch') return { screen }
-  const options = (task.options ?? []).map(({ id, text }) => ({ id, text: plainLine(text) }))
+  // A broken options list is the quiz validator's to report, not a crash here.
+  const options = (Array.isArray(task.options) ? task.options : [])
+    .filter(isPlainObject)
+    .map(({ id, text }) => ({ id, text: plainLine(text) }))
   return { screen, ...questionParts(task), ...(screen === 'choice' ? { options } : {}) }
 }
 

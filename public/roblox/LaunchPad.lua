@@ -187,8 +187,10 @@ local PART = {
 	Transparency = "number",
 	Anchored = "boolean",
 	CanCollide = "boolean",
+	TopSurface = "Enum:SurfaceType",
+	BottomSurface = "Enum:SurfaceType",
 }
-local SPAWN = { Neutral = "boolean" }
+local SPAWN = { Neutral = "boolean", Duration = "number" }
 for key, value in pairs(PART) do
 	SPAWN[key] = value
 end
@@ -198,7 +200,12 @@ core.ALLOWED = {
 	Part = PART,
 	SpawnLocation = SPAWN,
 	Script = {},
-	SurfaceGui = { Face = "Enum:NormalId" },
+	SurfaceGui = {
+		Face = "Enum:NormalId",
+		SizingMode = "Enum:SurfaceGuiSizingMode",
+		CanvasSize = "Vector2",
+		PixelsPerStud = "number",
+	},
 	TextLabel = {
 		Text = "string",
 		Font = "Enum:Font",
@@ -229,6 +236,8 @@ end
 local function fits(kind, value)
 	if kind == "Vector3" or kind == "Color3" then
 		return numbers(value, 3)
+	elseif kind == "Vector2" then
+		return numbers(value, 2)
 	elseif kind == "UDim2" then
 		return numbers(value, 4)
 	elseif kind == "CFrame" then
@@ -463,6 +472,8 @@ end
 local function toValue(kind, v)
 	if kind == "Vector3" then
 		return Vector3.new(v[1], v[2], v[3])
+	elseif kind == "Vector2" then
+		return Vector2.new(v[1], v[2])
 	elseif kind == "Color3" then
 		return Color3.fromRGB(math.clamp(v[1], 0, 255), math.clamp(v[2], 0, 255), math.clamp(v[3], 0, 255))
 	elseif kind == "UDim2" then
@@ -495,6 +506,15 @@ local function make(plan, parent)
 	end
 end
 
+local function hasSpawn(plan)
+	for _, node in ipairs(plan) do
+		if node.class == "SpawnLocation" or hasSpawn(node.children) then
+			return true
+		end
+	end
+	return false
+end
+
 -- One press of Undo takes it all away. Returns true, or false and a message.
 function studio.build(lesson, rebuild)
 	local name = core.folderName(lesson)
@@ -511,8 +531,10 @@ function studio.build(lesson, rebuild)
 	local folder = Instance.new("Folder")
 	folder.Name = name
 	folder:SetAttribute(MARK, true)
+	local plan
 	local ok = pcall(function()
-		make(core.plan(lesson.studio.starter), folder)
+		plan = core.plan(lesson.studio.starter)
+		make(plan, folder)
 	end)
 	if not ok then
 		folder:Destroy()
@@ -527,6 +549,14 @@ function studio.build(lesson, rebuild)
 	local placed = pcall(function()
 		if old then
 			old.Parent = nil -- not Destroy, so Undo can bring it back
+		end
+		-- The Baseplate's own spawn pad would sit on top of the start's. Undo brings it back too.
+		if hasSpawn(plan) then
+			for _, child in ipairs(workspace:GetChildren()) do
+				if child.ClassName == "SpawnLocation" and child.Name == "SpawnLocation" then
+					child.Parent = nil
+				end
+			end
 		end
 		folder.Parent = workspace
 	end)

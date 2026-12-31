@@ -47,6 +47,11 @@ Entries written before 2026-09-29 are not tagged.
   with `children` and checked against a list of allowed classes and properties. No checks yet. See
   [roblox.md](roblox.md).
   - Affects: roblox (new), quiz_multiple_choice, quiz_short_answer, cli · Existing lessons: no changes needed · Resolves: none
+- **Roblox starter: more properties.** `SurfaceGui` takes `sizingMode`, `canvasSize: [w, h]` and
+  `pixelsPerStud`; `SpawnLocation` takes `duration`; `Part` and `SpawnLocation` take `topSurface` and
+  `bottomSurface`. A starter with its own spawn now removes the new place's default spawn pad. The
+  Builder no longer offers Roblox for a task, and the Sandbox never offers a Roblox module.
+  - Affects: roblox · Existing lessons: no changes needed · Resolves: none
 
 ## 2026-12-29
 

@@ -79,9 +79,9 @@ const lesson = {
   ],
 }
 
-async function open(session) {
+async function open(session, data = lesson) {
   mockSession = { students: {}, classCode: 'KMTR', ...session }
-  getDoc.mockResolvedValue({ exists: () => true, data: () => lesson })
+  getDoc.mockResolvedValue({ exists: () => true, data: () => data })
   render(<TeacherView lessonId="pads" />)
   await waitFor(() => expect(captured.grid?.lesson?.title).toBe('Speed Pads'))
   await act(async () => {})
@@ -111,9 +111,11 @@ describe('TeacherView in a Roblox lesson', () => {
     expect(screen.queryByRole('button', { name: 'Sandbox' })).toBeNull()
     expect(inMenu(/Class tools/, /Countdown/)).toBeNull()
     expect(inMenu(/^More/, /Go Live/)).toBeNull()
-    for (const tool of ['onSendHint', 'onNudgeStudent', 'onNudgeAway', 'onShowIt']) {
+    for (const tool of ['onNudgeStudent', 'onNudgeAway', 'onShowIt']) {
       expect(captured.grid[tool]).toBeUndefined()
     }
+    // Children on the website still get a written hint; the panel rows drop it themselves.
+    expect(captured.grid.onSendHint).toBeTruthy()
     expect(captured.grid.classControls).toBeNull()
     expect(captured.grid.onSendMessage).toBeTruthy()
   })
@@ -125,9 +127,21 @@ describe('TeacherView in a Roblox lesson', () => {
     expect(inMenu(/Class tools/, /Countdown/)).toBeInTheDocument()
   })
 
+  it('has no Sandbox on a quiz when there is only Roblox to sandbox', async () => {
+    await open({ state: 'active', currentTaskId: 2 })
+    expect(screen.queryByRole('button', { name: 'Sandbox' })).toBeNull()
+  })
+
+  it('leaves Roblox out of the sandbox modules of a mixed lesson', async () => {
+    const tasks = [...lesson.tasks, { id: 3, moduleType: 'python', title: 'Py' }]
+    await open({ state: 'active', currentTaskId: 2 }, { ...lesson, tasks })
+    fireEvent.click(screen.getByRole('button', { name: 'Sandbox' }))
+    const options = screen.getByRole('combobox', { name: /Sandbox module/ }).options
+    expect([...options].map((option) => option.value)).toEqual(['python'])
+  })
+
   it('has them all back on the quiz', async () => {
     await open({ state: 'active', currentTaskId: 2 })
-    expect(screen.getByRole('button', { name: 'Sandbox' })).toBeInTheDocument()
     expect(inMenu(/Class tools/, /Countdown/)).toBeInTheDocument()
     expect(captured.grid.onSendHint).toBeTruthy()
   })

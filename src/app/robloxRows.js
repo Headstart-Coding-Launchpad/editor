@@ -96,7 +96,13 @@ export function gradePanelWork(lesson, session, timestamp) {
     if (!isPanelStudent(student)) continue
     const now = tasks.find((task) => String(task.id) === String(session.currentTaskId))
     const locked = student.lastRunStatus === 'submitted' && student.currentAnswer != null
-    if (locked && student.checkPassed == null && now && isQuiz(now)) {
+    // A lock pressed just as the class moved on lands on the next question. Only the attempt the
+    // panel logs, under the question it was on, says which one the answer is for.
+    const logged = Object.values(session.attemptLog?.[id]?.[now?.id] ?? {}).some(
+      (attempt) =>
+        attempt?.submission === student.currentAnswer && attempt.loggedAt >= student.lastRunAt
+    )
+    if (locked && logged && student.checkPassed == null && isQuiz(now)) {
       marks[`students/${id}/checkPassed`] = grade(now, student.currentAnswer)
     }
     for (const [taskId, attempts] of Object.entries(session.attemptLog?.[id] ?? {})) {

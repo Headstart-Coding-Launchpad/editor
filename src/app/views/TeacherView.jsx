@@ -70,9 +70,11 @@ import {
   taskStarterWork,
 } from '../teacherSandboxWork'
 import {
+  hasSandbox,
   getEffectiveLessonForModule,
   getEffectiveLessonForTask,
   getLessonModules,
+  getSandboxModules,
   getTaskModuleId,
   isCodeTask,
   isComposedLesson,
@@ -138,9 +140,9 @@ import {
 } from '../../shared/exportWork/sessionShareLinks.js'
 
 // On a Roblox task the work is in Roblox Studio, so the students panel leaves off the tools that
-// act on work or a tab on the website (the rest are hidden one by one below).
+// act on work or a tab on the website (the rest are hidden one by one below). Hints stay for the
+// children on the website; StudentGrid leaves them off the panel children.
 const NOT_ON_ROBLOX_TASK = {
-  onSendHint: undefined,
   onNudgeStudent: undefined,
   onNudgeAway: undefined,
   onShowIt: undefined,
@@ -708,8 +710,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   function handleEnterSandbox() {
     setPreviewTaskId(null)
     const currentTask = flattenTasks(lesson?.tasks ?? []).find((task) => task.id === currentTaskId)
+    const modules = getSandboxModules(lesson)
+    const taskModuleId = getTaskModuleId(lesson, currentTask)
     const initialModuleId = isComposedLesson(lesson)
-      ? (getTaskModuleId(lesson, currentTask) ?? getLessonModules(lesson)[0]?.id ?? null)
+      ? ((modules.find((module) => module.id === taskModuleId) ?? modules[0])?.id ?? null)
       : null
     setSandboxModuleId(initialModuleId)
     applySandboxStarterState(initialModuleId)
@@ -974,9 +978,13 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   const displayTaskId = previewTaskId ?? currentTaskId
   const task = flatTasks.find((t) => t.id === displayTaskId)
   const displayedLesson = getEffectiveLessonForTask(lesson, displayTaskId)
-  const lessonModules = getLessonModules(lesson)
+  const sandboxModules = getSandboxModules(lesson)
+  const taskModuleId = getTaskModuleId(lesson, task)
   const activeSandboxModuleId =
-    sandboxModuleId ?? getTaskModuleId(lesson, task) ?? lessonModules[0]?.id ?? null
+    sandboxModuleId ??
+    (sandboxModules.some((module) => module.id === taskModuleId) ? taskModuleId : null) ??
+    sandboxModules[0]?.id ??
+    null
   const sandboxLesson = getEffectiveLessonForModule(lesson, activeSandboxModuleId)
   const editorLesson = isInSandbox ? sandboxLesson : displayedLesson
   const currentTask = flatTasks.find((t) => t.id === (session?.currentTaskId ?? currentTaskId))
@@ -1380,7 +1388,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 ? handleDeactivateSandbox
                 : sandboxStaging
                   ? handleCancelSandbox
-                  : roblox.onTask
+                  : roblox.onTask || !hasSandbox(lesson)
                     ? undefined
                     : handleEnterSandbox
             }
@@ -1413,7 +1421,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
           {isInSandbox && (
             <div style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-              {lessonModules.length > 0 && (
+              {sandboxModules.length > 0 && (
                 <label
                   style={{
                     display: 'flex',
@@ -1433,7 +1441,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                       applySandboxStarterState(moduleId)
                     }}
                   >
-                    {lessonModules.map((module) => (
+                    {sandboxModules.map((module) => (
                       <option key={module.id} value={module.id}>
                         {sandboxModuleLabel(module)}
                       </option>

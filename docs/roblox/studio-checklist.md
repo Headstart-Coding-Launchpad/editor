@@ -16,6 +16,8 @@ Roblox lesson.
 ## In class
 
 - [ ] Build the start adds only the lesson folder. One Undo removes it; Redo brings it back.
+- [ ] In a new Baseplate, a start with its own spawn leaves one spawn pad; Undo brings the default back.
+- [ ] The sign's canvas size, the spawn's Duration and smooth surfaces are set on what was built.
 - [ ] ••• then Build the start again: one folder, and Undo brings the old one back.
 - [ ] Ticks, I've done it, Not finished yet, I'm stuck, I'm on it and I'm OK now all show on both sides.
 - [ ] Quiz: the choice shows to the tutor before Lock it in; after it, "Locked in" and the mark.

@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/useAuth'
 import { levelTitleFromLesson } from '../../shared/lessonLevels'
 import {
   getLessonModules,
+  hasSandbox,
   isComposedLesson,
   getComposedModuleTypes,
 } from '../../shared/composedLesson'
@@ -361,7 +362,7 @@ export default function LessonMetaPanel({
 
         <div style={s.divider} />
 
-        {advanced && (
+        {advanced && hasSandbox(lesson) && (
           <div style={s.sandboxSummary}>
             <div>
               <span style={s.fieldLabel}>Sandbox starter</span>

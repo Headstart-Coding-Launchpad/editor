@@ -18,7 +18,10 @@ import { gradePanelWork } from '../robloxRows'
 
 const TRIES = 5
 const PRESENCE_TICK_MS = 15_000
+const CLAIM_AGAIN_MS = 4_000
 const LIVE_STATES = ['waiting', 'active', 'sandbox']
+
+const isRefusal = (err) => /permission[_ ]denied/i.test(err?.code ?? err?.message ?? '')
 
 const quietly = (promise, what) =>
   Promise.resolve(promise).catch((err) => console.warn(`[roblox] could not ${what}`, err))
@@ -108,8 +111,19 @@ export function useRobloxClass({ lesson, lessonId, sessionKey, session, uid, ser
   useEffect(() => {
     if (!live || (saved && saved === ready)) return undefined
     let left = false
+    let again
     const make = async () => {
-      if (saved && (await claim(saved).catch(() => false))) return setReady(saved)
+      if (saved) {
+        try {
+          if (await claim(saved)) return setReady(saved)
+        } catch (err) {
+          // Cut off, not refused: the class keeps its code, and it is claimed again shortly.
+          if (!isRefusal(err)) {
+            if (!left) again = setTimeout(() => setAttempt((n) => n + 1), CLAIM_AGAIN_MS)
+            return undefined
+          }
+        }
+      }
       for (let i = 0; i < TRIES && !left; i++) {
         const code = randomClassCode()
         // A refusal reads as "taken": the next letters may do, and if none do the tutor is told.
@@ -127,6 +141,7 @@ export function useRobloxClass({ lesson, lessonId, sessionKey, session, uid, ser
     make()
     return () => {
       left = true
+      clearTimeout(again)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, saved, sessionKey, attempt])

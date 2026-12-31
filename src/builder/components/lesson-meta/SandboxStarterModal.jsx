@@ -15,7 +15,7 @@ import {
 } from '../../../modules/electronics/circuit'
 import {
   getEffectiveLessonForModule,
-  getLessonModules,
+  getSandboxModules,
   isComposedLesson,
 } from '../../../shared/composedLesson'
 import { getModuleAuthoring } from '../../../modules/definitions'
@@ -66,7 +66,7 @@ function getSandboxStarterSummaryForType(lesson) {
 export function getSandboxStarterSummary(lesson) {
   if (!isComposedLesson(lesson)) return getSandboxStarterSummaryForType(lesson)
 
-  const modules = getLessonModules(lesson)
+  const modules = getSandboxModules(lesson)
   if (modules.length === 0) return 'Add a code task to configure a sandbox.'
   if (modules.length === 1) {
     return getSandboxStarterSummaryForType(getEffectiveLessonForModule(lesson, modules[0].id))
@@ -103,7 +103,7 @@ export default function SandboxStarterModal({
 }
 
 function ComposedSandboxStarterModal({ lesson, onSetModuleSandboxField, onClose }) {
-  const modules = getLessonModules(lesson)
+  const modules = getSandboxModules(lesson)
   const [selectedModuleId, setSelectedModuleId] = useState(modules[0]?.id ?? null)
 
   if (modules.length === 0) {

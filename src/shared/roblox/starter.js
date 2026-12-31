@@ -7,6 +7,8 @@ import { isPlainObject } from '../textUtils.js'
 const MATERIALS =
   'Plastic SmoothPlastic Neon Glass ForceField Wood WoodPlanks Metal DiamondPlate CorrodedMetal Foil Brick Cobblestone Concrete Granite Marble Slate Pebble Grass Sand Fabric Ice'
 const FACES = 'Top Bottom Front Back Left Right'
+const SURFACES = 'Smooth Studs Inlet Weld Glue Universal SmoothNoOutlines'
+const SIZING_MODES = 'FixedSize PixelsPerStud'
 const FONTS =
   'SourceSans SourceSansBold Gotham GothamBold GothamBlack FredokaOne LuckiestGuy Bangers Arcade Cartoon Code'
 
@@ -18,6 +20,7 @@ const numbers = (type, count) => ({
   ok: (value) => Array.isArray(value) && value.length === count && value.every(isNumber),
 })
 const VECTOR = numbers('Vector3', 3)
+const VECTOR2 = numbers('Vector2', 2)
 const UDIM2 = numbers('UDim2', 4)
 const CFRAME = numbers('CFrame', 12)
 const COLOUR = {
@@ -28,6 +31,11 @@ const COLOUR = {
 }
 const YES_NO = { type: 'boolean', says: 'true or false', ok: (v) => typeof v === 'boolean' }
 const TEXT = { type: 'string', says: 'text', ok: (v) => typeof v === 'string' }
+const AT_LEAST_0 = {
+  type: 'number',
+  says: 'a number, 0 or more',
+  ok: (v) => isNumber(v) && v >= 0,
+}
 const FRACTION = { type: 'number', says: 'a number from 0 to 1', ok: (v) => isInRange(v, 1) }
 const FONT_SIZE = { type: 'number', says: 'a number from 0 to 100', ok: (v) => isInRange(v, 100) }
 const oneOf = (name, list) => ({
@@ -47,15 +55,22 @@ const PART = {
   transparency: ['Transparency', FRACTION],
   anchored: ['Anchored', YES_NO],
   canCollide: ['CanCollide', YES_NO],
+  topSurface: ['TopSurface', oneOf('SurfaceType', SURFACES)],
+  bottomSurface: ['BottomSurface', oneOf('SurfaceType', SURFACES)],
 }
 
 // Class -> author's property name -> [Roblox property, kind].
 export const STARTER_CLASSES = Object.freeze({
   Folder: {},
   Part: PART,
-  SpawnLocation: { ...PART, neutral: ['Neutral', YES_NO] },
+  SpawnLocation: { ...PART, neutral: ['Neutral', YES_NO], duration: ['Duration', AT_LEAST_0] },
   Script: {},
-  SurfaceGui: { face: ['Face', oneOf('NormalId', FACES)] },
+  SurfaceGui: {
+    face: ['Face', oneOf('NormalId', FACES)],
+    sizingMode: ['SizingMode', oneOf('SurfaceGuiSizingMode', SIZING_MODES)],
+    canvasSize: ['CanvasSize', VECTOR2],
+    pixelsPerStud: ['PixelsPerStud', AT_LEAST_0],
+  },
   TextLabel: {
     text: ['Text', TEXT],
     font: ['Font', oneOf('Font', FONTS)],

@@ -1114,7 +1114,7 @@ export default function StudentGrid({
       {isPanelStudent(expandedStudent) && (
         <PanelStudentWindow
           student={expandedStudent}
-          task={currentTask}
+          task={isSessionSandbox ? null : currentTask}
           lesson={lesson}
           row={robloxRows[expandedStudentId]}
           onHelpSeen={onHelpSeen}

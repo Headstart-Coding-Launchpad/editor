@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePanelSession, useRobloxClass } from '../useRobloxClass'
 
 // A small stand-in for the database: a tree of nodes, with transactions that can be refused.
-const fb = vi.hoisted(() => ({ nodes: {}, refuse: () => false, writes: [] }))
+const fb = vi.hoisted(() => ({ nodes: {}, refuse: () => false, drop: () => false, writes: [] }))
 vi.mock('../../../shared/firebase', () => ({ db: {} }))
 vi.mock('firebase/database', () => {
   const write = (path, value) => {
@@ -24,6 +24,7 @@ vi.mock('firebase/database', () => {
     },
     serverTimestamp: () => 'SERVER_TIME',
     runTransaction: async ({ path }, change) => {
+      if (fb.drop(path)) throw new Error('disconnect')
       const next = change(fb.nodes[path] ?? null)
       if (next !== undefined) await write(path, next)
       return { committed: next !== undefined, snapshot: { val: () => fb.nodes[path] ?? null } }
@@ -80,6 +81,7 @@ beforeEach(() => {
   fb.nodes = {}
   fb.writes = []
   fb.refuse = () => false
+  fb.drop = () => false
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => vi.restoreAllMocks())
@@ -166,6 +168,30 @@ describe('useRobloxClass: the class code', () => {
     expect(codesNow()).toHaveLength(1)
   })
 
+  it('keeps the class’s code when the claim is cut off, and tries again', async () => {
+    vi.useFakeTimers()
+    fb.nodes[CODE_AT] = 'KMTR'
+    fb.nodes['robloxCodes/KMTR'] = { sessionKey: KEY, createdAt: 5, expiresAt: Date.now() + 9 }
+    fb.drop = (path) => path.startsWith('robloxCodes')
+    const { result } = await open({ ...waiting, classCode: 'KMTR' })
+    expect(fb.nodes[CODE_AT]).toBe('KMTR')
+    expect(codesNow()).toEqual(['robloxCodes/KMTR'])
+    expect(result.current.code).toBe(null)
+    fb.drop = () => false
+    await act(() => vi.advanceTimersByTimeAsync(5_000))
+    expect(result.current.code).toBe('KMTR')
+    vi.useRealTimers()
+  })
+
+  it('makes a new code when the class’s own is refused', async () => {
+    fb.nodes[CODE_AT] = 'KMTR'
+    fb.refuse = (path) => path === 'robloxCodes/KMTR'
+    const { result, follow } = await open({ ...waiting, classCode: 'KMTR' })
+    await follow({ ...waiting, classCode: 'KMTR' })
+    expect(result.current.code).not.toBe('KMTR')
+    expect(result.current.code).toMatch(/^[B-Z]{4}$/)
+  })
+
   it('removes the code at End Session, and Restart makes a new one', async () => {
     const { result, follow } = await open({ ...waiting, state: 'active' })
     const { code } = result.current
@@ -201,7 +227,8 @@ describe('useRobloxClass: the panel children', () => {
     const students = {
       m: { ...mia, currentAnswer: 'a', lastRunStatus: 'submitted', lastRunAt: 7 },
     }
-    const session = { ...waiting, state: 'active', currentTaskId: 2, students }
+    const attemptLog = { m: { 2: { k: { submission: 'a', loggedAt: 8 } } } }
+    const session = { ...waiting, state: 'active', currentTaskId: 2, students, attemptLog }
     const { follow } = await open(session)
     expect(fb.nodes[`sessions/${KEY}/students/m/checkPassed`]).toBe(true)
     const marks = () => fb.writes.filter(([path]) => path.endsWith('checkPassed')).length
