@@ -39,6 +39,14 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-31
 
+- **Roblox lessons: checks.** A Roblox task can now have a `check`: a line in a script (and whether it is
+  inside, after or before another), a script with no typo, an object that is there, was created, resized
+  or moved, or a property such as colour, material or anchored. A child in the Studio panel presses
+  **Check my work** and gets your `hint`, or "Correct!"; typos are found by themselves. A check that
+  already passes on the starter is an error. Children need the new panel file (1.3) from
+  launchpadcoding.com/roblox/LaunchPad.lua; until then, and on the website, nothing is checked. The tutor
+  sees each panel child's scripts live. See [roblox.md](roblox.md#checks).
+  - Affects: roblox · Existing lessons: no changes needed; add a `check` where a task has one clear result · Resolves: none
 - **Roblox lessons: new task type `moduleType: roblox`.** The child builds in Roblox Studio and
   LaunchPad shows the task: `steps` (1 to 6 `{ text, code?, image? }`), `checkIt`, a `stuck` list of
   hints, an optional `image`, and a one-line `explainer`. The website shows it all as a card, so a

@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom'
 import StepsCard from '../../../modules/roblox/StepsCard'
 import { canSeeBadges, isOldPanel } from '../../../shared/roblox/classCode'
 import { panelProgress, panelScreen } from '../../../shared/roblox/lesson'
+import StudentHintPanel from '../student-modal/StudentHintPanel'
 import PanelHintBox from './PanelHintBox'
+import PanelScripts from './PanelScripts'
 
 // The tutor's window on a child who is in the LaunchPad panel in Roblox Studio (StudentGrid opens
 // it in place of StudentModal, whose tools the panel cannot show). It follows the child live: their
-// ticks, their quiz answer, whether they are stuck. `row` is their robloxRow, `task` the class's.
+// scripts and ticks, what Check my work told them, their quiz answer, whether they are stuck. `row` is their robloxRow, `task` the class's.
 // A written hint goes to their panel, unless it is an old one or its screen says to watch.
 // `badges` are the coding moments they hold (listMyMoments).
 export default function PanelStudentWindow({
@@ -32,11 +34,21 @@ export default function PanelStudentWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, needsHelp, helpSeenAt])
   const old = isOldPanel(student)
+  const noSlides = isOldPanel(student, '1.2')
   const oldest = isOldPanel(student, '1.1')
   const shown = task ? panelScreen(lesson, task) : 'watch'
   // An old panel says "Eyes on your tutor" for what it does not know.
-  const unknown = [...(old ? ['intro', 'moments'] : []), ...(oldest ? ['slide', 'answer'] : [])]
+  const unknown = [
+    ...(noSlides ? ['intro', 'moments'] : []),
+    ...(oldest ? ['slide', 'answer'] : []),
+  ]
   const screen = unknown.includes(shown) ? 'watch' : shown
+  const studio = screen === 'studio'
+  const cannot = oldest
+    ? 'show hints, slides or badges'
+    : noSlides
+      ? 'show the opening slide or badges'
+      : 'check their work or send their scripts'
   const status = !student.online
     ? 'Offline'
     : student.needsHelp
@@ -94,64 +106,80 @@ export default function PanelStudentWindow({
           {old && (
             <p style={s.help}>
               <span>
-                <strong>Old panel:</strong> it can’t show{' '}
-                {oldest ? 'hints, slides or badges' : 'the opening slide or badges'}. Ask {name} to
-                get the new one{oldest ? ', or say the hint out loud' : ''}.
+                <strong>Old panel:</strong> it can’t {cannot}. Ask {name} to get the new one
+                {oldest ? ', or say the hint out loud' : ''}.
               </span>
             </p>
           )}
-          {!oldest && screen !== 'watch' && onSendHint && (
-            <PanelHintBox
-              key={`${id}:${task.id}`}
-              student={student}
-              taskId={task.id}
-              onSend={onSendHint}
-            />
-          )}
-          {onAwardBadge && canSeeBadges(student) && (
-            <div style={s.badges}>
-              <span style={s.helpText}>
-                {badges.length
-                  ? badges.map(({ badge }) => `${badge.emoji} ${badge.title}`).join(', ')
-                  : 'No badges yet.'}
-              </span>
-              <button
-                type="button"
-                className="btn-ghost-outline"
-                onClick={() => onAwardBadge(student)}
-              >
-                🏅 Award badge
-              </button>
+          <div style={studio && !old ? s.columns : s.column}>
+            <div style={s.column}>
+              {!oldest && screen !== 'watch' && onSendHint && (
+                <PanelHintBox
+                  key={`${id}:${task.id}`}
+                  student={student}
+                  taskId={task.id}
+                  onSend={onSendHint}
+                />
+              )}
+              {/* The tutor's own hint is in the box above. */}
+              {studio && !old && student.studentHint?.source !== 'override' && (
+                <StudentHintPanel
+                  student={student}
+                  session={{ currentTaskId: task.id }}
+                  task={task}
+                  lesson={STUDIO}
+                  tag="student is seeing this"
+                />
+              )}
+              {onAwardBadge && canSeeBadges(student) && (
+                <div style={s.badges}>
+                  <span style={s.helpText}>
+                    {badges.length
+                      ? badges.map(({ badge }) => `${badge.emoji} ${badge.title}`).join(', ')
+                      : 'No badges yet.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-ghost-outline"
+                    onClick={() => onAwardBadge(student)}
+                  >
+                    🏅 Award badge
+                  </button>
+                </div>
+              )}
+              {studio ? (
+                <StepsCard task={task} tutor ticks={panelProgress(student, task).ticks} />
+              ) : screen === 'slide' ? (
+                <p style={s.text}>
+                  Their panel shows the words of <strong>{task.title}</strong>
+                  {task.explainer?.includes('![') ? '. The pictures are only on your screen.' : '.'}
+                </p>
+              ) : SLIDES[screen] ? (
+                <p style={s.text}>Their panel shows {SLIDES[screen]}.</p>
+              ) : screen === 'watch' ? (
+                <p style={s.text}>
+                  Their panel says to watch your screen for{' '}
+                  <strong>{task?.title ?? 'this task'}</strong>.
+                </p>
+              ) : (
+                <p style={s.text}>
+                  <strong>{task.title}</strong>
+                  <br />
+                  Their answer: <strong>{row?.stub}</strong>
+                  {row?.mark && <span style={markStyle(row.mark)}>{row.mark}</span>}
+                </p>
+              )}
             </div>
-          )}
-          {screen === 'studio' ? (
-            <StepsCard task={task} tutor ticks={panelProgress(student, task).ticks} />
-          ) : screen === 'slide' ? (
-            <p style={s.text}>
-              Their panel shows the words of <strong>{task.title}</strong>
-              {task.explainer?.includes('![') ? '. The pictures are only on your screen.' : '.'}
-            </p>
-          ) : SLIDES[screen] ? (
-            <p style={s.text}>Their panel shows {SLIDES[screen]}.</p>
-          ) : screen === 'watch' ? (
-            <p style={s.text}>
-              Their panel says to watch your screen for{' '}
-              <strong>{task?.title ?? 'this task'}</strong>.
-            </p>
-          ) : (
-            <p style={s.text}>
-              <strong>{task.title}</strong>
-              <br />
-              Their answer: <strong>{row?.stub}</strong>
-              {row?.mark && <span style={markStyle(row.mark)}>{row.mark}</span>}
-            </p>
-          )}
+            {studio && !old && <PanelScripts key={id} student={student} />}
+          </div>
         </div>
       </div>
     </div>,
     document.body
   )
 }
+
+const STUDIO = { type: 'roblox' } // the kind of screen StudentHintPanel copies
 
 const SLIDES = {
   intro: 'the lesson’s name and what it is about',
@@ -173,7 +201,7 @@ const s = {
   dialog: {
     background: 'var(--ui-surface)',
     color: 'var(--colour-text)',
-    width: 'min(820px, 100%)',
+    width: 'min(988px, 100%)',
     maxHeight: '100%',
     display: 'flex',
     flexDirection: 'column',
@@ -215,6 +243,13 @@ const s = {
     padding: '10px 14px',
     borderRadius: 8,
     background: '#fff4d6',
+  },
+  column: { display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 },
+  columns: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
+    gap: 14,
+    alignItems: 'start',
   },
   helpText: { flex: 1 },
   badges: { display: 'flex', alignItems: 'center', gap: 12, fontWeight: 700 },

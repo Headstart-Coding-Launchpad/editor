@@ -253,8 +253,9 @@ export function validateChecksOnStarter(task, n, starter, errors, warnings) {
     if (problem) errors.push(`${where} ${problem}`)
     const name = check.script ?? (check.type === 'object_created' ? null : check.object)
     if (name && !starter.some(isThing(named(check, name)))) {
+      const parent = check.in ? `in "${check.in}" ` : ''
       warnings.push(
-        `${where} looks for "${name}", which is not ${check.in ? `in "${check.in}" ` : ''}in the starter — fine if a step has the child make it`
+        `${where} looks for "${name}", which is not ${parent}in the starter — fine if a step has the child make it`
       )
     }
     return !!problem

@@ -76,6 +76,38 @@ describe('robloxRow on a Roblox task', () => {
   })
 })
 
+describe('robloxRow on a Roblox task with a check', () => {
+  const task = { ...studio, check: { type: 'script_no_error', script: 'PadScript' } }
+  const child = (over) => panel({ panelVersion: '1.3', ...over })
+  const at = (over, status) => row(child(over), task, { status, presence: 'online', stuck: null })
+
+  it('says how the check went, as on the website', () => {
+    expect(at({}, 'online')).toMatchObject({ stub: '0/3 steps', words: { text: '' } })
+    expect(at({ checkPassed: false }, 'failed')).toMatchObject({ words: { text: 'Not yet' } })
+    const typo = 'Line 5 has a typo. Look for a missing bracket or quote.'
+    expect(at({ checkPassed: false, lastRunError: typo }, 'error')).toMatchObject({
+      words: { text: 'Typo', title: typo },
+    })
+    const panelSteps = { 3: { ticks: [true, true, false], doneAt: 5 } }
+    const passed = { state: { status: 'finished' }, stub: '2/3 steps', words: { text: 'Passed' } }
+    expect(at({ checkPassed: true, panelSteps }, 'finished')).toMatchObject(passed)
+    // Back on the task later: the check fields are gone, the pass is not.
+    expect(at({ panelSteps }, 'online')).toMatchObject(passed)
+    expect(at({ needsHelp: true }, 'help')).toMatchObject({ note: 'Stuck at step 1 of 3' })
+  })
+
+  it('keeps Says done for an older panel, which cannot check', () => {
+    const panelSteps = { 3: { ticks: [true, true, true], doneAt: 5 } }
+    expect(at({ panelVersion: '1.2', panelSteps }, 'online').words.text).toBe('Says done')
+  })
+
+  it('counts who passed in the task list', () => {
+    const students = [child({ panelSteps: { 3: { ticks: [true], doneAt: 5 } } }), web()]
+    expect(robloxTaskLine(lesson, task, students, true)).toBe('1 passed · 2 here')
+    expect(robloxTaskLine(lesson, task, students, false)).toBe('1 passed')
+  })
+})
+
 describe('robloxRow on a quiz', () => {
   const answered = (over) => ({ currentAnswer: 'a', lastRunStatus: 'submitted', ...over })
 

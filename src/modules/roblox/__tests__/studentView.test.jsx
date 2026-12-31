@@ -158,7 +158,9 @@ describe('a Roblox lesson on the website', () => {
     )
     expect(screen.getByText('What the student sees, in Roblox Studio')).toBeVisible()
     expect(screen.getByText('WalkSpeed has a capital W.')).toBeVisible()
-    expect(screen.getByText(/ask them to share their screen/)).toBeVisible()
+    expect(
+      screen.getByText(/Open a student who is in the panel to see their scripts/)
+    ).toBeVisible()
     expect(screen.queryByText(/Read-only/)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })

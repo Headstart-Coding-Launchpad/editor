@@ -5,7 +5,7 @@ import { getTaskActivity } from '../activities/registry.pure.js'
 import { readActivityAnswer } from '../activities/state.js'
 import { readAnswerDraft } from '../shared/answerDrafts.js'
 import { quizOptionDescription } from '../shared/quizPictureOptions.js'
-import { isPanelStudent } from '../shared/roblox/classCode.js'
+import { isOldPanel, isPanelStudent } from '../shared/roblox/classCode.js'
 import { isRobloxLesson, panelProgress, panelScreen } from '../shared/roblox/lesson.js'
 import { plainLine } from '../shared/roblox/plainLine.js'
 import { flattenTasks } from '../shared/taskUtils.js'
@@ -21,6 +21,19 @@ function stuckNote({ ticks, ticked }) {
     : `Stuck after step ${at} of ${ticks.length}`
 }
 
+// "Check my work" was pressed in the panel, or not yet. A pass outlasts the check fields, which
+// every move of the class clears.
+function checkedRow(student, stub, progress, state) {
+  if (progress.saysDone || state.status === 'finished') {
+    return { state: { ...state, status: 'finished' }, stub, words: { text: 'Passed' } }
+  }
+  if (state.status === 'error') {
+    return { state, stub, words: { text: 'Typo', title: student.lastRunError } }
+  }
+  if (state.status === 'failed') return { state, stub, words: { text: 'Not yet' }, colour: RED }
+  return { state, stub, ...(state.status === 'online' ? { words: NO_WORDS } : {}) }
+}
+
 function studioRow(student, task, state) {
   const help = state.status === 'help'
   if (!isPanelStudent(student)) {
@@ -34,6 +47,7 @@ function studioRow(student, task, state) {
   const progress = panelProgress(student, task)
   const stub = `${progress.ticked}/${progress.ticks.length} steps`
   if (help) return { state, stub, note: stuckNote(progress) }
+  if (task.check && !isOldPanel(student, '1.3')) return checkedRow(student, stub, progress, state)
   if (!progress.saysDone) return { state, stub, ...(student.online ? { words: NO_WORDS } : {}) }
   const title = 'Pressed I’ve done it. Their own word: nothing is checked'
   return { state: { ...state, status: 'says_done' }, stub, words: { text: 'Says done', title } }
@@ -86,8 +100,9 @@ export function robloxRow(student, { lesson, task, state }) {
 export function robloxTaskLine(lesson, task, students, isCurrent) {
   if (panelScreen(lesson, task) !== 'studio') return undefined
   const done = students.filter((student) => panelProgress(student, task).saysDone).length
-  if (!isCurrent) return done ? `${done} done` : null
+  if (!isCurrent) return done ? `${done} ${task.check ? 'passed' : 'done'}` : null
   const here = students.filter((student) => student.online).length
+  if (task.check) return `${done} passed · ${here} here`
   return `${done} ${done === 1 ? 'says' : 'say'} done · ${here} here`
 }
 

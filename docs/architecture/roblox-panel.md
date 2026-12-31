@@ -6,8 +6,8 @@ its own student node. The tutor's page does the lesson logic, marks the quizzes 
 offline. The new fields were agreed with Ryan on 31 Dec 2026 ("yes roblox data").
 
 Panels already installed are never updated for the child, so **every panel version still out there must
-keep working**: add fields and screens, never change or remove one. This page describes 1.2; what 1.1
-and 1.0 do differently is in section 7.
+keep working**: add fields and screens, never change or remove one. This page describes 1.3; what 1.2,
+1.1 and 1.0 do differently is in section 7.
 
 Authoring: [../authoring/roblox.md](../authoring/roblox.md). Everything else about a live class:
 [../agents/runtime-model.md](../agents/runtime-model.md).
@@ -51,7 +51,7 @@ upper-case what the child types before using it.
 {
   "id": "speed-pads",
   "title": "Speed Pads",
-  "minPanelVersion": "1.2",           // an older panel says it is old; 1.0 does not read this
+  "minPanelVersion": "1.3",           // an older panel says it is old; 1.0 does not read this
   "studio": {                         // null when the lesson has no starter
     "folder": "Speed Pads",
     "starter": [
@@ -89,7 +89,9 @@ upper-case what the child types before using it.
       "blocks": [ /* … */ ],          // ?  the explainer again, with its marks
       "steps": [{ "text": "Open PadScript" }, { "text": "Type this line:", "code": "…" }],
       "checkIt": "You zoom off the pad.",      // ?
-      "stuck": ["…"] },                        // ?
+      "stuck": ["…"],                          // ?
+      "checks": [ /* section 8 */ ],           // ?  "Check my work" in place of "I've done it"
+      "checkedSteps": [2] },                   // ?  with checks: the steps a pass ticks, from 1
     { "id": 4, "title": "…", "label": "Prove It 1 of 1", "screen": "answer",
       "question": "…", "code": "…" },          // short answer: no options
     { "id": 5, "title": "…", "label": "Task 5 of 8", "screen": "watch" },
@@ -141,8 +143,10 @@ Fields the website already had, used the same way:
 | Field | Writer | Value |
 |---|---|---|
 | `teacherHint` | tutor | `{ text, taskId, at }`: the written hint, at most 600 characters. The panel shows it while `taskId` is the class's task |
-| `studentHint` | panel | `{ text, source: "override", failStreak: 0, taskId, at }` while that hint is on the child's screen, so the tutor sees "On their panel since 10:42". `null` once it is not on screen (**Got it**, Pause, the panel closed) |
-| `checkPassed` | tutor | the mark (section 4) |
+| `studentHint` | panel | `{ text, source: "override", failStreak: 0, taskId, at }` while that hint is on the child's screen, so the tutor sees "On their panel since 10:42". `null` once it is not on screen (**Got it**, Pause, the panel closed). Or what **Check my work** said, with `source: "check"` and `failStreak` the misses in a row; the tutor's hint goes over it |
+| `checkPassed` | tutor; panel on a Roblox task | the mark (section 4), or whether the check passed (section 8) |
+| `currentFiles` | panel | on a Roblox task: the scripts in the lesson's Studio folder, `{ name: source }` (section 8) |
+| `currentActiveFile` | panel | the name of the script the child has open, or `"another script"` for one outside that folder; `null` for none |
 
 `panelSteps` stays when the class moves on. Firebase may give `panelSteps` back as a list when the
 task ids are small numbers, so read it by task id either way.
@@ -162,6 +166,9 @@ What the panel writes, and when:
 | Got it | `studentHint: null`; `teacherHint` stays, and the panel does not show it again, even after a rejoin |
 | 1.5 s after the last key in a short answer | `currentDraft: { taskId, text, at }`, at most 1,000 characters; `null` when emptied. Never per key |
 | An option tapped, or Submit Answer | the answer, below |
+| On a Roblox task, 1.5 s after the last change to a script (or every 6 s of typing) | `currentFiles`, whole |
+| Another script opened | `currentActiveFile` |
+| Check my work | the result and its try (section 8) |
 
 An answer is **one `PATCH` on `sessions/{sessionKey}`**, so it can never arrive without its attempt
 (an answer with no attempt is never marked):
@@ -186,7 +193,8 @@ What the panel reads on its own node:
   words not sent yet back.
 
 When the class moves on, the tutor's page clears `needsHelp`, `helpSeenAt`, `teacherHint`,
-`studentHint`, `currentAnswer`, `currentDraft`, `lastRunStatus` and `checkPassed` for everyone.
+`studentHint`, `currentAnswer`, `currentDraft`, `currentFiles`, `currentActiveFile`, `lastRunStatus`,
+`lastRunError` and `checkPassed` for everyone. The panel then sends the scripts again on a Roblox task.
 
 ## 4. Quiz marking
 
@@ -235,11 +243,15 @@ code.
 
 Version 1.1 needed no new rules: `teacherHint`, `studentHint`, `currentDraft` and the attempt log have
 always been the child's own or the tutor's to write. Nor did 1.2: any signed-in user may read a session,
-and only its tutor may write `badges`.
+and only its tutor may write `badges`. Nor did 1.3: every field a check or a script uses is one a website
+child has always written, and readable by the same people.
 
 The code is a convenience, not a lock: any signed-in user can already read a live session.
 
 ## 7. Older panels
+
+**1.2** ignores `checks`: the child says **I've done it**, and it sends no scripts. The tutor's window says
+so, and their row says "Says done".
 
 **1.1** shows `intro` and `moments` as **Eyes on your tutor**, ignores `blocks` on a question or a Roblox
 task, `rich`, `hero` and `badges`, and says it is old after Join. It still shows written hints, so the
@@ -251,3 +263,50 @@ Still installed on some PCs. It ignores `minPanelVersion`, `teacherHint` and `ch
 `answer` and `slide` as **Eyes on your tutor**. A multiple-choice tap only chooses (`currentDraft`, with
 the option's text); **Lock it in** sends the answer as a `PATCH` on the student and then `POST`s the
 attempt. **I'm OK now** writes `needsHelp: null, helpSeenAt: null`.
+
+## 8. Checks and scripts
+
+`src/modules/roblox/checks.js` turns a task's `check` into four plain things to look for. All of them must
+hold; `hint` (?) is the author's words. A `kind` the panel does not know is skipped, and a task with none
+it knows keeps **I've done it**.
+
+```jsonc
+[
+  { "kind": "line", "name": "PadScript", "parent": "Pad",       // parent ?
+    "line": "humanoid.WalkSpeed = <number>",
+    "inside": "pad.Touched:Connect(function(hit)",              // ?  and "after", "before"
+    "hint": "Type your line above the word `end`." },
+  { "kind": "syntax", "name": "PadScript" },
+  { "kind": "object", "class": "Part", "name": "Pad", "more": 1 },   // more than 1 of them; class, name ?
+  { "kind": "property", "class": "Part", "name": "Pad", "property": "Size", "type": "Vector3",
+    "axis": 1,                        // ?  1 to 3: that number only
+    "is": [10, 1, 10],                // ?  this value
+    "not": [[4, 1, 2]],               // ?  none of these (the starter's own)
+    "atLeast": 20, "atMost": 40,      // ?
+    "within": 2 }                     // how far off still counts as the same
+]
+```
+
+- **Nothing is run.** The panel cuts scripts into words and symbols and compares them (`core.luaLines`,
+  `core.hasLine`). `src/shared/roblox/luaLines.js` is the same reader for the website's validation; both
+  are held to `src/shared/__tests__/robloxLuaLines.cases.json`. A `property` is read only when it is on
+  the panel's own allow-list.
+- **Typos** (`core.typo`) come first, for each script a check names. It is a small reader of Lua's
+  grammar; what it does not know, such as types, counts as fine.
+- It looks in Workspace and the services a lesson uses, not only the lesson's folder, so a part the child
+  made anywhere counts. The new place's own Baseplate does not. None of that is sent.
+
+**Check my work** is one `PATCH` on the session, with the try in it, sent again if the internet drops:
+
+- `students/{uid}/…`: `checkPassed`; `lastRunStatus`: `"error"` for a typo, else `"success"`;
+  `lastRunAt`; `lastRunError`: the typo's words or `null`; `studentHint` (`null` on a pass); and on a
+  pass `panelSteps/{taskId}/ticks` and `doneAt`;
+- `attemptLog/{uid}/{taskId}/{key}`: `{ submission: "Checked in Roblox Studio", passed, suggestion?,
+  error?, attemptNumber, retries, loggedAt, passedAt? }`. Never the script: the log outlives the class.
+  Pressing again with nothing changed adds to `retries`.
+
+**Scripts** (`core.files`): only `Script`, `LocalScript` and `ModuleScript` inside the folder
+`studio.folder` names, and only while the class is on a Roblox task. A key is the path in the folder
+(`Pad › PadScript`) as `encodeFileKey` writes it, with `/ # $ [ ]` as `-`. At most 12 scripts, 20,000
+characters each and 60,000 in all; the rest is cut, and says so. They are cleared with the task and kept
+in no roster, report or export.

@@ -44,6 +44,19 @@ Roblox lesson.
 - [ ] Tutor removes the child: Join screen, and the row does not come back.
 - [ ] End Session: "Class finished".
 
+## Check my work and scripts (1.3)
+
+- [ ] A task with a `check` says **Check my work**, not "I've done it"; press it before typing: the hint,
+      amber, above the card. Change the script: the card goes blue.
+- [ ] Leave a bracket off: "Line 5 has a typo…", with the right line. Put it right: "Correct!", the typed
+      step ticks itself, and the button says ✓ Done.
+- [ ] A script with unsaved edits is read as it is on screen, not as it was.
+- [ ] Object checks: add a part, resize one with the handles, move one, change its colour, tick Anchored.
+- [ ] Studio asks for no new permission; the script editor does not stutter while typing.
+- [ ] The tutor's window shows the script about 2 s after typing stops, and follows the open tab. Open a
+      script outside the lesson's folder: the tutor sees only "another script".
+- [ ] A new task, then back: still "Correct!". Rejoin: the same.
+
 ## Look
 
 - [ ] At 1366 x 768 the big button is visible without scrolling on a three-step task.

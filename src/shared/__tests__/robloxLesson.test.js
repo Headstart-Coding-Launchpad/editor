@@ -463,7 +463,10 @@ describe('task rules', () => {
     [(task) => (task.image = 'http://x.test/a.png'), 'image must be an https URL'],
     [(task) => (task.checkIt = 5), 'checkIt must be text'],
     [(task) => (task.stuck = 'Look up'), 'stuck must be a list of short texts'],
-    [(task) => (task.check = { type: 'code_contains', value: 'x' }), 'are not checked yet'],
+    [
+      (task) => (task.check = { type: 'code_contains', value: 'x' }),
+      'which is not one of: script_line',
+    ],
   ])('rejects a wrong task (%#)', (edit, message) => {
     expectProblem(
       change((_, task) => edit(task)),

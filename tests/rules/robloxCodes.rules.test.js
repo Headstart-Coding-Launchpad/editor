@@ -182,6 +182,42 @@ describe('the session', () => {
     await assertSucceeds(ref(as.student, `${me}/studentHint`).remove())
   })
 
+  // Panel 1.3: the website's own fields for code and checks, so no new rules.
+  it('lets the 1.3 panel send its scripts, and a check with its try', async () => {
+    const scripts = { 'Pad › PadScript': 'local pad = script.Parent' }
+    await assertSucceeds(
+      ref(as.student, me).update({ currentFiles: scripts, currentActiveFile: 'Pad › PadScript' })
+    )
+    await assertSucceeds(ref(as.student, me).update({ currentActiveFile: 'another script' }))
+    await assertFails(ref(as.student, `${me}/currentFiles`).set({ PadScript: 'x'.repeat(200_001) }))
+    const text = 'Line 5 has a typo. Look for a missing bracket or quote.'
+    const check = (uid) => ({
+      [`students/${uid}/checkPassed`]: false,
+      [`students/${uid}/lastRunStatus`]: 'error',
+      [`students/${uid}/lastRunAt`]: now,
+      [`students/${uid}/lastRunError`]: text,
+      [`students/${uid}/studentHint`]: {
+        text,
+        source: 'check',
+        failStreak: 1,
+        taskId: '3',
+        at: now,
+      },
+      [`students/${uid}/panelSteps/3/ticks`]: [true, true, false],
+      [`attemptLog/${uid}/3/p0001-a1`]: {
+        submission: 'Checked in Roblox Studio',
+        passed: false,
+        suggestion: text,
+        error: true,
+        attemptNumber: 1,
+        retries: 0,
+        loggedAt: now,
+      },
+    })
+    await assertSucceeds(ref(as.student, session).update(check(STUDENT_ID)))
+    await assertFails(ref(as.student, session).update(check('someone-else')))
+  })
+
   it('refuses the wrong shapes', async () => {
     for (const [field, bad] of [
       ['client', 'web'],

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { load } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 import { lessonToYamlText, parseYamlLesson } from '../../../cli/yaml-converter.mjs'
 import { validateLessonForMcp } from '../../../cli/validate.mjs'
@@ -5,6 +7,7 @@ import { validateLesson } from '../../builder/lessonUtils'
 import { getModuleDefinition } from '../../modules/definitions.js'
 import { evaluateSingleCheck } from '../../modules/checks.js'
 import { buildPanelLesson } from '../roblox/lesson.js'
+import { hasLine } from '../roblox/luaLines.js'
 
 // The Fun moment, from the lesson file: the author writes what the child must have made, and the
 // panel gets something it can look for, with the author's hint beside it.
@@ -191,6 +194,33 @@ describe('a Roblox task’s checks, from YAML to the Studio panel', () => {
     expectProblem({ type: 'object_exists', object }, already)
     expectProblem({ type: 'object_property', object, property: 'size', value: [11, 1, 2] }, already)
     expectClean([typed, { type: 'object_resized', object }])
+  })
+
+  // The examples lesson authors copy, on what a child would really type.
+  it('has worked examples in the docs that validate and judge as they say', () => {
+    const doc = readFileSync('docs/authoring/roblox.md', 'utf8').replace(/\r\n/g, '\n')
+    const examples = [...doc.matchAll(/```yaml\n((?:# .*\n)?check:\n[\s\S]*?)```/g)]
+    const [count, go, light, build] = examples.map(([, body]) => load(body).check)
+    for (const check of [count, go, light]) expectClean(check)
+    const value = withCheck(build)
+    const part = { class: 'Part', size: [4, 1, 20], position: [0, 0, 9], material: 'Wood' }
+    value.studio.starter.push({ ...part, name: 'Track' }, { ...part, name: 'Finish' })
+    expect(validateLessonForMcp(value)).toEqual({ valid: true, errors: [], warnings: [] })
+    const passes = (check, script) =>
+      withCheck(check) && sent(check).every((found) => hasLine(script, found))
+    const loop = `for count = 3,1,-1 do -- down
+      print(count)
+      sign.Text = count
+      task.wait( 1 )
+    end`
+    expect(passes(count, loop)).toBe(true)
+    expect(passes(count, loop.replace('3,1,-1', '3, 1'))).toBe(false)
+    expect(passes(count, `${loop.replace('sign.Text = count', '')}\nsign.Text = count`)).toBe(false)
+    expect(passes(go, `${loop}\nsign.Text = 'Off you go!'`)).toBe(true)
+    expect(passes(go, loop.replace('print(count)', 'sign.Text = "GO!"'))).toBe(false)
+    const colour = 'pad1.Color = Color3.fromRGB(0, 255,0)'
+    expect(passes(light, `${loop}\nsign.Text = "GO!"\n${colour}`)).toBe(true)
+    expect(passes(light, `${loop}\n${colour.replace(',0)', ')')}`)).toBe(false)
   })
 
   it('needs a starter to look in a script', () => {

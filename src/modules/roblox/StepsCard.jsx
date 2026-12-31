@@ -68,8 +68,11 @@ export default function StepsCard({
         )}
         {tutor && (
           <p style={s.quiet}>
-            Their work is in Roblox Studio, not on this page. Ticks and “Says done” are the child’s
-            own word. To see their code, ask them to share their screen.
+            Their work is in Roblox Studio.{' '}
+            {!ticks && 'Open a student who is in the panel to see their scripts. '}
+            {task?.check
+              ? '“Passed” means the panel checked it. Ticks are the child’s own word.'
+              : 'Ticks and “Says done” are the child’s own word.'}
           </p>
         )}
       </div>
