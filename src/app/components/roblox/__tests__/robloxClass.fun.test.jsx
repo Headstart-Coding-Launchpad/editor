@@ -39,14 +39,14 @@ const priya = {
   anonymousId: 'p',
   displayName: 'Priya',
   client: 'studio',
-  panelVersion: '1.2',
+  panelVersion: '1.3',
   online: true,
 }
 const leo = {
   anonymousId: 'l',
   displayName: 'Leo',
   client: 'studio',
-  panelVersion: '1.2',
+  panelVersion: '1.3',
   online: true,
   panelSteps: { 1: { ticks: [true, true, true], doneAt: 5 } },
 }
@@ -226,6 +226,78 @@ describe('a Roblox class on the tutor’s page', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Sam' }))
     expect(items().join()).toMatch(/Message/)
+  })
+
+  // The Fun moment: Priya is typing in Roblox Studio and the tutor sees her script grow, before she
+  // checks it; she presses Check my work, reads the same hint the tutor sees, and gets it right.
+  it('follows a child’s script live, then the hint they are reading, then Correct', () => {
+    const check = { type: 'script_line', script: 'PadScript', line: 'humanoid.WalkSpeed = 40' }
+    const checked = { ...lesson, tasks: [{ ...lesson.tasks[0], check }] }
+    const view = (student) => (
+      <StudentGrid students={[student]} lesson={checked} session={{ ...session }} {...handlers()} />
+    )
+    const typing = {
+      ...priya,
+      currentFiles: { 'Pad › PadScript': 'local pad = script.Parent', Lights: 'print("on")' },
+      currentActiveFile: 'Pad › PadScript',
+    }
+    const { rerender } = render(view(typing))
+    fireEvent.mouseEnter(rowOf('Priya'))
+    fireEvent.click(within(rowOf('Priya')).getAllByRole('button', { name: /Open Priya/ })[0])
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    const code = () => within(card).getByRole('tabpanel')
+    const tab = (name) => within(card).getByRole('tab', { name })
+    expect(card).toHaveTextContent('Live, before they check')
+    expect(tab('PadScript, open in Studio')).toHaveAttribute('aria-selected', 'true')
+    expect(code()).toHaveTextContent('local pad = script.Parent')
+    const more = 'local pad = script.Parent\nhumanoid.WalkSpeed ='
+    const next = { ...typing, currentFiles: { ...typing.currentFiles, 'Pad › PadScript': more } }
+    rerender(view(next))
+    expect(code()).toHaveTextContent('humanoid.WalkSpeed =')
+
+    // They open the other script: the tutor's window goes with them, until the tutor picks a tab.
+    const lights = { ...next, currentActiveFile: 'Lights' }
+    rerender(view(lights))
+    expect(code()).toHaveTextContent('print("on")')
+    fireEvent.click(tab('PadScript'))
+    rerender(view({ ...lights, currentActiveFile: 'another script' }))
+    expect(code()).toHaveTextContent('local pad')
+    expect(card).toHaveTextContent('They have another script open')
+
+    const text = 'Type your line above `end`.'
+    const missed = {
+      ...next,
+      lastRunStatus: 'success',
+      lastRunAt: 5,
+      checkPassed: false,
+      studentHint: { text, source: 'check', failStreak: 1, taskId: '1', at: 5 },
+    }
+    rerender(view(missed))
+    expect(rowOf('Priya')).toHaveTextContent('Not yet')
+    const seen = within(card).getByTestId('student-hint-panel')
+    expect(seen).toHaveTextContent('student is seeing this')
+    expect(seen).toHaveTextContent('Type your line above end.')
+    rerender(
+      view({
+        ...missed,
+        lastRunAt: 9,
+        checkPassed: true,
+        studentHint: null,
+        panelSteps: { 1: { ticks: [true, true, false], doneAt: 9 } },
+      })
+    )
+    expect(within(card).getByTestId('student-hint-panel')).toHaveTextContent('Correct!')
+    expect(rowOf('Priya')).toHaveTextContent('Passed')
+  })
+
+  it('says a 1.2 panel cannot check or send scripts, and still sends it hints', () => {
+    render(grid([{ ...stuck, panelVersion: '1.2' }]))
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Old panel: it can’t check their work or send their scripts.')
+    expect(within(card).queryByRole('tabpanel')).toBeNull()
+    expect(within(card).getByRole('button', { name: /Award badge/ })).toBeVisible()
+    expect(within(card).getByRole('textbox', { name: 'Hint for Priya' })).toBeVisible()
   })
 
   it('counts who says done in the task list, and has no Sandbox button without a sandbox', () => {

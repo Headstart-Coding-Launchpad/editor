@@ -208,10 +208,17 @@ failure, `test-results/` has a picture of each person's screen and a trace.
 | `e2e/class/tutorEdit.class.js` | After a reload a tutor's finished edit replaces neither what the student typed after it nor the lesson's first task. |
 | `e2e/class/lateRun.class.js` | A slow run is stopped when the class moves on (works). **Known bug:** a run result that arrives late shows as a pass of the next task on the tutor's screen. |
 | `e2e/class/trouble.class.js` | Work done offline arrives later, and a new token or a second sign-in leaves the dashboard alone (both work). **Known bugs:** a run the database refuses is dropped in silence; a full browser storage replaces the page with "Something went wrong" when the class moves on. |
-| `e2e/class/roblox.class.js` | A Roblox class with one child in the Studio panel (its writes over REST, as `docs/architecture/roblox-panel.md`) and one on the website: the class code, ticks, stuck, on it, says done, the quiz marked, and the code gone at End Session; and the panel's quizzes, written hint, slides and a badge beside a child on the old 1.0 panel. `SHOT_DIR=folder` saves pictures. |
+| `e2e/class/roblox.class.js` | A Roblox class with one child in the Studio panel (its writes over REST, as `docs/architecture/roblox-panel.md`) and one on the website: the class code, ticks, stuck, on it, says done, the quiz marked, and the code gone at End Session; and the panel's quizzes, written hint, slides and a badge beside a child on the old 1.0 panel; and a child's script and check, live in the tutor's window. `SHOT_DIR=folder` saves pictures. |
 | `e2e/class/deck.class.js` | Linking a pretend Stream Deck by its code in Admin > Accounts (wrong and old codes refused) and unlinking it. A class and a recording run from it (`dev/pretend-deck/`), with a pretend OBS: every key, a name on its key and off it again, nothing left after the class ends or its tab closes, and nothing written with no deck linked. Pictures of the keys land in `test-results/`. With `DECK=plugin` the same tests press the keys of the real plugin (below). |
 | `e2e/class/liveRecording.class.js` | A class recorded with a pretend OBS, from the top row and the deck: what records and what pauses it, a child's work and names kept out of the presentation, a forgotten pause, a reload, the times in the report; and OBS closed or on another scene. `SHOT_DIR=folder` saves the pictures. |
 | `e2e/class/safety.class.js` | The real rules refuse a student's forbidden writes (Realtime Database and Firestore `london`) and allow their own. A browser in the class cannot reach the internet, by request or WebSocket. |
+
+**The Roblox Studio plugin** has no browser to run in. `node tests/roblox/run.mjs path/to/luau.exe`
+runs its real Lua through a class in a pretend Studio: joining, building the start, sending scripts,
+**Check my work**, the tutor's hint and the class moving on, with the internet dropping once. Run it by
+hand when `public/roblox/LaunchPad.lua` changes, with Roblox's own `luau` (github.com/luau-lang/luau,
+Releases; not a dependency, so CI does not run it). Real Studio still needs
+`docs/roblox/studio-checklist.md`.
 
 **The Stream Deck plugin** runs in the same tests, as its own process inside a pretend Stream Deck app
 (`stream-deck/test/app.js`). Once: `npm install` in `stream-deck/`. Then `npm run build` there after

@@ -3,10 +3,12 @@
 --
 -- The data it shares with the website: docs/architecture/roblox-panel.md.
 -- What it sends: the first name you type, your ticks, "I've done it", "Help", your quiz answers
--- (as you type them) and that your tutor's hint is on screen, under its own throwaway sign-in. It
--- reads the badges your tutor gives, and the class's names only for the class's own badge slide. It
--- never sends your Roblox name, your scripts or anything else about your place or PC. It never
--- runs code it gets from the internet.
+-- (as you type them), that your tutor's hint is on screen, and, while the class is on a Roblox task,
+-- the scripts inside the lesson's folder, which of them is open, and whether "Check my work" passed;
+-- all under its own throwaway sign-in. It reads the badges your tutor gives, and the class's names
+-- only for the class's own badge slide. It never sends your Roblox name, a script outside that
+-- folder (not even its name) or anything else about your place or PC. It never runs code it gets
+-- from the internet, nor yours: "Check my work" only reads.
 --
 -- One file, in five parts: core (no side effects), net, studio, ui, main.
 
@@ -27,10 +29,11 @@ end
 local API_KEY = "AIzaSyBvOjjYfxBFHW1Bh5omSbwnXo-NJHpqnFI"
 local DATABASE = "https://headstartcoding-repl-default-rtdb.europe-west1.firebasedatabase.app"
 -- Raise with every change children should get; the website asks for at least MIN_PANEL_VERSION.
-local PANEL_VERSION = "1.2"
+local PANEL_VERSION = "1.3"
 
 local HEARTBEAT = 15 -- seconds
 local DRAFT_QUIET = 1.5 -- after the last key, the tutor sees what is typed so far
+local SCRIPT_WAIT = 6 -- and, for scripts, at least this often while the child types on
 local POLL_STREAMING = 20 -- how often to ask anyway while the live stream works
 local POLL_ALONE = 3 -- how often to ask when it does not
 local FULL_READ = 60
@@ -528,6 +531,708 @@ function core.plan(nodes, depth, count)
 	return out
 end
 
+-- Reading the child's Lua: never run, only read ---------------------------------------------
+
+local CLOSERS = { ['"'] = true, ["'"] = true, ["`"] = true }
+local LONG_SYMBOLS = { "...", "..=", "//=", "..", "==", "~=", "<=", ">=", "//", "::", "->", "+=", "-=", "*=", "/=", "%=", "^=" }
+
+-- The words, numbers, texts and symbols of a script, each with its line. Comments and spaces are
+-- left out. `open`: a text with no closing quote. In a line to look for, <any> and <number> are wild.
+function core.tokens(source)
+	source = string.gsub(tostring(source or ""), "\r\n?", "\n")
+	local tokens, at, line = {}, 1, 1
+	local function add(kind, words, raw, open)
+		table.insert(tokens, { kind = kind, text = words, line = line, open = open })
+		return raw
+	end
+	while at <= #source do
+		local char = string.sub(source, at, at)
+		local comment = string.sub(source, at, at + 1) == "--"
+		local start = comment and at + 2 or at
+		local level = string.match(source, "^%[(=*)%[", start)
+		local raw
+		if level then
+			local _, stop = string.find(source, "]" .. level .. "]", start, true)
+			raw = string.sub(source, at, stop or #source)
+			if not comment then
+				add("long", raw, raw, not stop)
+			end
+		elseif comment then
+			raw = string.match(source, "^[^\n]*", at)
+		elseif CLOSERS[char] then
+			local stop, open = at + 1, true
+			while stop <= #source do
+				local now = string.sub(source, stop, stop)
+				if now == "\\" then
+					stop = stop + 1
+				elseif now == "\n" then
+					break
+				elseif now == char then
+					open = false
+					break
+				end
+				stop = stop + 1
+			end
+			raw = string.sub(source, at, open and stop - 1 or stop)
+			add("text", string.sub(raw, 2, open and -1 or -2), raw, open)
+		else
+			raw = string.match(source, "^%s+", at)
+			local wild = string.match(source, "^<any>", at) or string.match(source, "^<number>", at)
+			local word = string.match(source, "^[%a_][%w_]*", at)
+			local number = string.match(source, "^%.?%d[%w_%.]*", at)
+			if wild then
+				raw = add("wild", wild, wild)
+			elseif word then
+				raw = add("word", word, word)
+			elseif number then
+				raw = add("number", number, number)
+			elseif not raw then
+				raw = char
+				for _, symbol in ipairs(LONG_SYMBOLS) do
+					if string.sub(source, at, at + #symbol - 1) == symbol then
+						raw = symbol
+						break
+					end
+				end
+				add("symbol", raw, raw)
+			end
+		end
+		local _, breaks = string.gsub(raw, "\n", "")
+		line = line + breaks
+		at = at + math.max(#raw, 1)
+	end
+	return tokens
+end
+
+local BEFORE_VALUE = { ["return"] = true, ["and"] = true, ["or"] = true, ["not"] = true, ["in"] = true }
+local OPENS = { ["function"] = true, ["do"] = true, ["then"] = true, ["repeat"] = true }
+local SHUTS = { ["end"] = true, ["until"] = true, ["elseif"] = true }
+
+-- `if a then b else c` used as a value has no `end`.
+local function isValueIf(before)
+	if not before then
+		return false
+	elseif before.kind == "symbol" then
+		return not string.find(")]};", before.text, 1, true)
+	end
+	return before.kind == "word" and BEFORE_VALUE[before.text] == true
+end
+
+-- The lines with something on them, { tokens }, and the blocks, { open, close } as places in that
+-- list: luaLines in src/shared/roblox/luaLines.js, held to the same cases.
+function core.luaLines(source)
+	local tokens = core.tokens(source)
+	local lines, blocks, open = {}, {}, {}
+	local number, values = nil, { ["then"] = 0, ["else"] = 0 }
+	local function start()
+		local block = { open = #lines }
+		table.insert(blocks, block)
+		table.insert(open, block)
+	end
+	local function shut()
+		local block = table.remove(open)
+		if block then
+			block.close = #lines
+		end
+	end
+	for index, token in ipairs(tokens) do
+		if token.line ~= number then
+			number = token.line
+			table.insert(lines, {})
+		end
+		table.insert(lines[#lines], token)
+		local word = token.kind == "word" and token.text
+		if word == "if" and isValueIf(tokens[index - 1]) then
+			values["then"] = values["then"] + 1
+			values["else"] = values["else"] + 1
+		elseif (word == "then" or word == "else") and values[word] > 0 then
+			values[word] = values[word] - 1
+		elseif word == "else" then
+			shut()
+			start()
+		elseif OPENS[word] then
+			start()
+		elseif SHUTS[word] then
+			shut()
+		end
+	end
+	for _, block in ipairs(blocks) do
+		block.close = block.close or #lines + 1
+	end
+	for _, found in ipairs(lines) do
+		while #found > 0 and found[#found].kind == "symbol" and found[#found].text == ";" do
+			table.remove(found)
+		end
+	end
+	return lines, blocks
+end
+
+local function matches(wanted, tokens, w, t)
+	local want, token = wanted[w], tokens[t]
+	if not want then
+		return token == nil
+	elseif not token then
+		return false
+	elseif want.kind == "wild" and want.text == "<any>" then
+		return matches(wanted, tokens, w + 1, t + 1) or matches(wanted, tokens, w, t + 1)
+	elseif want.kind == "wild" then
+		if token.kind == "symbol" and token.text == "-" then
+			t = t + 1
+		end
+		return tokens[t] ~= nil and tokens[t].kind == "number" and matches(wanted, tokens, w + 1, t + 1)
+	end
+	local same = want.kind == token.kind and want.text == token.text
+	local anyText = want.kind == "text" and want.text == "<any>" and token.kind == "text"
+	return (same or anyText) and matches(wanted, tokens, w + 1, t + 1)
+end
+
+-- Whether the script has the line wanted.line, and where asked: `inside` the block that line opens,
+-- `after` that line (and its `end`), `before` that line. Spacing, quote style and comments do not matter.
+function core.hasLine(source, wanted)
+	local lines, blocks = core.luaLines(source)
+	local function find(words)
+		if words == nil then
+			return nil
+		end
+		local want, places = core.tokens(words), {}
+		for place, tokens in ipairs(lines) do
+			if #want > 0 and matches(want, tokens, 1, 1) then
+				table.insert(places, place)
+			end
+		end
+		return places
+	end
+	local function any(places, test)
+		if not places then
+			return true
+		end
+		for _, from in ipairs(places) do
+			if test(from) then
+				return true
+			end
+		end
+		return false
+	end
+	local insides, afters, befores = find(wanted.inside), find(wanted.after), find(wanted.before)
+	return any(find(wanted.line) or {}, function(place)
+		return any(insides, function(from)
+			return any(blocks, function(block)
+				return block.open == from and place > from and place < block.close
+			end)
+		end) and any(afters, function(from)
+			local last = from
+			for _, block in ipairs(blocks) do
+				if block.open == from then
+					last = math.max(last, block.close)
+				end
+			end
+			return place > last
+		end) and any(befores, function(from)
+			return place < from
+		end)
+	end)
+end
+
+local BRACKET = "Look for a missing bracket or quote."
+local EXTRA_BRACKET = "Look for an extra bracket."
+local LETTERS = "Check each word and symbol."
+local STOPS = { ["end"] = true, ["else"] = true, ["elseif"] = true, ["until"] = true }
+local JOINS, SETS = {}, {}
+for symbol in string.gmatch("+ - * / // % ^ .. < <= > >= == ~= and or", "%S+") do
+	JOINS[symbol] = true
+end
+for symbol in string.gmatch("+= -= *= /= //= %= ^= ..=", "%S+") do
+	SETS[symbol] = true
+end
+
+-- The first typo: its line and what to look for, or nil when the script reads as Lua. It reads
+-- the script and never runs it. Anything it does not know (types, attributes) counts as fine:
+-- better to miss a typo than to tell a child about one that is not there.
+function core.typo(source)
+	local tokens, at = core.tokens(source), 1
+	local block, expression, body
+
+	local function fail(line, look)
+		error({ line = line, look = look }, 0)
+	end
+	local function unsure()
+		error("unsure", 0)
+	end
+	-- Where something is missing: the end of the line before, when the next word starts a new one.
+	local function here()
+		local token, before = tokens[at], tokens[at - 1]
+		if before and (not token or token.line > before.line) then
+			return before.line
+		end
+		return token and token.line or 1
+	end
+	local function peek(words, ahead)
+		local token = tokens[at + (ahead or 0)]
+		return token ~= nil and token.text == words and (token.kind == "symbol" or token.kind == "word")
+	end
+	local function take(words)
+		if peek(words) then
+			at = at + 1
+			return true
+		end
+		return false
+	end
+	local function wrong()
+		local token = tokens[at]
+		if token and token.open then
+			fail(token.line, BRACKET)
+		elseif token and token.kind == "symbol" and string.find(")]}", token.text, 1, true) then
+			fail(token.line, EXTRA_BRACKET)
+		end
+		fail(here(), LETTERS)
+	end
+	local function need(words, look)
+		if not take(words) then
+			local token = tokens[at]
+			fail(token and token.open and token.line or here(), look or BRACKET)
+		end
+	end
+	local function needEnd(line, words)
+		if not take("end") then
+			fail(line, "Look for a missing end after " .. words .. ".")
+		end
+	end
+	local function isName(ahead)
+		local token = tokens[at + (ahead or 0)]
+		return token ~= nil and token.kind == "word" and not KEYWORDS[token.text] and LITERALS[token.text] == nil
+	end
+	local function name()
+		if not isName() then
+			wrong()
+		end
+		at = at + 1
+	end
+	local function noType()
+		if peek(":") or peek("::") or peek("<") then
+			unsure()
+		end
+	end
+	local function expressions()
+		repeat
+			expression()
+		until not take(",")
+	end
+	local function fields()
+		while not peek("}") do
+			if not tokens[at] then
+				fail(here(), BRACKET)
+			elseif take("[") then
+				expression()
+				need("]")
+				need("=", LETTERS)
+			elseif isName() and peek("=", 1) then
+				at = at + 2
+			end
+			expression()
+			if not (take(",") or take(";")) and not peek("}") then
+				fail(here(), "Look for a missing comma or bracket.")
+			end
+		end
+		at = at + 1
+	end
+	-- A closed text; nil when the next thing is not a text at all.
+	local function words()
+		local token = tokens[at]
+		if not token or (token.kind ~= "text" and token.kind ~= "long") then
+			return nil
+		elseif token.open then
+			fail(token.line, BRACKET)
+		end
+		at = at + 1
+		return true
+	end
+	local function call()
+		if words() then
+			return true
+		elseif take("{") then
+			fields()
+			return true
+		elseif take("(") then
+			if not take(")") then
+				expressions()
+				need(")")
+			end
+			return true
+		end
+		return false
+	end
+	-- A name with what follows it: "call", "place" (it can be given a value) or "value".
+	local function chain()
+		local kind = "place"
+		if take("(") then
+			expression()
+			need(")")
+			kind = "value"
+		else
+			name()
+		end
+		while true do
+			if take(".") then
+				name()
+				kind = "place"
+			elseif take("[") then
+				expression()
+				need("]")
+				kind = "place"
+			elseif take(":") then
+				name()
+				if not call() then
+					fail(here(), BRACKET)
+				end
+				kind = "call"
+			elseif peek("::") then
+				unsure()
+			elseif call() then
+				kind = "call"
+			else
+				return kind
+			end
+		end
+	end
+	local function value()
+		local token = tokens[at]
+		if not token then
+			fail(here(), LETTERS)
+		elseif token.kind == "number" or token.kind == "wild" or LITERALS[token.text] then
+			at = at + 1
+		elseif words() then
+			return
+		elseif take("...") then
+			return
+		elseif take("{") then
+			fields()
+		elseif take("function") then
+			body(token.line)
+		elseif take("if") then
+			expression()
+			need("then", "Look for a missing then.")
+			expression()
+			while take("elseif") do
+				expression()
+				need("then", "Look for a missing then.")
+				expression()
+			end
+			need("else", LETTERS)
+			expression()
+		else
+			chain()
+		end
+	end
+	function expression()
+		while take("not") or take("-") or take("#") do
+		end
+		value()
+		if peek("::") then
+			unsure()
+		end
+		local token = tokens[at]
+		if token and (token.kind == "symbol" or token.kind == "word") and JOINS[token.text] then
+			at = at + 1
+			expression()
+		end
+	end
+	function body(line)
+		noType()
+		need("(")
+		if not take(")") then
+			repeat
+				if not take("...") then
+					name()
+				end
+				noType()
+			until not take(",")
+			need(")")
+		end
+		noType()
+		block()
+		needEnd(line, "function")
+	end
+	local function statement()
+		local token = tokens[at]
+		local line = token.line
+		if take("if") then
+			repeat
+				expression()
+				need("then", "Look for a missing then.")
+				block()
+			until not take("elseif")
+			if take("else") then
+				block()
+			end
+			needEnd(line, "if")
+		elseif take("while") then
+			expression()
+			need("do", "Look for a missing do.")
+			block()
+			needEnd(line, "while")
+		elseif take("do") then
+			block()
+			needEnd(line, "do")
+		elseif take("for") then
+			name()
+			noType()
+			if take("=") then
+				expressions()
+			else
+				while take(",") do
+					name()
+					noType()
+				end
+				need("in", LETTERS)
+				expressions()
+			end
+			need("do", "Look for a missing do.")
+			block()
+			needEnd(line, "for")
+		elseif take("repeat") then
+			block()
+			need("until", "Look for a missing until.")
+			expression()
+		elseif take("function") then
+			repeat
+				name()
+			until not take(".")
+			if take(":") then
+				name()
+			end
+			body(line)
+		elseif take("local") then
+			if take("function") then
+				name()
+				body(line)
+				return
+			end
+			repeat
+				name()
+				noType()
+			until not take(",")
+			if take("=") then
+				expressions()
+			end
+		elseif take("break") then
+			return
+		elseif peek("continue") and not (peek("=", 1) or peek(".", 1) or peek("(", 1)) then
+			at = at + 1
+		elseif peek("@") or ((peek("type") or peek("export")) and isName(1)) then
+			unsure()
+		else
+			local kind = chain()
+			local set = tokens[at]
+			if set and set.kind == "symbol" and SETS[set.text] and kind == "place" then
+				at = at + 1
+				expression()
+			elseif peek("=") or peek(",") then
+				while take(",") do
+					chain()
+				end
+				need("=", LETTERS)
+				if kind ~= "place" then
+					fail(line, LETTERS)
+				end
+				expressions()
+			elseif kind ~= "call" then
+				wrong()
+			end
+		end
+	end
+	function block()
+		while tokens[at] and not (tokens[at].kind == "word" and STOPS[tokens[at].text]) do
+			if take("return") then
+				local after = tokens[at]
+				if after and not peek(";") and not (after.kind == "word" and STOPS[after.text]) then
+					expressions()
+				end
+				take(";")
+				return
+			elseif not take(";") then
+				statement()
+			end
+		end
+	end
+
+	local ok, problem = pcall(function()
+		block()
+		local extra = tokens[at]
+		if extra then
+			fail(extra.line, STOPS[extra.text] and "Look for an extra " .. extra.text .. "." or LETTERS)
+		end
+	end)
+	if ok or type(problem) ~= "table" then
+		return nil
+	end
+	return problem.line, problem.look
+end
+
+-- "Check my work" ----------------------------------------------------------------------------
+
+-- What a check can look for (src/modules/roblox/checks.js builds them). `things` is the child's
+-- place as plain tables, { class, name, parent, source?, get(property) }.
+local LOOKS = { line = true, syntax = true, object = true, property = true }
+
+function core.canCheck(task)
+	for _, check in ipairs(list(task and task.checks)) do
+		if type(check) == "table" and LOOKS[check.kind] then
+			return true
+		end
+	end
+	return false
+end
+
+function core.isThing(check, thing)
+	return (check.class == nil or check.class == thing.class)
+		and (check.name == nil or check.name == thing.name)
+		and (check.parent == nil or check.parent == thing.parent)
+end
+
+local function near(a, b, within)
+	if type(a) == "table" then
+		for i, part in ipairs(a) do
+			if type(b) ~= "table" or type(b[i]) ~= "number" or math.abs(part - b[i]) > within then
+				return false
+			end
+		end
+		return true
+	elseif type(a) == "number" and type(b) == "number" then
+		return math.abs(a - b) <= within
+	end
+	return a == b
+end
+
+local function propertyHolds(check, thing)
+	local allowed = core.ALLOWED[thing.class]
+	if not allowed or not allowed[check.property] then
+		return false
+	end
+	local function part(value)
+		return check.axis and type(value) == "table" and value[check.axis] or value
+	end
+	local value = part(thing.get(check.property))
+	local within = tonumber(check.within) or 0
+	if value == nil or (check.is ~= nil and not near(value, part(check.is), within)) then
+		return false
+	end
+	for _, old in ipairs(list(check["not"])) do
+		if near(value, part(old), within) then
+			return false
+		end
+	end
+	local least, most = tonumber(check.atLeast), tonumber(check.atMost)
+	if (least or most) and type(value) ~= "number" then
+		return false
+	end
+	return (not least or value >= least) and (not most or value <= most)
+end
+
+function core.holds(check, things)
+	if type(check) ~= "table" or not LOOKS[check.kind] then
+		return true -- from a newer website
+	end
+	local found = 0
+	for _, thing in ipairs(things) do
+		if core.isThing(check, thing) then
+			found = found + 1
+			if check.kind == "line" and thing.source and core.hasLine(thing.source, check) then
+				return true
+			elseif check.kind == "syntax" and thing.source then
+				return true -- a typo has already been told
+			elseif check.kind == "property" and propertyHolds(check, thing) then
+				return true
+			end
+		end
+	end
+	return check.kind == "object" and found > (tonumber(check.more) or 0)
+end
+
+-- { passed, hint, typo }: a typo in a script being checked comes first, then the hint of the first
+-- check that fails and has one, as on the website.
+function core.check(checks, things)
+	local scripts, seen = {}, {}
+	for _, check in ipairs(checks) do
+		for _, thing in ipairs(things) do
+			local reads = check.kind == "line" or check.kind == "syntax"
+			if reads and thing.source and not seen[thing] and core.isThing(check, thing) then
+				seen[thing] = true
+				table.insert(scripts, thing)
+			end
+		end
+	end
+	for _, thing in ipairs(scripts) do
+		local line, look = core.typo(thing.source)
+		if line then
+			local where = #scripts > 1 and thing.name .. ", line " or "Line "
+			return { passed = false, typo = true, hint = where .. line .. " has a typo. " .. look }
+		end
+	end
+	local passed, hint = true, nil
+	for _, check in ipairs(checks) do
+		if not core.holds(check, things) then
+			passed = false
+			hint = hint or str(check.hint)
+		end
+	end
+	return { passed = passed, hint = not passed and (hint or "Not quite, try again!") or nil }
+end
+
+-- What the checks can see, as one text: another text means the child has changed something.
+function core.sight(checks, things)
+	local parts = {}
+	for _, thing in ipairs(things) do
+		table.insert(parts, thing.class .. "\0" .. thing.name .. "\0" .. tostring(thing.parent) .. "\0" .. (thing.source or ""))
+		for _, check in ipairs(checks) do
+			local allowed = core.ALLOWED[thing.class]
+			if check.kind == "property" and allowed and allowed[check.property] then
+				local value = thing.get(check.property)
+				table.insert(parts, type(value) == "table" and table.concat(value, ",") or tostring(value))
+			end
+		end
+	end
+	return table.concat(parts, "\1")
+end
+
+-- A hint's `code` in the panel's own marks, everything else as it is written.
+function core.hintWords(hint)
+	return (string.gsub(string.gsub(core.escape(hint), "%*%*(.-)%*%*", "<b>%1</b>"), "`([^`\n]+)`", "<c>%1</c>"))
+end
+
+-- The child's scripts for the tutor ------------------------------------------------------------
+
+core.SCRIPT_MAX = 20000 -- characters of one script
+core.SCRIPTS_MAX = 60000 -- and of all of them
+core.SCRIPT_COUNT = 12
+core.ANOTHER = "another script" -- open, but not in the lesson's folder: its name is not sent
+
+-- `scripts` is { { name, source } }. Returns currentFiles, as the website sends a child's files, or
+-- nil when there are none, and the name each script got.
+function core.files(scripts)
+	local files, names, left, count = {}, {}, core.SCRIPTS_MAX, 0
+	for index, script in ipairs(scripts) do
+		if count == core.SCRIPT_COUNT then
+			break
+		end
+		local base = core.cut(string.gsub(script.name, "[%c#%$/%[%]]", "-"), 80)
+		base = base ~= "" and base or "script" -- the database has no empty keys
+		local name, try = base, 1
+		while files[string.gsub(name, "%.", "__dot__")] do
+			try = try + 1
+			name = base .. " (" .. try .. ")"
+		end
+		local words = core.cut(script.source, math.min(core.SCRIPT_MAX, left))
+		left = left - #words
+		if #words < #script.source then
+			words = words .. "\n-- (the rest is too long to show)"
+		end
+		files[string.gsub(name, "%.", "__dot__")] = words
+		names[index] = name
+		count = count + 1
+	end
+	return count > 0 and files or nil, names
+end
+
 ----------------------------------------------------------------------------------------------
 -- net: anonymous sign-in, REST and the live stream
 ----------------------------------------------------------------------------------------------
@@ -809,6 +1514,93 @@ function studio.build(lesson, rebuild)
 	return true
 end
 
+-- What the child sees in the editor, which .Source can be behind.
+local function sourceOf(item)
+	local ok, words = pcall(function()
+		return game:GetService("ScriptEditorService"):GetEditorSource(item)
+	end)
+	if ok and type(words) == "string" then
+		return words
+	end
+	ok, words = pcall(function()
+		return item.Source
+	end)
+	return ok and words or ""
+end
+
+-- The scripts in the lesson's folder, and the name of the open one: core.ANOTHER for one that is
+-- not there.
+function studio.scripts(name)
+	local folder = name and workspace:FindFirstChild(name)
+	local scripts, active = {}, nil
+	pcall(function()
+		active = game:GetService("StudioService").ActiveScript
+	end)
+	for _, item in ipairs(folder and folder:GetDescendants() or {}) do
+		if item:IsA("LuaSourceContainer") then
+			local path, parent = item.Name, item.Parent
+			while parent and parent ~= folder do
+				path = parent.Name .. " › " .. path
+				parent = parent.Parent
+			end
+			table.insert(scripts, { name = path, source = sourceOf(item), open = item == active })
+		end
+	end
+	return scripts, active ~= nil
+end
+
+local PLACES = { "Workspace", "ServerScriptService", "StarterGui", "StarterPlayer", "StarterPack", "ReplicatedStorage", "ServerStorage", "Lighting" }
+
+local function fromValue(value)
+	local kind = typeof(value)
+	if kind == "Vector3" then
+		return { value.X, value.Y, value.Z }
+	elseif kind == "Vector2" then
+		return { value.X, value.Y }
+	elseif kind == "Color3" then
+		return { value.R * 255, value.G * 255, value.B * 255 }
+	elseif kind == "UDim2" then
+		return { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset }
+	elseif kind == "CFrame" then
+		return { value:GetComponents() }
+	elseif kind == "EnumItem" then
+		return value.Name
+	end
+	return value
+end
+
+-- What the checks are about, from the whole place, for core.check. Nothing here is sent.
+function studio.things(checks)
+	local things = {}
+	for _, place in ipairs(PLACES) do
+		for _, item in ipairs(game:GetService(place):GetDescendants()) do
+			local parent = item.Parent
+			local thing = { class = item.ClassName, name = item.Name, parent = parent and parent.Name }
+			local wanted = false
+			for _, check in ipairs(checks) do
+				wanted = wanted or core.isThing(check, thing)
+			end
+			-- The new place's own floor is nobody's work.
+			if wanted and not (parent == workspace and item.Name == "Baseplate") then
+				if item:IsA("LuaSourceContainer") then
+					thing.source = sourceOf(item)
+				end
+				function thing.get(property)
+					local ok, value = pcall(function()
+						return fromValue(item[property])
+					end)
+					if ok then
+						return value
+					end
+					return nil
+				end
+				table.insert(things, thing)
+			end
+		end
+	end
+	return things
+end
+
 ----------------------------------------------------------------------------------------------
 -- ui: draws a plain description of the screen
 ----------------------------------------------------------------------------------------------
@@ -940,6 +1732,7 @@ local function button(parent, item, act)
 	local styles = {
 		primary = { ORANGE, WHITE, item.tall and 72 or 52, item.tall and 26 or 21 },
 		secondary = { WHITE, PURPLE, 38, 18 },
+		done = { PASS[1], PASS[3], 52, 21 },
 	}
 	local style = styles[item.style or "secondary"]
 	local b = new("TextButton", {
@@ -952,7 +1745,10 @@ local function button(parent, item, act)
 		Text = item.text,
 	}, parent)
 	corner(b)
-	if item.style ~= "primary" then
+	if item.style == "done" then
+		b.AutoButtonColor = false
+		return b, style[3]
+	elseif item.style ~= "primary" then
 		outline(b, PURPLE)
 	end
 	b.Activated:Connect(function()
@@ -1208,7 +2004,7 @@ function DRAW.message(parent, item)
 end
 
 -- A round symbol with words beside it.
-local function symbolRow(parent, symbol, words, colour, size, order)
+local function symbolRow(parent, symbol, words, colour, size, order, rich)
 	local row = box(parent, 24, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order })
 	local circle = new("TextLabel", {
 		Size = UDim2.fromOffset(22, 22),
@@ -1226,13 +2022,15 @@ local function symbolRow(parent, symbol, words, colour, size, order)
 		FontFace = BOLD,
 		TextSize = size,
 		TextColor3 = colour,
+		RichText = rich == true,
 	})
 end
 
+-- The website's check card: green, amber, or a gentle blue once the child has changed something.
 function DRAW.mark(parent, item)
-	local colours = item.right and PASS or FAIL
-	local words = item.right and "Correct!" or "Not quite right, try again."
-	symbolRow(notice(parent, colours), item.right and "✓" or "!", words, colours[3], WORDS, 1)
+	local colours = item.right and PASS or item.settled and TUTOR or FAIL
+	local words = item.right and "Correct!" or item.rich and core.rich(item.rich) or "Not quite right, try again."
+	symbolRow(notice(parent, colours), item.right and "✓" or "!", words, colours[3], WORDS, 1, item.rich ~= nil)
 end
 
 function DRAW.tutorHint(parent, item, act)
@@ -1833,10 +2631,22 @@ local function wordsOf(task, plain)
 	return #blocks > 0 and { { kind = "blocks", blocks = blocks } } or {}
 end
 
+-- "Check my work" on this task: the last result, or a pass from before (they left, or the class
+-- came back to the task).
+local function checkState(c, task)
+	if c.check and c.check.task == tostring(task.id) then
+		return c.check
+	end
+	local record = core.stepsRecord(c.node.panelSteps, task.id)
+	return record and record.doneAt and { passed = true } or nil
+end
+
 local function studioView(view, task)
 	local body = view.body
 	local record = core.stepsRecord(class.node.panelSteps, task.id)
-	if record and record.doneAt then
+	local checkable = core.canCheck(task)
+	local check = checkable and checkState(class, task) or nil
+	if not checkable and record and record.doneAt then
 		view.screen = "done"
 		table.insert(
 			body,
@@ -1851,6 +2661,11 @@ local function studioView(view, task)
 		return
 	end
 	count(body, task)
+	-- The tutor's own hint goes over a result, as on the website.
+	if check and not hintShowing(class) then
+		local rich = check.hint and core.hintWords(check.hint) or nil
+		table.insert(body, { kind = "mark", right = check.passed, rich = rich, settled = check.settled })
+	end
 	local items = wordsOf(task, task.explainer)
 	local steps = type(task.steps) == "table" and task.steps or {}
 	local ticks = core.ticks(record, #steps)
@@ -1874,7 +2689,13 @@ local function studioView(view, task)
 		table.insert(items, { kind = "stuck", open = class.hintsOpen == true, hints = hints })
 	end
 	table.insert(body, card(tostring(task.title or ""), items))
-	view.footer = { pressable("I've done it", "done", { style = "primary", tall = true }) }
+	if check and check.passed then
+		view.footer = { pressable("✓ Done", nil, { style = "done" }) }
+	elseif checkable then
+		view.footer = { pressable("Check my work", "check", { style = "primary" }) }
+	else
+		view.footer = { pressable("I've done it", "done", { style = "primary", tall = true }) }
+	end
 end
 
 local function question(body, task)
@@ -2236,6 +3057,10 @@ local function readNode(c)
 			c.note = nil
 		end
 	end
+	-- The tutor's page cleared the scripts (it does on every move): send them again.
+	if c.sent and c.sent.files and node.currentFiles == nil then
+		c.sent = nil
+	end
 	c.node = node
 	c.offline = false
 	render()
@@ -2247,7 +3072,7 @@ local function flush(c, beat)
 		c.again = true
 		return
 	end
-	if not beat and next(c.outbox) == nil then
+	if not beat and next(c.outbox) == nil and next(c.log) == nil then
 		return
 	end
 	c.flushing = true
@@ -2258,17 +3083,38 @@ local function flush(c, beat)
 		return
 	end
 	if current(c) and ok then
-		local sent, body = {}, {}
+		local sent, tries, body = {}, {}, {}
 		for path, value in pairs(c.outbox) do
 			sent[path] = value
 			body[path] = value
+		end
+		for path, value in pairs(c.log) do
+			tries[path] = value
 		end
 		if beat then
 			body.panelSeenAt = NOW
 			body.online = true
 		end
-		local wrote, problem = net.request("PATCH", studentPath(c), body)
+		-- With a try for the session report, one write on the session holds both.
+		local path = studentPath(c)
+		if next(tries) ~= nil then
+			path = "sessions/" .. c.sessionKey
+			local all = {}
+			for key, value in pairs(body) do
+				all["students/" .. c.uid .. "/" .. key] = value
+			end
+			for key, value in pairs(tries) do
+				all["attemptLog/" .. c.uid .. "/" .. key] = value
+			end
+			body = all
+		end
+		local wrote, problem = net.request("PATCH", path, body)
 		if wrote then
+			for key, value in pairs(tries) do
+				if c.log[key] == value then
+					c.log[key] = nil
+				end
+			end
 			for path, value in pairs(sent) do
 				if c.outbox[path] == value then
 					c.outbox[path] = nil
@@ -2368,16 +3214,30 @@ local function readBadges(c)
 	c.readingBadges = false
 end
 
+local CLEARED = {
+	"currentDraft",
+	"studentHint",
+	"needsHelp",
+	"helpSeenAt",
+	"currentFiles",
+	"currentActiveFile",
+	"checkPassed",
+	"lastRunStatus",
+	"lastRunAt",
+	"lastRunError",
+}
+
 local function setLive(c, live)
 	local moved = not c.live or tostring(c.live.taskId) ~= tostring(live.taskId)
 	c.live = live
 	if moved then
 		c.answeredTask, c.hintsOpen, c.typedAt, c.unsure = nil, false, nil, nil
+		c.check, c.sent = nil, nil
 		c.note = nil
 		c.names = {}
 		panel.inputs.answer = ""
 		-- The tutor's page clears these for the new task; a late write must not put them back.
-		for _, path in ipairs({ "currentDraft", "studentHint", "needsHelp", "helpSeenAt" }) do
+		for _, path in ipairs(CLEARED) do
 			c.outbox[path] = nil
 		end
 		task.spawn(readNode, c)
@@ -2446,8 +3306,11 @@ local function openStreams(c)
 		end
 	end)
 	c.nodeStream = net.stream(studentPath(c), function(words)
-		-- The panel's own "still here" writes are not news.
-		if current(c) and not string.find(words, '"panelSeenAt"', 1, true) then
+		-- The panel's own "still here" and script writes are not news. The whole node, sent again when
+		-- the stream reconnects, holds both and may hold a hint: only it has the name.
+		local own = not string.find(words, '"displayName"', 1, true)
+			and (string.find(words, '"panelSeenAt"', 1, true) or string.find(words, '"currentFiles":{', 1, true))
+		if current(c) and not own then
 			task.spawn(readNode, c)
 		end
 	end)
@@ -2480,11 +3343,80 @@ local function saveDraft(c)
 	c.typedAt = nil
 end
 
--- Tells the tutor their hint is on the child's screen (studentHint, as the website does), and
--- takes it back while it is not.
+local function checkHint(check)
+	return { text = check.hint, source = "check", failStreak = check.fails, taskId = check.task, at = NOW }
+end
+
+-- The scripts in the lesson's folder, for the tutor, while the class is on a Roblox task: when the
+-- child stops typing for a moment, or now and then while they type on. Which one is open goes at once.
+local function sendScripts(c)
+	local found = core.findTask(c.lesson, c.live.taskId)
+	if c.live.state ~= "active" or not found or found.screen ~= "studio" then
+		if c.sharing then
+			c.sharing, c.sent = false, nil
+			write({ currentFiles = NULL, currentActiveFile = NULL })
+		end
+		return
+	end
+	local scripts, isOpen = studio.scripts(core.folderName(c.lesson))
+	local parts = {}
+	for _, script in ipairs(scripts) do
+		table.insert(parts, script.name .. "\0" .. script.source)
+	end
+	local sight, now = table.concat(parts, "\1"), os.clock()
+	if sight ~= c.sight then
+		c.sight, c.changedAt = sight, now
+		c.firstChange = c.firstChange or now
+	end
+	local files, names = core.files(scripts)
+	local open = isOpen and core.ANOTHER or nil
+	for index, script in ipairs(scripts) do
+		if script.open and names[index] then
+			open = names[index]
+		end
+	end
+	local fields = {}
+	if not c.sent or c.sent.sight ~= sight then
+		local waited = now - (c.firstChange or now) >= SCRIPT_WAIT
+		if not c.sent or waited or now - c.changedAt >= DRAFT_QUIET then
+			fields.currentFiles = files or NULL
+		end
+	end
+	if not c.sent or c.sent.open ~= open then
+		fields.currentActiveFile = open or NULL
+	end
+	if next(fields) == nil then
+		return
+	end
+	local was = c.sent or {}
+	c.sent, c.sharing = { sight = was.sight, files = was.files, open = open }, true
+	if fields.currentFiles then
+		c.sent.sight, c.sent.files, c.firstChange = sight, files, nil
+	end
+	write(fields)
+end
+
+-- A card that says what is wrong turns blue once the child has changed something.
+local function settleCheck(c)
+	local check = c.check
+	local found = check and not check.passed and not check.settled and core.findTask(c.lesson, c.live.taskId)
+	if found and check.sight and core.canCheck(found) then
+		check.settled = core.sight(found.checks, studio.things(found.checks)) ~= check.sight
+	end
+end
+
+-- Tells the tutor what is on the child's screen (studentHint, as the website does): their own
+-- hint, or else what "Check my work" said. Takes it back once neither is.
 local function reportHint(c)
 	local hint = widget.Enabled and overlay == nil and hintShowing(c)
 	local said = c.node.studentHint
+	local check = c.check and not c.check.passed and c.check or nil
+	if not hint and check then
+		if type(said) ~= "table" or said.text ~= check.hint then
+			write({ studentHint = checkHint(check) })
+		end
+		return
+	end
 	if not hint then
 		if said then
 			write({ studentHint = NULL })
@@ -2498,7 +3430,7 @@ local function reportHint(c)
 		studentHint = {
 			text = hint.text,
 			source = "override",
-			failStreak = 0,
+			failStreak = check and check.fails or 0,
 			taskId = tostring(c.live.taskId),
 			at = NOW,
 		},
@@ -2535,13 +3467,15 @@ local function run(c)
 			task.spawn(readClass, c, false)
 			task.spawn(readNode, c)
 			task.spawn(readBadges, c)
-			if next(c.outbox) ~= nil then
+			if next(c.outbox) ~= nil or next(c.log) ~= nil then
 				task.spawn(flush, c, false)
 			end
 		end
 		if c.typedAt and os.clock() - c.typedAt >= DRAFT_QUIET then
 			saveDraft(c)
 		end
+		sendScripts(c)
+		settleCheck(c)
 		reportHint(c)
 		showAward(c)
 		render() -- the child may have built, deleted or undone the start
@@ -2576,6 +3510,7 @@ local function enter(code, name)
 		lesson = lesson,
 		live = data.live,
 		outbox = {},
+		log = {}, -- tries at a check, waiting to be sent
 		writes = 0, -- goes up as each quiz answer is sent
 		attempts = {}, -- tries per task, once counted
 		offline = false,
@@ -2610,6 +3545,12 @@ local function enter(code, name)
 	local draft = type(node.currentDraft) == "table" and node.currentDraft or {}
 	if state ~= "open" then
 		c.answeredTask = tostring(c.live.taskId)
+	end
+	local said = type(node.studentHint) == "table" and node.studentHint or {}
+	if node.checkPassed == true then
+		c.check = { task = tostring(c.live.taskId), passed = true }
+	elseif said.source == "check" and tostring(said.taskId) == tostring(c.live.taskId) and str(said.text) then
+		c.check = { task = tostring(said.taskId), passed = false, hint = said.text, fails = tonumber(said.failStreak) or 1 }
 	end
 	panel.inputs.answer = tostring(draft.taskId) == tostring(c.live.taskId) and str(draft.text) or answer or ""
 	return c
@@ -2704,6 +3645,100 @@ function ACTIONS.carryOn()
 	class.carryOn = true
 end
 
+-- How many tries at this task the session has, or nil when it cannot be asked.
+local function countTries(c, id)
+	if not c.attempts[id] then
+		local path = "sessions/" .. c.sessionKey .. "/attemptLog/" .. c.uid .. "/" .. id
+		local listed, tries = net.request("GET", path, nil, "&shallow=true")
+		if not listed then
+			return nil
+		end
+		local count = 0
+		for _ in pairs(type(tries) == "table" and tries or {}) do
+			count = count + 1
+		end
+		c.attempts[id] = count
+	end
+	return c.attempts[id]
+end
+
+-- The try at a check, for the session report: what was said, never the script. Pressing again
+-- with nothing changed is another go at the same try, as on the website.
+local function logCheck(c, result)
+	while c.logging do
+		task.wait(0.1) -- one at a time, so two presses cannot take the same number
+	end
+	c.logging = true
+	local id = result.task
+	local last = c.lastTry
+	local entry = {
+		submission = "Checked in Roblox Studio",
+		passed = result.passed,
+		suggestion = result.hint or NULL,
+		error = result.typo and true or NULL,
+		retries = 0,
+		loggedAt = NOW,
+		passedAt = result.passed and NOW or NULL,
+	}
+	if last and last.task == id and last.sight == result.sight then
+		entry.attemptNumber, entry.retries = last.entry.attemptNumber, last.entry.retries + 1
+	else
+		-- A count that could not be read is not kept: it is asked for again next time.
+		local counted = countTries(c, id)
+		local number = (counted or (last and last.task == id and last.entry.attemptNumber) or 0) + 1
+		if counted then
+			c.attempts[id] = number
+		end
+		entry.attemptNumber = number
+		last = { path = id .. "/" .. string.format("p%04d-%s", number, HttpService:GenerateGUID(false)) }
+	end
+	c.lastTry = { task = id, sight = result.sight, path = last.path, entry = entry }
+	c.log[last.path] = entry
+	c.logging = false
+	flush(c, false)
+end
+
+function ACTIONS.check()
+	local c = class
+	local found = core.findTask(c.lesson, c.live.taskId)
+	local before = found and checkState(c, found)
+	if not found or not core.canCheck(found) or (before and before.passed) then
+		return
+	end
+	local things = studio.things(found.checks)
+	local result = core.check(found.checks, things)
+	result.hint = result.hint and core.cut(result.hint, 600) or nil
+	result.task, result.sight = tostring(found.id), core.sight(found.checks, things)
+	result.fails = result.passed and 0 or (before and before.fails or 0) + 1
+	-- A new result goes over the tutor's hint, as a Run does on the website.
+	local hint = hintShowing(c)
+	if hint then
+		c.hintGone = tostring(hint.at)
+		plugin:SetSetting(HINT_SETTING, c.hintGone)
+	end
+	c.check = result
+	local fields = {
+		checkPassed = result.passed,
+		lastRunStatus = result.typo and "error" or "success",
+		lastRunAt = NOW,
+		lastRunError = result.typo and result.hint or NULL,
+		studentHint = result.passed and NULL or checkHint(result),
+	}
+	if result.passed then
+		local steps = "panelSteps/" .. result.task
+		local ticks = core.ticks(core.stepsRecord(c.node.panelSteps, found.id), #list(found.steps))
+		for _, step in ipairs(list(found.checkedSteps)) do
+			if ticks[step] == false then
+				ticks[step] = true
+			end
+		end
+		fields[steps .. "/ticks"] = ticks
+		fields[steps .. "/doneAt"] = NOW
+	end
+	write(fields)
+	task.spawn(logCheck, c, result)
+end
+
 -- Sends an answer with its try for the session report, both or neither: the tutor's page marks the
 -- answer only once the try is there. True when sent, or when there is no longer anything to send.
 local function postAnswer(c, id, answer)
@@ -2721,16 +3756,8 @@ local function postAnswer(c, id, answer)
 	end
 	local session = "sessions/" .. c.sessionKey
 	local log = "attemptLog/" .. c.uid .. "/" .. id
-	if not c.attempts[id] then
-		local listed, tries = net.request("GET", session .. "/" .. log, nil, "&shallow=true")
-		if not listed then
-			return false
-		end
-		local count = 0
-		for _ in pairs(type(tries) == "table" and tries or {}) do
-			count = count + 1
-		end
-		c.attempts[id] = count
+	if not countTries(c, id) then
+		return false
 	end
 	-- Only if the class is still on this question.
 	if not current(c) or tostring(c.live.taskId) ~= id then

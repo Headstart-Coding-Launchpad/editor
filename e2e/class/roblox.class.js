@@ -6,7 +6,7 @@ import {
   readDatabase,
   signInAnonymously,
 } from './emulators.js'
-import { ROBLOX_LESSON } from './lesson.js'
+import { ROBLOX_CHECK_LESSON, ROBLOX_LESSON } from './lesson.js'
 
 // A Roblox class with both kinds of child: one in the LaunchPad panel in Roblox Studio (here: the
 // writes in docs/architecture/roblox-panel.md, with a child's own sign-in, so the real rules
@@ -16,7 +16,7 @@ const NOW = { '.sv': 'timestamp' }
 
 /** The plugin's side of the contract, over REST as in Studio. */
 class Panel {
-  static async join(code, name, panelVersion = '1.2') {
+  static async join(code, name, panelVersion = '1.3') {
     const { localId, idToken } = await signInAnonymously()
     const panel = new Panel()
     Object.assign(panel, { code, id: localId, token: idToken })
@@ -62,6 +62,41 @@ class Panel {
         [`${me}/lastRunAt`]: NOW,
         [`${me}/checkPassed`]: null,
         [`attemptLog/${this.id}/${taskId}/p000${attemptNumber}-x`]: attempt,
+      },
+      this.token
+    )
+  }
+
+  /** The scripts in the lesson's folder, a moment after a change (panel 1.3), and the open one. */
+  scripts(currentFiles, currentActiveFile) {
+    return this.patch({ currentFiles, currentActiveFile })
+  }
+
+  /** "Check my work": what the panel found, and its try, in one write. */
+  check(taskId, { passed, hint = null, typo = false, ticks }, attemptNumber = 1) {
+    const me = `students/${this.id}`
+    const said = { text: hint, source: 'check', failStreak: attemptNumber, taskId: String(taskId) }
+    const attempt = { submission: 'Checked in Roblox Studio', passed, suggestion: hint }
+    return patchDatabase(
+      this.session,
+      {
+        [`${me}/checkPassed`]: passed,
+        [`${me}/lastRunStatus`]: typo ? 'error' : 'success',
+        [`${me}/lastRunAt`]: NOW,
+        [`${me}/lastRunError`]: typo ? hint : null,
+        [`${me}/studentHint`]: passed ? null : { ...said, at: NOW },
+        ...(passed && {
+          [`${me}/panelSteps/${taskId}/ticks`]: ticks,
+          [`${me}/panelSteps/${taskId}/doneAt`]: NOW,
+        }),
+        [`attemptLog/${this.id}/${taskId}/p000${attemptNumber}-x`]: {
+          ...attempt,
+          error: typo || null,
+          attemptNumber,
+          retries: 0,
+          loggedAt: NOW,
+          passedAt: passed ? NOW : null,
+        },
       },
       this.token
     )
@@ -203,7 +238,7 @@ test('the panel’s quizzes, hints and slides, beside a child still on the old p
   const code = label.replace('Class code ', '').replaceAll(' ', '')
   const mia = await Panel.join(code, 'Mia')
   const old = await Panel.join(code, 'Omar', '1.0')
-  expect(mia.lesson.minPanelVersion).toBe('1.2')
+  expect(mia.lesson.minPanelVersion).toBe('1.3')
   expect(mia.lesson.tasks.map((task) => task.screen)).toEqual([
     'studio',
     'choice',
@@ -311,5 +346,59 @@ test('the panel’s quizzes, hints and slides, beside a child still on the old p
     await open('Mia').getByRole('textbox').fill('Line 5 goes inside the function, above end.')
     await shot(tutor.page, 'step2-1-hint-typed-tablet')
   }
+  expect(classroom.errors.splice(0)).toEqual([])
+})
+
+test('a child’s script and check, live in the tutor’s window', async ({ classroom }) => {
+  const tutor = await classroom.tutor(ROBLOX_CHECK_LESSON)
+  const label = await tutor.page
+    .getByTestId('class-code-card')
+    .getByRole('img')
+    .getAttribute('aria-label')
+  const mia = await Panel.join(label.replace('Class code ', '').replaceAll(' ', ''), 'Mia')
+  expect(mia.lesson.tasks[0]).toMatchObject({
+    checks: [{ kind: 'line', name: 'PadScript', line: 'humanoid.WalkSpeed = <number>' }],
+    checkedSteps: [2],
+  })
+  await tutor.startSession()
+  await expect.poll(async () => (await mia.klass()).live.state).toBe('active')
+
+  // She types: the tutor sees it before she checks.
+  const pad = 'Pad › PadScript'
+  const start = 'local pad = script.Parent\n\npad.Touched:Connect(function(hit)\n'
+  await mia.scripts({ [pad]: `${start}\nend)\nhumanoid.Walk` }, pad)
+  await expect(async () => {
+    await tutor.studentRow('Mia').hover({ timeout: 1_000 })
+    const eye = tutor.studentRow('Mia').getByRole('button', { name: 'Open Mia', exact: true })
+    await eye.first().click({ timeout: 1_000 })
+  }).toPass()
+  const window = tutor.page.getByRole('dialog', { name: 'Mia' })
+  await expect(window.getByRole('tabpanel')).toContainText('humanoid.Walk')
+  await expect(window.getByRole('tab', { name: 'PadScript, open in Studio' })).toBeVisible()
+  await mia.scripts({ [pad]: `${start}\nend)\nhumanoid.WalkSpeed = 40` }, pad)
+  await expect(window.getByRole('tabpanel')).toContainText('humanoid.WalkSpeed = 40')
+
+  // Not yet, with the lesson's hint: the tutor sees the card she sees.
+  await mia.check(1, { passed: false, hint: 'Type your line above the word `end`.' })
+  await expect(window.getByTestId('student-hint-panel')).toContainText('above the word end.')
+  await expect(tutor.studentRow('Mia')).toContainText('Not yet')
+  await shot(tutor.page, 'step4-1-script-and-hint-desktop')
+
+  // Another script: its name stays on her PC.
+  await mia.patch({ currentActiveFile: 'another script' })
+  await expect(window).toContainText('They have another script open')
+
+  await mia.scripts({ [pad]: `${start}    humanoid.WalkSpeed = 40\nend)` }, pad)
+  await mia.check(1, { passed: true, ticks: [true, true, false] }, 2)
+  await expect(window.getByTestId('student-hint-panel')).toContainText('Correct!')
+  await expect(tutor.studentRow('Mia')).toContainText('Passed')
+  await shot(tutor.page, 'step4-2-passed-desktop')
+  const tries = Object.values((await readDatabase(mia.log))[1])
+  expect(tries.map(({ passed }) => passed)).toEqual([false, true])
+
+  // The class moves on: nothing of the task is left on her node but the steps.
+  await window.getByRole('button', { name: 'Close' }).click()
+  await tutor.moveClassTo('Which line makes you faster?')
+  await expect.poll(async () => (await mia.me()).currentFiles).toBeUndefined()
   expect(classroom.errors.splice(0)).toEqual([])
 })

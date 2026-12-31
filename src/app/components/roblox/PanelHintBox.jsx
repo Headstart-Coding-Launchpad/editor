@@ -35,7 +35,7 @@ export default function PanelHintBox({ student, taskId, onSend }) {
       <div style={s.row}>
         <textarea
           aria-label={`Hint for ${name}`}
-          placeholder={sent ? 'Send another hint…' : 'e.g. Look at line 5. What goes before end?'}
+          placeholder={sent ? 'Send another hint…' : 'e.g. Look at line 5.'}
           rows={2}
           maxLength={600}
           style={s.input}

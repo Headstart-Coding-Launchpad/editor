@@ -87,3 +87,38 @@ export const ROBLOX_LESSON = {
     { id: 6, taskType: 'information', informationType: 'badges', title: 'Our moments' },
   ],
 }
+
+// The same task with a check, and the script it looks in.
+export const ROBLOX_CHECK_LESSON = {
+  ...ROBLOX_LESSON,
+  id: 'pretend-roblox-check',
+  studio: {
+    folder: 'Speed Pads',
+    starter: [
+      {
+        class: 'Part',
+        name: 'Pad',
+        children: [
+          {
+            class: 'Script',
+            name: 'PadScript',
+            source: 'local pad = script.Parent\n\npad.Touched:Connect(function(hit)\n\nend)\n',
+          },
+        ],
+      },
+    ],
+  },
+  tasks: [
+    {
+      ...ROBLOX_LESSON.tasks[0],
+      check: {
+        type: 'script_line',
+        script: 'PadScript',
+        line: 'humanoid.WalkSpeed = <number>',
+        inside: 'pad.Touched:Connect(function(hit)',
+        hint: 'Type your line above the word `end`.',
+      },
+    },
+    ROBLOX_LESSON.tasks[1],
+  ],
+}

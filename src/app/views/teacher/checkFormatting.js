@@ -1,4 +1,5 @@
 import { describeChildAction, isChildActionCheck } from '../../../modules/scratch/childActions.js'
+import { describeRobloxCheck } from '../../../modules/roblox/checks.js'
 
 export function formatCheckValue(c) {
   // Output
@@ -76,6 +77,8 @@ export function formatCheckValue(c) {
   if (c.type === 'fs_dir_opened') return `dir opened: ${c.path}`
   if (c.type === 'fs_file_opened') return `file opened: ${c.path}`
   if (isChildActionCheck(c)) return describeChildAction(c)
+  const roblox = describeRobloxCheck(c)
+  if (roblox) return roblox
   // Fallback
   return (
     [c.name && `name: ${c.name}`, c.value != null && `value: ${c.value}`]

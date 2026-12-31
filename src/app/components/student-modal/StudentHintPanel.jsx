@@ -27,9 +27,9 @@ export default function StudentHintPanel({
 }) {
   const taskId = session?.currentTaskId
   const definition = getModuleDefinition(lesson?.type)
-  const { calmCodeScreen, calmScratch } = definition?.capabilities ?? {}
+  const { calmCodeScreen, calmScratch, studioPanel } = definition?.capabilities ?? {}
   // Beside the task until the next result, or (Code Arrange, other modules) a popup that times out.
-  const docked = (calmCodeScreen || calmScratch) && !isModuleHostedActivityTask(task)
+  const docked = (calmCodeScreen || calmScratch || studioPanel) && !isModuleHostedActivityTask(task)
   const checked = task?.check != null && isCodeTask(task)
   const feedback = readStudentFeedback(student, taskId, { checked })
   const passed = feedback?.tone === 'pass'
@@ -54,7 +54,7 @@ export default function StudentHintPanel({
         <div style={s.heading}>{student?.displayName || 'This student'} sees</div>
       )}
       {shown && (
-        <HelpRequestProvider enabled onAsk={noop} requested={!!student.needsHelp}>
+        <HelpRequestProvider enabled={!studioPanel} onAsk={noop} requested={!!student.needsHelp}>
           <StudentMirror>
             <CheckFeedbackBanner
               docked

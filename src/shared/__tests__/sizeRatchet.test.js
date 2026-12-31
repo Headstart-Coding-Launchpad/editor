@@ -78,6 +78,7 @@
 // Ryan OK 31 Dec 2026 ('Yes panel live', asked as +87): feature/roblox-step3, 229959 -> 230046.
 // Ryan OK 31 Dec 2026 ('Yes recording live', asked as +615): feature/live-recording, 230046 -> 230661.
 // Ryan OK 31 Dec 2026 ('yes merge arcade', asked as +4): fix/arcade-watched-restore, 230661 -> 230665.
+// Ryan OK 31 Dec 2026 ('yes checks live', asked as +682): feature/roblox-checks, 230665 -> 231347.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
