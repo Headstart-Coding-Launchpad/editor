@@ -166,7 +166,7 @@ export default defineModule({
       name: 'stuck',
       type: 'array',
       authored: true,
-      description: 'Short plain-text hints, shown after "I\'m stuck".',
+      description: 'Short plain-text hints the child can open when stuck.',
     },
     {
       name: 'image',

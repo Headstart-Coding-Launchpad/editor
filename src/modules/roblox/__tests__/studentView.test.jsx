@@ -123,7 +123,7 @@ describe('a Roblox lesson on the website', () => {
       STUDIO.steps[2].image
     )
     expect(screen.getByText('WalkSpeed has a capital W.')).not.toBeVisible()
-    await user.click(screen.getByText("I'm stuck"))
+    await user.click(screen.getByText('Stuck? See a hint'))
     expect(screen.getByText('WalkSpeed has a capital W.')).toBeVisible()
     for (const name of [/^run/i, /^check$/i, /reset/i, /sandbox/i, /playground/i])
       expect(screen.queryByRole('button', { name })).toBeNull()

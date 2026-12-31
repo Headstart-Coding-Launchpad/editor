@@ -3,18 +3,18 @@ import { isHttpsUrl } from '../../shared/quizPictureOptions'
 
 // A Roblox task as a card: the same words the LaunchPad panel shows in Studio (buildPanelSteps),
 // plus the pictures the panel cannot show. Read-only for everyone: the child does the steps in
-// Roblox Studio, on another window. `tutor` opens the hints and says where the work is.
+// Roblox Studio, on another window. The hint button only opens the hints (✋ Help tells the tutor).
+// `tutor` opens the hints and says where the work is.
 export default function StepsCard({ task, tutor = false, showTitle = true }) {
+  const title = showTitle ? task?.title : null
   const { explainer, steps, checkIt, stuck } = buildPanelSteps(task)
   const picture = (src, alt) => isHttpsUrl(src) && <img src={src} alt={alt} style={s.image} />
   const hints = stuck?.map((hint, index) => <li key={index}>{hint}</li>)
   return (
     <section style={s.card} aria-label="Steps to do in Roblox Studio" data-testid="roblox-steps">
       <header style={s.header}>
-        <span style={s.heading}>
-          {showTitle && task?.title ? task.title : 'Do this in Roblox Studio'}
-        </span>
-        <span style={s.pill}>Roblox Studio</span>
+        <span style={s.heading}>{title || 'Do this in Roblox Studio'}</span>
+        {title && <span style={s.pill}>Roblox Studio</span>}
       </header>
       <div style={s.body}>
         {tutor && <p style={s.quiet}>What the student sees</p>}
@@ -41,7 +41,7 @@ export default function StepsCard({ task, tutor = false, showTitle = true }) {
         )}
         {hints && (
           <details style={s.stuck} open={tutor}>
-            <summary style={s.summary}>{tutor ? 'If they are stuck' : "I'm stuck"}</summary>
+            <summary style={s.summary}>{tutor ? 'If they are stuck' : 'Stuck? See a hint'}</summary>
             <ul style={s.hints}>{hints}</ul>
           </details>
         )}

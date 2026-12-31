@@ -526,7 +526,7 @@ const CLICK_THROUGH = {
       ],
     })
     expect(await screen.findByText('Open PadScript')).toBeVisible()
-    await user.click(screen.getByText("I'm stuck"))
+    await user.click(screen.getByText('Stuck? See a hint'))
     expect(screen.getByText('Look in Explorer')).toBeVisible()
     expect(session.writeStudentRun).not.toHaveBeenCalled()
   },

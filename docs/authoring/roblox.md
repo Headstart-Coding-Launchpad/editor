@@ -3,8 +3,9 @@
 In a Roblox task the child builds in **Roblox Studio**. LaunchPad shows the steps, in one of two
 places, and one class can mix the two:
 
-- **On the website:** a card with the steps, code boxes, pictures, check line and an **I'm stuck**
-  button that opens the hints. Quizzes, slides and every other task work as in any lesson.
+- **On the website:** a card with the steps, code boxes, pictures, check line and **Stuck? See a
+  hint**, which opens the hints (✋ Help still tells the tutor). Quizzes, slides and every other task
+  work as in any lesson.
 - **In the LaunchPad panel** (a Studio plugin): the same words beside the child's game.
 
 Nothing runs on the website: there is no editor, Run, check, sandbox or playground in a Roblox
@@ -72,7 +73,7 @@ tasks:
 | `steps[].image`, `image` | No | An https URL (from `lessons assets upload`) for one step, or for the whole task. **Website only**: the Studio panel cannot show pictures, so the words must work alone. |
 | `explainer` | No | One line above the steps: what this adds. The panel shows it as plain text on one line. |
 | `checkIt` | No | What the child sees when it works. Shown as "Check it: …". |
-| `stuck` | No | A list of short plain-text hints, shown after **I'm stuck**. |
+| `stuck` | No | A list of short plain-text hints, opened by **Stuck? See a hint** on the website, and shown after **I'm stuck** in the panel. |
 
 `title`, `estimatedMinutes`, `taskMode` and the other common fields work as usual. In step text,
 `checkIt` and `stuck`, Markdown is flattened to plain words; put code in backticks so it is kept
