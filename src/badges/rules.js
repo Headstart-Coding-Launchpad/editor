@@ -664,14 +664,12 @@ export function finishedEveryTask({ minTasks = 3 } = {}) {
 // The core questions of each recap: in a task group with a recap slide that says "recap" (in its
 // heading or title), the graded quizzes and Arrange tasks after the slide, optional ones left out.
 const RECAP_FORMATS = ['code_arrange']
+const saysRecap = (task) =>
+  /recap/i.test(task.title ?? '') || /^\s*#{1,6}\s.*recap/im.test(task.leftContent ?? '')
 function recapQuestions(index) {
   return index.groups.map((group) => {
     const tasks = group.taskIds.map((id) => index.get(id)).filter(Boolean)
-    const slide = tasks.findIndex(
-      ({ task }) =>
-        task.informationType === 'recap' &&
-        /recap/i.test(`${task.leftContent ?? ''} ${task.title ?? ''}`)
-    )
+    const slide = tasks.findIndex(({ task }) => task.informationType === 'recap' && saysRecap(task))
     if (slide < 0) return []
     return tasks
       .slice(slide + 1)

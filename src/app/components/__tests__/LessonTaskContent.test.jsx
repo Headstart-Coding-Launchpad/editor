@@ -907,6 +907,26 @@ describe('LessonTaskContent live copy blocking', () => {
     expect(cs.handleEditorCopy).toHaveBeenCalledWith('my own code')
   })
 
+  it('a paste with no text is not recorded as a paste of the selected code', () => {
+    const cs = { handleEditorPaste: vi.fn(), handleEditorCopy: vi.fn() }
+    getLessonModule.mockReturnValue({
+      ...PYTHON_MODULE,
+      StudentWorkspace: () => (
+        <div className="cm-editor">
+          <div data-testid="cm-empty-paste">code</div>
+        </div>
+      ),
+    })
+    render(<LessonTaskContent {...baseProps} cs={cs} isForcedTeacherLive={false} />)
+    const selection = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'mine' })
+
+    const paste = new Event('paste', { bubbles: true })
+    paste.clipboardData = { getData: () => '' }
+    screen.getByTestId('cm-empty-paste').dispatchEvent(paste)
+    expect(cs.handleEditorPaste).not.toHaveBeenCalled()
+    selection.mockRestore()
+  })
+
   it('leaves the workspace selectable for a presenting teacher watching a student', () => {
     const editorArea = renderWorkspace({ isLiveCopyBlocked: false })
 

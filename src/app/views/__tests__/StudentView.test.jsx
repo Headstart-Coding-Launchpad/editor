@@ -827,6 +827,20 @@ describe('StudentView', () => {
       expect(recordStudentPaste).not.toHaveBeenCalled()
     })
 
+    it('copying your own shared work back is not a paste', async () => {
+      const recordStudentPaste = vi.fn()
+      const { user } = await openShare({
+        recordStudentPaste,
+        session: {
+          ...mkScratchSession().session,
+          sharedWorkspaces: { s1: { sharerName: 'Me', sharerId: 'student-1', taskId: 1 } },
+        },
+      })
+      await user.click(screen.getByRole('button', { name: 'Copy to my editor' }))
+      await user.click(screen.getByRole('button', { name: 'Replace my work' }))
+      expect(recordStudentPaste).not.toHaveBeenCalled()
+    })
+
     it('gives a builder preview no Scratch position memory', async () => {
       mocks.useSession.mockReturnValue(mkScratchSession())
       const props = await latestRuntime({ previewMode: true, forceSolo: true })
@@ -1682,6 +1696,25 @@ describe('StudentView', () => {
       expect(requestHelp).toHaveBeenCalledWith('student-1')
       await waitFor(() => expect(requestPeerHelp).toHaveBeenCalled())
       expect(requestPeerHelp.mock.calls[0][0]).toMatchObject({ taskId: 1, lessonType: 'python' })
+      peerHelpMock.overrides = {}
+    })
+
+    it('a classmate’s fix, once used, is noted like a copy of their work', async () => {
+      const user = userEvent.setup()
+      const recordStudentPaste = vi.fn()
+      const fix = { op: 'insert', line: 1, before: '', text: 'x = 1' }
+      peerHelpMock.overrides = {
+        ownRequestId: 'req-1',
+        ownInbox: {
+          i1: { kind: 'edit', edits: [fix] },
+        },
+      }
+      mocks.useSession.mockReturnValue(mkLiveSession({}, { recordStudentPaste }))
+      render(<StudentView lessonId="python-1-1" />)
+      await waitFor(() => expect(screen.getByLabelText('code')).toBeInTheDocument())
+      fix.before = screen.getByLabelText('code').value.split('\n')[0]
+      await user.click(screen.getByRole('button', { name: 'Use it' }))
+      expect(recordStudentPaste).toHaveBeenCalledWith('student-1', 1, { chars: 5 })
       peerHelpMock.overrides = {}
     })
 

@@ -1256,14 +1256,19 @@ export default function StudentView({
     }
   }
 
+  // A classmate's work is not the child's own: noted as a paste, whatever its size. The personal
+  // sandbox's work is not the task's.
+  function noteClassmatesWork(chars) {
+    if (phase !== 'lesson' || cs.inPersonalSandbox) return
+    recordStudentPaste(identity?.anonymousId, currentTaskId, { chars })?.catch?.(() => {})
+  }
+
   // The one deliberate bridge from a shared workspace into the student's own work, through the
   // normal change handlers so it persists like their own typing; the rest is throwaway.
   function handleCopySharedWorkspace(copy) {
-    // A classmate's work is not the child's own: noted as a paste, whatever its size, and before
-    // the copy, which can itself log a pass. The personal sandbox's work is not the task's.
-    if (phase === 'lesson' && !cs.inPersonalSandbox) {
-      const chars = (copy.code || (copy.files ?? []).map((f) => f.content).join('')).length
-      recordStudentPaste(identity?.anonymousId, currentTaskId, { chars })?.catch?.(() => {})
+    // Noted before the copy, which can itself log a pass. Their own shared work stays theirs.
+    if (activeShare?.entry?.sharerId !== identity?.anonymousId) {
+      noteClassmatesWork((copy.code || (copy.files ?? []).map((f) => f.content).join('')).length)
     }
     applySharedWorkspaceCopy(copy, cs)
     rememberRuntime() // No data: forgets, so their old sprites don't land on the copy.
@@ -1375,16 +1380,19 @@ export default function StudentView({
   // handlers so it saves like their typing. False when it can't be applied safely.
   async function handleAcceptPeerEdit(item) {
     if (isViewingPrev || isForcedTeacherLive || cs.inPersonalSandbox) return false
+    const chars = item.edits.reduce((sum, edit) => sum + (edit.text?.length ?? 0), 0)
     if (item.file) {
       const file = (cs.files ?? []).find((f) => f.name === item.file)
       if (!file) return false
       const next = applyPeerEdit(file.content, item.edits)
       if (next == null) return false
+      noteClassmatesWork(chars)
       cs.handleFileChange(item.file, next)
       return true
     }
     const next = applyPeerEdit(cs.code, item.edits)
     if (next == null) return false
+    noteClassmatesWork(chars)
     cs.handleCodeChange(next)
     return true
   }

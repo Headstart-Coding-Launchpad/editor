@@ -341,6 +341,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   useBadgeAutoAward({
     suggestions: badgeSuggestions.suggestions,
     settings: session?.badgeSettings,
+    sessionKey: session?.createdAt,
     decideBadge,
   })
   // The Admin badge catalogue (manual-only badges), read once: the picker, cards, Badge Summary
@@ -777,6 +778,26 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       catalogueBadges,
       appVersion: APP_VERSION,
     }
+  }
+
+  // The ended class's report and named rows, with any badge awarded since (useBadgesAfterEnd).
+  const lateFor = (report) =>
+    badgeClass.late?.report.sessionId === report.sessionId ? badgeClass.late : null
+  function withLateBadges(report) {
+    const late = lateFor(report)
+    if (!late) return report
+    const { students, taskSummary, badgeSummary } = late.report
+    return { ...report, students, taskSummary, badgeSummary }
+  }
+  function endedBadgeRows(report) {
+    const late = lateFor(report)
+    if (!late) return lastNamedBadgeRows
+    return buildNamedBadgeRows({
+      session: late.session,
+      lesson: late.lesson,
+      rosterNames,
+      catalogueBadges,
+    })
   }
 
   async function endSessionShareLinks() {
@@ -1633,8 +1654,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
       {goHomeReport && (
         <AfterClassFeedbackModal
-          report={goHomeReport}
-          namedBadgeRows={lastNamedBadgeRows}
+          report={withLateBadges(goHomeReport)}
+          namedBadgeRows={endedBadgeRows(goHomeReport)}
           lesson={lesson}
           tasks={(goHomeReport.taskSummary ?? []).map((x) => ({
             taskId: x.taskId,
@@ -1649,8 +1670,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
       {lastReport && (
         <TeacherReportModal
-          report={lastReport}
-          namedBadgeRows={lastNamedBadgeRows}
+          report={withLateBadges(lastReport)}
+          namedBadgeRows={endedBadgeRows(lastReport)}
           lesson={lesson}
           onClose={() => {
             setLastReport(null)

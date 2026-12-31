@@ -67,6 +67,7 @@ vi.mock('../../components/TeacherSessionControls', () => ({
     return <>{props.rateControl}</>
   },
 }))
+vi.mock('../../components/TeacherReportModal', () => ({ default: capture('report') }))
 vi.mock('../teacher/BadgeSuggestionsPanel', async (importOriginal) => ({
   ...(await importOriginal()),
   default: capture('badgePanel'),
@@ -200,6 +201,15 @@ describe('TeacherView ending a class with badges waiting', () => {
       ['alex', 'persistence'],
     ])
     expect(captured.badgePanel.students.map((s) => s.displayName)).toEqual(['Alex'])
+
+    // Awarded from the panel now: the open report and its named export have it too.
+    mockSession = {
+      ...mockSession,
+      badges: { alex: { persistence: { status: 'awarded', source: 'teacher', decidedAt: 30 } } },
+    }
+    await act(async () => view.rerender(<TeacherView lessonId="turtle-lesson" />))
+    expect(captured.report.report.badgeSummary.persistence.awarded).toBe(1)
+    expect(captured.report.namedBadgeRows.map((r) => r.student)).toEqual(['Alex'])
   })
 })
 

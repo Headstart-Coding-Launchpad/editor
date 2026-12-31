@@ -120,6 +120,17 @@ describe('useBadgesAfterEnd', () => {
     checkReport()
   })
 
+  it('hands the rebuilt report and its class back, for the open report', () => {
+    const { hook, end } = setup()
+    end()
+    expect(hook.result.current.after.late).toBeNull()
+    hook.rerender({ session: { ...ENDED, badges: { alex: { persistence: awarded } } } })
+    const { late } = hook.result.current.after
+    expect(late.report.badgeSummary.persistence.awarded).toBe(1)
+    expect(late.session.badges.alex.persistence).toEqual(awarded)
+    expect(late.session.students.alex).toBeDefined()
+  })
+
   it('adds one awarded while the session was still ending', () => {
     const { end } = setup()
     end({ ...ENDED, badges: { alex: { persistence: awarded } } })

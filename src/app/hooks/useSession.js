@@ -1364,8 +1364,11 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
 
   async function commitTeacherEdit(anonymousId, edit) {
     const payload = typeof edit === 'string' ? { code: edit } : (edit ?? {})
-    // Kept per task: a task with no check logs no attempt to mark as helped (Finisher).
-    const taskId = session?.state === 'sandbox' ? null : (session?.currentTaskId ?? null)
+    // Kept per task: a task with no check logs no attempt to mark as helped (Finisher). An edit
+    // in either sandbox changed the sandbox, not the task.
+    const inSandbox =
+      session?.state === 'sandbox' || !!session?.students?.[anonymousId]?.inPersonalSandbox
+    const taskId = inSandbox ? null : (session?.currentTaskId ?? null)
     await update(ref(db, `sessions/${lessonId}/students/${anonymousId}`), {
       ...(taskId == null ? {} : { [`teacherEditedTasks/${signalKey(taskId)}`]: true }),
       teacherEditRequestedAt: null,

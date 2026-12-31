@@ -94,7 +94,7 @@ import { missingRecordRunFields, recordRun } from './runRecord'
 import { useVariablesPanel } from './useVariablesPanel'
 import { useStudentBadgeSignals } from './useStudentBadgeSignals'
 import { useStudentTypingStats } from './useStudentTypingStats'
-import { runErrorFor, runErrorName } from '../../badges/signals'
+import { runErrorFor, runErrorName, signalKey } from '../../badges/signals'
 import { listTileHighlights } from '../../shared/tutorTileHighlights.js'
 import { getPredictRunLock } from '../../shared/variablesPanel/variablesPanel.js'
 import { combineRunLocks, getRunCountLock } from '../../shared/runCounts.js'
@@ -2036,6 +2036,15 @@ export function useStudentCodeState({
     !!workSlotDefinition(lesson?.type)?.workSlot.workspaceOwned &&
     !!effectiveIdentity?.anonymousId &&
     onClassTask
+
+  // The session keeps which tasks a tutor edited, so a reloaded tab still logs them as assisted.
+  useEffect(() => {
+    const edited = myStudentData?.teacherEditedTasks
+    if (!edited) return
+    for (const { id } of flattenTasks(lesson?.tasks ?? [])) {
+      if (edited[signalKey(id)]) teacherAssistedTaskIdsRef.current.add(id)
+    }
+  }, [myStudentData?.teacherEditedTasks, lesson])
 
   // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
   // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not

@@ -246,6 +246,19 @@ describe('teacher edit apply (teacherEditAppliedAt)', () => {
     )
   })
 
+  it('still logs a tutor-edited task as assisted after a reload', async () => {
+    mockModuleRun('python', () => ({ status: 'success' }))
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    // The fresh tab sees only what the session kept: the mark, no edit left to apply.
+    h.updateStudent({ teacherEditedTasks: { t1: true } })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: true })
+    )
+  })
+
   it('electronics: replaces the circuit', () => {
     const h = renderStudentCodeState({ lesson: electronicsLesson(), currentTaskId: 't1' })
     h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: circuitJson('teacher') })

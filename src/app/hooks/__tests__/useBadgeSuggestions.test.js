@@ -201,6 +201,25 @@ describe('useBadgeAutoAward', () => {
     expect(decideBadge).toHaveBeenCalledTimes(1)
   })
 
+  it('awards again after Restart: the same children start a new class in the same tab', () => {
+    const decideBadge = vi.fn(() => Promise.resolve({ committed: true }))
+    const list = [suggestion('alex', 'bug_hunter')]
+    const { rerender } = renderHook(
+      ({ sessionKey }) =>
+        useBadgeAutoAward({
+          suggestions: [...list],
+          settings: { autoAward: true },
+          sessionKey,
+          decideBadge,
+        }),
+      { initialProps: { sessionKey: 1 } }
+    )
+    rerender({ sessionKey: 1 })
+    expect(decideBadge).toHaveBeenCalledTimes(1)
+    rerender({ sessionKey: 2 })
+    expect(decideBadge).toHaveBeenCalledTimes(2)
+  })
+
   it('does not burn the retries on re-renders that change no suggestion', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const decide = vi.fn(() => Promise.reject(new Error('no')))

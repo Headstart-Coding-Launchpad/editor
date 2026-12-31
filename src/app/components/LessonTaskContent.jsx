@@ -78,7 +78,10 @@ function blockClipboardEvent(event) {
 // Clipboard traffic in a CodeMirror editor (not a text input, quiz box, etc.).
 function codeEditorClipboardText(event) {
   if (!event.target?.closest?.('.cm-editor')) return null
-  return event.clipboardData?.getData('text/plain') || window.getSelection?.()?.toString() || ''
+  const text = event.clipboardData?.getData('text/plain')
+  // A paste with no text pastes nothing: the selection is the fallback for a copy or cut only.
+  if (text || event.type === 'paste') return text || ''
+  return window.getSelection?.()?.toString() || ''
 }
 
 // Adapts Presentation View's independent live-reference broadcast

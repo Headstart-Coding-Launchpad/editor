@@ -150,17 +150,19 @@ export function autoAwardDecision(suggestion, bulkId = null) {
  * (or an auto-award racing a dismissal) still write one decision. Within this tab each
  * student/badge in flight is not re-fired on the next session write. One that failed is tried
  * again after each AUTO_AWARD_RETRY_MS wait; it stays in the panel for the tutor meanwhile.
- * Turning the toggle off and on again starts afresh.
+ * Turning the toggle off and on again, or a new class (`sessionKey`), starts afresh.
  *
  * @param {object} input
  * @param {object[]} input.suggestions from useBadgeSuggestions
  * @param {{ autoAward?: boolean }|null} input.settings the session's `badgeSettings`
  * @param {(studentId, badgeId, decision) => Promise} input.decideBadge from useSession
+ * @param {number} [input.sessionKey] the session's `createdAt`: Restart makes a new one
  */
-export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
+export function useBadgeAutoAward({ suggestions, settings, decideBadge, sessionKey }) {
   const attemptedRef = useRef(new Set())
   const failuresRef = useRef(new Map())
   const timersRef = useRef(new Set())
+  const sessionKeyRef = useRef(sessionKey)
   const [retryTick, setRetryTick] = useState(0)
   // Not an effect dependency: the view's is new each render, which would burn the retries at once.
   const decideBadgeRef = useLatestRef(decideBadge)
@@ -173,12 +175,13 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
   useEffect(() => clearRetries, [clearRetries])
 
   useEffect(() => {
-    if (!autoAward) {
+    if (!autoAward || sessionKeyRef.current !== sessionKey) {
+      sessionKeyRef.current = sessionKey
       clearRetries()
       attemptedRef.current = new Set()
       failuresRef.current = new Map()
-      return
     }
+    if (!autoAward) return
     if (typeof decideBadgeRef.current !== 'function') return
     const picked = pickAutoAwards(suggestions, attemptedRef.current)
     if (picked.length === 0) return
@@ -215,5 +218,5 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
         })
       }
     }
-  }, [autoAward, suggestions, decideBadgeRef, retryTick, clearRetries])
+  }, [autoAward, sessionKey, suggestions, decideBadgeRef, retryTick, clearRetries])
 }

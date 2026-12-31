@@ -211,6 +211,12 @@ describe('badges a child earns with nobody clicking', () => {
     expect(autoAwards(classWith(slip))).not.toContain('recap_hero')
   })
 
+  it('Recap Hero is not for a slide that only says "recap" in its body text', () => {
+    const lesson = structuredClone(LESSON)
+    lesson.tasks[1].subtasks[0].leftContent = '## New today\n\nNo recap this week.'
+    expect(autoAwards(classWith(everything()), lesson)).not.toContain('recap_hero')
+  })
+
   it('Honest Check-in reads the rating the child settled on before the pass', () => {
     const sure = everything()
     sure[6] = log(entry(3, 60), entry(9, 61))
