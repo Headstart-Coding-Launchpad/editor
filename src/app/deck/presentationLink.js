@@ -6,7 +6,8 @@ import { FAILED, no } from './deckData'
 // browser: nothing goes to Firebase. The window holds a lock for as long as it is open, so the
 // tutor view knows the moment it goes, even if it crashed.
 const nameOf = (sessionKey) => `launchpad-deck ${sessionKey}`
-const ANSWER_MS = 1500
+const HEARD_MS = 1500 // a window that is there says so at once, then has
+const DONE_MS = 10_000 // this long to finish: on slow wifi a Go Live takes a while
 let asked = 0
 
 /** In the tutor view: hears the window open, close and be clicked in; `ask` has it do something. */
@@ -14,11 +15,12 @@ export function watchPresentation(sessionKey, { onOpen, onUsed }) {
   const channel = new BroadcastChannel(nameOf(sessionKey))
   const tell = (message) => channel.postMessage(message)
   const stopped = new AbortController()
-  const waiting = new Map()
+  const waiting = new Map() // the presses it is doing: id -> { answer(result), giveUp(ms, say) }
   let watching = false
 
   function gone() {
     onOpen(false)
+    waiting.forEach(({ answer }) => answer(no('NO ANSWER')))
     tell({ is: 'anyone' }) // there may be a second one
   }
   async function waitUntilGone() {
@@ -38,7 +40,8 @@ export function watchPresentation(sessionKey, { onOpen, onUsed }) {
       waitUntilGone()
     } else if (data.is === 'gone') gone()
     else if (data.is === 'used') onUsed()
-    else if (data.is === 'did') waiting.get(data.id)?.(data.result)
+    else if (data.is === 'did') waiting.get(data.id)?.answer(data.result)
+    else if (data.is === 'heard') waiting.get(data.id)?.giveUp(DONE_MS, 'NO ANSWER')
   }
   tell({ is: 'anyone' })
 
@@ -46,13 +49,18 @@ export function watchPresentation(sessionKey, { onOpen, onUsed }) {
     ask(command) {
       const id = `${Date.now()} ${(asked += 1)}`
       return new Promise((resolve) => {
+        let timer
         const answer = (result) => {
           clearTimeout(timer)
           waiting.delete(id)
           resolve(result)
         }
-        const timer = setTimeout(() => answer(no('OPEN THE PRESENTATION FIRST')), ANSWER_MS)
-        waiting.set(id, answer)
+        const giveUp = (ms, say) => {
+          clearTimeout(timer)
+          timer = setTimeout(() => answer(no(say)), ms)
+        }
+        waiting.set(id, { answer, giveUp })
+        giveUp(HEARD_MS, 'OPEN THE PRESENTATION FIRST')
         tell({ is: 'do', id, command })
       })
     },
@@ -83,6 +91,7 @@ export function usePresentationDeck(sessionKey, act) {
       if (!letGo) return
       if (data.is === 'anyone') tell({ is: 'here' })
       if (data.is === 'do') {
+        tell({ is: 'heard', id: data.id })
         const result = await Promise.resolve(latest.current(data.command)).catch((err) => {
           console.warn(`[deck] ${data.command.do} did not work`, err)
           return FAILED

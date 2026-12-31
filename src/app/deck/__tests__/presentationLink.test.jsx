@@ -2,42 +2,13 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PresentationControls from '../../components/PresentationControls'
+import { pretendLocks } from '../../../test/pretendLocks'
 import { usePresentationDeck, watchPresentation } from '../presentationLink'
 
 // The deck's Go Live (and Next while live) is done by the presentation window, which the tutor
 // view asks inside the browser.
 
 vi.mock('../../liveInk/PresentationDrawButton', () => ({ default: () => null }))
-
-// The browser's own locks, which jsdom has not got: one holder at a time, in order.
-function pretendLocks() {
-  const queues = new Map()
-  const next = (name) => {
-    const queue = queues.get(name)
-    const turn = queue?.[0]
-    if (!turn || turn.held) return
-    turn.held = true
-    Promise.resolve(turn.work()).then((value) => {
-      queue.shift()
-      turn.resolve(value)
-      next(name)
-    })
-  }
-  return {
-    request: (name, { signal }, work) =>
-      new Promise((resolve, reject) => {
-        const queue = queues.get(name) ?? queues.set(name, []).get(name)
-        const turn = { work, resolve }
-        queue.push(turn)
-        signal.addEventListener('abort', () => {
-          if (turn.held) return
-          queue.splice(queue.indexOf(turn), 1)
-          reject(new DOMException('stopped', 'AbortError'))
-        })
-        queueMicrotask(() => next(name))
-      }),
-  }
-}
 
 const stops = []
 const watch = (key = 'loops-1') => {
@@ -93,6 +64,29 @@ describe.each([
     const tutor = watch()
     await waitFor(() => expect(tutor.open()).toBe(true))
     expect(await tutor.ask({ do: 'live.start' })).toEqual({ ok: false, say: 'DID NOT WORK' })
+  })
+
+  it('on slow wifi waits for the window to finish, however long the press takes', async () => {
+    let finish
+    present(() => new Promise((resolve) => (finish = resolve)))
+    const tutor = watch()
+    await waitFor(() => expect(tutor.open()).toBe(true))
+    const answer = vi.fn()
+    tutor.ask({ do: 'live.start' }).then(answer)
+    await new Promise((resolve) => setTimeout(resolve, 1800))
+    expect(answer).not.toHaveBeenCalled()
+    finish({ ok: true, say: '' })
+    await waitFor(() => expect(answer).toHaveBeenCalledWith({ ok: true, say: '' }))
+  })
+
+  it('a window that closes before it has finished does not keep the deck waiting', async () => {
+    const window = present(() => new Promise(() => {}))
+    const tutor = watch()
+    await waitFor(() => expect(tutor.open()).toBe(true))
+    const answer = tutor.ask({ do: 'live.start' })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    window.unmount()
+    expect(await answer).toEqual({ ok: false, say: 'NO ANSWER' })
   })
 
   it("another class's window never answers", async () => {

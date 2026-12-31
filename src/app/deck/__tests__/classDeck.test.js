@@ -49,6 +49,7 @@ beforeEach(() => {
     inSandbox: false,
     students: [child('a', 'Maya Smith', { checkPassed: true }), child('b', 'Ben')],
     suggestions: [],
+    announceOff: new Set(),
     names: true,
     recording: false,
     windowOpen: true,
@@ -133,6 +134,29 @@ describe('needs you', () => {
       students: [maya, child('b', 'Ben', failing), child('c', 'Zed', { needsHelp: true })],
     })
     expect(shown.needs.name).toBe('Maya')
+  })
+
+  it('a child he has moved on from takes the key back by asking for help', async () => {
+    const zed = child('c', 'Zed', failing)
+    set({ students: [child('a', 'Maya', failing), child('b', 'Ben', failing), zed] })
+    await press('needs.next')
+    expect(shown.needs.name).toBe('Ben')
+    set({ students: [child('a', 'Maya', failing), child('b', 'Ben', failing), { ...zed }] })
+    expect(shown.needs.name).toBe('Ben') // nothing new
+    const maya = child('a', 'Maya', { ...failing, needsHelp: true })
+    set({ students: [maya, child('b', 'Ben', failing), zed] })
+    expect(shown.needs.name).toBe('Maya')
+  })
+
+  it('a child who needs him less than before does not take the key', async () => {
+    const maya = child('a', 'Maya', { ...failing, needsHelp: true })
+    const zed = child('c', 'Zed', { needsHelp: true })
+    set({ students: [zed, maya, child('b', 'Ben', failing)] })
+    await press('needs.next')
+    await press('needs.next')
+    expect(shown.needs.name).toBe('Ben')
+    set({ students: [zed, child('a', 'Maya', failing), child('b', 'Ben', failing)] })
+    expect(shown.needs.name).toBe('Ben')
   })
 
   it('tells two children with one first name apart, whoever needs him', () => {
@@ -344,6 +368,19 @@ describe('giving badges', () => {
     expect(shown).not.toHaveProperty('badge')
     expect(actions.decideBadge).toHaveBeenCalledTimes(1)
     expect(shown.counts.badges).toBe(1) // Ben's stays in the list
+  })
+
+  it('tells the class only if Announce is still ticked for that one on screen', async () => {
+    set({ announceOff: new Set(['a:bug_hunter']) })
+    await press('badges.open')
+    vi.advanceTimersByTime(1100)
+    await press('badges.award', shown.badge.ref)
+    vi.advanceTimersByTime(1100)
+    await press('badges.award', shown.badge.ref)
+    expect(actions.decideBadge.mock.calls.map(([who, , { announce }]) => [who, announce])).toEqual([
+      ['a', false],
+      ['b', true],
+    ])
   })
 
   it('a second press within a second does not give the next one', async () => {

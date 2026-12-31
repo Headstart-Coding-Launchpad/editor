@@ -405,6 +405,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   // and focus it (bumping badgePanelFocus).
   const [badgePanelOpen, setBadgePanelOpen] = useState(false)
   const [badgePanelFocus, setBadgePanelFocus] = useState(0)
+  const [badgeAnnounceOff, setBadgeAnnounceOff] = useState(() => new Set())
   const [lessonError, setLessonError] = useState(false)
   const [currentTaskId, setCurrentTaskId] = useState(1)
   // previewTaskId: non-null while the teacher is previewing a task locally without moving students
@@ -1425,6 +1426,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
                 onSetBadgeSettings={setBadgeSettings}
                 open={badgePanelOpen}
                 onOpenChange={setBadgePanelOpen}
+                announceOff={badgeAnnounceOff}
+                onAnnounceOffChange={setBadgeAnnounceOff}
                 focusRequest={badgePanelFocus}
               />
             )}
@@ -1692,6 +1695,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
         inSandbox={isInSandbox}
         students={students}
         suggestions={badgeSuggestions.suggestions}
+        announceOff={badgeAnnounceOff}
         actions={{
           moveTo: handleTaskChange,
           decideBadge,

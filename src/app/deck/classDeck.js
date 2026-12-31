@@ -25,7 +25,7 @@ export function createClassDeck({ show }) {
   let moving = false
   let asking = null // the task a must-see question is about
   let onKey = null // the child he went on to with Needs you
-  let waiting = [] // everyone who needs him, most urgent first
+  let waiting = [] // everyone who needs him, most urgent first, as { id, urgency }
   let giving = null // while the badge keys are open: { skipped, key, since }
   const given = new Set() // decided from here, until the suggestion goes
   const memory = {}
@@ -64,11 +64,13 @@ export function createClassDeck({ show }) {
   }
 
   function whoIsOnTheKey(next) {
-    const at = next.indexOf(onKey)
-    // Someone more urgent than the child he went on to has only just started to need him.
-    if (at < 0 || next.slice(0, at).some((id) => !waiting.includes(id))) onKey = null
+    const at = next.findIndex(({ id }) => id === onKey)
+    const was = new Map(waiting.map(({ id, urgency }) => [id, urgency]))
+    // Someone above the child he went on to has only just started to need him, or needs him more.
+    const news = next.slice(0, at).some(({ id, urgency }) => !(was.get(id) <= urgency))
+    if (at < 0 || news) onKey = null
     waiting = next
-    return onKey ?? next[0]
+    return onKey ?? next[0]?.id
   }
 
   function badgeOnTheKey() {
@@ -177,7 +179,8 @@ export function createClassDeck({ show }) {
     refresh() // the next one is on the key before the database has answered
     try {
       const { studentId, badgeId } = suggestion
-      const decision = suggestionDecision(suggestion, 'awarded')
+      const announce = !input.announceOff.has(key)
+      const decision = suggestionDecision(suggestion, 'awarded', { announce })
       const result = await input.actions.decideBadge(studentId, badgeId, decision)
       return result?.committed === false ? no('ALREADY DECIDED') : done()
     } catch (err) {
@@ -193,7 +196,8 @@ export function createClassDeck({ show }) {
       'needs.next',
       () => {
         if (!waiting.length) return no()
-        onKey = waiting[(waiting.indexOf(onKey ?? waiting[0]) + 1) % waiting.length]
+        const at = waiting.findIndex(({ id }) => id === onKey)
+        onKey = waiting[(Math.max(at, 0) + 1) % waiting.length].id
         return done()
       },
     ],

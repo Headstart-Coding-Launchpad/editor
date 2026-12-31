@@ -43,8 +43,8 @@ export function classCounts({ session, lesson, students }) {
 }
 
 /**
- * Who needs the tutor, by the student list's own rules (needsYou.js): most urgent first, then who
- * has waited longest. `memory` (an empty object at first) is kept between calls. Someone who left
+ * Who needs the tutor, by the student list's own rules (needsYou.js), as `{ id, urgency }`: most
+ * urgent (0) first, then who has waited longest. `memory` (an empty object at first) is kept between calls. Someone who left
  * counts only if they had asked for help.
  */
 export function whoNeedsYou({ session, students }, hasCheck, memory) {
@@ -70,5 +70,5 @@ export function whoNeedsYou({ session, students }, hasCheck, memory) {
     }
     waiting.push({ id, urgency: URGENCY.indexOf(kind), turn: memory.since.get(id).turn })
   }
-  return waiting.sort((a, b) => a.urgency - b.urgency || a.turn - b.turn).map(({ id }) => id)
+  return waiting.sort((a, b) => a.urgency - b.urgency || a.turn - b.turn)
 }
