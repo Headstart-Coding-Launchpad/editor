@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, renderHook } from '@testing-library/react'
+import { useTaskRecording } from '../../../app/components/RecordingPartPlayer'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentView from '../../../app/views/StudentView'
@@ -108,6 +109,20 @@ beforeEach(() => {
     updateTimestamp: vi.fn(),
     updateDisplayName: vi.fn(),
   }
+})
+
+// A recorded lesson's ending waits for a pass, and a Roblox check never passes on the website.
+it('offers the end of a recorded Roblox task without waiting for its check', () => {
+  const task = {
+    id: 1,
+    check: { type: 'script_no_error', script: 'PadScript' },
+    recordingPart: { start: 1, middle: 5, end: 9 },
+  }
+  const options = { task, recordingUrl: 'https://youtu.be/abcdefghijk', cs: {}, runWord: 'Run' }
+  const player = (moduleCaps) =>
+    renderHook(() => useTaskRecording({ ...options, moduleCaps })).result.current.props
+  expect(player({ studioPanel: true, noRunSignal: true })).toMatchObject({ noRun: true })
+  expect(player({ noRunSignal: true })).toMatchObject({ hasCheck: true, noRun: false })
 })
 
 describe('a Roblox lesson on the website', () => {

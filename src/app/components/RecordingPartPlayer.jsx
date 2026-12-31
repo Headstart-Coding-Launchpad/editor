@@ -438,7 +438,9 @@ export function useTaskRecording(options) {
   // Two parts: the ending turns big on a pass; with nothing to pass, once a Run has finished.
   // With nothing to run either, it is offered big from the start of their go.
   const canRun = !options.moduleCaps?.noRunSignal && !options.isInformationTask
-  const hasCheck = !!(task.check || task.tests?.length || isQuizLike)
+  // A Roblox task's check is the Studio panel's: it never passes here.
+  const checked = task.check && !options.moduleCaps?.studioPanel
+  const hasCheck = !!(checked || task.tests?.length || isQuizLike)
   return (
     <RecordingPartPlayer
       key={`recording-${task.id}`}
