@@ -546,6 +546,7 @@ export default function StudentWorkspaceBody({
         cursorState={cursorState}
         blockDragState={blockDragState}
         isSessionSandbox={isSessionSandbox}
+        inPersonalSandbox={!!student.inPersonalSandbox}
         compact={!wideScratch}
         waitingNote={scratchState ? null : blocksNote}
         forcedPane={resultOnly && spriteState ? 'stage' : null}

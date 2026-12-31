@@ -3141,9 +3141,10 @@ export function useStudentCodeState({
     cloneStates,
     backdropName,
     selectedSpriteId,
-    slowMo = null
+    slowMo = null,
+    variables
   ) {
-    if (!identity) return
+    if (!identity && !teacherPresentation) return // the Present window has no child
     const payload = {
       spriteStates,
       cloneStates,
@@ -3151,6 +3152,7 @@ export function useStudentCodeState({
       selectedSpriteId: selectedSpriteId ?? null,
       // Slow-mo's glow and step (src/modules/scratch/slowMo/live.js), null when not running.
       slowMo: slowMo ?? null,
+      ...(variables && { variables }),
       updatedAt: Date.now(),
     }
     // A throttled send carries the newest payload, not the first one held back (slow-mo's
@@ -3273,7 +3275,8 @@ export function useStudentCodeState({
       }
     }
     if (phase === 'sandbox' || inPersonalSandboxRef.current) {
-      badgeSignals.reportSandboxRun({ error: false, submission: reportedWork ?? null })
+      const submission = definition.wire.submission(reportedWork ?? null)
+      badgeSignals.reportSandboxRun({ error: false, submission })
     }
   }
 

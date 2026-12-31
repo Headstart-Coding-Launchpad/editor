@@ -4,6 +4,9 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import * as Blockly from 'blockly'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
+import ScratchTeacherLiveView from '../TeacherLiveView.jsx'
+import definition from '../definition.js'
+import { withShownValues } from '../madeVariables.js'
 import { ScratchCheckEditor } from '../scratchEditors.jsx'
 import { selectScratchInitialProject } from '../../../app/studentTaskContent.js'
 
@@ -375,4 +378,162 @@ describe('a variable the child made, with none authored', () => {
     },
     180000
   )
+})
+
+describe('a variable value, sent to the tutor', () => {
+  const set = { type: 'data_setvariableto', fields: { VARIABLE: 'score' }, inputs: num(5) }
+  const over = { check: null, variables: [{ name: 'score', showOnStage: true }] }
+
+  it('is reported when a script sets it, and again as 0 after Reset Stage', async () => {
+    const report = vi.fn()
+    await open(flag(set), over, { onSpriteStatesChange: report, calm: {} })
+    const sent = () => report.mock.calls.at(-1)?.[5]
+    run()
+    await waitFor(() => expect(sent()?.list).toEqual([{ name: 'score', value: 5 }]))
+    await settle(300)
+    fireEvent.click(
+      [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
+    )
+    expect(sent().list).toEqual([{ name: 'score', value: 0 }])
+  }, 180000)
+
+  it("shows in the tutor's mirror: the newer of the saved and live values, this task's only", async () => {
+    const saved = (value, at, taskId = 't1') => ({
+      ...starter,
+      __meta__: { shownVariables: { taskId, at, values: { score: value } } },
+    })
+    const live = (value, updatedAt, taskId = 't1') => ({
+      updatedAt,
+      variables: { taskId, list: [{ name: 'score', value }] },
+    })
+    const w = await open(saved(1, 1), over, { readOnly: true, watchView: true })
+    const show = async (externalState, externalSpriteState) => {
+      w.push({ externalState, externalSpriteState })
+      await settle(100)
+      return pill('score')
+    }
+    expect(await show(saved(1, 1), live(9, 5))).toBe('9')
+    expect(await show(saved(2, 1), live(9, 5))).toBe('9')
+    expect(await show(saved(20, 8), live(9, 5))).toBe('20')
+    expect(await show(saved(20, 8), live(7, 9, 't0'))).toBe('20')
+    expect(await show(saved(3, 99, 't0'), null)).toBe('0') // another task's carried work
+  }, 180000)
+
+  it('is in the saved work after a Run, for a tutor who was not watching', async () => {
+    const w = await open(flag(set), over, { calm: {} })
+    expect(w.lastSave()?.__meta__?.shownVariables).toBeUndefined() // untouched work, as before
+    run()
+    await waitFor(() => expect(w.lastSave()?.__meta__?.shownVariables).toBeDefined(), {
+      timeout: 8000,
+    })
+    const { shownVariables } = w.lastSave().__meta__
+    expect(shownVariables).toMatchObject({ taskId: 't1', values: { score: 5 } })
+    const saved = w.lastSave()
+    act(() => w.unmount())
+    await open(saved, over, { readOnly: true, watchView: true })
+    expect(pill('score')).toBe('5')
+  }, 180000)
+
+  it('is reported when pushed work brings it, with no script run', async () => {
+    const report = vi.fn()
+    const applied = vi.fn()
+    const props = { onSpriteStatesChange: report, onExternalStateApplied: applied }
+    const w = await open(starter, over, props)
+    const meta = { createdVariables: [{ name: 'lives' }], variableValues: { score: 3, lives: 2 } }
+    w.push({ externalState: { ...starter, __meta__: meta }, onExternalStateApplied: applied })
+    await settle(300)
+    expect(report.mock.calls.at(-1)?.[5].list).toEqual([
+      { name: 'score', value: 3 },
+      { name: 'lives', value: 2 },
+    ])
+  }, 180000)
+
+  it('goes with the sprite selected now, not the one picked when the run was set up', async () => {
+    const report = vi.fn()
+    const sprites = [...task.sprites, { id: 'dog', name: 'Dog', type: 'cat', x: 50, y: 0 }]
+    const props = { onSpriteStatesChange: report, selectedSpriteId: 'cat', calm: {} }
+    const w = await open(flag(set), { ...over, sprites }, props)
+    w.push({ selectedSpriteId: 'dog' })
+    await settle(100)
+    run()
+    await waitFor(() => expect(report.mock.calls.at(-1)?.[5].list[0].value).toBe(5))
+    expect(
+      report.mock.calls.filter((c) => c[5].list[0].value === 5).map((c) => c[3])
+    ).not.toContain('cat')
+  }, 180000)
+
+  it('is in the run report of an after-run check, for a tutor who was not watching', async () => {
+    const check = { type: 'variable_equals', variableName: 'score', value: 5 }
+    const w = await open(flag(set), { ...over, check }, { calm: {} })
+    run()
+    await waitFor(() => expect(w.passed()).toBe(true), { timeout: 8000 })
+    const [, snapshot] = w.onCheckResult.mock.calls.at(-1)
+    expect(snapshot.workspaceStates.__meta__?.shownVariables?.values).toEqual({ score: 5 })
+  }, 180000)
+
+  it("shows a child's personal sandbox values, though the tutor's task is the class one", async () => {
+    const saved = {
+      ...starter,
+      __meta__: { shownVariables: { taskId: null, at: 1, values: { score: 4 } } },
+    }
+    const props = { task: { ...task, ...over }, scratchState: saved, inPersonalSandbox: true }
+    const view = render(<ScratchTeacherLiveView {...props} />)
+    await waitFor(() => expect(pill('score')).toBe('4'), { timeout: 30000 })
+    const list = [{ name: 'score', value: 6 }]
+    view.rerender(
+      <ScratchTeacherLiveView
+        {...props}
+        spriteState={{ updatedAt: 2, variables: { taskId: 'scratch-sandbox', list } }}
+      />
+    )
+    await waitFor(() => expect(pill('score')).toBe('6'))
+  }, 180000)
+
+  it('saves Infinity as the live path sends it, not as null', async () => {
+    const big = { ...set, inputs: num('Infinity') }
+    const w = await open(flag(big), over, { calm: {} })
+    run()
+    await waitFor(() => expect(w.lastSave()?.__meta__?.shownVariables).toBeDefined(), {
+      timeout: 8000,
+    })
+    expect(w.lastSave().__meta__.shownVariables.values.score).toBe('Infinity')
+  }, 180000)
+
+  it('logs the same blocks as the same attempt, run again after Reset Stage', async () => {
+    const check = { type: 'variable_equals', variableName: 'score', value: 6 }
+    const w = await open(flag(set), { ...over, check }, { calm: {} })
+    const logged = () =>
+      w.onCheckResult.mock.calls.map(([, s]) =>
+        JSON.stringify(definition.wire.submission(s.workspaceStates))
+      )
+    run()
+    await waitFor(() => expect(logged()).toHaveLength(1), { timeout: 8000 })
+    await settle(300)
+    fireEvent.click(
+      [...document.querySelectorAll('button')].find((b) => /Reset Stage/.test(b.textContent))
+    )
+    run()
+    await waitFor(() => expect(logged()).toHaveLength(2), { timeout: 8000 })
+    expect(logged()[1]).toBe(logged()[0]) // logAttempt counts an identical one as a retry
+  }, 180000)
+
+  it("keeps the child's boxes when a tutor's edit carries no values", async () => {
+    const w = await open(flag(set), over, { calm: {} })
+    run()
+    await waitFor(() => expect(pill('score')).toBe('5'))
+    await settle(1500)
+    w.push({ readOnly: true, externalState: starter })
+    await settle(300)
+    expect(pill('score')).toBe('5')
+  }, 180000)
+
+  it("seeds a tutor's edit with this task's saved values, never over the work's own", () => {
+    const meta = { shownVariables: { taskId: 't1', at: 1, values: { score: 5 } } }
+    const work = { ...starter, __meta__: meta }
+    expect(withShownValues(work, 't1').__meta__.variableValues).toEqual({ score: 5 })
+    expect(withShownValues(work, 't2')).toBe(work)
+    const own = { ...starter, __meta__: { ...meta, variableValues: { score: 1 } } }
+    expect(withShownValues(own, 't1')).toBe(own)
+    expect(withShownValues(null, 't1')).toBe(null)
+  })
 })

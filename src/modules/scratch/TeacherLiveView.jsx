@@ -46,6 +46,7 @@ export default function ScratchTeacherLiveView({
   displayState,
   onChange,
   isInSandbox = false,
+  inPersonalSandbox = false, // a watched child's own sandbox
   activeStage = null,
 }) {
   const state = scratchState ?? displayState
@@ -71,6 +72,7 @@ export default function ScratchTeacherLiveView({
       readOnly={readOnly}
       forceCompact={compact}
       watchView
+      inPersonalSandbox={inPersonalSandbox}
       waitingNote={waitingNote}
       forcedPane={forcedPane}
       forcedPaneToken={forcedPaneToken}

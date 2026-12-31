@@ -27,6 +27,7 @@ import {
 import { scrubResultOf } from '../scrubResult'
 import PresenceBadge from './PresenceBadge'
 import ScratchWorkspace from '../../modules/scratch/ScratchWorkspace.jsx'
+import { withShownValues } from '../../modules/scratch/madeVariables.js'
 import { TopicLibraryDialog } from '../../shared/TopicLibraryView'
 import { MarkdownRenderer } from '../../shared/markdown'
 import { getLessonModule } from '../../modules/registry'
@@ -1981,7 +1982,10 @@ export default function StudentModal({
                       task={task}
                       readOnly={false}
                       assetsPath={resolveAssetsPath(lesson?.assetsPath) || undefined}
-                      initialState={parseScratchState(student.currentCode)}
+                      initialState={withShownValues(
+                        parseScratchState(student.currentCode),
+                        task?.id
+                      )}
                       onStateChange={handleScratchStateChange}
                     />
                   ) : teacherEditState === 'editing' &&

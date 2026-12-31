@@ -27,6 +27,56 @@ export const allVariables = (authored, created = []) => [
     .map((v) => ({ ...v, showOnStage: isMadeShown(v) })),
 ]
 
+// A tutor's view gets the values two ways: live while watching, and in the saved work
+// (`__meta__.shownVariables`). Both say which task's they are and when (the child's clock).
+// NaN and Infinity are no database value, and JSON writes them as null.
+const wire = (value) => (typeof value === 'number' && !isFinite(value) ? `${value}` : value)
+
+/** `__meta__.shownVariables`. */
+export const savedVariables = (task, at, values) => ({
+  taskId: task?.id ?? null,
+  at,
+  values: Object.fromEntries(Object.entries(values).map(([name, value]) => [name, wire(value)])),
+})
+
+export const sentVariables = (task, created, values) => ({
+  taskId: task?.id ?? null,
+  // An array: a name like a.b is no database key, and NaN/Infinity no database value.
+  list: allVariables(task?.variables, created).map(({ name }) => ({
+    name,
+    value: wire(values[name] ?? 0),
+  })),
+})
+
+/** Work as an attempt logs it: the shown values carry a time, so the same blocks would differ. */
+export function withoutShownVariables(states) {
+  if (!states?.__meta__?.shownVariables) return states
+  const { __meta__, ...blocks } = states
+  const meta = { ...__meta__ }
+  delete meta.shownVariables
+  return Object.keys(meta).length ? { ...states, __meta__: meta } : blocks
+}
+
+/** The values a mirror shows: the newer of the live and saved ones that are this task's. */
+export function shownValues(meta, live, taskId, anyTask = false) {
+  // A child's personal sandbox has its own task id, or none: `anyTask` takes it.
+  const mine = (v) => !!v && (anyTask || (v.taskId ?? null) === (taskId ?? null))
+  const shown = meta?.shownVariables
+  const saved = mine(shown) ? shown : { at: 0, values: meta?.variableValues }
+  const sent = live?.variables
+  if (mine(sent) && (live.updatedAt ?? 0) >= saved.at)
+    return Object.fromEntries((sent.list ?? []).map((v) => [v.name, v.value]))
+  return { ...saved.values }
+}
+
+/** A tutor's edit copy, with this task's last saved values where the work carries none. */
+export function withShownValues(states, taskId) {
+  const meta = states?.__meta__
+  const shown = meta?.shownVariables
+  if (!shown || shown.taskId !== taskId || meta.variableValues) return states
+  return { ...states, __meta__: { ...meta, variableValues: shown.values } }
+}
+
 /** `created` after `show variable` / `hide variable` blocks ran ({ name: shown }). */
 export function showMadeVariables(created, shown) {
   const next = created.map((v) =>

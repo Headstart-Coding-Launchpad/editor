@@ -27,6 +27,7 @@ import {
   scratchLesson,
   turtleLesson,
 } from '../../../test/fixtures/studentCodeStateLessons'
+import { hashSubmission } from '../../../badges/signals'
 
 vi.mock('../../../modules/python/pyodide', async () =>
   (await import('../../../test/studentCodeStateMocks')).pyodideMock()
@@ -598,6 +599,24 @@ describe('handleScratchCheck', () => {
       passed: true,
       suggestion: '',
     })
+  })
+
+  it('logs the attempt and sandbox run without the shown values the tutor reads', () => {
+    const states = scratchBlocks('checked')
+    const shownVariables = { taskId: 't1', at: 1, values: { score: 5 } }
+    const sent = { __meta__: { shownVariables }, ...states }
+    const report = (options) => {
+      const h = renderStudentCodeState({ lesson: scratchLesson(), currentTaskId: 't1', ...options })
+      actSync(() => h.result.current.handleScratchCheck(false, { workspaceStates: sent }))
+      return h.writers
+    }
+    const lesson = report()
+    expect(lesson.writeStudentRun.mock.calls[0][1].code).toBe(JSON.stringify(sent))
+    expect(lesson.logAttempt.mock.calls[0][2].submission).toEqual(states)
+    const sandbox = report({ phase: 'sandbox' })
+    expect(sandbox.recordSandboxRunSignal.mock.calls[0][2].submissionHash).toBe(
+      hashSubmission(states)
+    )
   })
 
   it('falls back to the saved state on failure; no suggestion means no hint (generic banner)', () => {

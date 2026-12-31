@@ -1,7 +1,15 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Logo from '../../shared/brand/Logo'
 
+const SLOW_AFTER_MS = 10000
+
 export default function LoadingScreen({ message, compact = false }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
   return (
     <div
       className={compact ? 'hsc-loading hsc-loading--compact' : 'sv-centre-screen hsc-loading'}
@@ -14,6 +22,14 @@ export default function LoadingScreen({ message, compact = false }) {
         <span />
       </div>
       <p className="hsc-loading__message">{message}</p>
+      {slow && (
+        <>
+          <p className="hsc-loading__message">This is taking a while.</p>
+          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+        </>
+      )}
     </div>
   )
 }

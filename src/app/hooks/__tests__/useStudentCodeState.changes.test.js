@@ -258,6 +258,32 @@ describe('handleScratchChange', () => {
       updatedAt: 10_050,
     })
   })
+
+  it('passes variable values through to a watching tutor, and to nobody unwatched', () => {
+    const variables = [{ name: 'score', value: 5 }]
+    const send = (session) => {
+      const h = renderStudentCodeState({ lesson: scratchLesson(), currentTaskId: 't1', session })
+      actSync(() => h.result.current.handleScratchSpriteState({}, [], 'bg', 'cat', null, variables))
+      return h.writers.writeStudentSpriteState
+    }
+    expect(send(watched()).mock.calls.at(-1)[1].variables).toEqual(variables)
+    expect(send(undefined)).not.toHaveBeenCalled()
+  })
+
+  it('goes live from the Present window, which has no child identity', () => {
+    const h = renderStudentCodeState({
+      lesson: scratchLesson(),
+      currentTaskId: 't1',
+      identity: null,
+      teacherPresentation: true,
+      session: { teacherLive: { active: true, source: 'teacher', publisher: 'presentation' } },
+    })
+    actSync(() => h.result.current.handleScratchSpriteState({ cat: { x: 1 } }, [], 'bg', 'cat'))
+    expect(h.writers.updateTeacherLive.mock.calls.at(-1)?.[0].spriteState).toMatchObject({
+      spriteStates: { cat: { x: 1 } },
+    })
+    expect(h.writers.writeStudentSpriteState).not.toHaveBeenCalled()
+  })
 })
 
 describe('handleFsChange — filesystem', () => {
