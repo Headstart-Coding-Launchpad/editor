@@ -111,16 +111,20 @@ export function useBadgeSuggestions({
 const suggestionKey = (suggestion) => `${suggestion.studentId}:${suggestion.badgeId}`
 
 /**
- * The suggestions auto-award should decide now: `autoAwardable` badges only, not already tried
- * in this tab (`attempted`, a Set of `studentId:badgeId`). Pure.
+ * The suggestions auto-award should decide now: `autoAwardable` badges only (from one of the
+ * badge's `autoAwardContexts`, when it names any), not already tried in this tab (`attempted`, a
+ * Set of `studentId:badgeId`). Pure.
  */
 export function pickAutoAwards(suggestions, attempted = new Set()) {
-  return (suggestions ?? []).filter(
-    (suggestion) =>
-      getBadgeDefinition(suggestion.badgeId)?.autoAwardable &&
-      !attempted.has(suggestionKey(suggestion))
-  )
+  return (suggestions ?? []).filter((suggestion) => {
+    const badge = getBadgeDefinition(suggestion.badgeId)
+    if (!badge?.autoAwardable || attempted.has(suggestionKey(suggestion))) return false
+    return badge.autoAwardContexts?.includes(suggestion.context) ?? true
+  })
 }
+
+// How many times one student's badge is tried before auto-award leaves it to the tutor.
+const AUTO_AWARD_TRIES = 3
 
 /**
  * The `decideBadge` decision for an auto-award. Several students given the same badge in one
@@ -141,9 +145,9 @@ export function autoAwardDecision(suggestion, bulkId = null) {
  * Awards `autoAwardable` suggestions while the tutor's **Auto-award high-confidence badges**
  * toggle (`badgeSettings.autoAward`) is on. `decideBadge` is write-if-absent, so two teacher tabs
  * (or an auto-award racing a dismissal) still write one decision. Within this tab each
- * student/badge is tried once: an award in flight (or one that failed, e.g. before the rules
- * are deployed) is not re-fired on the next session write. Turning the toggle off and on again
- * retries.
+ * student/badge in flight is not re-fired on the next session write. One that failed is tried
+ * again when the suggestions next change, up to AUTO_AWARD_TRIES times; it stays in the panel
+ * for the tutor meanwhile. Turning the toggle off and on again starts afresh.
  *
  * @param {object} input
  * @param {object[]} input.suggestions from useBadgeSuggestions
@@ -152,11 +156,13 @@ export function autoAwardDecision(suggestion, bulkId = null) {
  */
 export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
   const attemptedRef = useRef(new Set())
+  const failuresRef = useRef(new Map())
   const autoAward = !!settings?.autoAward
 
   useEffect(() => {
     if (!autoAward) {
       attemptedRef.current = new Set()
+      failuresRef.current = new Map()
       return
     }
     if (typeof decideBadge !== 'function') return
@@ -172,11 +178,15 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
     for (const [badgeId, group] of byBadge) {
       const bulkId = group.length > 1 ? `auto-${badgeId}-${stamp}` : null
       for (const suggestion of group) {
-        attemptedRef.current.add(suggestionKey(suggestion))
+        const key = suggestionKey(suggestion)
+        attemptedRef.current.add(key)
         Promise.resolve(
           decideBadge(suggestion.studentId, badgeId, autoAwardDecision(suggestion, bulkId))
         ).catch((error) => {
           console.warn('Auto-award failed', error)
+          const failures = (failuresRef.current.get(key) ?? 0) + 1
+          failuresRef.current.set(key, failures)
+          if (failures < AUTO_AWARD_TRIES) attemptedRef.current.delete(key)
         })
       }
     }

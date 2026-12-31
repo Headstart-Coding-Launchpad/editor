@@ -1,6 +1,6 @@
 // useBadgeSuggestions (memoised live suggestions) and useBadgeAutoAward (the tutor's auto-award
 // toggle). The engine itself is characterised in src/badges/__tests__/liveTimeline.test.js.
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   groupBadgeSuggestions,
@@ -171,15 +171,17 @@ describe('useBadgeAutoAward', () => {
   it('picks only autoAwardable badges', () => {
     const picked = pickAutoAwards([
       suggestion('alex', 'bug_hunter'),
-      suggestion('alex', 'code_fixer'),
+      suggestion('alex', 'resourceful_coder'),
       suggestion('sam', 'quiz_master'),
+      suggestion('alex', 'code_fixer', { context: 'sandbox', taskId: null }),
+      suggestion('sam', 'code_fixer'),
     ])
-    expect(ids(picked)).toEqual(['alex:bug_hunter', 'sam:quiz_master'])
+    expect(ids(picked)).toEqual(['alex:bug_hunter', 'sam:code_fixer', 'sam:quiz_master'])
   })
 
   it('awards autoAwardable suggestions with source auto, once per tab', () => {
     const decideBadge = vi.fn(() => Promise.resolve({ committed: true }))
-    const suggestions = [suggestion('alex', 'bug_hunter'), suggestion('alex', 'persistence')]
+    const suggestions = [suggestion('alex', 'bug_hunter'), suggestion('alex', 'word_smith')]
     const { rerender } = renderHook(
       ({ list }) =>
         useBadgeAutoAward({ suggestions: list, settings: { autoAward: true }, decideBadge }),
@@ -216,6 +218,22 @@ describe('useBadgeAutoAward', () => {
       })
     )
     expect(decideBadge).not.toHaveBeenCalled()
+  })
+
+  it('tries a failed award again when the suggestions change, three times at most', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const decideBadge = vi.fn(() => Promise.reject(new Error('offline')))
+    const { rerender } = renderHook(
+      ({ list }) =>
+        useBadgeAutoAward({ suggestions: list, settings: { autoAward: true }, decideBadge }),
+      { initialProps: { list: [suggestion('alex', 'bug_hunter')] } }
+    )
+    for (let i = 0; i < 5; i += 1) {
+      await act(async () => {})
+      rerender({ list: [suggestion('alex', 'bug_hunter')] })
+    }
+    expect(decideBadge).toHaveBeenCalledTimes(3)
+    warn.mockRestore()
   })
 
   it('gives students awarded the same badge together one bulkId', () => {

@@ -450,7 +450,7 @@ describe('Code Fixer', () => {
     expect(evaluate('code_fixer', t)).toEqual([])
   })
 
-  it('sandbox variants, and the earliest fix supplies the reason', () => {
+  it('sandbox variants, and a task fix is picked over an earlier sandbox one', () => {
     const t = {
       alex: [
         run({ context: 'personal', error: 'SyntaxError', submissionHash: 'a', at: 5 }),
@@ -468,9 +468,9 @@ describe('Code Fixer', () => {
     expect(suggestions).toEqual([
       expect.objectContaining({
         studentId: 'alex',
-        taskId: null,
-        context: 'personal',
-        reason: 'Fixed a SyntaxError in their own sandbox',
+        taskId: 't4',
+        context: 'task',
+        reason: 'Fixed an error in “Count up”',
       }),
       // sam's clean run 'b' fixes the earlier error 'a' (not the same code).
       expect.objectContaining({

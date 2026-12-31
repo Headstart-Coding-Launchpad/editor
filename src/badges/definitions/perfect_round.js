@@ -23,7 +23,7 @@ export default defineBadge({
     values: (result) => ({ tries: result.tries }),
   }),
   reasonText: ({ taskTitle, tries }) => `${tries} out of ${tries} right in “${taskTitle}”`,
-  autoAwardable: false,
+  autoAwardable: true,
   examples: [
     {
       name: 'a Next Word round with every guess right',

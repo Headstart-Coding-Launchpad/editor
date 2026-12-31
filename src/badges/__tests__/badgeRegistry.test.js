@@ -51,7 +51,7 @@ describe('badge registry', () => {
     expect(getBadgeDefinition('helpful_coder').tutorOnly).toBe(false)
   })
 
-  it('marks only the pattern and activity-pass badges as auto-awardable', () => {
+  it('marks only the badges earned by checked work as auto-awardable', () => {
     expect(
       getBadgeDefinitions()
         .filter((badge) => badge.autoAwardable)
@@ -62,13 +62,22 @@ describe('badge registry', () => {
       'code_detective',
       'challenge_solver',
       'quiz_master',
+      'code_fixer',
+      'persistence',
       'code_arranger',
       'station_builder',
+      'ai_trainer',
       'steady_hand',
       'prediction_pro',
+      'perfect_round',
       'real_spotter',
       'keyboard_ace',
+      'honest_check_in',
+      'finisher',
+      'recap_hero',
     ])
+    // Nothing checks a sandbox run, so that half of Code Fixer stays the tutor's call.
+    expect(getBadgeDefinition('code_fixer').autoAwardContexts).toEqual(['task'])
   })
 
   it('only triggers on real taskActivity patterns', () => {
