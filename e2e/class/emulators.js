@@ -89,6 +89,17 @@ export async function tryDatabaseWrite(path, value, idToken) {
   return (await send('PUT', `${databaseUrl(path)}&auth=${idToken}`, JSON.stringify(value))).status
 }
 
+async function asChild(method, path, value, idToken) {
+  const response = await send(method, `${databaseUrl(path)}&auth=${idToken}`, value)
+  if (!response.ok) throw new Error(`${method} ${path}: ${response.status}`)
+  return response.json()
+}
+
+/** Reads and writes with a child's own token, as the Roblox Studio panel does. */
+export const readAs = (path, idToken) => asChild('GET', path, undefined, idToken)
+export const patchDatabase = (path, value, idToken) => asChild('PATCH', path, value, idToken)
+export const pushDatabase = (path, value, idToken) => asChild('POST', path, value, idToken)
+
 export async function tryDocumentWrite(path, data, idToken) {
   return (await send('PATCH', `${DOCUMENTS}/${path}`, toDocument(data), idToken)).status
 }

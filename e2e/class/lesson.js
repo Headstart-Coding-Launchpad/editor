@@ -36,3 +36,35 @@ export const CLASS_LESSON = {
     python(4, 'Say cheese', 'Cheese', '# Print Cheese below', 'Use print with Cheese.'),
   ],
 }
+
+// A Roblox task and a quiz, for a class where one child is in the panel in Roblox Studio.
+export const ROBLOX_LESSON = {
+  id: 'pretend-roblox',
+  type: 'composed',
+  title: 'Speed Pads',
+  description: 'Made-up Roblox lesson.',
+  tasks: [
+    {
+      id: 1,
+      moduleType: 'roblox',
+      title: 'Make the pad speed you up',
+      steps: [
+        { text: 'Open PadScript' },
+        { text: 'Type this line on line 5:', code: 'humanoid.WalkSpeed = 40' },
+        { text: 'Press Play and step on the green pad' },
+      ],
+      checkIt: 'You zoom off the pad.',
+    },
+    {
+      id: 2,
+      taskType: 'quiz',
+      title: 'Which line makes you faster?',
+      explainer: 'Which line makes you faster?',
+      options: [
+        { id: 'a', text: 'WalkSpeed = 40' },
+        { id: 'b', text: 'JumpPower = 40' },
+      ],
+      check: { type: 'answer_equals', value: 'a' },
+    },
+  ],
+}
