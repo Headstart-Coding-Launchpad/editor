@@ -219,8 +219,6 @@ describe('useBadgeAutoAward', () => {
       rerender({ list: suggestions })
     }
     expect(decide).toHaveBeenCalledTimes(1)
-    await act(async () => rerender({ list: [...suggestions] }))
-    expect(decide).toHaveBeenCalledTimes(2)
   })
 
   it('does nothing while the toggle is off', () => {
@@ -242,20 +240,52 @@ describe('useBadgeAutoAward', () => {
     expect(decideBadge).not.toHaveBeenCalled()
   })
 
-  it('tries a failed award again when the suggestions change, three times at most', async () => {
+  // All three tries went in 4 seconds, so an outage of a few seconds lost the badge.
+  it('spaces the retries out, three tries at most', async () => {
+    vi.useFakeTimers()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const decideBadge = vi.fn(() => Promise.reject(new Error('offline')))
-    const { rerender } = renderHook(
+    const { rerender, unmount } = renderHook(
       ({ list }) =>
         useBadgeAutoAward({ suggestions: list, settings: { autoAward: true }, decideBadge }),
       { initialProps: { list: [suggestion('alex', 'bug_hunter')] } }
     )
-    for (let i = 0; i < 5; i += 1) {
-      await act(async () => {})
+    const wait = async (ms) => {
+      await act(() => vi.advanceTimersByTimeAsync(ms))
       rerender({ list: [suggestion('alex', 'bug_hunter')] })
+      await act(async () => {})
     }
+    await wait(4000)
+    expect(decideBadge).toHaveBeenCalledTimes(1)
+    await wait(6000)
+    expect(decideBadge).toHaveBeenCalledTimes(2)
+    await wait(30000)
+    expect(decideBadge).toHaveBeenCalledTimes(2)
+    await wait(30000)
     expect(decideBadge).toHaveBeenCalledTimes(3)
+    await wait(600000)
+    expect(decideBadge).toHaveBeenCalledTimes(3)
+    unmount()
     warn.mockRestore()
+    vi.useRealTimers()
+  })
+
+  it('retries on its own, with no change to the suggestions', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const decideBadge = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ committed: true })
+    const suggestions = [suggestion('alex', 'bug_hunter')]
+    const { unmount } = renderHook(() =>
+      useBadgeAutoAward({ suggestions, settings: { autoAward: true }, decideBadge })
+    )
+    await act(() => vi.advanceTimersByTimeAsync(10000))
+    expect(decideBadge).toHaveBeenCalledTimes(2)
+    unmount()
+    warn.mockRestore()
+    vi.useRealTimers()
   })
 
   it('gives students awarded the same badge together one bulkId', () => {

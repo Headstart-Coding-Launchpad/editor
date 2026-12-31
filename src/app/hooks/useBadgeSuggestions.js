@@ -1,7 +1,7 @@
 // Live badge suggestions for the teacher (docs/architecture/live-badges-plan.md, "Architecture").
 // Suggestions are never stored: they are recomputed from the session snapshot (so they survive a
 // teacher reload), and only the tutor's decisions are written (`decideBadge` in useSession).
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLatestRef } from './useLatestRef'
 import { evaluateBadgeRules } from '../../badges/evaluate.js'
 import { getBadgeDefinition } from '../../badges/registry.pure.js'
@@ -124,8 +124,9 @@ export function pickAutoAwards(suggestions, attempted = new Set()) {
   })
 }
 
-// How many times one student's badge is tried before auto-award leaves it to the tutor.
-const AUTO_AWARD_TRIES = 3
+// The wait before each further try of one student's badge (long enough for a short outage to
+// end); after the last, auto-award leaves it to the tutor.
+const AUTO_AWARD_RETRY_MS = [8000, 60000]
 
 /**
  * The `decideBadge` decision for an auto-award. Several students given the same badge in one
@@ -147,8 +148,8 @@ export function autoAwardDecision(suggestion, bulkId = null) {
  * toggle (`badgeSettings.autoAward`) is on. `decideBadge` is write-if-absent, so two teacher tabs
  * (or an auto-award racing a dismissal) still write one decision. Within this tab each
  * student/badge in flight is not re-fired on the next session write. One that failed is tried
- * again when the suggestions next change, up to AUTO_AWARD_TRIES times; it stays in the panel
- * for the tutor meanwhile. Turning the toggle off and on again starts afresh.
+ * again after each AUTO_AWARD_RETRY_MS wait; it stays in the panel for the tutor meanwhile.
+ * Turning the toggle off and on again starts afresh.
  *
  * @param {object} input
  * @param {object[]} input.suggestions from useBadgeSuggestions
@@ -158,12 +159,21 @@ export function autoAwardDecision(suggestion, bulkId = null) {
 export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
   const attemptedRef = useRef(new Set())
   const failuresRef = useRef(new Map())
+  const timersRef = useRef(new Set())
+  const [retryTick, setRetryTick] = useState(0)
   // Not an effect dependency: the view's is new each render, which would burn the retries at once.
   const decideBadgeRef = useLatestRef(decideBadge)
   const autoAward = !!settings?.autoAward
 
+  const clearRetries = useCallback(() => {
+    for (const timer of timersRef.current) clearTimeout(timer)
+    timersRef.current.clear()
+  }, [])
+  useEffect(() => clearRetries, [clearRetries])
+
   useEffect(() => {
     if (!autoAward) {
+      clearRetries()
       attemptedRef.current = new Set()
       failuresRef.current = new Map()
       return
@@ -193,9 +203,16 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
           console.warn('Auto-award failed', error)
           const failures = (failuresRef.current.get(key) ?? 0) + 1
           failuresRef.current.set(key, failures)
-          if (failures < AUTO_AWARD_TRIES) attemptedRef.current.delete(key)
+          const delay = AUTO_AWARD_RETRY_MS[failures - 1]
+          if (delay === undefined) return
+          const timer = setTimeout(() => {
+            timersRef.current.delete(timer)
+            attemptedRef.current.delete(key)
+            setRetryTick((tick) => tick + 1)
+          }, delay)
+          timersRef.current.add(timer)
         })
       }
     }
-  }, [autoAward, suggestions, decideBadgeRef])
+  }, [autoAward, suggestions, decideBadgeRef, retryTick, clearRetries])
 }

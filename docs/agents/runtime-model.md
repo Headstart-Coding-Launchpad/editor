@@ -388,6 +388,7 @@ The `students.{id}.healthBeacon` field (the health beacon, deep review R1) was a
           "lastActivityAt": "number | null",
           "isFullscreen": "boolean | null",
           "visiblePanes": "string[] | null (what the student can currently see, e.g. ['instructions','blocks','stage'] — see LessonTaskContent.jsx's visiblePanes comment and PaneFocusDropdown.jsx for the pane-id vocabulary; rendered on StudentCard as '👀 Info + Blocks + Stage')",
+          "teacherEditedTasks": "{ '{signalKey(taskId)}': true } | absent (tasks the tutor edited this child's work on, written by commitTeacherEdit outside the sandbox; no Finisher from unchecked work on one)",
           "teacherEditRequestedAt": "number | null",
           "teacherEditAcceptedAt": "number | null",
           "teacherLiveCode": "string | null",
@@ -761,12 +762,13 @@ Live Student Badges (`docs/architecture/live-badges-plan.md`) record behaviour a
 | `reveal { taskId, stage, complete, at }` | `supportRevealLog/{id}/{taskId}/{stageIndex}` (`at` = `revealedAt`; `complete` from the task's stage role) |
 | `complete_shown { taskId, via, at }` | `studentSignals/{id}/completeShown/{taskId}` |
 | `paste { taskId, firstAt }` | `students/{id}/pasteLog/{taskId}/firstAt` (read before `endSession` clears `students`) |
+| `tutor_edit { taskId }` | `students/{id}/teacherEditedTasks/{taskId}` |
 | `override { taskId, at }` | `overrideLog/{id}/{taskId}` (`at` = `overriddenAt`) |
 | `shortcut { context, shortcutId, taskId, at }` | `studentSignals/{id}/shortcuts/{shortcutId}` (`at` = `firstUsedAt`) |
 | `first_edit { taskId, elapsedMs, at }` | `studentSignals/{id}/firstEdits/{taskId}`; `elapsedMs` is device-local, so teacher/student clock skew has no effect |
 | `emoji_run { context, taskId, at }` | `studentSignals/{id}/emojiRun` (`at` = `firstRunAt`); a task context on a task that has gone is dropped |
 
-**Suggestions.** `useBadgeSuggestions` (in `TeacherView`) runs `evaluateBadgeRules` over these timelines with the session's `badges` as decisions, `currentTaskId` and `sessionEnded` (`state === 'ended'`). Nothing is stored, so suggestions survive a teacher reload. It re-runs only when `badgeEvaluationInputKey(session)` changes (the roster, each rostered student's `attemptLog` / `supportRevealLog` / `overrideLog` / `pasteLog` / `studentSignals` minus code text, `badges`, `currentTaskId`, the ended state) or the lesson's content does: `snap.val()` rebuilds every object on each write, so reference memoising never hits. `useBadgeAutoAward` writes `decideBadge(..., { source: 'auto' })` for `autoAwardable` suggestions while `badgeSettings.autoAward` is on (for `code_fixer`, only from a task: `autoAwardContexts`). At End Session `useBadgesAfterEnd` keeps the class as it was in the tab, so waiting suggestions stay in the panel; a badge awarded then also goes into the saved report (`saveReportBadges`). End & Go to Home, or a reload, still drops them.
+**Suggestions.** `useBadgeSuggestions` (in `TeacherView`) runs `evaluateBadgeRules` over these timelines with the session's `badges` as decisions, `currentTaskId` and `sessionEnded` (`state === 'ended'`). Nothing is stored, so suggestions survive a teacher reload. It re-runs only when `badgeEvaluationInputKey(session)` changes (the roster, each rostered student's `attemptLog` / `supportRevealLog` / `overrideLog` / `pasteLog` / `teacherEditedTasks` / `studentSignals` minus code text, `badges`, `currentTaskId`, the ended state) or the lesson's content does: `snap.val()` rebuilds every object on each write, so reference memoising never hits. `useBadgeAutoAward` writes `decideBadge(..., { source: 'auto' })` for `autoAwardable` suggestions while `badgeSettings.autoAward` is on (for `code_fixer`, only from a task: `autoAwardContexts`). At End Session `useBadgesAfterEnd` keeps the class as it was in the tab, so waiting suggestions stay in the panel; a badge awarded then also goes into the saved report (`saveReportBadges`). End & Go to Home, or a reload, still drops them.
 
 ## onDisconnect Rules
 

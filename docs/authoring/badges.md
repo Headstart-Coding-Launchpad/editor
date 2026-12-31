@@ -74,7 +74,7 @@ changing the id.
 
 These read what the class already records; nothing extra is asked of the student or the lesson.
 
-- 🏁 **Finisher.** Every task except information tasks needs a real pass. A poll, rating or open
+- 🏁 **Finisher.** A task with no check that you edited for the student doesn’t count. Every task except information tasks needs a real pass. A poll, rating or open
   answer with no check counts once answered. A code task with no check (Make It Your Own) counts
   once the student has made a real edit on it and pasted nothing large on it (at any time); a task
   with tests needs a passing test run. An unchecked Electronics task records no edits, so a

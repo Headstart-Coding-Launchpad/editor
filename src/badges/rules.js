@@ -637,9 +637,10 @@ export function finishedEveryTask({ minTasks = 3 } = {}) {
         const done = []
         for (const info of tasks) {
           const edit = isUncheckedCode(info) && eventsOf(timeline, 'first_edit', info.id)[0]
-          // Nothing checks this work, so a paste at any time voids it, not only one before the edit.
+          // Nothing checks this work, so a paste or tutor edit at any time voids it.
           const event = edit
             ? eventsOf(timeline, 'paste', info.id).length === 0 &&
+              eventsOf(timeline, 'tutor_edit', info.id).length === 0 &&
               isRealPass({ ...edit, passed: true }, timeline) &&
               edit
             : getRealPass(timeline, info.id)

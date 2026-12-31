@@ -1273,8 +1273,8 @@ export default function LessonTaskContent({
   // Cancelling copy/cut/dragstart on their way into the workspace (capture phase,
   // before CodeMirror's own handlers fill the clipboard) closes that route (and
   // right-click Copy) in one place, silently, rather than per module.
-  // Large pastes into a code editor are flagged to the teacher (cs.handleEditorPaste);
-  // copies/cuts from the student's own editor are remembered so moving their own
+  // Large pastes are flagged to the teacher (read on the way down: CodeMirror replaces the line
+  // first); copies/cuts from the student's own editor are remembered so moving their own
   // code around isn't flagged.
   function handleOwnCopy(event) {
     const text = codeEditorClipboardText(event)
@@ -1307,11 +1307,11 @@ export default function LessonTaskContent({
           .trim() || undefined
       }
       onCopyCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
-      onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
+      onCutCapture={isLiveCopyBlocked ? blockClipboardEvent : handleOwnCopy}
       onDragStartCapture={isLiveCopyBlocked ? blockClipboardEvent : undefined}
       onCopy={isLiveCopyBlocked ? undefined : handleOwnCopy}
       onCut={isLiveCopyBlocked ? undefined : handleOwnCopy}
-      onPaste={isLiveCopyBlocked ? undefined : handleWorkspacePaste}
+      onPasteCapture={isLiveCopyBlocked ? undefined : handleWorkspacePaste}
     >
       {/* A quiz's feedback sits above the answers: a strip in the page on a phone, never over a
           card; on a wider screen the same corner popup as before (index.css). */}

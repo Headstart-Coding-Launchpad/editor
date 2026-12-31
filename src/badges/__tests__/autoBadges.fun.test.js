@@ -160,6 +160,16 @@ describe('badges a child earns with nobody clicking', () => {
     }
   })
 
+  // The child typed one '#' and the tutor wrote the rest: no check, so no attempt says so.
+  it('Finisher is not earned when the tutor edited a task with no check', () => {
+    const session = classWith(everything(), {
+      students: { alex: { teacherEditedTasks: { 9: true } } },
+    })
+    const awarded = autoAwards(session)
+    expect(awarded).not.toContain('finisher')
+    expect(awarded).toContain('recap_hero')
+  })
+
   it('Finisher waits for the optional tasks and the ones with no check', () => {
     const skipped = everything()
     delete skipped[5]

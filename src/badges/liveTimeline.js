@@ -30,6 +30,7 @@ import {
   shortcutEvent,
   sideQuestDoneEvent,
   topicOpenEvent,
+  tutorEditEvent,
   TIMELINE_CONTEXTS,
 } from './timeline.js'
 import {
@@ -177,6 +178,11 @@ export function buildStudentTimeline({ session, studentId, tasks, topicTitles = 
   for (const [taskKey, paste] of entries(session?.students?.[studentId]?.pasteLog)) {
     const task = taskFor(taskKey)
     if (task) events.push(pasteEvent({ taskId: task.id, firstAt: paste.firstAt }))
+  }
+
+  for (const [taskKey] of entries(session?.students?.[studentId]?.teacherEditedTasks)) {
+    const task = taskFor(signalTaskKey(taskKey))
+    if (task) events.push(tutorEditEvent({ taskId: task.id }))
   }
 
   // Side-quests the student marked Done (src/shared/sideQuests.js): self-reported, unchecked.
@@ -354,6 +360,7 @@ export function studentTimelineInputKey(session, studentId) {
       session?.supportRevealLog?.[studentId] ?? null,
       session?.overrideLog?.[studentId] ?? null,
       session?.students?.[studentId]?.pasteLog ?? null,
+      session?.students?.[studentId]?.teacherEditedTasks ?? null,
       session?.studentSignals?.[studentId] ?? null,
       session?.sideQuestLog?.[studentId] ?? null,
       session?.students?.[studentId]?.firstJoinedAt ?? null,

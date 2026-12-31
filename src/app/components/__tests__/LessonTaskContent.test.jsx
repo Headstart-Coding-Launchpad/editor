@@ -837,6 +837,52 @@ describe('LessonTaskContent live copy blocking', () => {
     expect(copyEvent.defaultPrevented).toBe(true)
   })
 
+  // CodeMirror redraws the line pasted on to before the paste bubbles up, so a handler on the
+  // way up never hears of it.
+  it('reports a paste whose target the editor has already replaced', () => {
+    const cs = { handleEditorPaste: vi.fn(), handleEditorCopy: vi.fn() }
+    getLessonModule.mockReturnValue({
+      ...PYTHON_MODULE,
+      StudentWorkspace: () => (
+        <div className="cm-editor">
+          <div data-testid="cm-line">code</div>
+        </div>
+      ),
+    })
+    render(<LessonTaskContent {...baseProps} cs={cs} isForcedTeacherLive={false} />)
+    const target = screen.getByTestId('cm-line')
+    target.addEventListener('paste', () => target.remove())
+
+    const paste = new Event('paste', { bubbles: true })
+    paste.clipboardData = { getData: () => 'pasted text' }
+    target.dispatchEvent(paste)
+    expect(cs.handleEditorPaste).toHaveBeenCalledTimes(1)
+    expect(cs.handleEditorPaste).toHaveBeenCalledWith('pasted text')
+  })
+
+  // A cut takes the line away too: missing it would flag moving your own code as a paste.
+  it('remembers a cut whose target the editor has already replaced', () => {
+    const cs = { handleEditorPaste: vi.fn(), handleEditorCopy: vi.fn() }
+    getLessonModule.mockReturnValue({
+      ...PYTHON_MODULE,
+      StudentWorkspace: () => (
+        <div className="cm-editor">
+          <div data-testid="cm-line">code</div>
+        </div>
+      ),
+    })
+    render(<LessonTaskContent {...baseProps} cs={cs} isForcedTeacherLive={false} />)
+    const target = screen.getByTestId('cm-line')
+    target.addEventListener('cut', () => target.remove())
+    const selection = vi.spyOn(window, 'getSelection').mockReturnValue({ toString: () => 'mine' })
+
+    const cut = new Event('cut', { bubbles: true })
+    cut.clipboardData = { getData: () => '' }
+    target.dispatchEvent(cut)
+    expect(cs.handleEditorCopy).toHaveBeenCalledWith('mine')
+    selection.mockRestore()
+  })
+
   it('reports pastes into a code editor, and copies from it, to the code state', () => {
     const cs = { handleEditorPaste: vi.fn(), handleEditorCopy: vi.fn() }
     getLessonModule.mockReturnValue({
