@@ -72,7 +72,7 @@ tasks:
 | `steps[].text` | Yes | One thing to do, in plain words. |
 | `steps[].code` | No | Lua to type, shown in a code box under the step. Line breaks and indentation are kept: use a `\|` block for more than one line. |
 | `steps[].image`, `image` | No | An https URL (from `lessons assets upload`) for one step, or for the whole task. **Website only**: the Studio panel cannot show pictures, so the words must work alone. |
-| `explainer` | No | One line above the steps: what this adds. The panel shows it as plain text on one line. |
+| `explainer` | No | One line above the steps: what this adds. The panel shows its **bold** and `code` as the website does. |
 | `checkIt` | No | What the child sees when it works. Shown as "Check it: …". |
 | `stuck` | No | A list of short plain-text hints, opened by **Stuck? See a hint** on the website and in the panel. |
 
@@ -119,15 +119,18 @@ authoring request (it goes in `src/shared/roblox/starter.js`).
 | Roblox task | The steps, code, check line and **Stuck? See a hint** |
 | Multiple-choice quiz | The question and options; a fenced code block in the question gets its own box. One tap answers, then "Correct!" or "Not quite right, try again." (never an option's own feedback or the check's hint) |
 | Short-answer quiz | The question, a box to type in and **Submit Answer**, marked the same way |
-| Text slide (`information`: `standard` or `recap`) | Its title and words: paragraphs, headings, lists, callouts, tables as plain lines, code in its own box. Pictures and "See an example" are left out, with "Pictures are on the shared screen." |
-| Anything else (a slide with only a picture, the introduction, the badge summary, picture options, other quizzes, activities, Python…) | "Eyes on your tutor" |
+| Introduction (`informationType: introduction`) | The lesson's title, `level`, "Roblox Studio" and `description`, as on the website |
+| Coding moments (`informationType: badges`) | The child's own badges, then the class's by badge, as on the website |
+| Text slide (`information`: `standard` or `recap`) | Its title and words: paragraphs, headings, lists, **bold**, inline `code`, callouts and tables as plain lines, code in its own box. A recap's `leftContent` is its purple card. Pictures and "See an example" are left out, with "Pictures are on the shared screen." |
+| Anything else (a slide with only a picture, picture options, other quizzes, activities, Python…) | "Eyes on your tutor" |
 
 The last row still works for children on the website, so validation only warns. The panel's copy of
 the lesson holds no answers and no option feedback, and can be at most 100,000 characters.
 Solo-only tasks are left out.
 
-A child who installed the first panel (1.0) sees "Eyes on your tutor" for short answers and slides, and
-no written hints, until they get the new one. The tutor's window on them says **Old panel**.
+A child on an older panel is told so after Join. Until they get the new one, 1.1 says "Eyes on your
+tutor" for the introduction and coding moments and shows no badges; 1.0 also misses short answers,
+slides and written hints. The tutor's window on them says **Old panel**.
 
 ## Teacher tools
 
@@ -143,8 +146,10 @@ the website join by the usual class link, and one class can mix the two.
   to share their screen. The session report has no ticks.
 - **What the tutor can do for a panel child:** I'm on it (their panel says so), open their steps or
   answer live, send a written hint from that window (it tops their task, with **Got it**; the window
-  says when it is on their panel), Helped, rename, match, remove, and Pause. The panel cannot show
-  nudges, messages, thumbs up, badges or fullscreen, so those are left off their row.
+  says when it is on their panel), award or take back a badge (from the row's menu, that window, or
+  **Select** for several children; it pops up on their panel), Helped, rename, match, remove, and
+  Pause. The panel cannot show nudges, messages, thumbs up or fullscreen, so those are left off their
+  row. Badges are never suggested for a panel child: pick one.
 - **On a Roblox task** the class loses Sandbox, nudges, countdown, polls, Go Live from the
   dashboard, Show it, Fullscreen, Focus Class and Highlight Class. One already running can still be
   stopped. They are back on the next website task. A written hint can

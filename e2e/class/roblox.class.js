@@ -16,7 +16,7 @@ const NOW = { '.sv': 'timestamp' }
 
 /** The plugin's side of the contract, over REST as in Studio. */
 class Panel {
-  static async join(code, name, panelVersion = '1.1') {
+  static async join(code, name, panelVersion = '1.2') {
     const { localId, idToken } = await signInAnonymously()
     const panel = new Panel()
     Object.assign(panel, { code, id: localId, token: idToken })
@@ -49,7 +49,7 @@ class Panel {
     return this.patch({ [`panelSteps/${taskId}/ticks`]: ticks })
   }
 
-  /** As the 1.1 panel answers: the answer and its try in one write, on one tap or Submit Answer. */
+  /** As the panel answers, from 1.1 on: the answer and its try in one write, on one tap or Submit Answer. */
   answer(taskId, answer, attemptNumber = 1) {
     const me = `students/${this.id}`
     const attempt = { submission: answer, attemptNumber, retries: 0, loggedAt: NOW }
@@ -203,12 +203,14 @@ test('the panel’s quizzes, hints and slides, beside a child still on the old p
   const code = label.replace('Class code ', '').replaceAll(' ', '')
   const mia = await Panel.join(code, 'Mia')
   const old = await Panel.join(code, 'Omar', '1.0')
-  expect(mia.lesson.minPanelVersion).toBe('1.1')
+  expect(mia.lesson.minPanelVersion).toBe('1.2')
   expect(mia.lesson.tasks.map((task) => task.screen)).toEqual([
     'studio',
     'choice',
     'answer',
     'slide',
+    'intro',
+    'moments',
   ])
   expect(JSON.stringify(mia.lesson)).not.toMatch(/answer_|"check"/)
   await tutor.startSession()
@@ -275,10 +277,28 @@ test('the panel’s quizzes, hints and slides, beside a child still on the old p
   await shot(tutor.page, 'step2-5-slide-desktop')
   await close('Mia')
   await look('Omar')
-  await expect(open('Omar')).toContainText('Old panel: it can’t show hints or text slides.')
+  await expect(open('Omar')).toContainText('Old panel: it can’t show hints, slides or badges.')
   await expect(open('Omar').getByRole('textbox')).toHaveCount(0)
   await shot(tutor.page, 'step2-6-old-panel-desktop')
   await close('Omar')
+
+  // The opening slide, then a badge from Mia's window: her own sign-in reads it, as the panel does.
+  await tutor.moveClassTo('What we will make')
+  await look('Mia')
+  await expect(open('Mia')).toContainText('Their panel shows the lesson’s name')
+  await open('Mia').getByRole('button', { name: '🏅 Award badge' }).click()
+  await tutor.page.getByRole('button', { name: /Bug Hunter/ }).click()
+  await shot(tutor.page, 'step3-1-award-desktop')
+  await tutor.page.getByRole('button', { name: /^Award(?! badge)/ }).click()
+  await expect
+    .poll(() => readAs(`${mia.session}/badges/${mia.id}/bug_hunter/status`, mia.token))
+    .toBe('awarded')
+  expect(mia.lesson.badges.find(({ id }) => id === 'bug_hunter').title).toBe('Bug Hunter')
+  await expect(open('Mia')).toContainText('Bug Hunter')
+  await close('Mia')
+  await tutor.moveClassTo('Our moments')
+  await expect(tutor.page.getByRole('list', { name: 'Class coding moments' })).toContainText('Mia')
+  await shot(tutor.page, 'step3-2-moments-desktop')
   if (shots) {
     // Below a laptop's width the students panel folds, and the window with it.
     await tutor.page.setViewportSize({ width: 1024, height: 768 })

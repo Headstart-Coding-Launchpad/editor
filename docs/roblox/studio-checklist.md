@@ -28,7 +28,14 @@ Roblox lesson.
 - [ ] A written hint tops the task within a few seconds and the tutor's window says "On their panel
       since"; Got it puts it away on both sides.
 - [ ] Stuck? See a hint opens and shuts. A text slide shows its words.
-- [ ] Set PANEL_VERSION to 1.0 in a copy: the "panel is old" screen shows after Join, its address can be
+- [ ] The introduction slide shows the lesson's title, level and description.
+- [ ] The tutor awards a badge (the child's window, then Select for two): within a few seconds the
+      "Coding moment" card slides in under the top bar, stays about 3 seconds and goes. Typing in a
+      short answer carries on. Leave and join again: it does not come back.
+- [ ] ••• then 🎖️ Coding moments lists it; when the tutor revokes it, it goes.
+- [ ] The coding moments slide shows the child's own, then the class by badge with names; an award made
+      while it is up appears.
+- [ ] Set PANEL_VERSION to 1.1 in a copy: the "panel is old" screen shows after Join, its address can be
       selected and copied, and Carry on for now goes to the lesson.
 - [ ] Tutor moves task, Pauses, unpauses: the panel follows within a few seconds.
 - [ ] Press Play and Stop: nothing from LaunchPad runs or errors inside Play, and the panel carries on.
@@ -41,4 +48,8 @@ Roblox lesson.
 
 - [ ] At 1366 x 768 the big button is visible without scrolling on a three-step task.
 - [ ] The top bar fits "✋ Help requested" at the panel's narrowest; ✋, 💡, ✅, ▸ and ▾ are drawn.
+- [ ] Titles are in Montserrat and words in Quicksand (not Roblox's usual font); bold is purple, inline
+      code has a pale purple back and code boxes are coloured. No `<b>` or `<font` shows as text.
+- [ ] A card's purple title bar sits flat on its white part, with round outer corners.
+- [ ] Long bullets wrap under their own words, not under the dot.
 - [ ] Long steps and code wrap; nothing is cut off; Studio's dark theme looks fine.

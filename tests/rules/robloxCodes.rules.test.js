@@ -196,6 +196,17 @@ describe('the session', () => {
     }
   })
 
+  // Panel 1.2: the child's own award card, and the class's coding moments slide.
+  it('lets the panel read the class’s badges and names, and give no one a badge', async () => {
+    const award = { status: 'awarded', source: 'manual', decidedAt: now }
+    const mine = `${session}/badges/${STUDENT_ID}/bug_hunter`
+    await assertSucceeds(ref(tutor('sam'), mine).set(award))
+    await assertSucceeds(ref(as.student, `${session}/badges`).get())
+    await assertSucceeds(ref(as.student, `${session}/students/someone-else/displayName`).get())
+    await assertFails(ref(as.student, `${session}/badges/${STUDENT_ID}/code_builder`).set(award))
+    await assertFails(ref(as.student, mine).remove())
+  })
+
   it('lets only the tutor say they are on it; the child can clear it', async () => {
     await assertFails(ref(as.student, `${me}/helpSeenAt`).set(now))
     await assertSucceeds(ref(tutor('sam'), `${me}/helpSeenAt`).set(now))

@@ -6,8 +6,8 @@ its own student node. The tutor's page does the lesson logic, marks the quizzes 
 offline. The new fields were agreed with Ryan on 31 Dec 2026 ("yes roblox data").
 
 Panels already installed are never updated for the child, so **every panel version still out there must
-keep working**: add fields and screens, never change or remove one. This page describes 1.1; what 1.0
-does differently is in section 6.
+keep working**: add fields and screens, never change or remove one. This page describes 1.2; what 1.1
+and 1.0 do differently is in section 7.
 
 Authoring: [../authoring/roblox.md](../authoring/roblox.md). Everything else about a live class:
 [../agents/runtime-model.md](../agents/runtime-model.md).
@@ -44,14 +44,14 @@ upper-case what the child types before using it.
 
 ## 2. The lesson: `lesson`, decoded
 
-`buildPanelLesson` in `src/shared/roblox/lesson.js`. All text is plain (no Markdown). It never holds an
-answer, an option's feedback or a picture. Fields marked `?` are left out when there is nothing.
+`buildPanelLesson` in `src/shared/roblox/lesson.js`. All text is plain (no Markdown), except `rich`
+(below). It never holds an answer, an option's feedback or a picture. Fields marked `?` are left out when there is nothing.
 
 ```jsonc
 {
   "id": "speed-pads",
   "title": "Speed Pads",
-  "minPanelVersion": "1.1",           // an older panel says it is old; 1.0 does not read this
+  "minPanelVersion": "1.2",           // an older panel says it is old; 1.0 does not read this
   "studio": {                         // null when the lesson has no starter
     "folder": "Speed Pads",
     "starter": [
@@ -73,22 +73,34 @@ answer, an option's feedback or a picture. Fields marked `?` are left out when t
     { "id": 1, "title": "…", "label": "Recap 1 of 2", "screen": "choice",
       "question": "Which line makes you faster?",
       "code": "…",                    // ?  shown in its own box
+      "blocks": [{ "text": "Which line makes you faster?",     // ?  the same words with their marks
+        "rich": "Which line makes you <b>faster</b>?" }],
       "options": [{ "id": "a", "text": "WalkSpeed = 40" }] },
     { "id": 2, "title": "What is a property?", "label": "Task 2 of 8", "screen": "slide",
       "blocks": [                     // the slide's words, in order
         { "text": "Properties", "bold": true },          // a heading
-        { "text": "Size is one.\n• Color is another." },  // may hold line breaks
+        { "text": "Size is one.\n• Color is another.",     // may hold line breaks
+          "rich": "<c>Size</c> is one.\n• <c>Color</c> is another." },   // ?
         { "code": "…" }],
+      "hero": 1,                      // ?  a recap: this many blocks are its purple side
       "pictures": true },             // ?  the slide has pictures, which are not here
     { "id": 3, "title": "Make the pad speed you up", "label": "Task 3 of 8", "screen": "studio",
       "explainer": "…",               // ?
+      "blocks": [ /* … */ ],          // ?  the explainer again, with its marks
       "steps": [{ "text": "Open PadScript" }, { "text": "Type this line:", "code": "…" }],
       "checkIt": "You zoom off the pad.",      // ?
       "stuck": ["…"] },                        // ?
     { "id": 4, "title": "…", "label": "Prove It 1 of 1", "screen": "answer",
       "question": "…", "code": "…" },          // short answer: no options
-    { "id": 5, "title": "…", "label": "Task 5 of 8", "screen": "watch" }
-  ]
+    { "id": 5, "title": "…", "label": "Task 5 of 8", "screen": "watch" },
+    { "id": 6, "title": "…", "label": "Task 6 of 8", "screen": "intro",
+      "heading": "Speed Pads", "meta": ["Roblox Level 1", "Roblox Studio"],
+      "description": "…" },           // ?
+    { "id": 7, "title": "…", "label": "Task 7 of 8", "screen": "moments",
+      "heading": "🎖️ Today's Coding Moments", "blocks": [ /* … */ ] }     // blocks ?
+  ],
+  // How each of the platform's badges looks, in the tutor's picker order.
+  "badges": [{ "id": "bug_hunter", "emoji": "🐛", "title": "Bug Hunter", "blurb": "Found and…" }]
 }
 ```
 
@@ -97,7 +109,11 @@ offset, y scale, y offset), `EnumItem` (with `enum`), `boolean`, `string`, `numb
 panel does not know is shown as `watch`: **Eyes on your tutor**.
 
 A slide (`src/shared/roblox/slide.js`) is a `standard` or `recap` information task with words. One with
-only a picture, the introduction and the badge summary are `watch`.
+only a picture is `watch`.
+
+`rich` is a block's `text` with two marks, `<b>` for bold and `<c>` for inline code, and `&`, `<` and `>`
+escaped; it is there only when the words have a mark. The panel drops any other tag. A line starting
+`• ` or `1. ` is a list item.
 
 `minPanelVersion` is `MIN_PANEL_VERSION` (`classCode.js`). A panel older than it says **Your LaunchPad
 panel is old** after Join, with the address of the new one and **Carry on for now**; the tutor's window
@@ -185,7 +201,27 @@ are marked by their own page, as always. With no tutor page open nothing is mark
 a miss the child may answer again: a new `lastRunAt`, a new attempt. A short answer with no `check` is
 never marked.
 
-## 5. Rules
+## 5. Badges
+
+The tutor awards a panel child's badge as any other: `sessions/{sessionKey}/badges/{uid}/{badgeId}`
+(`docs/authoring/badges.md`), written only by the tutor's page. The panel writes nothing. It reads
+`sessions/{sessionKey}/badges` on joining, with each poll, and when its stream on that node says so.
+
+- **A new `awarded` decision for this child** shows the "Coding moment" card over the top of the screen
+  for 3.1 s, one after another. `decidedAt` is part of what makes it new, as on the website. Those there
+  on joining are not shown again. One taken back before its turn is skipped, and the queue waits while
+  the panel is shut.
+- **••• then 🎖️ Coding moments**, once there is one, lists this child's own.
+- **`moments`**, the class's slide: this child's own, then one row per badge with the names of everyone
+  who earned it, as `BadgeSummaryTask.jsx` shows a website child. Only while it is on screen does the
+  panel read a name, and only of a child with a badge: `students/{uid}/displayName`.
+- A badge looks as `lesson.badges` says; an Admin badge carries its own `badge: { emoji, title, blurb }`.
+
+Not in the panel: the chime, the "A coder earned a badge" note about a classmate, the badges on the end
+screen, and badges suggested by the rules (they read work the panel does not record, so a panel child's
+badges are the tutor's own pick).
+
+## 6. Rules
 
 `database.rules.json`, tested in `tests/rules/robloxCodes.rules.test.js`. They go live before the web
 code.
@@ -198,11 +234,18 @@ code.
   child may clear it.
 
 Version 1.1 needed no new rules: `teacherHint`, `studentHint`, `currentDraft` and the attempt log have
-always been the child's own or the tutor's to write.
+always been the child's own or the tutor's to write. Nor did 1.2: any signed-in user may read a session,
+and only its tutor may write `badges`.
 
 The code is a convenience, not a lock: any signed-in user can already read a live session.
 
-## 6. Panel 1.0
+## 7. Older panels
+
+**1.1** shows `intro` and `moments` as **Eyes on your tutor**, ignores `blocks` on a question or a Roblox
+task, `rich`, `hero` and `badges`, and says it is old after Join. It still shows written hints, so the
+tutor can send one, but not award a badge.
+
+### Panel 1.0
 
 Still installed on some PCs. It ignores `minPanelVersion`, `teacherHint` and `checkPassed`, and shows
 `answer` and `slide` as **Eyes on your tutor**. A multiple-choice tap only chooses (`currentDraft`, with

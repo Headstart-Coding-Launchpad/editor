@@ -55,6 +55,14 @@ Entries written before 2026-09-29 are not tagged.
   the first panel need the new file from launchpadcoding.com/roblox/LaunchPad.lua. See
   [roblox.md](roblox.md#what-the-studio-panel-shows).
   - Affects: roblox, information, quiz_multiple_choice, quiz_short_answer · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: the opening slide, badges and the website's look in the Studio panel.** The
+  introduction (`informationType: introduction`) and coding moments (`informationType: badges`) slides
+  now show in the panel instead of "Eyes on your tutor", so open and close a Roblox lesson as any
+  other. **Bold**, inline `code`, lists and code colours show as on the website; a recap's
+  `leftContent` is its purple card. Tutors can award badges to children in the panel. Children need the
+  new file (panel 1.2) from launchpadcoding.com/roblox/LaunchPad.lua. See
+  [roblox.md](roblox.md#what-the-studio-panel-shows).
+  - Affects: roblox, information · Existing lessons: no changes needed · Resolves: none
 - **Roblox starter: more properties.** `SurfaceGui` takes `sizingMode`, `canvasSize: [w, h]` and
   `pixelsPerStud`; `SpawnLocation` takes `duration`; `Part` and `SpawnLocation` take `topSurface` and
   `bottomSurface`. A starter with its own spawn now removes the new place's default spawn pad. The

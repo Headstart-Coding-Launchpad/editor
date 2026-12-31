@@ -1100,7 +1100,7 @@ Live Student Badges (`docs/architecture/live-badges-plan.md`, authoring in `docs
 | `quizPictureOptions.js` | Picture answer options for multiple choice (request 128): `optionHasPicture`, `quizHasPictureOptions`, `quizOptionLabel` (caption, else alt, else id), `quizOptionDescription`, `quizOptionAriaLabel` (plain "caption: alt"), `optionPictureSource` (the https image or emoji safe to draw), `optionPictureName`, `stripOptionPicture` (quiz-type switch), `countGraphemes` (+ `countGraphemesFallback` without Intl.Segmenter), `isSingleEmoji`, `isHttpsUrl`, `PICTURE_QUIZ_MAX_OPTIONS` (4), `PICTURE_ALT_MAX_LENGTH` (200). Pure; used by the quiz component, tutor card, validation, summary and print |
 | `quizAnswers.js` | Reading a stored quiz answer: `parseQuizAnswerState()` (object, or the JSON string it was persisted as) and `answerTextMatches()` (case- and whitespace-insensitive compare) — shared by the quiz components, submission building and lesson reports |
 | `spriteVisuals.js` | `spriteVisualMode(sprite)` — whether a Scratch sprite is drawn from a costume image, an emoji, or a preset; used by the admin shared-asset panel and the Builder sprite editor |
-| `composedLesson.js` | Pure composed-lesson module resolution, structural validation, sandbox adaptation, and scoped carry-source helpers |
+| `composedLesson.js` | Pure composed-lesson module resolution, structural validation, sandbox adaptation, scoped carry-source helpers, and `lessonTypeLabel` (the introduction slide's "Web Dev + Scratch") |
 | `codeArrange.js` | Pure helpers for the `code_arrange` task type: the one shared task-level tile pool, slot-completeness, assembling the final runnable code string from tile placements (`assembleCodeArrangement`), and its inverse (`deriveSlotStateFromCode`, backtracking over the shared pool using each line's fixed text as anchors) — the run pipeline and check evaluator only ever see the final assembled string. The state helpers (prune, complete, assemble, solution, derive) hand an indent-mode task to `codeArrangeIndent.js` |
 | `codeArrangeIndent.js` | Pure code_arrange indent mode (`arrangeMode: indent`): `{ lineId: depth }` state for movable lines (missing = `start`, default 0; locked lines fixed at `depth`), `assembleIndentArrangement` (4 spaces per step), `buildIndentSolutionState`, `pruneIndentState`, `deriveIndentStateFromCode`, `countMovedLines` (card progress), `isIndentArrangementCorrect`; `MAX_INDENT_DEPTH` 4 |
 | `draftLesson.js` | Shared structural validation for incomplete lesson-level draft tasks. |
@@ -1239,9 +1239,9 @@ The `beats` Python module (docs/authoring/beats.md): drum patterns as strings, p
 
 | File | Purpose |
 |---|---|
-| `lesson.js` | `isRobloxLesson`, `buildPanelLesson` (the plain-text copy of a lesson for the Studio panel: `studio` / `choice` / `answer` / `slide` / `watch` screens, no answers), `buildPanelSteps`, `validateRobloxLesson`, `PANEL_LESSON_MAX`. Module definitions must not import it (cycle through composedLesson.js) |
-| `classCode.js` | The 4-letter class code, `isPanelStudent`, `MIN_PANEL_VERSION` / `isOldPanel`, `withPanelPresence` (a panel quiet for 45 s is offline) |
-| `slide.js`, `plainLine.js` | `slideBlocks`: a text slide's words and code for the panel; `plainLine`: Markdown as one plain line |
+| `lesson.js` | `isRobloxLesson`, `buildPanelLesson` (the plain-text copy of a lesson for the Studio panel: `studio` / `choice` / `answer` / `slide` / `intro` / `moments` / `watch` screens and the badge list, no answers), `buildPanelSteps`, `validateRobloxLesson`, `PANEL_LESSON_MAX`. Module definitions must not import it (cycle through composedLesson.js) |
+| `classCode.js` | The 4-letter class code, `isPanelStudent`, `MIN_PANEL_VERSION` / `isOldPanel` / `canSeeBadges`, `withPanelPresence` (a panel quiet for 45 s is offline) |
+| `slide.js`, `plainLine.js` | `slideBlocks`: a slide's or question's words and code for the panel; `plainLine`: Markdown as one plain line; `richLine`: the same with bold and code marked |
 | `starter.js` | `studio.starter`: the allow-list of classes and properties (`STARTER_CLASSES`), `validateStudio`, `buildPanelStarter` (Roblox property names with typed values) |
 
 ### Editor scrubbing (`src/shared/scrub/`)
