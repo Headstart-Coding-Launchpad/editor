@@ -723,6 +723,8 @@ Each lesson type is a self-contained module folder. Adding a new type requires o
 | `python/exportWork.js`, `python/ShareView.jsx` | Python exporter: `.py`, the Python Stage drawing as a PNG (`renderStagePng`, via `src/shared/stage/savePicture.js`: canvas, else via `stageToSvg`), share payload `{ code, output, stageJson? }` (the Stage as JSON text, since Firestore can't hold a grid's nested lists); `ShareView` is laid out like the classroom editor (`.share-py` in `src/index.css`): a Code card with **Run** in its titled bar, then on the right a titled Stage card (when drawn) above the classroom `OutputPanel`, which shows the saved output at once before Run (`typewriter={false}`) and types the run's in after (Output fills the column without a Stage; a phone stacks Stage then Code, with the Output inside the Code card right under the Run bar, #301). **Run** runs the code in the viewer's browser (Pyodide; `input()` in the output panel; the run's output replaces the saved one, and its drawing replaces the shown one once it draws; a run that errors, stops or finds Python asleep keeps the last drawing, one that finishes OK without drawing shows none). The Code, Stage and Output regions are named by their h2 titles |
 | `html/exportWork.js`, `html/inlineHtml.js`, `html/ShareView.jsx` | HTML exporter: the files as `.zip` plus one self-contained `.html` (`inlineHtmlFiles` inlines the project's own stylesheets and scripts); `ShareView` shows a sandboxed (`allow-scripts`, no same-origin) `srcDoc` preview and the files |
 | `_template/definition.js`, `_template/index.js`, `_template/StudentWorkspace.jsx`, `_template/BuilderWorkspace.jsx`, `_template/CheckEditor.jsx`, `_template/TeacherLiveView.jsx`, `_template/checks.js` | Module scaffold copied by `npm run new:module` (`scripts/new-module.mjs`): a working "write text, press Check" module on the generic work slot (`run: 'workspace'`, `checking.trigger: 'run'`, `codeWorkSlot`, core code checks) with every contract v2 group filled with safe defaults and `TODO(new-module)` markers, its tests (definition, workspace UI, StudentView click-through that skips while unregistered) and `doc.md.tmpl`. Never registered; `moduleDefinitionsNode` / `validationErrorsDoc` skip `_`-prefixed folders (the definition still loads under Node) |
+| `roblox/definition.js` | Roblox Studio module definition: `steps` / `checkIt` / `stuck` / `image` fields and their validation, print; no work, Run, check or sandbox (`capabilities.studioPanel`) |
+| `roblox/StepsCard.jsx` | The steps as a read-only card, from `buildPanelSteps`: StudentWorkspace (child), TeacherLiveView (tutor's centre card and StudentModal, hints open) and BuilderWorkspace all draw it |
 
 ### Module interface
 
@@ -1193,6 +1195,13 @@ The `beats` Python module (docs/authoring/beats.md): drum patterns as strings, p
 | `chartsPy.js` | Python glue the worker runs once after `loadPackage('matplotlib')` (`CHARTS_INSTALL_PY`: Agg backend, `plt.show()` → PNG → `__hsStageChart`), plus the per-run `CHARTS_RESET_PY` / `CHARTS_FLUSH_PY` (shows an unshown figure at the end) |
 | `chartsStatus.js` | The page's "matplotlib is loading" flag (`setChartsLoading`, `useChartsLoading`), set from the worker's `charts_loading` message; the output panel shows "Loading charts… (first time only)" |
 | `stageImages.js` | Decoded chart pictures for the canvas: `loadStageImages` (StagePane and Export work draw again once decoded), `stageImageFor`, `drawStageImage` (white, then the picture fitted) |
+
+### Roblox lessons (`src/shared/roblox/`)
+
+| File | Purpose |
+|---|---|
+| `lesson.js` | `isRobloxLesson`, `buildPanelLesson` (the plain-text copy of a lesson for the Studio panel: `studio` / `choice` / `answer` / `watch` screens, no answers), `buildPanelSteps`, `validateRobloxLesson`, `PANEL_LESSON_MAX`. Module definitions must not import it (cycle through composedLesson.js) |
+| `starter.js` | `studio.starter`: the allow-list of classes and properties (`STARTER_CLASSES`), `validateStudio`, `buildPanelStarter` (Roblox property names with typed values) |
 
 ### Editor scrubbing (`src/shared/scrub/`)
 

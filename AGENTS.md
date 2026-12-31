@@ -76,6 +76,7 @@ No backend server exists or should be added. Firebase provides auth, Firestore, 
 | Desktop module status/roadmap (what's built, what's left) | `docs/architecture/desktop-module-roadmap.md` |
 | Authoring an Electronics lesson (breadboard fields, circuit checks, examples) | `docs/authoring/electronics.md` |
 | Authoring an Arcade Kit lesson (experimental game module) | `docs/authoring/arcade.md` |
+| Authoring a Roblox Studio lesson (task fields, checks, examples) | `docs/authoring/roblox.md` |
 | Quiz sub-types and quiz check types in detail | `docs/authoring/quiz-tasks.md` |
 | Live badges: `taskActivity` patterns, `badgeOptions`, `badgeHints`, badge rules | `docs/authoring/badges.md` |
 | Lesson JSON field reference (cross-cutting schema) | `docs/authoring/lesson-schema.md` |

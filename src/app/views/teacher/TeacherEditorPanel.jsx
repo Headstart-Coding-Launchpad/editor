@@ -162,6 +162,8 @@ export default function TeacherEditorPanel({
     : mod.getDisplayState(task, activeTeacherStage, liveState, shownTab)
   const readOnly = !isInSandbox && !liveDemo
   const LiveView = mod.TeacherLiveView
+  // The work is in Roblox Studio: the steps, with no code tabs or read-only note.
+  if (mod.capabilities?.studioPanel) return liveView()
   // Modules whose complete solution lives in the unified code stages answer false.
   const showCompleteTab = mod.lifecycle.teacherCompleteTab(task)
   // The Answer / Starter toggle (TeacherAnswerCard in TeacherView) covers the starter and the

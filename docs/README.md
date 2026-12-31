@@ -433,6 +433,11 @@ Electronics module code-task field reference: editable breadboard circuit shape,
 
 **Load when:** authoring or editing an electronics breadboard task.
 
+### [authoring/roblox.md](authoring/roblox.md)
+Roblox Studio tasks: steps, check line, hints, the `studio` starter, what the Studio panel shows, and a complete validated example lesson.
+
+**Load when:** authoring a Roblox lesson, or changing `src/modules/roblox/` or `src/shared/roblox/`.
+
 ### [authoring/scratch.md](authoring/scratch.md)
 Scratch module code-task fields, sprite and backdrop objects, block opcodes accepted by the interpreter, toolbox configuration, and Scratch check field names.
 

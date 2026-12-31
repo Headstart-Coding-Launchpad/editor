@@ -243,6 +243,10 @@ export default function TaskEditor({
       'copyAfter',
       'copyBefore',
       'copyIdeas',
+      'steps',
+      'checkIt',
+      'stuck',
+      'image',
     ])
       delete next[field]
     onUpdate(next)

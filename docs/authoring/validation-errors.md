@@ -647,6 +647,41 @@ Any task; see [lesson-schema.md](lesson-schema.md#common-task-fields).
 | `Task … stage … has no … state` | A Filesystem stage has no `fs` (`… has no filesystem state`), or a Desktop stage has no `desktop` object (`… has no desktop state`). | Add the stage's filesystem map, or its desktop state (see `desktop.md`). |
 | `Task … has no starter breadboard` | An Electronics task has no `starterCircuit` with `components`. | Add `starterCircuit: { components: [], wires: [] }` at minimum. |
 
+### Roblox Studio ([roblox.md](roblox.md))
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `Task … is a Roblox task but has no steps` | `steps` is missing or empty. | Add 1 to 6 `{ text, code?, image? }` steps. |
+| `Task … has more than … steps — split it into two tasks` | More than 6 steps. | Split the task. |
+| `Task … step … has no text (each step is { text, code?, image? })` | A step is a bare string, or its `text` is empty. | Write `- text: Open PadScript`. |
+| `Task … step … code must be text` | `code` is a number, a list or empty. | Put the Lua in quotes or a `\|` block, or remove it. |
+| `Task … step … image must be an https URL (lessons assets upload gives one)` / `Task … image must be an https URL (lessons assets upload gives one)` | The picture is a file name or an http link. | Upload it and use the URL. |
+| `Task … checkIt must be text (what the child sees when it works)` | `checkIt` is not text, or is empty. | Write one line, or remove it. |
+| `Task … stuck must be a list of short texts` | `stuck` is one string, or a hint is empty. | Write a list, even for one hint. |
+| `Task … has a check, but Roblox tasks are not checked yet (the child says when it is done) — remove it` | Checks come in a later step. | Remove `check`. |
+| `Task … explainer is more than one line — the Studio panel shows it as one line above the steps` (warning) | The explainer has line breaks or is over 140 characters. | Say it in one line; move the rest into steps or an information slide. |
+| `Task … has …, which Roblox tasks do not use yet — it is ignored` / `Task … step … has …, which Roblox tasks do not use yet — it is ignored` (warning) | A field planned for later (`target`, `complete`, `copyCode`, a step's `tick` …), or a typo in a step. | Leave it or fix the name. |
+| `Task … works on the website only — in the Studio panel the child is told to watch the tutor's screen (the panel shows Roblox tasks, and multiple-choice or short-answer quizzes without picture options)` (warning) | Children on the website do the task as normal; a child on the panel cannot. | Fine if you show it on the shared screen; else use a quiz the panel can show. |
+| `Task … question has a picture, which the Studio panel cannot show — its alt text is shown instead` (warning) | A quiz's explainer has an image. | Write alt text that works alone. |
+| `The lesson has studio but no Roblox tasks — it is ignored` (warning) | `studio` on a lesson with no `moduleType: roblox` task. | Remove `studio`, or set the module type. |
+| `The lesson is too big for the Studio panel (… characters, the most is …) — shorten the starter scripts` | The panel's copy of the lesson is over the limit. | Shorten the starter scripts. |
+| `studio must be an object with folder and starter` / `studio.folder is required (the folder the panel builds, e.g. Speed Pads)` | `studio` has the wrong shape. | Write `studio: { folder: …, starter: […] }`. |
+
+Starter messages begin with where the problem is, such as `studio.starter SpeedPad/PadScript`:
+
+| Message | Meaning | Fix |
+|---|---|---|
+| `… must be an object with class and name` / `… has no name` / `…… must be a list` | The list or a thing in it has the wrong shape. | Each is `{ class, name, properties?, children? }`; `starter` and `children` are lists. |
+| `… has class "…", which is not one of: …` | The panel cannot build that class. | Use a listed class. |
+| `… uses parent — put it inside the parent's children list instead` | `parent` by name is not supported. | Move it under the parent's `children`. |
+| `… properties must be a map such as { size: [4, 1, 4] }` | `properties` is a list or text. | Write `name: value` pairs. |
+| `… has no source (the script's text)` | A `Script` without text. | Add `source: \|` and the Lua. |
+| `… has "…", which a … cannot have here (its properties: …)` | A misspelt property, or one that is not allowed. | Use a listed property. |
+| `… … must be …` | A value of the wrong kind; the message says what it takes. | Fix the value. |
+| `… sets … twice (beside the name and in properties)` | The same property in both places. | Keep one. |
+| `… has cframe with position or rotation — use one or the other` | A `cframe` already holds both. | Keep `cframe`, or the other two. |
+| `… has two things called "…" in the same place` | Two siblings share a name. | Rename one. |
+
 ## Checks
 
 Check rules apply to the completion `check` and to `feedbackChecks`; for a feedback check the

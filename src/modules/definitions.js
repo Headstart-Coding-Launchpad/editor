@@ -9,6 +9,7 @@ import electronicsDefinition from './electronics/definition.js'
 import arcadeDefinition from './arcade/definition.js'
 import turtleDefinition from './turtle/definition.js'
 import desktopDefinition from './desktop/definition.js'
+import robloxDefinition from './roblox/definition.js'
 
 const DEFINITIONS = [
   pythonDefinition,
@@ -19,6 +20,7 @@ const DEFINITIONS = [
   arcadeDefinition,
   turtleDefinition,
   desktopDefinition,
+  robloxDefinition,
 ].sort((a, b) => a.meta.order - b.meta.order)
 
 const BY_TYPE = new Map(DEFINITIONS.map((definition) => [definition.type, definition]))

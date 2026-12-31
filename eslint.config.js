@@ -10,7 +10,7 @@ import prettierConfig from 'eslint-config-prettier'
 // registry (src/activities/registry.pure.js) instead. The same names as the type-branch ratchet
 // (src/modules/__tests__/typeBranchRatchet.test.js), which also counts inline type arrays.
 const TYPE_NAME_PATTERN =
-  '/^(python|turtle|html|scratch|filesystem|desktop|electronics|arcade|quiz|code_arrange)$/'
+  '/^(python|turtle|html|scratch|filesystem|desktop|electronics|arcade|quiz|code_arrange|roblox)$/'
 const TYPE_BRANCH_MESSAGE =
   'Do not compare against a module/task type name outside src/modules and src/activities; read the definition (capabilities, lifecycle, wire, workSlot) or the activity registry instead. See docs/architecture/lesson-type-modules.md.'
 

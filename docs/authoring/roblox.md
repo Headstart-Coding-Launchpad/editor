@@ -1,0 +1,135 @@
+# Roblox Studio Tasks
+
+In a Roblox task the child builds in **Roblox Studio**. LaunchPad shows the steps, in one of two
+places, and one class can mix the two:
+
+- **On the website:** a card with the steps, code boxes, pictures, check line and an **I'm stuck**
+  button that opens the hints. Quizzes, slides and every other task work as in any lesson.
+- **In the LaunchPad panel** (a Studio plugin): the same words beside the child's game.
+
+Nothing runs on the website: there is no editor, Run, check, sandbox or playground in a Roblox
+task, and it never holds up the class. The child says when it is done.
+
+Write `moduleType: roblox` on the task, in a `type: composed` lesson. Any lesson with one Roblox
+task is a **Roblox lesson**.
+
+## Complete example
+
+```yaml
+id: speed-pads
+type: composed
+title: "Speed Pads"
+description: Build a pad that makes you zoom.
+studio:
+  folder: Speed Pads
+  starter:
+    - class: Part
+      name: SpeedPad
+      properties:
+        size: [10, 1, 10]
+        position: [0, 0.5, -16]
+        color: [34, 197, 94]
+        anchored: true
+      children:
+        - class: Script
+          name: PadScript
+          source: |
+            local pad = script.Parent
+
+            pad.Touched:Connect(function(hit)
+                local humanoid = hit.Parent:FindFirstChild("Humanoid")
+
+            end)
+tasks:
+  - title: Which line makes you faster?
+    type: quiz
+    explainer: Which line makes you faster?
+    options:
+      - { id: a, text: "`WalkSpeed = 40`" }
+      - { id: b, text: "`JumpPower = 40`" }
+    answer: a
+  - title: Make the pad speed you up
+    moduleType: roblox
+    explainer: The pad sets your speed.
+    steps:
+      - text: Open PadScript
+      - text: "Type this line on line 5:"
+        code: humanoid.WalkSpeed = 40
+      - text: Press Play and step on the green pad
+    checkIt: You zoom off the pad.
+    stuck:
+      - Is your line above the word end?
+      - WalkSpeed has a capital W and a capital S.
+```
+
+## Task fields
+
+| Field | Required | Notes |
+|---|:---:|---|
+| `steps` | Yes | 1 to 6 steps, in order. Each is `{ text, code?, image? }`. |
+| `steps[].text` | Yes | One thing to do, in plain words. |
+| `steps[].code` | No | Lua to type, shown in a code box under the step. Line breaks and indentation are kept: use a `\|` block for more than one line. |
+| `steps[].image`, `image` | No | An https URL (from `lessons assets upload`) for one step, or for the whole task. **Website only**: the Studio panel cannot show pictures, so the words must work alone. |
+| `explainer` | No | One line above the steps: what this adds. The panel shows it as plain text on one line. |
+| `checkIt` | No | What the child sees when it works. Shown as "Check it: …". |
+| `stuck` | No | A list of short plain-text hints, shown after **I'm stuck**. |
+
+`title`, `estimatedMinutes`, `taskMode` and the other common fields work as usual. In step text,
+`checkIt` and `stuck`, Markdown is flattened to plain words; put code in backticks so it is kept
+exactly.
+
+Not used yet, so ignored with a warning: `target`, `complete`, `copyCode`, `copyAfter`,
+`starterCode`, `codeStages` and a step's `tick`. A `check` is an error.
+
+## The starter (`studio`, on the lesson)
+
+What the panel builds in the child's place, so nobody pastes anything. The website does not build
+it: a child without the panel needs the starter another way (a place file, or steps that make it).
+
+| Field | Required | Notes |
+|---|:---:|---|
+| `studio.folder` | Yes | The folder everything goes in, e.g. `Speed Pads`. |
+| `studio.starter` | No | A list of things. Each is `{ class, name, properties?, children? }`, and a `Script` has `source`. |
+
+Put things inside each other with `children` (there is no `parent` field). Two things in the same
+place cannot share a name. Properties go in `properties`, or straight beside `name`.
+
+| Class | Properties |
+|---|---|
+| `Folder` | none |
+| `Part` | `size`, `position`, `rotation` (degrees) as `[x, y, z]`; or `cframe` (12 numbers) in place of position and rotation; `color` `[r, g, b]` 0 to 255; `material`; `transparency` 0 to 1; `anchored`; `canCollide` |
+| `SpawnLocation` | as `Part`, and `neutral` |
+| `Script` | none; its text is `source` |
+| `SurfaceGui` | `face`: `Top`, `Bottom`, `Front`, `Back`, `Left` or `Right` |
+| `TextLabel` | `text`, `font`, `textColor`, `textSize`, `textScaled`; `size` and `position` as `[xScale, xOffset, yScale, yOffset]` (`size: [1, 0, 1, 0]` fills the sign; without a size it cannot be seen); `color` and `transparency` of its background |
+| `Sparkles` | `color`, `enabled` |
+
+Anything else is refused, with the list of what is allowed. To add a class or property, write an
+authoring request (it goes in `src/shared/roblox/starter.js`).
+
+## What the Studio panel shows
+
+| Task | In the panel |
+|---|---|
+| Roblox task | The steps, code, check line and hints |
+| Multiple-choice quiz | The question and options; a fenced code block in the question gets its own box |
+| Short-answer quiz | The question and a box to type in |
+| Anything else (slides, picture options, other quizzes, activities, Python…) | "Eyes on your tutor" |
+
+The last row still works for children on the website, so validation only warns. The panel's copy of
+the lesson holds no answers and no option feedback, and can be at most 100,000 characters.
+Solo-only tasks are left out.
+
+## Teacher tools
+
+The tutor's centre card and the student window show the steps with the hints open. The child's work
+is in Studio, so to see it, ask them to share their screen.
+
+## Builder
+
+The Builder shows the task as the child gets it and keeps every field when it saves. Edit the
+steps, check line, hints and starter in the lesson file.
+
+## Validation
+
+Messages are listed under **Roblox Studio** in [validation-errors.md](validation-errors.md).

@@ -40,6 +40,7 @@ import {
 import { findCodeLineProblems } from './markdown/codeLines.js'
 import { validateTaskHighlight } from './controlHighlight.js'
 import { validateDraftLessonStructure } from './draftLesson.js'
+import { validateRobloxLesson } from './roblox/lesson.js'
 import {
   getModuleCarrySourceIds,
   getTaskModuleType,
@@ -556,5 +557,6 @@ export function validateLessonCore(lesson, { envelope, beforeTasks, afterTask } 
     const context = validateLessonTask(task, { n, lesson, flat, errors, warnings })
     if (context) afterTask?.(task, { ...context, n, lesson, flat, errors, warnings })
   })
+  validateRobloxLesson(lesson, flat, errors, warnings)
   return { errors, warnings }
 }

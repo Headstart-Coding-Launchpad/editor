@@ -37,6 +37,17 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2026-12-31
+
+- **Roblox lessons: new task type `moduleType: roblox`.** The child builds in Roblox Studio and
+  LaunchPad shows the task: `steps` (1 to 6 `{ text, code?, image? }`), `checkIt`, a `stuck` list of
+  hints, an optional `image`, and a one-line `explainer`. The website shows it all as a card, so a
+  class can mix children on the website with children on the Studio panel (coming next). The new
+  lesson field `studio: { folder, starter }` is the parts and scripts the panel will build, nested
+  with `children` and checked against a list of allowed classes and properties. No checks yet. See
+  [roblox.md](roblox.md).
+  - Affects: roblox (new), quiz_multiple_choice, quiz_short_answer, cli · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-29
 
 - **Scratch: more room to build.** The block palette tucks away once a block dragged out of it lands

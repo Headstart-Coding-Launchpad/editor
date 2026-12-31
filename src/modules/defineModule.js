@@ -96,6 +96,8 @@ export const OPTIONAL_CAPABILITY_BOOLEANS = Object.freeze([
   'calmCodeScreen', // the calm code screen (LessonTaskContent): one "What to change" box that folds
   // after a passing Run, the hint docked beside the task instead of the check popup, and the Topic
   // library chip in the workspace's code row (onOpenTopicLibrary); python, turtle, arcade
+  'studioPanel', // the child works in Roblox Studio: the website shows the task's steps, with
+  // nothing to type, run or reset (src/shared/roblox/lesson.js; roblox)
 ])
 // How the student reaches a task's code stages on their own (StudentView, LessonTaskContent):
 // - 'progressive' reveals support stages as read-only references and previews the complete
