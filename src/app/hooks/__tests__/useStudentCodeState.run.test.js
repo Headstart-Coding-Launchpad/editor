@@ -601,7 +601,7 @@ describe('handleScratchCheck', () => {
     })
   })
 
-  it('logs the attempt and sandbox run without the shown values the tutor reads', () => {
+  it('logs the full state, and hashes the sandbox run without the run-time values', () => {
     const states = scratchBlocks('checked')
     const shownVariables = { taskId: 't1', at: 1, values: { score: 5 } }
     const sent = { __meta__: { shownVariables }, ...states }
@@ -612,7 +612,7 @@ describe('handleScratchCheck', () => {
     }
     const lesson = report()
     expect(lesson.writeStudentRun.mock.calls[0][1].code).toBe(JSON.stringify(sent))
-    expect(lesson.logAttempt.mock.calls[0][2].submission).toEqual(states)
+    expect(lesson.logAttempt.mock.calls[0][2].submission).toEqual(sent)
     const sandbox = report({ phase: 'sandbox' })
     expect(sandbox.recordSandboxRunSignal.mock.calls[0][2].submissionHash).toBe(
       hashSubmission(states)

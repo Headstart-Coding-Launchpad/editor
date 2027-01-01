@@ -48,12 +48,29 @@ export const sentVariables = (task, created, values) => ({
   })),
 })
 
-/** Work as an attempt logs it: the shown values carry a time, so the same blocks would differ. */
-export function withoutShownVariables(states) {
-  if (!states?.__meta__?.shownVariables) return states
+/**
+ * A submission's text as attempts are compared and hashed: without what a Run changes (values,
+ * where the sprites stand, the backdrop), so the same work is the same attempt. Added and removed
+ * things stay. Never what is stored: that is the child's work, whole.
+ */
+export function comparableWork(text) {
+  if (!text.includes('"__meta__"')) return text
+  try {
+    const states = JSON.parse(text)
+    return states?.__meta__ ? JSON.stringify(withoutRunState(states)) : text
+  } catch {
+    return text // code that only mentions __meta__
+  }
+}
+
+function withoutRunState(states) {
   const { __meta__, ...blocks } = states
   const meta = { ...__meta__ }
   delete meta.shownVariables
+  delete meta.variableValues
+  delete meta.stage
+  const { taskId, removedSprites } = __meta__.stage ?? {}
+  if (removedSprites?.length) meta.stage = { taskId, removedSprites }
   return Object.keys(meta).length ? { ...states, __meta__: meta } : blocks
 }
 

@@ -18,6 +18,7 @@ import { buildControlHighlightCommand } from '../../shared/controlHighlight.js'
 import { clearPeerHelpData } from './usePeerHelp'
 import { clearCarryInbox } from '../../shared/roster/crossLessonCarryService'
 import { encodeFileKey, decodeFileKey } from '../../shared/fileKeys'
+import { comparableWork } from '../../modules/scratch/madeVariables.js'
 import { sealTasks } from '../../shared/lessonSeal'
 import { compactTurtleResultForSync } from '../../modules/turtle/sync.js'
 import { compactStageForSync } from '../../shared/stage/sync.js'
@@ -1730,8 +1731,8 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
   }
 
   // Logs one attempt for a task into sessions/{lessonId}/attemptLog/{anonymousId}/{taskId}.
-  // Deduplicates on the client: an unchanged submission just bumps "retries" on the
-  // existing entry instead of creating a new one, and no further attempts are logged
+  // Deduplicates on the client: an unchanged submission (comparableWork) bumps "retries" on
+  // the existing entry, which takes the newest text, instead of creating a new one, and no further attempts are logged
   // once a task has been passed. Safe without an atomic increment because only this
   // student's own tab ever writes to their own attemptLog entries.
   // `error` marks a run that produced a real console error: true, or the error's name
@@ -1811,7 +1812,8 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     // a pass is not a retry of a failed scrub release (it gets its own entry, so the release
     // stays uncounted).
     const scrubMiss = source === 'scrub' && !passed
-    const sameCode = cached && cached.serialized === serialized
+    const compare = comparableWork(serialized)
+    const sameCode = cached && cached.compare === compare
     if (sameCode && scrubMiss && !cached.scrubMiss) return
     if (sameCode && (!cached.scrubMiss || scrubMiss)) {
       const nextRetries = cached.retries + 1
@@ -1822,9 +1824,11 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       }
       if (teacherAssisted) updates.teacherAssisted = true
       if (storedError(error)) updates.error = storedError(error)
+      if (cached.serialized !== serialized) updates.submission = serialized
       await update(ref(db, `${basePath}/${cached.key}`), updates)
       attemptCacheRef.current[cacheKey] = {
         ...cached,
+        serialized,
         retries: nextRetries,
         passed: passed || cached.passed,
       }
@@ -1842,6 +1846,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
     // right after a live tick, on a slow network, still sees the live attempt and takes it over.
     attemptCacheRef.current[cacheKey] = {
       serialized,
+      compare,
       key: newRef.key,
       attemptNumber,
       retries: 0,

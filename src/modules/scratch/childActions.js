@@ -83,11 +83,12 @@ export const readChildDone = (meta, taskId) => [
   ...variablesMade(meta?.createdVariables),
 ]
 
-/** Work brought from another lesson, where task ids repeat: nothing done there counts here. */
+/** Work brought from another lesson, where task ids repeat: nothing done or staged there counts. */
 export function dropChildActions(state) {
-  if (!state?.__meta__?.did) return state
+  if (!state?.__meta__?.did && !state?.__meta__?.stage) return state
   const meta = { ...state.__meta__ }
   delete meta.did
+  delete meta.stage
   return { ...state, __meta__: meta }
 }
 

@@ -67,6 +67,20 @@ export function collectSavedStage({
   }
 }
 
+/** A tutor's edit keeps the stage it opened with; sprites the tutor removed join it. */
+export function editedStage(stage, { taskId, authoredSpriteIds, spriteIds }) {
+  const own = stage && (stage.taskId ?? null) === (taskId ?? null) ? stage : null
+  const removedSprites = authoredSpriteIds.filter((id) => !spriteIds.includes(id))
+  if (!own && !removedSprites.length) return stage ?? null
+  const sprites = Object.entries(own?.sprites ?? {}).filter(([id]) => spriteIds.includes(id))
+  return {
+    ...own,
+    taskId: taskId ?? null,
+    ...(own?.sprites ? { sprites: Object.fromEntries(sprites) } : {}),
+    ...(removedSprites.length ? { removedSprites } : {}),
+  }
+}
+
 /** The saved stage for this task, cleaned, or null (none, another task's, or not a stage). */
 export function readSavedStage(meta, taskId) {
   const stage = meta?.stage

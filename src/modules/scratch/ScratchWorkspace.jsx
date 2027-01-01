@@ -7,7 +7,7 @@ import {
 import { useElementSize } from '../../shared/useElementSize.js'
 import { rememberRuntime, recallRuntime } from './runtimeMemory.js'
 import { useFlushPendingSave } from './useFlushPendingSave.js'
-import { applySavedSprites, collectSavedStage, readSavedStage } from './savedStage.js'
+import { applySavedSprites, collectSavedStage, editedStage, readSavedStage } from './savedStage.js'
 import {
   addCostumeToSprite,
   addSoundToSprite,
@@ -901,6 +901,7 @@ export default function ScratchWorkspace({
   runtimeKey = null,
   runtimeAwayRef = null,
   onExternalStateApplied = null, // pushed blocks are in the workspace: use them once
+  keepStage = false, // a tutor's edit of a child's work: save the stage it opened with
 }) {
   // Go Live: save the student's own sprites before the broadcast's replace them, then never again.
   const runtimeKeyRef = useRef(null)
@@ -1608,13 +1609,21 @@ export default function ScratchWorkspace({
     states.__meta__ = { ...states.__meta__, shownVariables }
   }
 
-  // Only a child's own work (it has a runtimeKey): never the Builder's starter or stage blocks.
+  // A child's own work (it has a runtimeKey) or a tutor's edit of it: never the Builder's blocks.
   function currentSavedStage() {
     const t = taskRef.current
+    const authored = t?.sprites?.length > 0 ? t.sprites : DEFAULT_SPRITES
+    const authoredSpriteIds = authored.map((sp) => sp.id)
+    if (keepStage)
+      return editedStage(normInitStatesRef.current?.__meta__?.stage, {
+        taskId: t?.id,
+        authoredSpriteIds,
+        spriteIds: spritesRef.current.map((sp) => sp.id),
+      })
     if (!runtimeKeyRef.current) return null
     return collectSavedStage({
       taskId: t?.id,
-      authoredSpriteIds: (t?.sprites?.length > 0 ? t.sprites : DEFAULT_SPRITES).map((sp) => sp.id),
+      authoredSpriteIds,
       spriteStates: spriteStatesRef.current,
       defaults: initSpriteStates(spritesRef.current),
       backdropName: backdropNameRef.current,
@@ -2919,10 +2928,10 @@ export default function ScratchWorkspace({
     try {
       if (BlocklyRef.current) {
         workspaceStates = {}
-        // What the child added is the work here, so the tutor's copy keeps it.
-        if (childDone().length && pendingSyncRef.current) emitWorkspaceState()
+        // What the child added is work too: the tutor's copy (and later lessons) keep it.
+        if (pendingSyncRef.current) emitWorkspaceState()
         const meta = lastEmittedStateRef.current?.__meta__
-        if (childDone().length && meta) workspaceStates.__meta__ = meta
+        if (meta) workspaceStates.__meta__ = meta
         addShownVariables(workspaceStates) // this run's, not the last save's
         for (const [id, ws] of Object.entries(workspaceRefs.current)) {
           workspaceStates[id] = saveWorkspace(BlocklyRef.current, ws)
