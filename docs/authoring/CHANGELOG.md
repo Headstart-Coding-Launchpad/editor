@@ -43,7 +43,13 @@ Entries written before 2026-09-29 are not tagged.
   `0` to `9` as well as space, the arrows and `any`. A real keyboard is needed. See
   [scratch.md](scratch.md#keys).
 - Affects: scratch · Existing lessons: no changes needed · Resolves: none
-
+- **Roblox lessons: the tutor can point at a line.** In the window on a child in the Studio panel, a click on
+  any line of their script shows it on that child's panel, with **Show me** to put their cursor there. Lessons
+  need nothing for it, and a hint need not say "look at line 5". Children need the new panel file (1.4) from
+  launchpadcoding.com/roblox/LaunchPad.lua; a 1.3 panel says it is old and otherwise works as before. The 1.4
+  panel also stays on the task, read-only, while the child is in Play (to be confirmed in real Studio). See
+  [roblox.md](roblox.md#teacher-tools).
+  - Affects: roblox · Existing lessons: no changes needed · Resolves: none
 - **Session reports: `recording` marks in the class sandbox have `taskId: null`.** They used to carry the
   task the class had left. `files[].unsure` is now also `true` when OBS closed and the file's end is not
   known. See [session-reports.md](session-reports.md#recording).
@@ -51,6 +57,14 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2026-12-31
 
+- **Three more badges find themselves, and seven more can be auto-awarded.** 🏁 Finisher (every task,
+  optional ones too), 🦉 Recap Hero (every core recap question right first time) and 🌡️ Honest
+  Check-in (a low confidence rating, then a real pass on the next checked task) now have rules. With
+  Auto-award on, those three, 💯 Perfect Round, 🔨 Persistence, 🔧 Code Fixer (on tasks) and 🏋️ AI
+  Trainer are given without a click. For Recap Hero, put at least two core questions after a recap
+  slide in the same group, with "recap" in the slide's heading. See
+  [badges.md](badges.md#finisher-recap-hero-and-honest-check-in).
+  - Affects: all · Existing lessons: no changes needed · Resolves: none
 - **Session reports: new field `recording`.** When a tutor records a live class with OBS, the report
   keeps the times to cut it by: `files[]`, each with `startedAt`, `stoppedAt`, `pauses[]` and `marks[]`
   (`{ at, taskId, is }`: `explain`, `demo`, `theirGo`, `paused`, `childWork`, `wrongScene`). No names.

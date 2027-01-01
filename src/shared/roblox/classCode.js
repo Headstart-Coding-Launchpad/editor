@@ -11,7 +11,7 @@ export const PANEL_SILENT_MS = 45_000
 
 // The oldest panel that shows everything the website sends it (docs/architecture/roblox-panel.md).
 // Raise it with PANEL_VERSION in public/roblox/LaunchPad.lua when an older panel would miss something.
-export const MIN_PANEL_VERSION = '1.3'
+export const MIN_PANEL_VERSION = '1.4'
 
 export const classCodePath = (code) => `robloxCodes/${code}`
 export const isClassCode = (code) => typeof code === 'string' && CLASS_CODE_PATTERN.test(code)

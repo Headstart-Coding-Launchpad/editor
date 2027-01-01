@@ -16,7 +16,7 @@ const NOW = { '.sv': 'timestamp' }
 
 /** The plugin's side of the contract, over REST as in Studio. */
 class Panel {
-  static async join(code, name, panelVersion = '1.3') {
+  static async join(code, name, panelVersion = '1.4') {
     const { localId, idToken } = await signInAnonymously()
     const panel = new Panel()
     Object.assign(panel, { code, id: localId, token: idToken })
@@ -70,6 +70,11 @@ class Panel {
   /** The scripts in the lesson's folder, a moment after a change (panel 1.3), and the open one. */
   scripts(currentFiles, currentActiveFile) {
     return this.patch({ currentFiles, currentActiveFile })
+  }
+
+  /** How the line the tutor points at stands (panel 1.4): shown, seen, done or changed. */
+  point(to, state, line) {
+    return this.patch({ studentPointer: { to, state, line, at: NOW } })
   }
 
   /** "Check my work": what the panel found, and its try, in one write. */
@@ -238,7 +243,7 @@ test('the panel’s quizzes, hints and slides, beside a child still on the old p
   const code = label.replace('Class code ', '').replaceAll(' ', '')
   const mia = await Panel.join(code, 'Mia')
   const old = await Panel.join(code, 'Omar', '1.0')
-  expect(mia.lesson.minPanelVersion).toBe('1.3')
+  expect(mia.lesson.minPanelVersion).toBe('1.4')
   expect(mia.lesson.tasks.map((task) => task.screen)).toEqual([
     'studio',
     'choice',
@@ -400,5 +405,97 @@ test('a child’s script and check, live in the tutor’s window', async ({ clas
   await window.getByRole('button', { name: 'Close' }).click()
   await tutor.moveClassTo('Which line makes you faster?')
   await expect.poll(async () => (await mia.me()).currentFiles).toBeUndefined()
+  expect(classroom.errors.splice(0)).toEqual([])
+})
+
+test('the tutor points at a line, and sees it arrive, looked at and changed', async ({
+  classroom,
+}) => {
+  const tutor = await classroom.tutor(ROBLOX_CHECK_LESSON)
+  const label = await tutor.page
+    .getByTestId('class-code-card')
+    .getByRole('img')
+    .getAttribute('aria-label')
+  const code = label.replace('Class code ', '').replaceAll(' ', '')
+  const mia = await Panel.join(code, 'Mia')
+  const omar = await Panel.join(code, 'Omar', '1.3')
+  await tutor.startSession()
+  await expect.poll(async () => (await mia.klass()).live.state).toBe('active')
+  const pad = 'Pad › PadScript'
+  const lines = [
+    'local pad = script.Parent',
+    '',
+    'pad.Touched:Connect(function(hit)',
+    '    local humanoid = hit.Parent:FindFirstChild("Humanoid")',
+    '    humanoid.Walkspeed = 40',
+    'end)',
+  ]
+  await mia.scripts({ [pad]: lines.join('\n') }, pad)
+  await omar.scripts({ [pad]: lines.join('\n') }, pad)
+  await mia.tick(1, [true, false, false])
+  const look = (name) =>
+    expect(async () => {
+      await tutor.studentRow(name).hover({ timeout: 1_000 })
+      const eye = tutor.studentRow(name).getByRole('button', { name: `Open ${name}`, exact: true })
+      await eye.first().click({ timeout: 1_000 })
+    }).toPass()
+  await look('Mia')
+  const window = tutor.page.getByRole('dialog', { name: 'Mia' })
+  const row = (number) => window.locator(`[data-line="${number}"]`)
+  await expect(window).toContainText('Click any line to point Mia at it.')
+  await row(3).hover()
+  await expect(row(3).getByRole('button')).toHaveCSS('opacity', '1')
+  await shot(tutor.page, 'point-1-hover-desktop')
+
+  // The whole row is the target, as on a tablet.
+  await row(5).click({ position: { x: 120, y: 8 } })
+  const status = window.getByRole('status').filter({ hasText: /line 5/i })
+  await expect(status).toContainText('Line 5 · Sent')
+  const { teacherPointer } = await mia.me()
+  expect(teacherPointer).toMatchObject({ file: pad, line: 5, text: lines[4], taskId: '1' })
+  await mia.point(teacherPointer.id, 'shown', 5)
+  await expect(status).toContainText('Line 5 ✓ On their panel')
+  await row(3).hover()
+  await shot(tutor.page, 'point-2-on-their-panel-desktop')
+  await mia.point(teacherPointer.id, 'seen', 5)
+  await expect(status).toContainText('Line 5 · Seen it')
+  await shot(tutor.page, 'point-3-seen-desktop')
+
+  // She puts it right, so the mark goes and the tutor is told.
+  await mia.scripts({ [pad]: lines.join('\n').replace('Walkspeed', 'WalkSpeed') }, pad)
+  await mia.point(teacherPointer.id, 'changed', 5)
+  await expect(status).toContainText('They changed line 5')
+  await expect(window.getByTestId('pointed-line')).toHaveCount(0)
+  await shot(tutor.page, 'point-4-changed-desktop')
+
+  // Stop pointing takes it off her node; so does the next task.
+  await row(1).click({ position: { x: 120, y: 8 } })
+  await window.getByRole('button', { name: 'Stop pointing' }).click()
+  await expect.poll(async () => (await mia.me()).teacherPointer).toBeUndefined()
+  await row(1).click({ position: { x: 120, y: 8 } })
+  await expect.poll(async () => (await mia.me()).teacherPointer?.line).toBe(1)
+  await window.getByRole('button', { name: 'Close' }).click()
+
+  // A child on the old panel: scripts as before, no pointing.
+  await look('Omar')
+  const old = tutor.page.getByRole('dialog', { name: 'Omar' })
+  await expect(old).toContainText('Old panel: it can’t show the line you point at.')
+  await expect(old.getByRole('button', { name: /Point at/ })).toHaveCount(0)
+  await shot(tutor.page, 'point-5-old-panel-desktop')
+  await old.getByRole('button', { name: 'Close' }).click()
+  expect((await omar.me()).teacherPointer).toBeUndefined()
+
+  if (shots) {
+    // Below a laptop's width the students panel folds, and the window with it.
+    await tutor.page.setViewportSize({ width: 1024, height: 768 })
+    await tutor.page.getByRole('button', { name: 'Show the students panel' }).click()
+    await mia.point((await mia.me()).teacherPointer.id, 'shown', 1)
+    await look('Mia')
+    await expect(window.getByTestId('pointed-line')).toBeVisible()
+    await shot(tutor.page, 'point-2-on-their-panel-tablet')
+    await window.getByRole('button', { name: 'Close' }).click()
+  }
+  await tutor.moveClassTo('Which line makes you faster?')
+  await expect.poll(async () => (await mia.me()).teacherPointer).toBeUndefined()
   expect(classroom.errors.splice(0)).toEqual([])
 })

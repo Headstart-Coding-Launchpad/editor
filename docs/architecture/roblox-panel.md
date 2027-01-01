@@ -3,11 +3,12 @@
 The contract between the Studio plugin (`public/roblox/LaunchPad.lua`) and the web app. The panel is
 one more login-less student: it signs in anonymously, finds the class by a 4-letter code and writes
 its own student node. The tutor's page does the lesson logic, marks the quizzes and decides who is
-offline. The new fields were agreed with Ryan on 31 Dec 2026 ("yes roblox data").
+offline. The new fields were agreed with Ryan on 31 Dec 2026 ("yes roblox data"), and `teacherPointer` and
+`studentPointer` on 1 Jan 2027 ("yes build pointing").
 
 Panels already installed are never updated for the child, so **every panel version still out there must
-keep working**: add fields and screens, never change or remove one. This page describes 1.3; what 1.2,
-1.1 and 1.0 do differently is in section 7.
+keep working**: add fields and screens, never change or remove one. This page describes 1.4; what
+older ones do differently is in section 7.
 
 Authoring: [../authoring/roblox.md](../authoring/roblox.md). Everything else about a live class:
 [../agents/runtime-model.md](../agents/runtime-model.md).
@@ -51,7 +52,7 @@ upper-case what the child types before using it.
 {
   "id": "speed-pads",
   "title": "Speed Pads",
-  "minPanelVersion": "1.3",           // an older panel says it is old; 1.0 does not read this
+  "minPanelVersion": "1.4",           // an older panel says it is old; 1.0 does not read this
   "studio": {                         // null when the lesson has no starter
     "folder": "Speed Pads",
     "starter": [
@@ -137,6 +138,8 @@ New fields:
 | `panelSteps/{taskId}/ticks` | panel | a list of true / false, one per step, written whole: `[true, false, false]` |
 | `panelSteps/{taskId}/doneAt` | panel | server time on **I've done it**; `null` on **Not finished yet** |
 | `helpSeenAt` | tutor | server time when the tutor presses **I'm on it** or opens the child |
+| `teacherPointer` | tutor | the line of a script the tutor points at (section 9) |
+| `studentPointer` | panel | how that stands on the child's side (section 9) |
 
 Fields the website already had, used the same way:
 
@@ -193,7 +196,7 @@ What the panel reads on its own node:
   words not sent yet back.
 
 When the class moves on, the tutor's page clears `needsHelp`, `helpSeenAt`, `teacherHint`,
-`studentHint`, `currentAnswer`, `currentDraft`, `currentFiles`, `currentActiveFile`, `lastRunStatus`,
+`studentHint`, `teacherPointer`, `studentPointer`, `currentAnswer`, `currentDraft`, `currentFiles`, `currentActiveFile`, `lastRunStatus`,
 `lastRunError` and `checkPassed` for everyone. The panel then sends the scripts again on a Roblox task.
 
 ## 4. Quiz marking
@@ -244,11 +247,16 @@ code.
 Version 1.1 needed no new rules: `teacherHint`, `studentHint`, `currentDraft` and the attempt log have
 always been the child's own or the tutor's to write. Nor did 1.2: any signed-in user may read a session,
 and only its tutor may write `badges`. Nor did 1.3: every field a check or a script uses is one a website
-child has always written, and readable by the same people.
+child has always written, and readable by the same people. Nor did 1.4: the student node takes
+`teacherPointer` from its tutor and `studentPointer` from the child (both are tested; neither has a
+shape check, and as with every field here the child could also write over the tutor's).
 
 The code is a convenience, not a lock: any signed-in user can already read a live session.
 
 ## 7. Older panels
+
+**1.3** ignores `teacherPointer`. It still checks and sends scripts, so the tutor's window shows them, with no
+lines to point at.
 
 **1.2** ignores `checks`: the child says **I've done it**, and it sends no scripts. The tutor's window says
 so, and their row says "Says done".
@@ -311,3 +319,55 @@ it knows keeps **I've done it**.
 (`Pad › PadScript`) as `encodeFileKey` writes it, with `/ # $ [ ]` as `-`. At most 12 scripts, 20,000
 characters each and 60,000 in all; the rest is cut, and says so. They are cleared when the class leaves
 the task, and kept in no roster, report or export.
+
+## 9. Pointing at a line
+
+The tutor clicks a line of a script in their window on the child. Nothing goes to any other child.
+
+```jsonc
+"teacherPointer": {             // the tutor's page; null on Stop pointing
+  "id": "mjuolvk0",             // new for every click, so the same line can be pointed at again
+  "file": "Pad › PadScript",    // the script's name, as in section 8 but not as a key
+  "line": 5,                    // from 1, as the tutor saw it
+  "text": "    humanoid.Walkspeed = 40",     // "" or spaces for a blank line, and then:
+  "above": "…", "gap": 1,       // ?  the nearest line with words above it, and how far up
+  "taskId": "3", "at": 1767200000000
+},
+"studentPointer": {             // the panel; null while the card is off the screen and not yet seen
+  "to": "mjuolvk0",             // the pointer's id; an answer to any other is ignored
+  "state": "shown",             // "shown" | "seen" (Show me) | "done" (Got it) | "changed"
+  "line": 5,                    // where the line is now
+  "at": 1767200000123           // when that began; "done" keeps the time of "seen"
+}
+```
+
+- **The card** tops a Roblox task: "Your tutor says: look here", the script and line, its words and **Show
+  me**. While it waits, Show me is the one filled button and **Check my work** is an outline. After Show me
+  it says "Look at line 5" with **Got it**.
+- **Show me** is there only once the panel has found the line. A script renamed or deleted since is not a
+  changed line: the card stays, without Show me, until the script is back or the pointer goes.
+- **Show me** opens the script with the cursor at the end of the line (`OpenScriptDocumentAsync`, then
+  `RequestSetSelectionAsync` with both ends at the cursor: nothing is selected, so a key press cannot
+  wipe the line). If Studio refuses, the card says "Open PadScript, line 5" and all else works.
+- **Finding the line.** First by its words, spaces at the ends aside, nearest to where it was
+  (`core.findLine` and `findPointedLine`, held to `src/shared/__tests__/robloxPointer.cases.json`).
+  From then on the panel follows that line as the script changes round it (`core.followLine`), so changing
+  one `end` never jumps to another. The tutor's window marks the nearest match to `line`.
+- **Changed:** once the child stops typing for 1.5 s (the scripts sent while they type on do not count)
+  and the words are gone, or a pointed blank line has words on it, the card says "You
+  changed that line" for 6 s and goes. If they had changed it before the card came, only the tutor is told.
+- It goes on **Got it**, **Stop pointing**, another line, or the next task (`setTaskId` clears both fields).
+  Pause, the sandbox and the menu hide it until they end.
+- `line` is sent after the scripts, never per key.
+
+## 10. Play
+
+Studio starts a second copy of the plugin inside Play (and Run). It draws the panel and nothing else: no
+sign-in, no network, no writes, no reading of scripts or the place. The editing copy saves what it is
+showing to the plugin setting `LaunchPadPlay`, `{ at, view }` (`view` is a JSON string, empty when the
+child is not on a task), when it changes and every 15 s. It never leaves the PC.
+
+The copy inside Play shows that task with its steps, hint and pointer card, with no buttons to Help,
+Check, Show me or Got it (Stuck? See a hint still opens), and "Press Stop to check your work." With
+nothing saved in the last 60 s it says "You're playing. Press Stop to get back to your steps." That the
+setting crosses into Play, and that Studio draws the panel there, is a real-Studio check.

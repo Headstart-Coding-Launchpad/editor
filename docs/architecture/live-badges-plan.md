@@ -38,7 +38,7 @@ These are fixed for this plan.
 |---|---|
 | Modes | **Live only for v1.** Rules *suggest* and the tutor decides. Solo badges are deferred (see [Later](#later)); the engine is built so solo can be added without rework. |
 | Manual awards | **Every badge can be awarded manually by the tutor**, rule-backed ones included. Rules only add automatic suggestions. |
-| Auto-award | Suggest by default. A tutor session toggle, **Auto-award high-confidence badges**, lets badges marked `autoAwardable` skip the click. Any award can be revoked. |
+| Auto-award | Suggest by default. A tutor session toggle, **Auto-award high-confidence badges**, lets badges marked `autoAwardable` skip the click. It stays on for a restart and the tutor's next lesson in the same tab. Current list: [badges.md](../authoring/badges.md#the-badges). Any award can be revoked. |
 | Task kind | **Parse the existing `taskActivity` string** into the Glossary pattern it names. No lesson re-tagging. A per-task `badgeHints` override covers edge cases. |
 | "First in class" | Bug Hunter, Code Builder and Code Detective are suggested for the first student in the class to do it, per task. The announcement never says "first": it reads "Alex · Bug Hunter". |
 | Other rules | Code Fixer after a real console error; Persistence after 2+ failed tries with different code; Resourceful Coder on opening the Topic Library; Keyboard Wizard on a shortcut from a short list; Ready to Code on a real edit within 10 s; Quiz Master at 80%+ right first time. |
@@ -267,8 +267,8 @@ Definitions used below:
 | 🔍 Code Detective | First in class among students whose **first** attempt was correct on a `Quiz: What Is the Error?` / `Quiz: Fix a Common Bug` task | "First to spot the error in *Task 8*, first try" | ✅ |
 | 🔓 Challenge Solver | A real pass on a `Challenge (Open-Ended)` task, with no support stage revealed on it before the pass (checked tasks only) | "Solved *Task 9* without references" | ✅ |
 | 🎯 Quiz Master | In a quiz group, at least `quizMasterThreshold` of its graded quizzes were right on the first attempt. Evaluated once the student has attempted all of them, or the tutor has advanced past the group; unattempted questions count as not right | "End Quiz: 4 of 5 right first time" | ✅ |
-| 🔧 Code Fixer | **Task:** an attempt with `error: true`, then a later real pass with a different `submissionHash`, on a non-Debug task. **Sandbox:** a `sandbox_run` with an error, then a later error-free run with different code. The earliest occurrence supplies the reason | "Fixed a *NameError* in *Task 5*" / "Fixed an error in the sandbox" | – |
-| 🔨 Persistence | On a code or Code Arrange task (no quizzes), at least `persistenceMinFails` **unique** failed `submissionHash` values, then a real pass | "3 different tries, then passed *Task 5*" | – |
+| 🔧 Code Fixer | **Task:** an attempt with `error: true`, then a later real pass with a different `submissionHash`, on a non-Debug task. **Sandbox:** a `sandbox_run` with an error, then a later error-free run with different code. The earliest task fix supplies the reason, else the earliest sandbox one | "Fixed a *NameError* in *Task 5*" / "Fixed an error in the sandbox" | ✅ tasks only (2026-12-31) |
+| 🔨 Persistence | On a code or Code Arrange task (no quizzes), at least `persistenceMinFails` **unique** failed `submissionHash` values, then a real pass | "3 different tries, then passed *Task 5*" | ✅ (2026-12-31) |
 | 📚 Resourceful Coder | A `topic_open` with `source: student` (library button, topic link or topic card), in a task or a sandbox | "Opened *Loops* in the Topic Library" | – |
 | ⌨️ Keyboard Wizard | A `shortcut` from the [list](#keyboard-wizard-shortcuts), in a task or a sandbox | "Used *Ctrl+Enter*" | – |
 | 🚀 Ready to Code | On a code task (any module), `first_edit.elapsedMs` ≤ `readyToCodeSeconds` × 1000 | "Started 6 s into *Task 2*" | – |

@@ -187,6 +187,78 @@ describe('teacher edit apply (teacherEditAppliedAt)', () => {
     )
   })
 
+  it('logs that task’s runs as teacher assisted, so they earn no badge', async () => {
+    mockModuleRun('python', (callbacks) => {
+      callbacks.onOutput('ho\n', 'stdout')
+      return { status: 'success' }
+    })
+    const lesson = pythonLesson()
+    lesson.tasks.find((task) => task.id === 't2').check = lesson.tasks[0].check
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: 'print("ho")' })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: true })
+    )
+
+    // The session keeps the edit; the class's next task is the child's own again.
+    h.updateSession({ currentTaskId: 't2', currentTaskStartedAt: 2 })
+    h.update({ currentTaskId: 't2' })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenLastCalledWith(
+      ANON,
+      't2',
+      expect.objectContaining({ teacherAssisted: false })
+    )
+  })
+
+  it('a Scratch pass after a tutor edit is logged as teacher assisted', () => {
+    const lesson = scratchLesson()
+    lesson.tasks[0].check = { type: 'output', value: 'x' }
+    const h = renderStudentCodeState({ lesson, currentTaskId: 't1' })
+    h.updateStudent({
+      teacherEditAppliedAt: 1,
+      teacherEditApplyCode: JSON.stringify(scratchBlocks('teacher')),
+    })
+    actSync(() =>
+      h.result.current.handleScratchCheck(true, { workspaceStates: scratchBlocks('teacher') })
+    )
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ passed: true, teacherAssisted: true })
+    )
+  })
+
+  it('a tutor edit in the personal sandbox leaves the real task the child’s own', async () => {
+    mockModuleRun('python', () => ({ status: 'success' }))
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    actSync(() => h.result.current.handleEnterPersonalSandbox())
+    h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: 'print("ho")' })
+    actSync(() => h.result.current.exitPersonalSandbox())
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: false })
+    )
+  })
+
+  it('still logs a tutor-edited task as assisted after a reload', async () => {
+    mockModuleRun('python', () => ({ status: 'success' }))
+    const h = renderStudentCodeState({ lesson: pythonLesson(), currentTaskId: 't1' })
+    // The fresh tab sees only what the session kept: the mark, no edit left to apply.
+    h.updateStudent({ teacherEditedTasks: { t1: true } })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.logAttempt).toHaveBeenCalledWith(
+      ANON,
+      't1',
+      expect.objectContaining({ teacherAssisted: true })
+    )
+  })
+
   it('electronics: replaces the circuit', () => {
     const h = renderStudentCodeState({ lesson: electronicsLesson(), currentTaskId: 't1' })
     h.updateStudent({ teacherEditAppliedAt: 1, teacherEditApplyCode: circuitJson('teacher') })

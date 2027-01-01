@@ -194,6 +194,13 @@ export function useRobloxClass({ lesson, lessonId, sessionKey, session, uid, ser
     quietly(set(at, serverTimestamp()), 'tell the student you are on it')
   }
 
+  // Points a panel child at a line of their script (makePointer), or stops with null.
+  function pointAt(id, pointer) {
+    if (!isPanelStudent(latest.current.session?.students?.[id])) return
+    const at = ref(db, `sessions/${sessionKey}/students/${id}`)
+    quietly(update(at, { teacherPointer: pointer, studentPointer: null }), 'point at a line')
+  }
+
   const task = findTaskById(lesson?.tasks, session?.currentTaskId)
   return {
     on,
@@ -201,6 +208,7 @@ export function useRobloxClass({ lesson, lessonId, sessionKey, session, uid, ser
     failed: live && failed && !code,
     retry: () => setAttempt((n) => n + 1),
     helpSeen,
+    pointAt,
     // The class is on a Roblox task: tools that need the work on the website are hidden.
     onTask: on && !!task && state !== 'sandbox' && panelScreen(lesson, task) === 'studio',
   }

@@ -223,6 +223,22 @@ describe('useRobloxClass: the panel children', () => {
     expect(Object.keys(fb.nodes).filter((path) => path.endsWith('helpSeenAt'))).toHaveLength(1)
   })
 
+  it('points a panel child at a line, and stops, leaving no old answer', async () => {
+    const students = { m: mia, s: { displayName: 'Sam', online: true } }
+    const { result } = await open({ ...waiting, students })
+    const at = (id) => `sessions/${KEY}/students/${id}`
+    fb.nodes[`${at('m')}/studentPointer`] = { to: 'old', state: 'done' }
+    await act(async () => {
+      result.current.pointAt('m', { id: 'a', line: 5 })
+      result.current.pointAt('s', { id: 'a', line: 5 })
+    })
+    expect(fb.nodes[`${at('m')}/teacherPointer`]).toEqual({ id: 'a', line: 5 })
+    expect(fb.nodes).not.toHaveProperty([`${at('m')}/studentPointer`])
+    expect(fb.nodes).not.toHaveProperty([`${at('s')}/teacherPointer`])
+    await act(async () => result.current.pointAt('m', null))
+    expect(fb.nodes).not.toHaveProperty([`${at('m')}/teacherPointer`])
+  })
+
   it('marks a locked-in answer once, even if the write is refused', async () => {
     const students = {
       m: { ...mia, currentAnswer: 'a', lastRunStatus: 'submitted', lastRunAt: 7 },

@@ -232,7 +232,8 @@ The last row still works for children on the website, so validation only warns. 
 the lesson holds no answers and no option feedback, and can be at most 100,000 characters.
 Solo-only tasks are left out.
 
-A child on an older panel is told so after Join. Until they get the new one, 1.2 has no checks and
+A child on an older panel is told so after Join. Until they get the new one, 1.3 cannot show a line the
+tutor points at; 1.2 also has no checks and
 sends no scripts; 1.1 also says "Eyes on your
 tutor" for the introduction and coding moments and shows no badges; 1.0 also misses short answers,
 slides and written hints. The tutor's window on them says **Old panel**.
@@ -251,6 +252,12 @@ the website join by the usual class link, and one class can mix the two.
   lesson's Studio folder, before anything is checked. It follows the script they have open until the
   tutor picks another; one outside the folder only says "another script". Parts are not shown: for
   those, ask them to share their screen. Scripts go when the class moves on, and are not in the report.
+- **Point at a line:** click any line of a script in that window. The child's panel says "Your tutor says: look
+  here" with the line and **Show me**, which puts their cursor there. The window says when it is on their
+  panel, when they have seen it and when they changed it; **Stop pointing** takes it away. Nobody else
+  sees it. It needs panel 1.4.
+- **While they are in Play:** a 1.4 panel keeps showing the task, its steps and your pointer, with nothing
+  to press; **Check my work** waits for Stop.
 - **Check my work:** the window shows the same card the child has, marked "student is seeing this", and
   the row says Passed, Not yet or Typo. The session report has each try and the hint it got.
 - **Says done** (a task with no `check`) and the ticks are the child's own word. The report has no ticks.

@@ -4,8 +4,8 @@
 -- The data it shares with the website: docs/architecture/roblox-panel.md.
 -- What it sends: the first name you type, your ticks, "I've done it", "Help", your quiz answers
 -- (as you type them), that your tutor's hint is on screen, and, while the class is on a Roblox task,
--- the scripts inside the lesson's folder, which of them is open, and whether "Check my work" passed;
--- all under its own throwaway sign-in. It reads the badges your tutor gives, and the class's names
+-- the scripts inside the lesson's folder, which of them is open, whether "Check my work" passed, and
+-- whether you have seen or changed a line your tutor points at; all under its own throwaway sign-in. It reads the badges your tutor gives, and the class's names
 -- only for the class's own badge slide. It never sends your Roblox name, a script outside that
 -- folder (not even its name) or anything else about your place or PC. It never runs code it gets
 -- from the internet, nor yours: "Check my work" only reads.
@@ -15,21 +15,21 @@
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
--- The plugin does nothing inside Play (or Run).
+-- Inside Play (or Run) a second copy of the plugin starts. It only draws what the editing copy
+-- saved for it (PLAY_SETTING): no sign-in, no network, no writes and no reading of the place.
+local playing
 do
 	local known, editing = pcall(function()
 		return game:GetService("StudioTestService").EditModeActive
 	end)
-	if RunService:IsRunning() or (known and editing == false) then
-		return
-	end
+	playing = RunService:IsRunning() or (known and editing == false)
 end
 
 -- The public web settings the live site already ships in its JavaScript.
 local API_KEY = "AIzaSyBvOjjYfxBFHW1Bh5omSbwnXo-NJHpqnFI"
 local DATABASE = "https://headstartcoding-repl-default-rtdb.europe-west1.firebasedatabase.app"
 -- Raise with every change children should get; the website asks for at least MIN_PANEL_VERSION.
-local PANEL_VERSION = "1.3"
+local PANEL_VERSION = "1.4"
 
 local HEARTBEAT = 15 -- seconds
 local DRAFT_QUIET = 1.5 -- after the last key, the tutor sees what is typed so far
@@ -39,6 +39,7 @@ local POLL_ALONE = 3 -- how often to ask when it does not
 local FULL_READ = 60
 local STREAM_RETRY = 30
 local AWARD_SHOWN = 3.1 -- how long a new badge's card stays up, as on the website
+local CHANGED_SHOWN = 6 -- how long "You changed that line" stays up
 local STREAM_RENEW = 45 * 60 -- a stream carries a sign-in that lasts an hour
 
 -- Written as JSON null (a Lua table cannot hold nil).
@@ -225,6 +226,74 @@ function core.tutorHint(node, live)
 		return nil
 	end
 	return tostring(hint.taskId) == tostring(live.taskId) and hint or nil
+end
+
+-- The line the tutor points at on this task, or nil.
+function core.pointer(node, live)
+	local pointer = type(node) == "table" and node.teacherPointer
+	if type(pointer) ~= "table" or type(live) ~= "table" or tostring(pointer.taskId) ~= tostring(live.taskId) then
+		return nil
+	end
+	if not str(pointer.id) or not str(pointer.file) or type(pointer.line) ~= "number" then
+		return nil
+	end
+	return pointer
+end
+
+function core.trimmedLines(source)
+	local lines = string.split(source, "\n")
+	for index, line in ipairs(lines) do
+		lines[index] = core.trim(line)
+	end
+	return lines
+end
+
+-- The line with these words nearest to `near`, looking from `first` to `last`.
+local function nearestLine(lines, words, near, first, last)
+	local best = nil
+	for at = first or 1, last or #lines do
+		if lines[at] == words and (not best or math.abs(at - near) < math.abs(best - near)) then
+			best = at
+		end
+	end
+	return best
+end
+
+-- Where the pointed line is in a script not seen before: by its words, and a blank one by the line
+-- above it. findPointedLine in src/shared/roblox/pointer.js, held to the same cases.
+function core.findLine(pointer, lines, near)
+	local words = core.trim(str(pointer.text) or "")
+	if words ~= "" then
+		return nearestLine(lines, words, near)
+	end
+	local gap = tonumber(pointer.gap) or 1
+	local above = str(pointer.above) and nearestLine(lines, pointer.above, near - gap)
+	if above and lines[above + gap] == "" then
+		return above + gap
+	end
+	return lines[near] == "" and near or nil
+end
+
+-- Where line `at` of `was` is in `lines`, or nil once its words changed. Only what lies between the
+-- unchanged top and bottom is searched, so changing one `end` never jumps to the next.
+function core.followLine(was, lines, at)
+	local top, bottom, most = 0, 0, math.min(#was, #lines)
+	while top < most and was[top + 1] == lines[top + 1] do
+		top = top + 1
+	end
+	while bottom < most - top and was[#was - bottom] == lines[#lines - bottom] do
+		bottom = bottom + 1
+	end
+	-- A blank line has no words of its own: words where it was are the child's, even with Enter after.
+	if was[at] == "" and top == at - 1 and lines[at] and lines[at] ~= "" then
+		return nil
+	end
+	if at <= top then
+		return at
+	elseif at > #was - bottom then
+		return at + #lines - #was
+	end
+	return nearestLine(lines, was[at], at, top + 1, #lines - bottom)
 end
 
 -- Lesson words into Roblox rich text ------------------------------------------------------
@@ -1543,10 +1612,25 @@ function studio.scripts(name)
 				path = parent.Name .. " › " .. path
 				parent = parent.Parent
 			end
-			table.insert(scripts, { name = path, source = sourceOf(item), open = item == active })
+			table.insert(scripts, { name = path, source = sourceOf(item), open = item == active, item = item })
 		end
 	end
 	return scripts, active ~= nil
+end
+
+-- Opens the script with the cursor at the end of that line. The selection starts and ends at the
+-- cursor, so nothing is selected and a key press cannot wipe the line. False if Studio would not.
+function studio.show(item, line)
+	local ok, moved = pcall(function()
+		local editor = game:GetService("ScriptEditorService")
+		if editor:OpenScriptDocumentAsync(item) == false then
+			return false
+		end
+		local document = editor:FindScriptDocument(item)
+		local at = (utf8.len(document:GetLine(line)) or 0) + 1
+		return (document:RequestSetSelectionAsync(line, at, line, at))
+	end)
+	return ok and moved ~= false
 end
 
 local PLACES = { "Workspace", "ServerScriptService", "StarterGui", "StarterPlayer", "StarterPack", "ReplicatedStorage", "ServerStorage", "Lighting" }
@@ -1731,6 +1815,7 @@ end
 local function button(parent, item, act)
 	local styles = {
 		primary = { ORANGE, WHITE, item.tall and 72 or 52, item.tall and 26 or 21 },
+		quiet = { WHITE, ORANGE, item.tall and 72 or 52, item.tall and 26 or 21 },
 		secondary = { WHITE, PURPLE, 38, 18 },
 		done = { PASS[1], PASS[3], 52, 21 },
 	}
@@ -1749,7 +1834,7 @@ local function button(parent, item, act)
 		b.AutoButtonColor = false
 		return b, style[3]
 	elseif item.style ~= "primary" then
-		outline(b, PURPLE)
+		outline(b, style[2])
 	end
 	b.Activated:Connect(function()
 		act(item.action, item.arg)
@@ -2033,10 +2118,8 @@ function DRAW.mark(parent, item)
 	symbolRow(notice(parent, colours), item.right and "✓" or "!", words, colours[3], WORDS, 1, item.rich ~= nil)
 end
 
-function DRAW.tutorHint(parent, item, act)
-	local card = notice(parent, TUTOR)
-	symbolRow(card, "💡", "Hint from your tutor", TUTOR[3], 17, 1)
-	label(card, item.text, { TextSize = 20, TextColor3 = TUTOR[3], LayoutOrder = 2 })
+-- "Got it", on a card from the tutor.
+local function gotIt(card, action, order, act)
 	local got = new("TextButton", {
 		Size = UDim2.fromOffset(76, 32),
 		BackgroundColor3 = WHITE,
@@ -2045,12 +2128,67 @@ function DRAW.tutorHint(parent, item, act)
 		TextSize = 17,
 		TextColor3 = TUTOR[3],
 		Text = "Got it",
-		LayoutOrder = 3,
+		LayoutOrder = order,
 	}, card)
 	corner(got)
 	outline(got, TUTOR[3])
 	got.Activated:Connect(function()
-		act("gotIt")
+		act(action)
+	end)
+end
+
+function DRAW.tutorHint(parent, item, act)
+	local card = notice(parent, TUTOR)
+	symbolRow(card, "💡", "Hint from your tutor", TUTOR[3], 17, 1)
+	label(card, item.text, { TextSize = 20, TextColor3 = TUTOR[3], LayoutOrder = 2 })
+	if not item.readOnly then
+		gotIt(card, "gotIt", 3, act)
+	end
+end
+
+-- The line the tutor points at: where it is, its words, and Show me; then Got it.
+function DRAW.pointer(parent, item, act)
+	local card = notice(parent, TUTOR)
+	local function say(words, size, order)
+		label(card, words, { FontFace = BOLD, TextSize = size, TextColor3 = TUTOR[3], LayoutOrder = order })
+	end
+	if item.state == "changed" then
+		say("You changed that line 👍", 20, 1)
+		return
+	end
+	local seen = item.state == "seen"
+	say(seen and "👉 Look at line " .. item.line or "👉 Your tutor says: look here", 20, 1)
+	if not seen or item.failed then
+		say((seen and "Open " or "") .. item.script .. ", line " .. item.line, 17, 2)
+	end
+	if item.text == "" then
+		say("It is the empty line.", 17, 3)
+	else
+		codeBox(card, item.text, 3)
+	end
+	if item.readOnly then
+		return
+	end
+	if seen then
+		gotIt(card, "gotLine", 4, act)
+		return
+	end
+	if not item.found then
+		return
+	end
+	local show = new("TextButton", {
+		Size = UDim2.new(1, 0, 0, 46),
+		BackgroundColor3 = OPTION[1][2],
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = 21,
+		TextColor3 = WHITE,
+		Text = "Show me",
+		LayoutOrder = 4,
+	}, card)
+	corner(show)
+	show.Activated:Connect(function()
+		act("showLine")
 	end)
 end
 
@@ -2512,20 +2650,77 @@ end
 local NAME_SETTING = "LaunchPadName"
 local CODE_SETTING = "LaunchPadCode"
 local HINT_SETTING = "LaunchPadHintGone" -- the "at" of the hint they pressed Got it on
+local PLAY_SETTING = "LaunchPadPlay" -- { at, view }: the task on screen, for the copy inside Play
+local PLAY_STALE = 60 -- seconds: older than this and the editing copy is not there any more
 local NOT_SENT = "That didn't send. Try again."
+
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, false, 320, 600, 280, 360)
+local function makeWidget()
+	local made, widget = pcall(function()
+		return plugin:CreateDockWidgetPluginGuiAsync("LaunchPadPanel", info)
+	end)
+	if not made then
+		widget = plugin:CreateDockWidgetPluginGui("LaunchPadPanel", info)
+	end
+	widget.Title = "LaunchPad"
+	return widget
+end
+
+-- Inside Play: the task as the editing copy last drew it, until Stop. Real Studio decides whether
+-- the setting crosses over and the panel is drawn at all: docs/roblox/studio-checklist.md.
+if playing then
+	local panel, draw
+	local hintsOpen, stopped = nil, false
+	local function open(items)
+		for _, item in ipairs(items) do
+			if item.kind == "stuck" and hintsOpen ~= nil then
+				item.open = hintsOpen
+			end
+			if item.items then
+				open(item.items)
+			end
+		end
+	end
+	function draw()
+		local ok, view = pcall(function()
+			local saved = plugin:GetSetting(PLAY_SETTING)
+			if os.time() - saved.at > PLAY_STALE then
+				return nil
+			end
+			return HttpService:JSONDecode(saved.view)
+		end)
+		if not ok or type(view) ~= "table" then
+			view = {
+				screen = "playing",
+				body = { { kind = "text", text = "You're playing. Press Stop to get back to your steps.", bold = true, centre = true } },
+			}
+		end
+		open(view.body)
+		panel.draw(view)
+	end
+	panel = ui.create(makeWidget(), function(name)
+		if name == "hints" then
+			hintsOpen = not hintsOpen
+			draw()
+		end
+	end, function() end)
+	plugin.Unloading:Connect(function()
+		stopped = true
+	end)
+	task.spawn(function()
+		while not stopped do
+			draw()
+			task.wait(1)
+		end
+	end)
+	return
+end
 
 local toolbar = plugin:CreateToolbar("LaunchPad")
 local toolbarButton = toolbar:CreateButton("LaunchPad", "Open your LaunchPad lesson", "", "LaunchPad")
 toolbarButton.ClickableWhenViewportHidden = true
 
-local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, false, 320, 600, 280, 360)
-local made, widget = pcall(function()
-	return plugin:CreateDockWidgetPluginGuiAsync("LaunchPadPanel", info)
-end)
-if not made then
-	widget = plugin:CreateDockWidgetPluginGui("LaunchPadPanel", info)
-end
-widget.Title = "LaunchPad"
+local widget = makeWidget()
 
 local generation = 0 -- goes up on every join and leave; old loops stop
 local class = nil -- the class the child is in, or nil
@@ -2599,6 +2794,18 @@ local function hintShowing(c)
 	return hint
 end
 
+-- The line the tutor points at, when its card is on this child's screen: followPointer keeps it.
+local function pointShowing(c)
+	local point, pointer = c.point, core.pointer(c.node, c.live)
+	if not point or not pointer or pointer.id ~= point.id or point.state == "done" then
+		return nil
+	end
+	if point.state == "changed" and os.clock() >= (point.endsAt or 0) then
+		return nil
+	end
+	return screenOf(c) == "studio" and not needsNewPanel(c) and point or nil
+end
+
 -- An answer that landed just as the class moved on says nothing about the new question.
 local function quizState(c)
 	local id = tostring(c.live.taskId)
@@ -2646,8 +2853,26 @@ local function studioView(view, task)
 	local record = core.stepsRecord(class.node.panelSteps, task.id)
 	local checkable = core.canCheck(task)
 	local check = checkable and checkState(class, task) or nil
+	local point = pointShowing(class)
+	local pointer = nil
+	if point then
+		local path = string.split(point.file, " › ")
+		pointer = {
+			kind = "pointer",
+			state = point.state,
+			script = path[#path],
+			line = point.line,
+			text = core.cut(point.text, 200),
+			failed = point.failed,
+			found = point.item ~= nil,
+		}
+	end
+	-- One big button at a time: Show me first.
+	local waiting = point and point.item and (point.state == "new" or point.state == "shown")
+	local style = waiting and "quiet" or "primary"
 	if not checkable and record and record.doneAt then
 		view.screen = "done"
+		table.insert(body, pointer)
 		table.insert(
 			body,
 			card(nil, {
@@ -2661,6 +2886,7 @@ local function studioView(view, task)
 		return
 	end
 	count(body, task)
+	table.insert(body, pointer)
 	-- The tutor's own hint goes over a result, as on the website.
 	if check and not hintShowing(class) then
 		local rich = check.hint and core.hintWords(check.hint) or nil
@@ -2692,9 +2918,9 @@ local function studioView(view, task)
 	if check and check.passed then
 		view.footer = { pressable("✓ Done", nil, { style = "done" }) }
 	elseif checkable then
-		view.footer = { pressable("Check my work", "check", { style = "primary" }) }
+		view.footer = { pressable("Check my work", "check", { style = style }) }
 	else
-		view.footer = { pressable("I've done it", "done", { style = "primary", tall = true }) }
+		view.footer = { pressable("I've done it", "done", { style = style, tall = true }) }
 	end
 end
 
@@ -2922,9 +3148,55 @@ local function classView()
 	return view
 end
 
+-- The same screen with nothing to press, for the copy inside Play; nil when it is not a task.
+local function playView(view)
+	if view.screen ~= "studio" and view.screen ~= "done" and view.screen ~= "eyes" then
+		return nil
+	end
+	local checks = false
+	for _, item in ipairs(view.footer or {}) do
+		checks = checks or item.action == "check"
+	end
+	local function readOnly(items)
+		local out = {}
+		for index, item in ipairs(items) do
+			local copy = table.clone(item)
+			if copy.kind == "pointer" or copy.kind == "tutorHint" then
+				copy.readOnly = true
+			elseif copy.items then
+				copy.items = readOnly(copy.items)
+			end
+			out[index] = copy
+		end
+		return out
+	end
+	local words = checks and "Press Stop to check your work." or "Playing. Press Stop to carry on."
+	return {
+		screen = view.screen,
+		task = view.task,
+		dark = view.dark,
+		body = readOnly(view.body),
+		footer = { { kind = "note", text = words } },
+	}
+end
+
+local shared, sharedAt = nil, 0
+
+-- Saved when it changes, and now and then so the copy inside Play knows it is still current.
+local function share(view)
+	local forPlay = view and playView(view)
+	local words = forPlay and HttpService:JSONEncode(forPlay) or ""
+	if words ~= shared or (words ~= "" and os.time() - sharedAt >= HEARTBEAT) then
+		shared, sharedAt = words, os.time()
+		plugin:SetSetting(PLAY_SETTING, { at = sharedAt, view = words })
+	end
+end
+
 local function render()
 	if panel then
-		panel.draw(class and classView() or joinView())
+		local view = class and classView() or joinView()
+		panel.draw(view)
+		share(view)
 	end
 end
 
@@ -3217,6 +3489,7 @@ end
 local CLEARED = {
 	"currentDraft",
 	"studentHint",
+	"studentPointer",
 	"needsHelp",
 	"helpSeenAt",
 	"currentFiles",
@@ -3232,7 +3505,7 @@ local function setLive(c, live)
 	c.live = live
 	if moved then
 		c.answeredTask, c.hintsOpen, c.typedAt, c.unsure = nil, false, nil, nil
-		c.check, c.sent = nil, nil
+		c.check, c.sent, c.point, c.scripts = nil, nil, nil, nil
 		c.note = nil
 		c.names = {}
 		panel.inputs.answer = ""
@@ -3352,6 +3625,7 @@ end
 local function sendScripts(c)
 	local found = core.findTask(c.lesson, c.live.taskId)
 	if c.live.state ~= "active" or not found or found.screen ~= "studio" then
+		c.scripts = nil
 		if c.sharing then
 			c.sharing, c.sent = false, nil
 			write({ currentFiles = NULL, currentActiveFile = NULL })
@@ -3369,6 +3643,7 @@ local function sendScripts(c)
 		c.firstChange = c.firstChange or now
 	end
 	local files, names = core.files(scripts)
+	c.scripts, c.scriptNames = scripts, names
 	local open = isOpen and core.ANOTHER or nil
 	for index, script in ipairs(scripts) do
 		if script.open and names[index] then
@@ -3394,6 +3669,84 @@ local function sendScripts(c)
 		c.sent.sight, c.sent.files, c.firstChange = sight, files, nil
 	end
 	write(fields)
+end
+
+-- Tells the tutor how their pointer stands. Show me then Got it is one "Seen it", at the first time.
+local function tellPointer(c, state)
+	local point, said = c.point, c.node.studentPointer
+	point.state = state
+	local at = NOW
+	if type(said) == "table" and said.to == point.id and type(said.at) == "number" then
+		if said.state == state or (said.state == "seen" and state == "done") then
+			at = said.at
+		end
+	end
+	write({ studentPointer = { to = point.id, state = state, line = point.line, at = at } })
+end
+
+-- Keeps up with the line the tutor points at (c.point) as the child types: where it is now, that it
+-- is on their screen ("shown", taken back while it is not), and that they changed it.
+local function followPointer(c)
+	local pointer, said = core.pointer(c.node, c.live), c.node.studentPointer
+	said = type(said) == "table" and said or {}
+	if not pointer or not c.scripts then
+		c.point = nil
+		if said.state == "shown" then
+			write({ studentPointer = NULL })
+		end
+		return
+	end
+	local point = c.point
+	if not point or point.id ~= pointer.id then
+		-- New, or back after a pause in the sandbox or a rejoin: what they had seen stays seen.
+		local mine = said.to == pointer.id and said or {}
+		point = {
+			id = pointer.id,
+			file = pointer.file,
+			text = core.trim(str(pointer.text) or ""),
+			line = tonumber(mine.line) or pointer.line,
+			state = str(mine.state) or "new",
+		}
+		c.point = point
+	end
+	if point.state == "done" or point.state == "changed" then
+		return
+	end
+	local index = table.find(c.scriptNames, point.file)
+	local script = index and c.scripts[index]
+	local lines = script and core.trimmedLines(script.source)
+	-- The tutor has this very script, and the child has stopped typing for a moment.
+	local settled = c.sent and c.sent.sight == c.sight and os.clock() - c.changedAt >= DRAFT_QUIET
+	local line = nil
+	if not lines then
+		point.item = nil -- renamed or deleted: nothing is known about the line, and it may come back
+	else
+		if point.was then
+			line = core.followLine(point.was, lines, point.line)
+		else
+			line = core.findLine(pointer, lines, point.line)
+		end
+		if not line then
+			if settled then
+				-- Changed before they ever saw the card: there is nothing to tell them.
+				point.endsAt = point.state ~= "new" and os.clock() + CHANGED_SHOWN or nil
+				tellPointer(c, "changed")
+			end
+			return
+		end
+		point.line, point.was, point.item = line, lines, script.item
+	end
+	local showing = widget.Enabled and overlay == nil and pointShowing(c) ~= nil
+	if point.state == "new" then
+		if showing then
+			tellPointer(c, "shown")
+		end
+	elseif point.state == "shown" and not showing then
+		point.state = "new"
+		write({ studentPointer = NULL })
+	elseif settled and line and said.line ~= line then
+		tellPointer(c, point.state)
+	end
 end
 
 -- A card that says what is wrong turns blue once the child has changed something.
@@ -3475,6 +3828,7 @@ local function run(c)
 			saveDraft(c)
 		end
 		sendScripts(c)
+		followPointer(c)
 		settleCheck(c)
 		reportHint(c)
 		showAward(c)
@@ -3638,6 +3992,25 @@ function ACTIONS.gotIt()
 		class.hintGone = tostring(hint.at)
 		plugin:SetSetting(HINT_SETTING, class.hintGone)
 		write({ studentHint = NULL })
+	end
+end
+
+function ACTIONS.showLine()
+	local c, point = class, pointShowing(class)
+	if not point or point.state == "changed" or not point.item then
+		return
+	end
+	tellPointer(c, "seen")
+	-- Not waited for: a Studio that hangs here must not hold up the other buttons.
+	task.spawn(function()
+		point.failed = not studio.show(point.item, point.line)
+		render()
+	end)
+end
+
+function ACTIONS.gotLine()
+	if pointShowing(class) then
+		tellPointer(class, "done")
 	end
 end
 
@@ -3870,7 +4243,11 @@ function ACTIONS.rebuild()
 end
 
 local function goOffline(c)
-	net.request("PATCH", studentPath(c), { online = NULL, studentHint = NULL })
+	local gone = { online = NULL, studentHint = NULL }
+	if c.point and c.point.state == "shown" then
+		gone.studentPointer = NULL
+	end
+	net.request("PATCH", studentPath(c), gone)
 end
 
 function ACTIONS.leave()
@@ -3923,6 +4300,7 @@ plugin.Unloading:Connect(function()
 	local c = class
 	generation = generation + 1
 	class = nil
+	pcall(share, nil) -- the copy inside Play has nothing to show now
 	if c then
 		closeStreams(c)
 		pcall(goOffline, c) -- best effort; the tutor's 45 second rule covers the rest

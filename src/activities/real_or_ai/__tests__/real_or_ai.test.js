@@ -280,3 +280,17 @@ describe('realOrAiBadgeResult', () => {
     expect(realOrAiBadgeResult(TASK, undefined)).toEqual({ core: 3, tries: 0, right: 0 })
   })
 })
+
+// Firestore refuses `undefined`, which failed the whole End Session report.
+describe('realOrAi report for items with no tell or reliable', () => {
+  it('leaves the keys out rather than storing undefined', () => {
+    const task = { id: 't', items: [{ id: 'i1', kind: 'text', a: 'x', b: 'y', answer: 'a' }] }
+    const submission = JSON.stringify(definition.initialState(task))
+    const [item] = definition.report.summaryFields(task, [
+      { distinctAttempts: [{ submission }] },
+    ]).itemResults
+    expect(Object.values(item)).not.toContain(undefined)
+    expect(item).not.toHaveProperty('tell')
+    expect(item).not.toHaveProperty('reliable')
+  })
+})

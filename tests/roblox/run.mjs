@@ -2,7 +2,7 @@
 //   node tests/roblox/run.mjs path/to/luau.exe
 // luau is Roblox's own command-line Luau (github.com/luau-lang/luau, Releases). It is not a
 // dependency of this repo, so CI does not run this.
-//   core.lua    core.hasLine on the cases the website's reader is held to, core.typo, core.check
+//   core.lua    core.hasLine and core.findLine on the cases the website is held to, core.typo, core.check
 //   class.lua   the whole plugin through a class, in a pretend Studio and class server (studio.lua)
 // It says nothing about how the panel looks or what real Studio allows: docs/roblox/studio-checklist.md.
 import { Buffer } from 'node:buffer'
@@ -20,6 +20,7 @@ const here = (name) => read(new URL(name, import.meta.url))
 const plugin = read('public/roblox/LaunchPad.lua')
 const core = plugin.slice(plugin.indexOf('local core = {}'), plugin.indexOf('-- net: anonymous'))
 const cases = JSON.parse(read('src/shared/__tests__/robloxLuaLines.cases.json'))
+const pointers = JSON.parse(read('src/shared/__tests__/robloxPointer.cases.json')).cases
 
 // A JSON value written as Lua, every byte safe.
 function lua(value) {
@@ -36,8 +37,8 @@ function lua(value) {
 
 const folder = mkdtempSync(join(tmpdir(), 'launchpad-panel-'))
 const scripts = {
-  core: `${core}\nlocal DATA = ${lua(cases)}\nlocal PLUGIN = ${lua(plugin)}\n${here('core.lua')}`,
-  class: `do\n${here('studio.lua')}\nend\n${plugin}\ndo\n${here('class.lua')}\nend\n`,
+  core: `${core}\nlocal DATA = ${lua(cases)}\nlocal POINTERS = ${lua(pointers)}\nlocal PLUGIN = ${lua(plugin)}\n${here('core.lua')}`,
+  class: `do\n${here('studio.lua')}\nend\nfunction LOAD_PLUGIN(game, plugin, workspace)\n${plugin}\nend\n${plugin}\ndo\n${here('class.lua')}\nend\n`,
 }
 for (const [name, script] of Object.entries(scripts)) {
   const file = join(folder, `${name}.lua`)

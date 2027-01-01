@@ -75,6 +75,7 @@ export default function StudentGrid({
   onOverrideCheck,
   onDismissHelp,
   onHelpSeen, // tells a child in the Roblox panel "your tutor is on it"
+  onPointAt, // points a child in the Roblox panel at a line of their script
   peerHelp = null,
   onSendToTopic,
   onSendTopicToAll,
@@ -1120,6 +1121,7 @@ export default function StudentGrid({
           badges={listMyMoments(session?.badges, expandedStudentId, catalogueBadges)}
           onAwardBadge={onDecideBadge ? setAwardFor : null}
           onHelpSeen={onHelpSeen}
+          onPointAt={onPointAt}
           onDismissHelp={() => onDismissHelp?.(expandedStudentId)}
           onClose={handleClose}
           onPrev={expandedIndex > 0 ? handlePrev : null}

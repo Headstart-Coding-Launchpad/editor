@@ -9,7 +9,8 @@ import PanelScripts from './PanelScripts'
 
 // The tutor's window on a child who is in the LaunchPad panel in Roblox Studio (StudentGrid opens
 // it in place of StudentModal, whose tools the panel cannot show). It follows the child live: their
-// scripts and ticks, what Check my work told them, their quiz answer, whether they are stuck. `row` is their robloxRow, `task` the class's.
+// scripts and ticks, what Check my work told them, their quiz answer, whether they are stuck. `row` is
+// their robloxRow, `task` the class's. `onPointAt` points them at a line of a script (panel 1.4 on).
 // A written hint goes to their panel, unless it is an old one or its screen says to watch.
 // `badges` are the coding moments they hold (listMyMoments).
 export default function PanelStudentWindow({
@@ -18,6 +19,7 @@ export default function PanelStudentWindow({
   lesson,
   row,
   onHelpSeen,
+  onPointAt,
   onDismissHelp,
   onSendHint,
   badges = [],
@@ -34,6 +36,7 @@ export default function PanelStudentWindow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, needsHelp, helpSeenAt])
   const old = isOldPanel(student)
+  const noScripts = isOldPanel(student, '1.3')
   const noSlides = isOldPanel(student, '1.2')
   const oldest = isOldPanel(student, '1.1')
   const shown = task ? panelScreen(lesson, task) : 'watch'
@@ -48,7 +51,9 @@ export default function PanelStudentWindow({
     ? 'show hints, slides or badges'
     : noSlides
       ? 'show the opening slide or badges'
-      : 'check their work or send their scripts'
+      : noScripts
+        ? 'check their work or send their scripts'
+        : 'show the line you point at'
   const status = !student.online
     ? 'Offline'
     : student.needsHelp
@@ -111,7 +116,7 @@ export default function PanelStudentWindow({
               </span>
             </p>
           )}
-          <div style={studio && !old ? s.columns : s.column}>
+          <div style={studio && !noScripts ? s.columns : s.column}>
             <div style={s.column}>
               {!oldest && screen !== 'watch' && onSendHint && (
                 <PanelHintBox
@@ -122,7 +127,7 @@ export default function PanelStudentWindow({
                 />
               )}
               {/* The tutor's own hint is in the box above. */}
-              {studio && !old && student.studentHint?.source !== 'override' && (
+              {studio && !noScripts && student.studentHint?.source !== 'override' && (
                 <StudentHintPanel
                   student={student}
                   session={{ currentTaskId: task.id }}
@@ -170,7 +175,14 @@ export default function PanelStudentWindow({
                 </p>
               )}
             </div>
-            {studio && !old && <PanelScripts key={id} student={student} />}
+            {studio && !noScripts && (
+              <PanelScripts
+                key={id}
+                student={student}
+                taskId={task.id}
+                onPointAt={old ? null : onPointAt}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -173,6 +173,17 @@ export async function saveReportTeacherFeedback(lessonId, sessionId, teacherFeed
   )
 }
 
+// Replaces the badge parts (students, taskSummary, badgeSummary) of a saved report with a rebuilt one's, for
+// a badge decided after End Session; `teacherFeedback` and the rest are left alone.
+export async function saveReportBadges(lessonId, report) {
+  const { students, taskSummary, badgeSummary = {} } = encodeSessionReportForFirestore(report)
+  await setDoc(
+    doc(firestore, 'lessons', lessonId, 'sessionReports', String(report.sessionId)),
+    { students, taskSummary, badgeSummary },
+    { mergeFields: ['students', 'taskSummary', 'badgeSummary'] }
+  )
+}
+
 // Adds one per-task note from the after-class step to the lesson feedback store
 // (lessons/{lessonId}/feedback), tagged with the run's report id.
 export async function addReportTaskNote(lessonId, note) {

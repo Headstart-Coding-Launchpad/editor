@@ -750,13 +750,22 @@ describe('StudentModal', () => {
       it('auto-saves the edit (commits, does not cancel) when the Close button is clicked', async () => {
         const { props, onCommitTeacherEdit, onCancelTeacherEdit } = await renderEditing()
 
+        const editor = screen.getAllByTestId('code-editor').find((element) => !element.readOnly)
+        fireEvent.change(editor, { target: { value: 'print("fixed")' } })
         fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
         expect(onCommitTeacherEdit).toHaveBeenCalledWith('student-1', {
-          code: BASE_STUDENT.currentCode,
+          code: 'print("fixed")',
         })
         expect(onCancelTeacherEdit).not.toHaveBeenCalled()
         expect(props.onClose).toHaveBeenCalledOnce()
+      })
+
+      it('cancels when nothing was changed, so the child’s work is not marked as helped', async () => {
+        const { onCommitTeacherEdit, onCancelTeacherEdit } = await renderEditing()
+        fireEvent.click(screen.getByRole('button', { name: 'Done Editing' }))
+        expect(onCommitTeacherEdit).not.toHaveBeenCalled()
+        expect(onCancelTeacherEdit).toHaveBeenCalledWith('student-1')
       })
 
       it('commits the latest typed code, not the code from when editing began, on Escape', async () => {
@@ -777,10 +786,12 @@ describe('StudentModal', () => {
         const user = userEvent.setup()
         const { props, onCommitTeacherEdit, onCancelTeacherEdit } = await renderEditing()
 
+        const editor = screen.getAllByTestId('code-editor').find((element) => !element.readOnly)
+        fireEvent.change(editor, { target: { value: 'print("fixed")' } })
         await user.keyboard('{Escape}')
 
         expect(onCommitTeacherEdit).toHaveBeenCalledWith('student-1', {
-          code: BASE_STUDENT.currentCode,
+          code: 'print("fixed")',
         })
         expect(onCancelTeacherEdit).not.toHaveBeenCalled()
         expect(props.onClose).toHaveBeenCalledOnce()
