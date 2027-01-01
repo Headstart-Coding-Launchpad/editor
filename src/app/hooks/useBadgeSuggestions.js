@@ -1,7 +1,8 @@
 // Live badge suggestions for the teacher (docs/architecture/live-badges-plan.md, "Architecture").
 // Suggestions are never stored: they are recomputed from the session snapshot (so they survive a
 // teacher reload), and only the tutor's decisions are written (`decideBadge` in useSession).
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLatestRef } from './useLatestRef'
 import { evaluateBadgeRules } from '../../badges/evaluate.js'
 import { getBadgeDefinition } from '../../badges/registry.pure.js'
 import {
@@ -111,16 +112,22 @@ export function useBadgeSuggestions({
 const suggestionKey = (suggestion) => `${suggestion.studentId}:${suggestion.badgeId}`
 
 /**
- * The suggestions auto-award should decide now: `autoAwardable` badges only, not already tried
- * in this tab (`attempted`, a Set of `studentId:badgeId`). Pure.
+ * The suggestions auto-award should decide now: `autoAwardable` badges only (from one of the
+ * badge's `autoAwardContexts`, when it names any), not already tried in this tab (`attempted`, a
+ * Set of `studentId:badgeId`). Pure.
  */
 export function pickAutoAwards(suggestions, attempted = new Set()) {
-  return (suggestions ?? []).filter(
-    (suggestion) =>
-      getBadgeDefinition(suggestion.badgeId)?.autoAwardable &&
-      !attempted.has(suggestionKey(suggestion))
-  )
+  return (suggestions ?? []).filter((suggestion) => {
+    const badge = getBadgeDefinition(suggestion.badgeId)
+    if (!badge?.autoAwardable || suggestion.hold || attempted.has(suggestionKey(suggestion)))
+      return false
+    return badge.autoAwardContexts?.includes(suggestion.context) ?? true
+  })
 }
+
+// The wait before each further try of one student's badge (long enough for a short outage to
+// end); after the last, auto-award leaves it to the tutor.
+const AUTO_AWARD_RETRY_MS = [8000, 60000]
 
 /**
  * The `decideBadge` decision for an auto-award. Several students given the same badge in one
@@ -141,25 +148,41 @@ export function autoAwardDecision(suggestion, bulkId = null) {
  * Awards `autoAwardable` suggestions while the tutor's **Auto-award high-confidence badges**
  * toggle (`badgeSettings.autoAward`) is on. `decideBadge` is write-if-absent, so two teacher tabs
  * (or an auto-award racing a dismissal) still write one decision. Within this tab each
- * student/badge is tried once: an award in flight (or one that failed, e.g. before the rules
- * are deployed) is not re-fired on the next session write. Turning the toggle off and on again
- * retries.
+ * student/badge in flight is not re-fired on the next session write. One that failed is tried
+ * again after each AUTO_AWARD_RETRY_MS wait; it stays in the panel for the tutor meanwhile.
+ * Turning the toggle off and on again, or a new class (`sessionKey`), starts afresh.
  *
  * @param {object} input
  * @param {object[]} input.suggestions from useBadgeSuggestions
  * @param {{ autoAward?: boolean }|null} input.settings the session's `badgeSettings`
  * @param {(studentId, badgeId, decision) => Promise} input.decideBadge from useSession
+ * @param {number} [input.sessionKey] the session's `createdAt`: Restart makes a new one
  */
-export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
+export function useBadgeAutoAward({ suggestions, settings, decideBadge, sessionKey }) {
   const attemptedRef = useRef(new Set())
+  const failuresRef = useRef(new Map())
+  const timersRef = useRef(new Set())
+  const sessionKeyRef = useRef(sessionKey)
+  const [retryTick, setRetryTick] = useState(0)
+  // Not an effect dependency: the view's is new each render, which would burn the retries at once.
+  const decideBadgeRef = useLatestRef(decideBadge)
   const autoAward = !!settings?.autoAward
 
+  const clearRetries = useCallback(() => {
+    for (const timer of timersRef.current) clearTimeout(timer)
+    timersRef.current.clear()
+  }, [])
+  useEffect(() => clearRetries, [clearRetries])
+
   useEffect(() => {
-    if (!autoAward) {
+    if (!autoAward || sessionKeyRef.current !== sessionKey) {
+      sessionKeyRef.current = sessionKey
+      clearRetries()
       attemptedRef.current = new Set()
-      return
+      failuresRef.current = new Map()
     }
-    if (typeof decideBadge !== 'function') return
+    if (!autoAward) return
+    if (typeof decideBadgeRef.current !== 'function') return
     const picked = pickAutoAwards(suggestions, attemptedRef.current)
     if (picked.length === 0) return
 
@@ -172,13 +195,28 @@ export function useBadgeAutoAward({ suggestions, settings, decideBadge }) {
     for (const [badgeId, group] of byBadge) {
       const bulkId = group.length > 1 ? `auto-${badgeId}-${stamp}` : null
       for (const suggestion of group) {
-        attemptedRef.current.add(suggestionKey(suggestion))
+        const key = suggestionKey(suggestion)
+        attemptedRef.current.add(key)
         Promise.resolve(
-          decideBadge(suggestion.studentId, badgeId, autoAwardDecision(suggestion, bulkId))
+          decideBadgeRef.current(
+            suggestion.studentId,
+            badgeId,
+            autoAwardDecision(suggestion, bulkId)
+          )
         ).catch((error) => {
           console.warn('Auto-award failed', error)
+          const failures = (failuresRef.current.get(key) ?? 0) + 1
+          failuresRef.current.set(key, failures)
+          const delay = AUTO_AWARD_RETRY_MS[failures - 1]
+          if (delay === undefined) return
+          const timer = setTimeout(() => {
+            timersRef.current.delete(timer)
+            attemptedRef.current.delete(key)
+            setRetryTick((tick) => tick + 1)
+          }, delay)
+          timersRef.current.add(timer)
         })
       }
     }
-  }, [autoAward, suggestions, decideBadge])
+  }, [autoAward, sessionKey, suggestions, decideBadgeRef, retryTick, clearRetries])
 }

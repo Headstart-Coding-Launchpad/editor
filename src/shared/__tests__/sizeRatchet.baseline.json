@@ -6,12 +6,12 @@
       "inlineStyles": 20
     },
     "app/hooks/useStudentCodeState.js": {
-      "lines": 4215,
+      "lines": 4243,
       "suppressions": 18,
       "inlineStyles": 0
     },
     "app/hooks/useSession.js": {
-      "lines": 2716,
+      "lines": 2733,
       "suppressions": 0,
       "inlineStyles": 0
     },
@@ -21,27 +21,27 @@
       "inlineStyles": 0
     },
     "app/components/StudentModal.jsx": {
-      "lines": 2579,
+      "lines": 2600,
       "suppressions": 3,
       "inlineStyles": 3
     },
     "app/views/StudentView.jsx": {
-      "lines": 2452,
+      "lines": 2466,
       "suppressions": 5,
       "inlineStyles": 12
+    },
+    "app/views/TeacherView.jsx": {
+      "lines": 1844,
+      "suppressions": 6,
+      "inlineStyles": 4
     },
     "admin/LessonPanel.jsx": {
       "lines": 1815,
       "suppressions": 0,
       "inlineStyles": 15
     },
-    "app/views/TeacherView.jsx": {
-      "lines": 1812,
-      "suppressions": 6,
-      "inlineStyles": 4
-    },
     "app/components/LessonTaskContent.jsx": {
-      "lines": 1642,
+      "lines": 1645,
       "suppressions": 2,
       "inlineStyles": 2
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 231502,
+    "lines": 232050,
     "suppressions": 166,
     "inlineStyles": 1041
   }

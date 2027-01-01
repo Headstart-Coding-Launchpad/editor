@@ -726,6 +726,34 @@ describe('useSession', () => {
       )
     })
 
+    // A task with no check logs no attempt, so this is the only lasting record of the help.
+    it('records which task the tutor edited', async () => {
+      const { result } = renderHook(() => useSession('lesson-1'))
+      fireSession({ state: 'active', currentTaskId: 3 })
+      await act(async () => {
+        await result.current.commitTeacherEdit('student-abc', { code: 'print(1)' })
+      })
+
+      expect(firebaseMocks.update).toHaveBeenCalledWith(
+        { path: 'sessions/lesson-1/students/student-abc' },
+        expect.objectContaining({ 'teacherEditedTasks/3': true })
+      )
+    })
+
+    it('an edit in the child’s personal sandbox does not mark the class task', async () => {
+      const { result } = renderHook(() => useSession('lesson-1'))
+      fireSession({
+        state: 'active',
+        currentTaskId: 3,
+        students: { 'student-abc': { displayName: 'Abc', inPersonalSandbox: true } },
+      })
+      await act(async () => {
+        await result.current.commitTeacherEdit('student-abc', { code: 'print(1)' })
+      })
+
+      expect(firebaseMocks.update.mock.calls.at(-1)[1]).not.toHaveProperty(['teacherEditedTasks/3'])
+    })
+
     it('commits HTML file arrays as encoded student files', async () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       await act(async () => {

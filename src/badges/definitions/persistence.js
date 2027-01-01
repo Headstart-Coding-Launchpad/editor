@@ -13,6 +13,7 @@ export default defineBadge({
     'On a code or Code Arrange task (not a quiz), at least persistenceMinFails (default 2) different failed submissions, then a real pass.',
   rule: uniqueFailsThenPass(),
   reasonText: ({ tries, taskTitle }) => `${tries} different tries, then passed “${taskTitle}”`,
+  autoAwardable: true,
   examples: [
     {
       name: 'A → B → A is two unique fails',

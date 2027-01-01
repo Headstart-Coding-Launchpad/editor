@@ -8,7 +8,7 @@ export default defineBadge({
   title: 'Code Fixer',
   blurb: 'Read an error and fixed it.',
   ruleText:
-    'Task: an attempt with a real console error, then a later real pass with different code, on a task that isn’t a Debug Code Task. Sandbox: a run with an error, then a later error-free run with different code.',
+    'Task: an attempt with a real console error, then a later real pass with different code, on a task that isn’t a Debug Code Task. Sandbox: a run with an error, then a later error-free run with different code (never auto-awarded: nothing checks a sandbox).',
   rule: errorThenPass({ excludePatterns: ['debug_code_task'] }),
   reasonText: ({ errorName, where, taskTitle }) => {
     const error = errorName ? `a ${errorName}` : 'an error'
@@ -16,6 +16,8 @@ export default defineBadge({
     if (where === 'personal') return `Fixed ${error} in their own sandbox`
     return `Fixed ${error} in “${taskTitle}”`
   },
+  autoAwardable: true,
+  autoAwardContexts: ['task'],
   examples: [
     {
       name: 'an error, then a different passing submission',
@@ -46,6 +48,18 @@ export default defineBadge({
         ],
       },
       expect: [['alex', null]],
+    },
+    {
+      name: 'a task fix is picked over an earlier sandbox one',
+      timelines: {
+        alex: [
+          run({ error: true, submissionHash: 'a', at: 1 }),
+          run({ error: false, submissionHash: 'b', at: 2 }),
+          attempt({ taskId: 't4', error: 'NameError', submissionHash: 'a', at: 10 }),
+          attempt({ taskId: 't4', passed: true, submissionHash: 'b', at: 20 }),
+        ],
+      },
+      expect: [['alex', 't4']],
     },
     {
       name: 'rerunning the same code in the sandbox is not a fix',

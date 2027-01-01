@@ -43,6 +43,9 @@ export default defineQuizActivity('confidence', {
 
   summarize: (task, state) => ({ text: formatConfidence(state), tone: 'neutral' }),
 
+  // Live badges: Honest Check-in reads the rating (src/badges/rules.js unsureThenPass).
+  badgeResult: (task, state) => ({ rating: parseConfidenceRating(state) }),
+
   report: {
     // `ratingScale` says which scale the ratings were given on (absent in older reports: 5).
     typeFields: () => ({

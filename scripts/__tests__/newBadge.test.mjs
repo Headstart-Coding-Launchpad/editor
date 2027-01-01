@@ -120,7 +120,7 @@ describe('planNewBadge', () => {
     // Registered after the last rule-backed badge, before the tutor-only ones.
     const pure = byPath['src/badges/registry.pure.js']
     expect(pure).toContain("import kindCoder from './definitions/kind_coder.js'")
-    expect(pure).toMatch(/storyteller,\n {2}kindCoder,\n {2}problemSolver,/)
+    expect(pure).toMatch(/recapHero,\n {2}kindCoder,\n {2}understandingTheExplainer,/)
     expect(byPath['docs/authoring/badges.md']).toMatch(
       /\| 🌻 Kind Coder \| `kind_coder` \| TODO\(new-badge\)[^\n]*\n\| 🧠 Problem Solver/
     )

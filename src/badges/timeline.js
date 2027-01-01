@@ -266,6 +266,11 @@ export function shortcutEvent({ context = 'task', shortcutId, taskId = null, at 
   return { type: 'shortcut', context, shortcutId, taskId, at: time(at) }
 }
 
+/** The tutor edited the student's work on a task (`students/{id}/teacherEditedTasks`). */
+export function tutorEditEvent({ taskId }) {
+  return { type: 'tutor_edit', taskId }
+}
+
 /** @returns {FirstEditEvent} */
 export function firstEditEvent({ taskId, elapsedMs, at = null }) {
   return { type: 'first_edit', context: 'task', taskId, elapsedMs: Number(elapsedMs), at: time(at) }

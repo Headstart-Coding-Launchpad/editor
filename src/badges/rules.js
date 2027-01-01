@@ -12,6 +12,7 @@
 //   `options` the resolved badge options plus `currentTaskId` / `sessionEnded`.
 // The evaluator (./evaluate.js) removes students who already have a decision on the badge.
 import { taskAllowsBadge, taskTriggersBadge } from './lessonIndex.js'
+import { getTaskPriority } from '../shared/taskUtils.js'
 import { KEYBOARD_WIZARD_SHORTCUT_IDS, getKeyboardWizardShortcut } from './shortcuts.js'
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b)
@@ -106,8 +107,10 @@ export function getFirstTryRealPass(timeline, taskId) {
   return first && isRealPass(first, timeline) ? first : null
 }
 
-function candidate(studentId, info, { at = null, context = 'task', values = {} } = {}) {
+// `hold`: suggested for the tutor, but not to be auto-awarded yet.
+function candidate(studentId, info, { at = null, context = 'task', values = {}, hold } = {}) {
   return {
+    ...(hold ? { hold } : {}),
     studentId,
     taskId: info ? info.id : null,
     context,
@@ -257,7 +260,8 @@ const errorName = (error) => (typeof error === 'string' && error ? error : null)
  *   task whose pattern isn't in `excludePatterns`.
  * - Sandbox: a sandbox_run with `error`, then a later error-free run with different code, in the
  *   same sandbox.
- * The earliest fix wins. Values: `errorName` (or null), `where` ('task' | 'sandbox' | 'personal').
+ * The earliest task fix wins, then the earliest sandbox one (a sandbox run is not checked, so only
+ * a task fix is auto-awarded). Values: `errorName` (or null), `where` ('task' | 'sandbox' | 'personal').
  */
 export function errorThenPass({ excludePatterns = [] } = {}) {
   return Object.freeze({
@@ -305,7 +309,7 @@ export function errorThenPass({ excludePatterns = [] } = {}) {
             }
           })
         }
-        const first = earliest(fixes)
+        const first = earliest(fixes.filter((fix) => fix.info)) ?? earliest(fixes)
         if (!first) return []
         return [
           candidate(studentId, first.info, {
@@ -603,6 +607,140 @@ export function quizGroupFirstTry({
           ]
         }
         return []
+      })
+    },
+  })
+}
+
+// The latest of several `{ info, at }`: by time, then lesson order.
+const latestOf = (list) =>
+  [...list].sort((a, b) => compareAt(b, a) || compareNumbers(b.info.order, a.info.order))[0]
+
+// A code task whose passes are never logged (no check and no tests).
+const isUncheckedCode = ({ task, isCode, activityId }) =>
+  isCode && activityId == null && !task.check && !(task.tests?.length > 0)
+
+/**
+ * 🏁: every task in the lesson done by the student, optional ones included: a real pass on each
+ * (for a poll, rating or unchecked answer, their response), and on a code task with no check
+ * their own first real edit, with the same guards. Information tasks don't count. A lesson with
+ * fewer than `minTasks` such tasks never suggests it. Values: `count`. Held from auto-award
+ * while the class is on one of those unchecked tasks: one keystroke isn't finished work.
+ */
+export function finishedEveryTask({ minTasks = 3 } = {}) {
+  return Object.freeze({
+    kind: 'finishedEveryTask',
+    hintable: false,
+    evaluate({ badgeId, timelines, index, options }) {
+      const tasks = index.tasks.filter(
+        (info) => info.task.taskType !== 'information' && taskAllowsBadge(info, badgeId)
+      )
+      if (tasks.length < minTasks) return []
+      return entriesOf(timelines).flatMap(([studentId, timeline]) => {
+        const done = []
+        for (const info of tasks) {
+          const edit = isUncheckedCode(info) && eventsOf(timeline, 'first_edit', info.id)[0]
+          // Nothing checks this work, so a paste or tutor edit at any time voids it.
+          const event = edit
+            ? eventsOf(timeline, 'paste', info.id).length === 0 &&
+              eventsOf(timeline, 'tutor_edit', info.id).length === 0 &&
+              isRealPass({ ...edit, passed: true }, timeline) &&
+              edit
+            : getRealPass(timeline, info.id)
+          if (!event) return []
+          done.push({ info, at: event.at, unchecked: !!edit })
+        }
+        const last = latestOf(done)
+        const hold =
+          !options?.sessionEnded &&
+          done.some((d) => d.unchecked && sameId(d.info.id, options?.currentTaskId))
+        const values = { count: done.length }
+        return [candidate(studentId, last.info, { at: last.at, values, hold })]
+      })
+    },
+  })
+}
+
+// The core questions of each recap: in a task group with a recap slide that says "recap" (in its
+// heading or title), the graded quizzes and Arrange tasks after the slide, optional ones left out.
+const RECAP_FORMATS = ['code_arrange']
+const saysRecap = (task) =>
+  /recap/i.test(task.title ?? '') || /^\s*#{1,6}\s.*recap/im.test(task.leftContent ?? '')
+function recapQuestions(index) {
+  return index.groups.map((group) => {
+    const tasks = group.taskIds.map((id) => index.get(id)).filter(Boolean)
+    const slide = tasks.findIndex(({ task }) => task.informationType === 'recap' && saysRecap(task))
+    if (slide < 0) return []
+    return tasks
+      .slice(slide + 1)
+      .filter(
+        (info) =>
+          (info.isGradedQuiz || RECAP_FORMATS.includes(info.format)) &&
+          getTaskPriority(info.task) === 'core'
+      )
+  })
+}
+
+/**
+ * 🦉: right first time (a first attempt that was a real pass) on every core question of a recap,
+ * when it has at least `minQuestions`. The first such recap in the lesson wins. Values: `count`.
+ */
+export function firstTryOnRecap({ minQuestions = 2 } = {}) {
+  return Object.freeze({
+    kind: 'firstTryOnRecap',
+    hintable: false,
+    evaluate({ badgeId, timelines, index }) {
+      const recaps = recapQuestions(index)
+        .map((questions) => questions.filter((info) => taskAllowsBadge(info, badgeId)))
+        .filter((questions) => questions.length >= minQuestions)
+      return entriesOf(timelines).flatMap(([studentId, timeline]) => {
+        for (const questions of recaps) {
+          const right = questions.flatMap((info) => {
+            const pass = getFirstTryRealPass(timeline, info.id)
+            return pass ? [{ info, at: pass.at }] : []
+          })
+          if (right.length < questions.length) continue
+          const last = latestOf(right)
+          return [candidate(studentId, last.info, { at: last.at, values: { count: right.length } })]
+        }
+        return []
+      })
+    },
+  })
+}
+
+/**
+ * 🌡️: rated `maxRating` or lower out of 10 on a confidence check, then made a real pass on the
+ * next checked code or Arrange task after it. The rating is the last one the student gave before
+ * that pass; a rating or pass with no time, or a rating the teacher set, never counts.
+ */
+export function unsureThenPass({ maxRating = 4 } = {}) {
+  return Object.freeze({
+    kind: 'unsureThenPass',
+    hintable: false,
+    evaluate({ badgeId, timelines, index }) {
+      const allowed = index.tasks.filter((info) => taskAllowsBadge(info, badgeId))
+      const steps = allowed
+        .filter((info) => info.activityId === 'quiz_confidence')
+        .map((check) => ({
+          check,
+          next: allowed.find(
+            (info) => info.order > check.order && info.isCode && !isUncheckedCode(info)
+          ),
+        }))
+        .filter(({ next }) => next)
+      return entriesOf(timelines).flatMap(([studentId, timeline]) => {
+        const found = steps.flatMap(({ check, next }) => {
+          const pass = getRealPass(timeline, next.id)
+          if (!Number.isFinite(pass?.at)) return []
+          const rating = getTaskAttempts(timeline, check.id)
+            .filter((a) => !a.assisted && Number.isFinite(a.at) && a.at <= pass.at)
+            .at(-1)?.result?.rating
+          if (!Number.isFinite(rating) || rating > maxRating) return []
+          return [{ info: next, at: pass.at, order: next.order }]
+        })
+        const first = earliest(found)
+        return first ? [candidate(studentId, first.info, { at: first.at })] : []
       })
     },
   })
