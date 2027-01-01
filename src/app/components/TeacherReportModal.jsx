@@ -20,6 +20,8 @@ import {
   studentTaskSignalLabels,
 } from '../reportBadgeFormat'
 import NamedBadgeExportButton from './NamedBadgeExportButton'
+import { FilmedLine, FilmedMark } from '../recording/FilmedLine'
+import { filmedTasks } from '../recording/filmedTasks'
 
 function renderSubmission(submission) {
   if (submission == null) return '(none)'
@@ -321,6 +323,7 @@ export default function TeacherReportModal({
     () => (report?.taskSummary ?? []).map((task) => ({ taskId: task.taskId, title: task.title })),
     [report]
   )
+  const filmed = useMemo(() => filmedTasks(report, lesson), [report, lesson])
 
   // The one after-class feedback step (also reachable later from past reports): saving
   // writes teacherFeedback on this report and any per-task notes to the lesson feedback store.
@@ -373,6 +376,8 @@ export default function TeacherReportModal({
         </div>
 
         <div style={s.body}>
+          <FilmedLine filmed={filmed} />
+
           {displayReport.teacherFeedback && !editingFeedback ? (
             <section>
               <h3 style={s.sectionTitle}>Teacher Feedback</h3>
@@ -457,6 +462,7 @@ export default function TeacherReportModal({
                             <span style={s.priorityBadge}>optional</span>
                           )}
                         </div>
+                        <FilmedMark filmed={filmed?.byTask[task.taskId]} />
                       </td>
                       <td style={s.td}>{formatSummaryCompletion(task)}</td>
                       <td style={s.td}>{task.avgAttempts ?? '-'}</td>

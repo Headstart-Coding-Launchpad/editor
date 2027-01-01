@@ -421,7 +421,8 @@ teacher's clock, like `startedAt`. Added 2026-10-09.
 ## recording
 
 A live class recorded with OBS: the times to cut it by. Never a name or a file path. All times are ms on
-the tutor's computer. Added 2026-12-31. How to cut by it: [class-recording.md](../architecture/class-recording.md).
+the tutor's computer. Added 2026-12-31. How to cut by it, and what counts as filmed (20 seconds of a task, 5
+of a slide): [class-recording.md](../architecture/class-recording.md).
 
 | Path | Meaning |
 |---|---|

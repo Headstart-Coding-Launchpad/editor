@@ -122,8 +122,7 @@ export default function LessonPanel({ view = 'lessons' }) {
   const lessons = lessonsSource.data ?? EMPTY
   const levels = levelsSource.data ?? EMPTY
   const classes = classesSource.data ?? EMPTY
-  const loading = lessonsSource.loading
-  const error = lessonsSource.error
+  const { loading, error } = lessonsSource
   const levelsLoading = levelsSource.loading
   const classesLoading = classesSource.loading
   const [resolveError, setResolveError] = useState(null)
@@ -410,6 +409,7 @@ export default function LessonPanel({ view = 'lessons' }) {
       {selectedReport && (
         <TeacherReportModal
           report={selectedReport}
+          lesson={lessons.find((lesson) => lesson.id === selectedReport.lessonId)}
           onClose={() => setSelectedReport(null)}
           onSaveFeedback={(feedback, taskNotes) =>
             saveAfterClassFeedback({
