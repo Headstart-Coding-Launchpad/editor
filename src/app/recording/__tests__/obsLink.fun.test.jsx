@@ -77,6 +77,49 @@ describe('OBS link', () => {
     expect(JSON.parse(cuttingFile(rec())).obsFile).toBe(FILE)
   })
 
+  it('Start picks the Recording scene first, if OBS has one', async () => {
+    obs.scenes.push('recording ')
+    await openLinked()
+    expect(obs.switched).toEqual([])
+    await click('Start recording')
+    await screen.findByText(/OBS recording/)
+    expect(obs.switched).toEqual(['recording '])
+    act(() => obs.toScene('Desktop'))
+    await click('❚❚ Pause')
+    await waitFor(() => expect(obs.state).toBe('PAUSED'))
+    await click('● Record')
+    await waitFor(() => expect(obs.state).toBe('RESUMED'))
+    expect(obs.switched).toEqual(['recording '])
+  })
+
+  it.each([
+    ['there is no Recording scene', () => {}],
+    [
+      'OBS refuses',
+      () => obs.scenes.push('Recording') && obs.cannot.push('SetCurrentProgramScene'),
+    ],
+    ['OBS says nothing', () => obs.silent.push('GetSceneList')],
+  ])('Start records on the scene it is on, and says nothing, when %s', async (_, given) => {
+    given()
+    await openLinked()
+    await click('Start recording')
+    await screen.findByText(/OBS recording/, {}, { timeout: 4000 })
+    expect(obs.scene).toBe('Class')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/scene/i)).toBeNull()
+  })
+
+  it('leaves the scene alone when OBS is already recording at Start', async () => {
+    obs.scenes.push('Recording')
+    obs.state = 'STARTED'
+    localStorage.setItem(KEY, 'pw')
+    open()
+    await screen.findByText(/OBS is already recording/)
+    await click('Start recording')
+    await screen.findByText(/already going/)
+    expect(obs.switched).toEqual([])
+  })
+
   it('a wrong password is said plainly and not kept', async () => {
     open()
     await link('nope')

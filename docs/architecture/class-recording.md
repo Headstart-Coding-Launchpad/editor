@@ -14,6 +14,7 @@ screens do not change.
 - Link OBS in the recording strip. The class uses the same link and the same **Save to folder**.
 - Name the OBS scene that films the presentation window **Class** (capitals do not matter). LaunchPad
   records on no other scene. It cannot see what is in the scene, so this name is all it has to go by.
+  It picks this scene itself ([below](#the-class-scene)).
 - Set OBS's recording to its own quality, not "Same as stream": OBS cannot pause that one.
 
 The file is named `Class - <lesson title>` with the date and time.
@@ -43,6 +44,22 @@ the link drops it is tried again every 10 seconds, and a reload picks up the rec
 Closing the tab warns first. Leaving the teacher view pauses OBS, and coming back carries it on. End
 Session while OBS is still starting stops it as soon as it starts. **Record** is not offered while a
 child's work is up.
+
+## The Class scene
+
+Just before a recording starts (Start Session, or **Record**), LaunchPad asks OBS for its scenes and
+switches it to **Class** (Ryan, 1 January 2027). With no such scene, or if OBS refuses or does not
+answer, it is the wrong scene as before: the class goes on and nothing is recorded.
+
+**Only before it starts, never during it.** A scene the tutor picks mid-class stands and pauses the
+recording (`wrongScene`), because only the Class scene is known to film the window without names. OBS
+already recording something else is left on its scene. OBS is not put back on the old scene afterwards.
+
+- Before Start Session the top row still says "Wrong OBS scene: won't record", though the press will
+  switch it.
+- Once the class has started, **Record** is not shown on another scene (`whyNot`), in the top row or on
+  the deck, so only Start Session gets to the switch from there: pick Class in OBS by hand.
+- If OBS fades between scenes, the first moment of the file may show the scene before.
 
 ## Names
 
@@ -98,7 +115,7 @@ It is worked out when the report is opened. Nothing more is stored.
 | File | What it does |
 |------|-------------|
 | `src/app/recording/classRecording.js` | Pure: what each press and each change in the class does to the marks, what is wrong, the report |
-| `src/app/recording/useClassRecorder.js` | Runs it for `TeacherView`: the OBS link, the browser's list, keeping OBS in step |
+| `src/app/recording/useClassRecorder.js` | Runs it for `TeacherView`: the OBS link, the Class scene, the browser's list, keeping OBS in step |
 | `src/app/recording/ClassRecordingBar.jsx` | The status and buttons in the top row, and the line or banner under it |
 | `src/app/recording/filmedTasks.js` | Pure: which tasks and slides were filmed, from a report and its lesson |
 | `src/app/recording/FilmedLine.jsx` | The report's line, and the mark under a task's name (`TeacherReportModal`) |

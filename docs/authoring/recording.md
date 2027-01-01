@@ -121,6 +121,9 @@ the next time it links. If OBS will not take either (an old version), the strip 
 records all the same. The laptop's cutter watches one folder, so a file saved elsewhere is not picked
 up by itself.
 
+**The scene.** If OBS has a scene named **Recording** (capitals do not matter), Start switches to it
+before recording. Otherwise the scene stays as it is.
+
 | When | What happens |
 |---|---|
 | OBS is closed, says no, or has not answered in 5 seconds | The strip says so. **Start without OBS** goes on with the lesson times only, and Stop leaves OBS alone, even if it starts late |

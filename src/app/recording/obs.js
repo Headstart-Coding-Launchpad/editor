@@ -25,6 +25,7 @@ const NOT_BACK =
   "OBS's own file name or folder could not be put back yet. It is tried again next time OBS links."
 
 const NAME = { parameterCategory: 'Output', parameterName: 'FilenameFormatting' }
+const isScene = (name, wanted) => name?.trim().toLowerCase() === wanted.toLowerCase()
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** OBS's file name setting for a lesson: its title, safe for a file, then the date and time. */
@@ -160,6 +161,16 @@ export function createObs({ watchScene = false } = {}) {
     })()
   }
 
+  /** Films the scene with this name, if OBS has one. Never while OBS is recording. */
+  async function toScene(wanted) {
+    const has = await ask('GetSceneList')
+    const scene = has?.scenes?.find(({ sceneName }) => isScene(sceneName, wanted))
+    if (!scene || isScene(has.currentProgramSceneName, wanted) || state.output !== 'off') return
+    if (!(await ask('SetCurrentProgramScene', { sceneName: scene.sceneName }))) return
+    const now = await ask('GetCurrentProgramScene') // he may have changed it again
+    if (now) set({ scene: now.currentProgramSceneName })
+  }
+
   function close() {
     const old = socket
     socket = null
@@ -276,6 +287,7 @@ export function createObs({ watchScene = false } = {}) {
     subscribe,
     close,
     forget,
+    toScene,
     /** Calls `listener(output, lengthMs)` each time OBS says what it is doing. */
     onOutput(listener) {
       outputListeners.add(listener)
@@ -294,9 +306,9 @@ export function createObs({ watchScene = false } = {}) {
      * Once OBS is recording, `{ aheadMs }`: how much its file already holds (0 for a new one,
      * undefined if it won't say); null if it is not. One already going is left as it is, but
      * `ours` that is paused goes on again. `setOurs(true)` as OBS is asked (it may start late, or
-     * this window close first), then false if it says no.
+     * this window close first), then false if it says no. A new one films `scene` if OBS has it.
      */
-    async start(setOurs, { title, ours } = {}) {
+    async start(setOurs, { title, ours, scene } = {}) {
       let aheadMs = 0
       await busy(async () => {
         if (state.output !== 'off') {
@@ -304,6 +316,7 @@ export function createObs({ watchScene = false } = {}) {
           aheadMs = (await ask('GetRecordStatus'))?.outputDuration
           return
         }
+        if (scene) await toScene(scene)
         await nameFile(title)
         if (state.output !== 'off' || !state.linked) return
         claim = setOurs

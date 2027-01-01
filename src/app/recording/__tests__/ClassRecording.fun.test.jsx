@@ -320,8 +320,9 @@ describe('when OBS is not right, the class goes on', () => {
     await says('explaining')
   })
 
-  it('on another scene it never records, and pauses if he changes scene', async () => {
+  it('with no Class scene it never records, and pauses if he changes scene', async () => {
     obs.scene = 'Desktop'
+    obs.scenes = ['Desktop']
     open()
     await says('Wrong OBS scene: won’t record')
     await click('Start Session')
@@ -408,6 +409,98 @@ describe('when OBS is not right, the class goes on', () => {
     act(() => obs.output('RESUMED'))
     await says('explaining')
     expect(obs.sent).toEqual(['StartRecord'])
+  })
+})
+
+// Ryan, 1 Jan 2027: "Can you change to that scene automatically?"
+describe('picks the Class scene itself', () => {
+  async function startOn(scene) {
+    obs.scene = scene
+    open()
+    await says('Wrong OBS scene: won’t record')
+    await click('Start Session')
+  }
+
+  it('at Start Session, whatever its capitals and spaces, before OBS records', async () => {
+    obs.scenes = ['Desktop', ' CLASS ']
+    await startOn('Desktop')
+    await says('explaining')
+    expect(obs.switched).toEqual([' CLASS '])
+    expect(obs.sent).toEqual(['StartRecord'])
+    expect(marks()).toEqual(['1 explain'])
+  })
+
+  it('at a Record press', async () => {
+    await startClass()
+    await click('❚❚ Pause')
+    await click('■ Stop')
+    await waitFor(() => expect(obs.state).toBe('STOPPED'))
+    act(() => obs.toScene('Desktop'))
+    await act(async () => recorder.record())
+    await says('explaining')
+    expect(obs.switched).toEqual(['Class'])
+  })
+
+  it('never again while it records: the scene he picks stands, and pauses it', async () => {
+    await startOn('Desktop')
+    await says('explaining')
+    act(() => obs.toScene('Desktop'))
+    await says('Wrong OBS scene · not recording')
+    await waitFor(() => expect(obs.state).toBe('PAUSED'))
+    setSession({ currentTaskId: 2 })
+    setSession({ teacherLive: TUTOR_LIVE })
+    await act(async () => recorder.record())
+    await says('Wrong OBS scene · not recording')
+    page.unmount() // nor after a reload
+    open()
+    await says('Wrong OBS scene · not recording')
+    expect(obs.switched).toEqual(['Class'])
+    expect(obs.scene).toBe('Desktop')
+    expect(obs.state).toBe('PAUSED')
+  })
+
+  it('asks nothing of OBS when it is on the Class scene already', async () => {
+    await startClass()
+    expect(obs.switched).toEqual([])
+  })
+
+  it('leaves the scene alone while OBS records something else', async () => {
+    obs.state = 'STARTED'
+    obs.scene = 'Desktop'
+    open()
+    await says('OBS is already recording: won’t record')
+    await click('Start Session')
+    await says('Not recording · OBS is already recording')
+    expect(obs.switched).toEqual([])
+  })
+
+  it('when OBS refuses, warns as before', async () => {
+    obs.cannot = ['SetCurrentProgramScene']
+    await startOn('Desktop')
+    await says('Not recording · pick “Class” in OBS')
+    expect(obs.switched).toEqual(['Class'])
+    expect(obs.sent).toEqual([])
+  })
+
+  it.each(['GetSceneList', 'SetCurrentProgramScene'])(
+    'when OBS never answers %s, the class has started and it warns as before',
+    async (request) => {
+      obs.silent = [request]
+      await startOn('Desktop')
+      expect(button('End Session')).toBeInTheDocument()
+      await waitFor(() => expect(status()).toHaveTextContent('pick “Class” in OBS'), {
+        timeout: 4000,
+      })
+      expect(obs.sent).toEqual([])
+    }
+  )
+
+  it('End Session while it looks for the scene never starts it', async () => {
+    obs.silent = ['GetSceneList']
+    await startOn('Desktop')
+    await click('End Session')
+    await waitFor(() => expect(recorder.starting).toBe(false), { timeout: 4000 })
+    expect(obs.sent).toEqual([])
   })
 })
 
