@@ -197,6 +197,13 @@
         // (state, currentTaskId, teacherLive, sandboxCode, etc.)
         ".write": "auth != null && ((auth.token.role === 'teacher' && (($lessonId.contains('~') && auth.token.handle != null && $lessonId.endsWith('~' + auth.token.handle)) || (!$lessonId.contains('~') && (auth.token.handle == null || auth.token.handle === 'ryan')))) || auth.token.role === 'admin')",
 
+        // "Show to class" / Go Live for All (source 'student'): the shown child keeps their own
+        // broadcast up to date. Only while a tutor has it running for them; they can't start or
+        // stop it, hand it to someone else, or turn "keep coding" into a take-over (mode).
+        "teacherLive": {
+          ".write": "auth != null && data.child('active').val() === true && data.child('source').val() === 'student' && data.child('sourceStudentId').val() === auth.uid && newData.child('active').val() === true && newData.child('source').val() === 'student' && newData.child('sourceStudentId').val() === auth.uid && newData.child('mode').val() === data.child('mode').val() && !newData.child('layout').exists() && !newData.child('publisher').exists() && (newData.child('sourceStudentName').val() === data.child('sourceStudentName').val() || newData.child('sourceStudentName').val() === data.parent().child('students').child(auth.uid).child('displayName').val())"
+        },
+
         // The Studio panel's class code for this class (robloxCodes above). Teachers/admins only.
         "classCode": {
           ".validate": "newData.isString() && newData.val().matches(/^[BCDFGHJKLMNPRSTVWXZ]{4}$/)"

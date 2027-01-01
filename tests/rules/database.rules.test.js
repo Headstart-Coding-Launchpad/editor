@@ -327,6 +327,36 @@ describe('HTML Inspector use', () => {
   })
 })
 
+describe('work shown to the class', () => {
+  const path = `sessions/${LESSON}/teacherLive`
+  const live = { active: true, source: 'student', sourceStudentId: STUDENT_ID }
+
+  beforeEach(async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) => ref(ctx, path).set(live))
+  })
+
+  it('lets only the shown child update it', async () => {
+    await assertSucceeds(ref(as.student, path).update({ code: 'print(2)', updatedAt: 2 }))
+    await assertSucceeds(ref(as.student, path).update({ 'pythonSlowMo/position': 1 }))
+    await assertFails(ref(as.otherStudent, path).update({ code: 'x' }))
+    await assertFails(ref(as.anonymous, path).update({ code: 'x' }))
+  })
+
+  it('does not let that child stop, hand over or change the kind of broadcast', async () => {
+    await assertFails(ref(as.student, path).remove())
+    await assertFails(ref(as.student, path).update({ active: false }))
+    await assertFails(ref(as.student, path).update({ sourceStudentId: OTHER_STUDENT_ID }))
+    await assertFails(ref(as.student, path).update({ source: 'teacher' }))
+    await assertFails(ref(as.student, path).update({ mode: 'panel' }))
+    await assertFails(ref(as.student, path).update({ sourceStudentName: 'Teacher' }))
+  })
+
+  it('does not let a child start one', async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) => ref(ctx, path).remove())
+    await assertFails(ref(as.student, path).set(live))
+  })
+})
+
 describe('Scratch slow-mo use', () => {
   const logPath = (id) => `sessions/${LESSON}/students/${id}/slowMoLog/t2`
 
