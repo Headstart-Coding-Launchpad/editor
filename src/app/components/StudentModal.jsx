@@ -2008,6 +2008,7 @@ export default function StudentModal({
                         task?.id
                       )}
                       onStateChange={handleScratchStateChange}
+                      keepStage
                     />
                   ) : teacherEditState === 'editing' &&
                     teacherEditor?.surface === 'files' &&
