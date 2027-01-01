@@ -84,10 +84,11 @@ export function classObsSaid(rec, output, now, { lengthMs, asked }) {
 }
 
 /** The link dropped: OBS may have closed, and its file ended, at any time since. */
-export const linkLost = (rec) => ({ ...rec, lost: true })
+export const linkLost = (rec, now) => (rec.lost ? rec : { ...rec, lost: now })
 
+/** Ended with the link still down: what came after it dropped is not counted as in the file. */
 export const finish = (rec, now) => ({
-  ...followObs(rec, 'on', now),
+  ...followObs(rec.lost ? followObs(rec, 'paused', rec.lost) : rec, 'on', now),
   stoppedAt: now,
   ...(rec.lost && { unsure: true }),
 })
