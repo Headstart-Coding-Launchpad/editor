@@ -2,6 +2,7 @@
 // and later lessons start from: neither may drop what `__meta__` holds. Real workspace.
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { hashSubmission } from '../../../badges/signals.js'
 import scratch from '../definition.js'
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
 
@@ -125,7 +126,7 @@ describe('a Run report and the attempt it logs', () => {
     expect(meta.stage.removedSprites).toEqual(['b', 'c'])
   }, 60000)
 
-  it('is the same attempt when only run-time state differs, keeping what was added', () => {
+  it('keeps the full state as the attempt, and hashes only the work itself', () => {
     const work = (x, score) => ({
       a: { blocks: 1 },
       __meta__: {
@@ -135,14 +136,13 @@ describe('a Run report and the attempt it logs', () => {
         stage: { taskId: 't1', sprites: { a: { x } }, backdropName: `${x}`, removedSprites: ['b'] },
       },
     })
-    const sent = scratch.wire.submission(work(1, 1))
-    expect(sent).toEqual(scratch.wire.submission(work(2, 2)))
-    expect(sent.__meta__).toEqual({
-      addedSprites: [dog],
-      stage: { taskId: 't1', removedSprites: ['b'] },
-    })
+    expect(scratch.wire.submission(work(1, 1))).toEqual(work(1, 1))
+    expect(hashSubmission(work(1, 1))).toBe(hashSubmission(JSON.stringify(work(2, 2))))
+    const more = work(1, 1)
+    more.__meta__.stage.removedSprites = ['b', 'c']
+    expect(hashSubmission(more)).not.toBe(hashSubmission(work(1, 1)))
     const moved = { a: {}, __meta__: { stage: { taskId: 't1', sprites: { a: { x: 5 } } } } }
-    expect(scratch.wire.submission(moved)).toEqual({ a: {} })
-    expect(scratch.wire.submission(null)).toBeNull()
+    expect(hashSubmission(moved)).toBe(hashSubmission({ a: {} }))
+    expect(hashSubmission(null)).toBeNull()
   })
 })

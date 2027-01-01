@@ -9,6 +9,7 @@
 // same code share a hash.
 import { stableHash } from '../shared/textUtils.js'
 import { encodeFileKey } from '../shared/fileKeys.js'
+import { comparableWork } from '../modules/scratch/madeVariables.js'
 import { TIMELINE_CONTEXTS } from './timeline.js'
 
 /** Where a signal happened: a lesson task, the teacher's session sandbox, or a personal sandbox. */
@@ -71,7 +72,7 @@ export function signalKey(id) {
 export function hashSubmission(submission) {
   if (submission == null) return null
   const text = typeof submission === 'string' ? submission : JSON.stringify(submission)
-  return (stableHash(text) >>> 0).toString(36)
+  return (stableHash(comparableWork(text)) >>> 0).toString(36)
 }
 
 // "NameError", "ZeroDivisionError", "ReferenceError", "KeyboardInterrupt"… as an error's name

@@ -1,5 +1,6 @@
 // "Make a variable called score": the task ticks when the CHILD makes it, and score is then theirs
 // to use, on this task and the next, with no `score` authored anywhere. Real workspace and Blockly.
+import { hashSubmission } from '../../../badges/signals.js'
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import * as Blockly from 'blockly'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -504,7 +505,7 @@ describe('a variable value, sent to the tutor', () => {
     const w = await open(flag(set), { ...over, check }, { calm: {} })
     const logged = () =>
       w.onCheckResult.mock.calls.map(([, s]) =>
-        JSON.stringify(definition.wire.submission(s.workspaceStates))
+        hashSubmission(definition.wire.submission(s.workspaceStates))
       )
     run()
     await waitFor(() => expect(logged()).toHaveLength(1), { timeout: 8000 })

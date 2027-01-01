@@ -2121,6 +2121,25 @@ describe('useSession', () => {
       )
     })
 
+    it('a Run that only moved the stage is a retry that keeps the newest state', async () => {
+      const { result } = renderHook(() => useSession('lesson-1'))
+      const work = (x) =>
+        JSON.stringify({ a: {}, __meta__: { stage: { taskId: 1, sprites: { a: { x } } } } })
+      const run = (x) =>
+        act(() => result.current.logAttempt('student-abc', 1, { submission: work(x) }))
+      await run(1)
+      firebaseMocks.update.mockClear()
+      firebaseMocks.set.mockClear()
+      await run(2)
+      expect(firebaseMocks.set).not.toHaveBeenCalled()
+      expect(firebaseMocks.update).toHaveBeenLastCalledWith(
+        { path: 'sessions/lesson-1/attemptLog/student-abc/1/mockHighlightId' },
+        { retries: 1, submission: work(2) }
+      )
+      await run(2)
+      expect(firebaseMocks.update).toHaveBeenLastCalledWith(expect.anything(), { retries: 2 })
+    })
+
     it('a failed scrub release neither bumps a Run attempt nor is bumped by one', async () => {
       const { result } = renderHook(() => useSession('lesson-1'))
       await act(async () => {
