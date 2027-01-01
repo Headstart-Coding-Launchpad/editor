@@ -2,11 +2,27 @@ import { useState } from 'react'
 import { decodeFileKey } from '../../../shared/fileKeys'
 import { highlightHtml } from '../../../shared/markdown'
 import { splitHighlightedLines } from '../../../shared/markdown/codeLines.js'
+import { findPointedLine, makePointer, readPointer } from '../../../shared/roblox/pointer.js'
+import { formatCanSeeTime as clock } from '../student-modal/studentCanSee.js'
+
 // The scripts of a child in the Studio panel, as they type them (currentFiles, sent by the panel
 // from the lesson's Studio folder only). It goes with the script they have open
 // (currentActiveFile) until the tutor picks another tab; picking the open one follows them again.
+// A click on a line points the child at it (`onPointAt`; absent for a panel that cannot show it).
 const tabStyle = (shown) => (shown ? { ...s.tab, ...s.tabShown } : s.tab)
-export default function PanelScripts({ student }) {
+// How a pointer stands, by readPointer's state. "Seen it" is Show me or Got it.
+function statusWords(state, where, at) {
+  if (state === 'changed') return `✏️ They changed ${where.replace(/^Line/, 'line')}`
+  if (state === 'seen' || state === 'done') return `👀 ${where} · Seen it ${clock(at)}`
+  if (state !== 'shown') return `👉 ${where} · Sent ${clock(at)}`
+  return (
+    <>
+      👉 {where} <span style={s.arrived}>✓ On their panel {clock(at)}</span>
+    </>
+  )
+}
+
+export default function PanelScripts({ student, taskId, onPointAt }) {
   const files = Object.entries(student.currentFiles ?? {}).map(([key, code]) => [
     decodeFileKey(key),
     String(code ?? ''),
@@ -24,6 +40,19 @@ export default function PanelScripts({ student }) {
   const short = (name) => {
     const end = name.split(' › ').at(-1)
     return names.filter((other) => other.split(' › ').at(-1) === end).length > 1 ? name : end
+  }
+  const pointing = onPointAt ? readPointer(student, taskId) : null
+  const pointed = pointing?.pointer
+  // Their words have gone once they change the line or press Got it; what they did stays to read.
+  const on = pointing && !['done', 'changed'].includes(pointing.state)
+  const line = on && pointed.file === shown ? findPointedLine(pointed, code, pointing.line) : null
+  const place = `${line ?? pointing?.line}`
+  const where =
+    pointed?.file === shown ? `Line ${place}` : `${short(pointed?.file ?? '')}, line ${place}`
+  function point(event, number) {
+    // Dragging over the code to copy it is not pointing (a key press on the button has no detail).
+    if (event.detail && String(window.getSelection() ?? '')) return
+    onPointAt(student.anonymousId, makePointer({ file: shown, code, line: number, taskId }))
   }
   return (
     <section style={s.pane} aria-label={`${student.displayName}’s scripts`}>
@@ -52,6 +81,20 @@ export default function PanelScripts({ student }) {
       {active && !open && (
         <p style={s.note}>They have another script open, outside the lesson’s folder.</p>
       )}
+      {pointing && (
+        <div style={s.pointing}>
+          <span role="status">{statusWords(pointing.state, where, pointing.at)}</span>
+          {on && (
+            <button
+              type="button"
+              className="btn-ghost-outline"
+              onClick={() => onPointAt(student.anonymousId, null)}
+            >
+              Stop pointing
+            </button>
+          )}
+        </div>
+      )}
       {shown == null ? (
         <p style={s.note}>No scripts in the lesson’s folder yet.</p>
       ) : (
@@ -60,13 +103,29 @@ export default function PanelScripts({ student }) {
             {splitHighlightedLines(highlightHtml(code, 'lua')).map((row, index) => (
               <span
                 key={index}
-                className="md-code-lines__row"
+                className={`md-code-lines__row${onPointAt ? ' point-row' : ''}${index + 1 === line ? ' point-row--on' : ''}`}
                 data-line={index + 1}
-                dangerouslySetInnerHTML={{ __html: `${row}\n` }}
-              />
+                data-testid={index + 1 === line ? 'pointed-line' : undefined}
+                onClick={onPointAt ? (event) => point(event, index + 1) : undefined}
+              >
+                {onPointAt && (
+                  // Its click is the row's.
+                  <button
+                    type="button"
+                    className="point-row__here"
+                    aria-label={`Point at line ${index + 1}`}
+                  >
+                    👉 Point here
+                  </button>
+                )}
+                <span dangerouslySetInnerHTML={{ __html: `${row}\n` }} />
+              </span>
             ))}
           </code>
         </pre>
+      )}
+      {onPointAt && shown != null && (
+        <p style={s.note}>Click any line to point {student.displayName} at it.</p>
       )}
     </section>
   )
@@ -118,6 +177,20 @@ const s = {
   },
   quiet: { paddingBottom: 8, fontSize: '0.8rem', color: 'var(--colour-muted)' },
   note: { margin: 0, padding: '10px 14px', fontSize: '0.9rem', color: 'var(--colour-muted)' },
+  pointing: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 44,
+    padding: '6px 14px',
+    background: '#eff6ff',
+    borderBottom: '1px solid #bfdbfe',
+    color: '#1e3a8a',
+    fontWeight: 700,
+    fontSize: '0.9rem',
+  },
+  arrived: { color: 'var(--colour-success-text)' },
   code: { flex: 1, margin: 0, padding: '12px 4px', overflow: 'auto', lineHeight: 1.6, tabSize: 4 },
   font: { fontFamily: 'var(--font-code)', fontSize: '0.9rem', fontVariantLigatures: 'none' },
 }

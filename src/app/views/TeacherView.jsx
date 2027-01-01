@@ -1617,6 +1617,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             onOpenRoster={() => setShowMatchDialog(true)}
             classControls={classControls}
             onHelpSeen={roblox.helpSeen}
+            onPointAt={roblox.pointAt}
             {...(roblox.onTask ? NOT_ON_ROBLOX_TASK : null)}
           />
         </aside>
