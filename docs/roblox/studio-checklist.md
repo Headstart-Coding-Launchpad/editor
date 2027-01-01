@@ -57,6 +57,20 @@ Roblox lesson.
       script outside the lesson's folder: the tutor sees only "another script".
 - [ ] A new task, then back: still "Correct!". Rejoin: the same.
 
+## Point at a line (1.4)
+
+- [ ] The tutor clicks a line: within a few seconds "Your tutor says: look here" tops the task with the right
+      line, Show me is the only filled button, and the tutor's window says "On their panel".
+- [ ] Show me, with the script shut, open and behind another tab: it comes to the front, scrolled to the
+      line, with the cursor at its end and **nothing selected**. Type a letter: only that letter is added.
+      Press Ctrl+Z: it goes.
+- [ ] The same on a line with an emoji or an accent, and on a blank line.
+- [ ] Studio asks for no new permission. Any red text in Output from LaunchPad?
+- [ ] Add a line above: the card's number goes up, and so does the mark in the tutor's window.
+- [ ] Change the line: a moment after the typing stops, "You changed that line", then it goes.
+- [ ] Got it, Stop pointing, another line and the next task each put the card away.
+- [ ] 👉 and 👍 are drawn.
+
 ## Look
 
 - [ ] At 1366 x 768 the big button is visible without scrolling on a three-step task.

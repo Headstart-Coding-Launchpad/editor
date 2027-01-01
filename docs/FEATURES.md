@@ -18,7 +18,7 @@ New lessons are composed lessons: each code task selects one of the workspace ty
 | Filesystem | Navigate, create, rename, move, and delete files and folders in a virtual file manager |
 | Desktop | A windowed desktop shell (icons, taskbar, draggable/resizable windows) hosting File Manager (with a Recycle Bin, search, and sort), Text Editor, Image Viewer, Paint, and a simulated Browser with a search engine |
 | Electronics | Build and test breadboard-style circuits with guided checks |
-| Roblox Studio | Follow steps to build in Roblox Studio, on the website or in the LaunchPad panel in Studio (joined with a 4-letter class code); nothing runs on the website. The panel checks the child's scripts and parts ("Check my work") and shows steps, hints, multiple-choice and short-answer quizzes, text slides, the lesson's introduction, a child's new badge and the class's coding moments. The tutor sees their scripts, check results, ticks, stuck, "says done" and quiz answers live, and can send a written hint or award a badge |
+| Roblox Studio | Follow steps to build in Roblox Studio, on the website or in the LaunchPad panel in Studio (joined with a 4-letter class code); nothing runs on the website. The panel checks the child's scripts and parts ("Check my work") and shows steps, hints, multiple-choice and short-answer quizzes, text slides, the lesson's introduction, a child's new badge and the class's coding moments. The tutor sees their scripts, check results, ticks, stuck, "says done" and quiz answers live, and can send a written hint, point at a line of their script or award a badge |
 
 ---
 

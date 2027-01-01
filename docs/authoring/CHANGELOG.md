@@ -37,6 +37,15 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2027-01-01
+
+- **Roblox lessons: the tutor can point at a line.** In the window on a child in the Studio panel, a click on
+  any line of their script shows it on that child's panel, with **Show me** to put their cursor there. Lessons
+  need nothing for it, and a hint need not say "look at line 5". Children need the new panel file (1.4) from
+  launchpadcoding.com/roblox/LaunchPad.lua; a 1.3 panel says it is old and otherwise works as before. See
+  [roblox.md](roblox.md#teacher-tools).
+  - Affects: roblox · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-31
 
 - **Session reports: new field `recording`.** When a tutor records a live class with OBS, the report
