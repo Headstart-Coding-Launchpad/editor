@@ -621,6 +621,35 @@ describe('what a shown child publishes after Submit and Run', () => {
     const sent = h.writers.updateTeacherLive.mock.calls.map(([payload]) => payload)
     expect(sent.filter((p) => p.taskId === 't2' && p.output === 'old\n')).toEqual([])
   })
+
+  it.each([
+    ['an HTML preview still loading', htmlLesson, 'handleRun'],
+    ['Run tests still going', pythonLesson, 'handleRunTests'],
+  ])('%s when the class moves on publishes nothing', async (label, lesson, method) => {
+    let finish, run
+    const held = () => new Promise((resolve) => (finish = resolve))
+    vi.spyOn(getLessonModule('html').runtime, 'waitForPreviewText').mockImplementation(held)
+    mockModuleRun('python', held)
+    const withTests = lesson()
+    withTests.tasks[0].tests = [{ id: 'a', check: { type: 'output', value: 'x' } }]
+    const h = renderStudentCodeState({
+      lesson: withTests,
+      currentTaskId: 't1',
+      session: shownLive(),
+    })
+    await actAsync(async () => {
+      run = h.result.current[method]()
+    })
+    actSync(() => h.result.current.resetForTaskChange())
+    h.update({ currentTaskId: 't2' })
+    h.writers.updateTeacherLive.mockClear()
+    await actAsync(async () => {
+      finish(method === 'handleRun' ? '' : { status: 'success' })
+      await run
+    })
+    const sent = h.writers.updateTeacherLive.mock.calls.map(([payload]) => payload)
+    expect(sent.filter((p) => p.runStatus === 'success')).toEqual([])
+  })
 })
 
 // ── Share snapshot ────────────────────────────────────────────────────────────

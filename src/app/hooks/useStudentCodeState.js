@@ -2379,6 +2379,7 @@ export function useStudentCodeState({
     setRunStatus('success')
 
     const taskIdAtRunTime = currentTaskIdRef.current
+    const epochAtRunTime = runEpochRef.current
     const newestFiles = workSinceRun(moduleType)
     const sandboxed = phaseRef.current === 'sandbox' // then the task is not checked
     mod.runtime.waitForPreviewText().then((text) => {
@@ -2418,7 +2419,8 @@ export function useStudentCodeState({
         passed = true
       }
       const nowFiles = newestFiles() // edited while the preview loaded
-      if (canPublishTeacherLive()) {
+      const moved = taskIdAtRunTime !== currentTaskIdRef.current
+      if (!moved && epochAtRunTime === runEpochRef.current && canPublishTeacherLive()) {
         publishTeacherLive({
           ranAt: Date.now(), // viewers rebuild a shown child's preview on this
           runStatus: 'success',
@@ -2795,6 +2797,7 @@ export function useStudentCodeState({
     if (isAlreadySolved()) return
     const sandboxed = phaseRef.current === 'sandbox' // then no result counts for the task
     const newest = workSinceRun(lesson?.type)
+    const startedAt = `${runEpochRef.current}|${currentTaskIdRef.current}`
     await scrubPreview.settleScrubPreview()
     badgeSignals.reportRunCode({
       work: code,
@@ -2861,17 +2864,17 @@ export function useStudentCodeState({
       const displayedOutput =
         results.find((r) => !r.passed)?.output ?? results[results.length - 1]?.output ?? ''
       if (sandboxed && phaseRef.current !== 'sandbox') return
-      // A stop triggered by navigating away must not overwrite the freshly reset
-      // state for the task the student moved to.
-      if (finalStatus !== 'stopped' || currentTaskId === currentTaskIdRef.current) {
+      // Nothing from a run the class moved on from reaches the new task's screen or tutor.
+      const moved = startedAt !== `${runEpochRef.current}|${currentTaskIdRef.current}`
+      if (!moved) {
         setTestResults(results)
         setOutput(displayedOutput)
         setRunStatus(finalStatus)
       }
-      if (finalStatus !== 'stopped' && !sandboxed) applyCheckFeedback(allPassed)
+      if (!moved && finalStatus !== 'stopped' && !sandboxed) applyCheckFeedback(allPassed)
       if (finalStatus !== 'stopped') updateSupportStageForAttempt(allPassed)
 
-      if (canPublishTeacherLive()) {
+      if (!moved && canPublishTeacherLive()) {
         publishTeacherLive({
           output: displayedOutput,
           runStatus: finalStatus,
@@ -2881,7 +2884,7 @@ export function useStudentCodeState({
       }
       const fields = { output: displayedOutput, runStatus: finalStatus }
       runSaveRecord(lesson.type, actor, newest)(currentTaskId, code, fields)
-      if (writesRunRecord(isWatched)) {
+      if (!moved && writesRunRecord(isWatched)) {
         await writeStudentRun(actor.anonymousId, {
           code: newest() ?? code, // as a Run: the tutor sees what was typed meanwhile
           output: displayedOutput,
