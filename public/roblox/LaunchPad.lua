@@ -15,14 +15,14 @@
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
--- The plugin does nothing inside Play (or Run).
+-- Inside Play (or Run) a second copy of the plugin starts. It only draws what the editing copy
+-- saved for it (PLAY_SETTING): no sign-in, no network, no writes and no reading of the place.
+local playing
 do
 	local known, editing = pcall(function()
 		return game:GetService("StudioTestService").EditModeActive
 	end)
-	if RunService:IsRunning() or (known and editing == false) then
-		return
-	end
+	playing = RunService:IsRunning() or (known and editing == false)
 end
 
 -- The public web settings the live site already ships in its JavaScript.
@@ -283,6 +283,10 @@ function core.followLine(was, lines, at)
 	end
 	while bottom < most - top and was[#was - bottom] == lines[#lines - bottom] do
 		bottom = bottom + 1
+	end
+	-- A blank line has no words of its own: words where it was are the child's, even with Enter after.
+	if was[at] == "" and top == at - 1 and lines[at] and lines[at] ~= "" then
+		return nil
 	end
 	if at <= top then
 		return at
@@ -2137,7 +2141,9 @@ function DRAW.tutorHint(parent, item, act)
 	local card = notice(parent, TUTOR)
 	symbolRow(card, "💡", "Hint from your tutor", TUTOR[3], 17, 1)
 	label(card, item.text, { TextSize = 20, TextColor3 = TUTOR[3], LayoutOrder = 2 })
-	gotIt(card, "gotIt", 3, act)
+	if not item.readOnly then
+		gotIt(card, "gotIt", 3, act)
+	end
 end
 
 -- The line the tutor points at: where it is, its words, and Show me; then Got it.
@@ -2160,8 +2166,14 @@ function DRAW.pointer(parent, item, act)
 	else
 		codeBox(card, item.text, 3)
 	end
+	if item.readOnly then
+		return
+	end
 	if seen then
 		gotIt(card, "gotLine", 4, act)
+		return
+	end
+	if not item.found then
 		return
 	end
 	local show = new("TextButton", {
@@ -2638,20 +2650,77 @@ end
 local NAME_SETTING = "LaunchPadName"
 local CODE_SETTING = "LaunchPadCode"
 local HINT_SETTING = "LaunchPadHintGone" -- the "at" of the hint they pressed Got it on
+local PLAY_SETTING = "LaunchPadPlay" -- { at, view }: the task on screen, for the copy inside Play
+local PLAY_STALE = 60 -- seconds: older than this and the editing copy is not there any more
 local NOT_SENT = "That didn't send. Try again."
+
+local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, false, 320, 600, 280, 360)
+local function makeWidget()
+	local made, widget = pcall(function()
+		return plugin:CreateDockWidgetPluginGuiAsync("LaunchPadPanel", info)
+	end)
+	if not made then
+		widget = plugin:CreateDockWidgetPluginGui("LaunchPadPanel", info)
+	end
+	widget.Title = "LaunchPad"
+	return widget
+end
+
+-- Inside Play: the task as the editing copy last drew it, until Stop. Real Studio decides whether
+-- the setting crosses over and the panel is drawn at all: docs/roblox/studio-checklist.md.
+if playing then
+	local panel, draw
+	local hintsOpen, stopped = nil, false
+	local function open(items)
+		for _, item in ipairs(items) do
+			if item.kind == "stuck" and hintsOpen ~= nil then
+				item.open = hintsOpen
+			end
+			if item.items then
+				open(item.items)
+			end
+		end
+	end
+	function draw()
+		local ok, view = pcall(function()
+			local saved = plugin:GetSetting(PLAY_SETTING)
+			if os.time() - saved.at > PLAY_STALE then
+				return nil
+			end
+			return HttpService:JSONDecode(saved.view)
+		end)
+		if not ok or type(view) ~= "table" then
+			view = {
+				screen = "playing",
+				body = { { kind = "text", text = "You're playing. Press Stop to get back to your steps.", bold = true, centre = true } },
+			}
+		end
+		open(view.body)
+		panel.draw(view)
+	end
+	panel = ui.create(makeWidget(), function(name)
+		if name == "hints" then
+			hintsOpen = not hintsOpen
+			draw()
+		end
+	end, function() end)
+	plugin.Unloading:Connect(function()
+		stopped = true
+	end)
+	task.spawn(function()
+		while not stopped do
+			draw()
+			task.wait(1)
+		end
+	end)
+	return
+end
 
 local toolbar = plugin:CreateToolbar("LaunchPad")
 local toolbarButton = toolbar:CreateButton("LaunchPad", "Open your LaunchPad lesson", "", "LaunchPad")
 toolbarButton.ClickableWhenViewportHidden = true
 
-local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Left, false, false, 320, 600, 280, 360)
-local made, widget = pcall(function()
-	return plugin:CreateDockWidgetPluginGuiAsync("LaunchPadPanel", info)
-end)
-if not made then
-	widget = plugin:CreateDockWidgetPluginGui("LaunchPadPanel", info)
-end
-widget.Title = "LaunchPad"
+local widget = makeWidget()
 
 local generation = 0 -- goes up on every join and leave; old loops stop
 local class = nil -- the class the child is in, or nil
@@ -2795,10 +2864,12 @@ local function studioView(view, task)
 			line = point.line,
 			text = core.cut(point.text, 200),
 			failed = point.failed,
+			found = point.item ~= nil,
 		}
 	end
 	-- One big button at a time: Show me first.
-	local style = (not point or point.state == "seen" or point.state == "changed") and "primary" or "quiet"
+	local waiting = point and point.item and (point.state == "new" or point.state == "shown")
+	local style = waiting and "quiet" or "primary"
 	if not checkable and record and record.doneAt then
 		view.screen = "done"
 		table.insert(body, pointer)
@@ -3077,9 +3148,55 @@ local function classView()
 	return view
 end
 
+-- The same screen with nothing to press, for the copy inside Play; nil when it is not a task.
+local function playView(view)
+	if view.screen ~= "studio" and view.screen ~= "done" and view.screen ~= "eyes" then
+		return nil
+	end
+	local checks = false
+	for _, item in ipairs(view.footer or {}) do
+		checks = checks or item.action == "check"
+	end
+	local function readOnly(items)
+		local out = {}
+		for index, item in ipairs(items) do
+			local copy = table.clone(item)
+			if copy.kind == "pointer" or copy.kind == "tutorHint" then
+				copy.readOnly = true
+			elseif copy.items then
+				copy.items = readOnly(copy.items)
+			end
+			out[index] = copy
+		end
+		return out
+	end
+	local words = checks and "Press Stop to check your work." or "Playing. Press Stop to carry on."
+	return {
+		screen = view.screen,
+		task = view.task,
+		dark = view.dark,
+		body = readOnly(view.body),
+		footer = { { kind = "note", text = words } },
+	}
+end
+
+local shared, sharedAt = nil, 0
+
+-- Saved when it changes, and now and then so the copy inside Play knows it is still current.
+local function share(view)
+	local forPlay = view and playView(view)
+	local words = forPlay and HttpService:JSONEncode(forPlay) or ""
+	if words ~= shared or (words ~= "" and os.time() - sharedAt >= HEARTBEAT) then
+		shared, sharedAt = words, os.time()
+		plugin:SetSetting(PLAY_SETTING, { at = sharedAt, view = words })
+	end
+end
+
 local function render()
 	if panel then
-		panel.draw(class and classView() or joinView())
+		local view = class and classView() or joinView()
+		panel.draw(view)
+		share(view)
 	end
 end
 
@@ -3598,23 +3715,27 @@ local function followPointer(c)
 	local index = table.find(c.scriptNames, point.file)
 	local script = index and c.scripts[index]
 	local lines = script and core.trimmedLines(script.source)
+	-- The tutor has this very script, and the child has stopped typing for a moment.
+	local settled = c.sent and c.sent.sight == c.sight and os.clock() - c.changedAt >= DRAFT_QUIET
 	local line = nil
-	if lines and point.was then
-		line = core.followLine(point.was, lines, point.line)
-	elseif lines then
-		line = core.findLine(pointer, lines, point.line)
-	end
-	-- The tutor has this very script, as the child has stopped typing for a moment.
-	local settled = c.sent and c.sent.sight == c.sight
-	if not line then
-		if settled then
-			-- Changed before they ever saw the card: there is nothing to tell them.
-			point.endsAt = point.state ~= "new" and os.clock() + CHANGED_SHOWN or nil
-			tellPointer(c, "changed")
+	if not lines then
+		point.item = nil -- renamed or deleted: nothing is known about the line, and it may come back
+	else
+		if point.was then
+			line = core.followLine(point.was, lines, point.line)
+		else
+			line = core.findLine(pointer, lines, point.line)
 		end
-		return
+		if not line then
+			if settled then
+				-- Changed before they ever saw the card: there is nothing to tell them.
+				point.endsAt = point.state ~= "new" and os.clock() + CHANGED_SHOWN or nil
+				tellPointer(c, "changed")
+			end
+			return
+		end
+		point.line, point.was, point.item = line, lines, script.item
 	end
-	point.line, point.was, point.item = line, lines, script.item
 	local showing = widget.Enabled and overlay == nil and pointShowing(c) ~= nil
 	if point.state == "new" then
 		if showing then
@@ -3623,7 +3744,7 @@ local function followPointer(c)
 	elseif point.state == "shown" and not showing then
 		point.state = "new"
 		write({ studentPointer = NULL })
-	elseif settled and said.line ~= line then
+	elseif settled and line and said.line ~= line then
 		tellPointer(c, point.state)
 	end
 end
@@ -4179,6 +4300,7 @@ plugin.Unloading:Connect(function()
 	local c = class
 	generation = generation + 1
 	class = nil
+	pcall(share, nil) -- the copy inside Play has nothing to show now
 	if c then
 		closeStreams(c)
 		pcall(goOffline, c) -- best effort; the tutor's 45 second rule covers the rest

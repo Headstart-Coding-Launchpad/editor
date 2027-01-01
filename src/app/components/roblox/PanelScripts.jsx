@@ -51,7 +51,11 @@ export default function PanelScripts({ student, taskId, onPointAt }) {
     pointed?.file === shown ? `Line ${place}` : `${short(pointed?.file ?? '')}, line ${place}`
   function point(event, number) {
     // Dragging over the code to copy it is not pointing (a key press on the button has no detail).
-    if (event.detail && String(window.getSelection() ?? '')) return
+    // Words selected anywhere else, or a press on Point here itself, point all the same.
+    const picked = window.getSelection()
+    const inCode =
+      String(picked ?? '') && event.currentTarget.parentNode.contains(picked.anchorNode)
+    if (event.detail && inCode && !event.target.closest('button')) return
     onPointAt(student.anonymousId, makePointer({ file: shown, code, line: number, taskId }))
   }
   return (

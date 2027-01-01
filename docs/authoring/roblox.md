@@ -256,6 +256,8 @@ the website join by the usual class link, and one class can mix the two.
   here" with the line and **Show me**, which puts their cursor there. The window says when it is on their
   panel, when they have seen it and when they changed it; **Stop pointing** takes it away. Nobody else
   sees it. It needs panel 1.4.
+- **While they are in Play:** a 1.4 panel keeps showing the task, its steps and your pointer, with nothing
+  to press; **Check my work** waits for Stop.
 - **Check my work:** the window shows the same card the child has, marked "student is seeing this", and
   the row says Passed, Not yet or Typo. The session report has each try and the hint it got.
 - **Says done** (a task with no `check`) and the ticks are the child's own word. The report has no ticks.

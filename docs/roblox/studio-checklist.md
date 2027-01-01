@@ -38,7 +38,7 @@ Roblox lesson.
 - [ ] Set PANEL_VERSION to 1.1 in a copy: the "panel is old" screen shows after Join, its address can be
       selected and copied, and Carry on for now goes to the lesson.
 - [ ] Tutor moves task, Pauses, unpauses: the panel follows within a few seconds.
-- [ ] Press Play and Stop: nothing from LaunchPad runs or errors inside Play, and the panel carries on.
+- [ ] Press Play and Stop: no red text from LaunchPad, and the panel carries on. The Play checks are below.
 - [ ] Wi-Fi off, tick a step, Wi-Fi on: banner shows, then the tick arrives.
 - [ ] Leave the class open for over an hour: it still updates (sign-in renewal).
 - [ ] Tutor removes the child: Join screen, and the row does not come back.
@@ -70,6 +70,18 @@ Roblox lesson.
 - [ ] Change the line: a moment after the typing stops, "You changed that line", then it goes.
 - [ ] Got it, Stop pointing, another line and the next task each put the card away.
 - [ ] 👉 and 👍 are drawn.
+
+## During Play (none of this can be checked outside Studio)
+
+- [ ] Press Play (F5) on a Roblox task: the panel is not black. It shows the task, its steps and ticks, and
+      "Press Stop to check your work." with no Help, Check my work or Show me.
+- [ ] Have the tutor point at a line while the child is playing: the card appears in Play. Stop pointing:
+      it goes. This shows the saved setting crosses into Play and the editing copy runs on.
+- [ ] Only the fallback "You're playing. Press Stop to get back to your steps." means the setting does
+      not cross over. An empty or black panel means Studio will not draw it there: note which.
+- [ ] The same with Play Here and Run (F8), and in both the client and server views. No pop-up, no red text.
+- [ ] Stop: the editing panel is as it was, and the child is still one row on the tutor's screen.
+- [ ] With two Studio windows open, Play in one may show the other's task: note it.
 
 ## Look
 

@@ -344,6 +344,8 @@ The tutor clicks a line of a script in their window on the child. Nothing goes t
 - **The card** tops a Roblox task: "Your tutor says: look here", the script and line, its words and **Show
   me**. While it waits, Show me is the one filled button and **Check my work** is an outline. After Show me
   it says "Look at line 5" with **Got it**.
+- **Show me** is there only once the panel has found the line. A script renamed or deleted since is not a
+  changed line: the card stays, without Show me, until the script is back or the pointer goes.
 - **Show me** opens the script with the cursor at the end of the line (`OpenScriptDocumentAsync`, then
   `RequestSetSelectionAsync` with both ends at the cursor: nothing is selected, so a key press cannot
   wipe the line). If Studio refuses, the card says "Open PadScript, line 5" and all else works.
@@ -351,8 +353,21 @@ The tutor clicks a line of a script in their window on the child. Nothing goes t
   (`core.findLine` and `findPointedLine`, held to `src/shared/__tests__/robloxPointer.cases.json`).
   From then on the panel follows that line as the script changes round it (`core.followLine`), so changing
   one `end` never jumps to another. The tutor's window marks the nearest match to `line`.
-- **Changed:** once the child stops typing for a moment and the words are gone, the card says "You
+- **Changed:** once the child stops typing for 1.5 s (the scripts sent while they type on do not count)
+  and the words are gone, or a pointed blank line has words on it, the card says "You
   changed that line" for 6 s and goes. If they had changed it before the card came, only the tutor is told.
 - It goes on **Got it**, **Stop pointing**, another line, or the next task (`setTaskId` clears both fields).
   Pause, the sandbox and the menu hide it until they end.
 - `line` is sent after the scripts, never per key.
+
+## 10. Play
+
+Studio starts a second copy of the plugin inside Play (and Run). It draws the panel and nothing else: no
+sign-in, no network, no writes, no reading of scripts or the place. The editing copy saves what it is
+showing to the plugin setting `LaunchPadPlay`, `{ at, view }` (`view` is a JSON string, empty when the
+child is not on a task), when it changes and every 15 s. It never leaves the PC.
+
+The copy inside Play shows that task with its steps, hint and pointer card, with no buttons to Help,
+Check, Show me or Got it (Stuck? See a hint still opens), and "Press Stop to check your work." With
+nothing saved in the last 60 s it says "You're playing. Press Stop to get back to your steps." That the
+setting crosses into Play, and that Studio draws the panel there, is a real-Studio check.

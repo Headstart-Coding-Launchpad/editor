@@ -38,7 +38,7 @@ function lua(value) {
 const folder = mkdtempSync(join(tmpdir(), 'launchpad-panel-'))
 const scripts = {
   core: `${core}\nlocal DATA = ${lua(cases)}\nlocal POINTERS = ${lua(pointers)}\nlocal PLUGIN = ${lua(plugin)}\n${here('core.lua')}`,
-  class: `do\n${here('studio.lua')}\nend\n${plugin}\ndo\n${here('class.lua')}\nend\n`,
+  class: `do\n${here('studio.lua')}\nend\nfunction LOAD_PLUGIN(game, plugin, workspace)\n${plugin}\nend\n${plugin}\ndo\n${here('class.lua')}\nend\n`,
 }
 for (const [name, script] of Object.entries(scripts)) {
   const file = join(folder, `${name}.lua`)

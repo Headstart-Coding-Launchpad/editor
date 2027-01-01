@@ -336,6 +336,24 @@ describe('a Roblox class on the tutor’s page', () => {
     })
 
     const teacherPointer = onPointAt.mock.calls[0][1]
+
+    // Words selected somewhere else must not swallow a press; a drag over the code is still a copy.
+    const elsewhere = document.body.appendChild(document.createElement('p'))
+    elsewhere.textContent = 'selected'
+    window.getSelection().selectAllChildren(elsewhere)
+    onPointAt.mockClear()
+    const here = within(card).getByRole('button', { name: 'Point at line 3' })
+    fireEvent.click(here, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(1)
+    const row = here.parentElement
+    fireEvent.click(row.lastChild, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(2)
+    window.getSelection().selectAllChildren(row.lastChild)
+    fireEvent.click(row.lastChild, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(2)
+    window.getSelection().removeAllRanges()
+    elsewhere.remove()
+
     const status = () => within(card).getByRole('status')
     const pointed = () => within(card).queryByTestId('pointed-line')
     const sent = { ...coding, teacherPointer }

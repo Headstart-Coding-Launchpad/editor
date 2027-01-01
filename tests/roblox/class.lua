@@ -157,4 +157,66 @@ PRESS("•••") PRESS("Leave class") RUN(3) eq("seen is kept", said().state, 
 panel.inputs.code = "KMTR" PRESS("Join") RUN(5) has("rejoined", SCREEN(), "Look at line 1")
 SET(ME .. "/teacherPointer", nil) SET(ME .. "/studentPointer", nil) move(3) RUN(30) lacks("next task", SCREEN(), "Look at") eq("clean", me("studentPointer"), nil)
 
+-- typing on and on along the pointed line: the send every few seconds is not "they stopped"
+local BASE = "local a = 1\n\nfor i = 1, 3 do\n\tprint(i)\nend"
+script.Draft = BASE
+move(1) RUN(30)
+point("q1", 4, "\tprint(i)")
+for i = 1, 24 do script.Draft = string.gsub(BASE, "print%(i%)", "print(i" .. string.rep("x", i) .. ")") RUN(0.5) end
+eq("still typing", said().state, "shown") lacks("not told yet", SCREEN(), "changed that line")
+RUN(4) eq("stopped typing", said().state, "changed")
+
+-- a pointed blank line, typed on and then Enter: not the next blank line; a line added far above is not it
+script.Draft = BASE RUN(4)
+point("q2", 2, "", { above = "local a = 1", gap = 1 })
+script.Draft = "-- top\n" .. BASE RUN(4) eq("moved down", said().line, 3) eq("still waiting", said().state, "shown")
+script.Draft = "-- top\nlocal a = 1\nlocal b\nfor i = 1, 3 do\n\tprint(i)\nend" RUN(1)
+script.Draft = "-- top\nlocal a = 1\nlocal b = 2\n\nfor i = 1, 3 do\n\tprint(i)\nend" RUN(4)
+eq("blank typed on", said().state, "changed") eq("its own line", said().line, 3)
+
+-- a script renamed or deleted is not a changed line, and Show me waits until the line is found
+script.Draft = BASE RUN(4)
+point("q3", 4, "\tprint(i)") has("found", SCREEN(), "Show me")
+script.Name = "Other name" RUN(8)
+eq("renamed", said().state, "shown") lacks("not changed", SCREEN(), "changed that line") lacks("no Show me", SCREEN(), "Show me")
+script.Name = "CountdownScript" RUN(4) has("back again", SCREEN(), "Show me")
+point("q4", 1, "local a = 1", { file = "Start Line › Nope" }) has("card", SCREEN(), "look here") lacks("nothing to show", SCREEN(), "Show me")
+
+-- Play: a second copy of the plugin, which only draws what the first one saved
+local function playCopy()
+	local calls, real, shared = {}, game, plugin
+	local http = real:GetService("HttpService")
+	local function touched(what) return function() table.insert(calls, what) error(what) end end
+	local fake = { GetService = function(_, name)
+		if name == "RunService" then return { IsRunning = function() return true end } end
+		if name == "HttpService" then return setmetatable({ RequestAsync = touched("request"), CreateWebStreamClient = touched("stream") }, { __index = http }) end
+		if name == "ScriptEditorService" or name == "StudioService" then table.insert(calls, name) end
+		return real:GetService(name)
+	end }
+	local widget = Instance.new("DockWidget")
+	local unload = {}
+	local copy = { Unloading = { Connect = function(_, f) table.insert(unload, f) end },
+		GetSetting = function(_, k) return shared:GetSetting(k) end, SetSetting = touched("setting"),
+		CreateToolbar = touched("toolbar"), CreateDockWidgetPluginGuiAsync = function() return widget end }
+	LOAD_PLUGIN(fake, copy, setmetatable({}, { __index = function() table.insert(calls, "workspace") end }))
+	local edit = WIDGET
+	local function on(f) WIDGET = widget local out = f() WIDGET = edit return out end
+	return { calls = calls, screen = function() return on(SCREEN) end, press = function(words) on(function() PRESS(words) end) end,
+		stop = function() for _, f in ipairs(unload) do f() end end }
+end
+move(4) RUN(30)
+point("q5", 4, "\tprint(i)", { taskId = "4" })
+local play = playCopy()
+RUN(3)
+has("play: task", play.screen(), "Again") has("play: steps", play.screen(), "Type") has("play: pointer", play.screen(), "CountdownScript, line 4")
+has("play: wait", play.screen(), "Press Stop to check your work") lacks("play: no check", play.screen(), "Check my work") lacks("play: no Show me", play.screen(), "Show me")
+lacks("play: no help", play.screen(), "Help") lacks("play: no menu", play.screen(), "•••")
+SET(ME .. "/teacherPointer", nil) SET(ME .. "/studentPointer", nil) RUN(30)
+lacks("play: follows", play.screen(), "look here") has("play: still there", play.screen(), "Again")
+RUN(120) has("play: still fresh", play.screen(), "Again")
+PRESS("•••") PRESS("Leave class") RUN(3)
+has("play: nothing to show", play.screen(), "You're playing. Press Stop to get back to your steps.") lacks("play: gone", play.screen(), "Again")
+eq("play touches nothing", table.concat(play.calls, ","), "")
+play.stop()
+
 print(good .. " good, " .. bad .. " bad, " .. (ERRORS or 0) .. " errors")
