@@ -80,7 +80,11 @@ describe('tool checks', () => {
   })
 
   it('lists unformatted files', () => {
-    const exec = answers(1, '', '[warn] src/a.js\n[warn] Code style issues found.\n')
+    const exec = answers(
+      1,
+      '',
+      '[\u001b[33mwarn\u001b[39m] src/a.js\n[warn] Code style issues found.\n'
+    )
     expect(checkPrettier(root, ['src/a.js'], exec)).toEqual({
       status: 'fail',
       details: ['src/a.js'],

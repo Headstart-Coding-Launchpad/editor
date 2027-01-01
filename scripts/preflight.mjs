@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { describeBreach, sizeBreaches, snapshot } from './size-ratchet.mjs'
 
 const SHOWN = 4
@@ -39,7 +40,8 @@ export function run(command, args, cwd) {
 }
 
 function lines(text) {
-  return text
+  // Tools colour their output when FORCE_COLOR is set, even into a pipe.
+  return stripVTControlCharacters(text)
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
