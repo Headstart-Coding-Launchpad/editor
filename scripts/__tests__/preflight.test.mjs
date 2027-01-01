@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   checkChangelog,
   checkDocs,
@@ -11,6 +12,7 @@ import {
   checkSize,
   exitCode,
   formatTable,
+  isMain,
   preflight,
   run,
 } from '../preflight.mjs'
@@ -91,6 +93,15 @@ describe('tool checks', () => {
     })
   })
 
+  it('lints the whole tree, not only some folders', () => {
+    let asked
+    checkLint(root, (command, args) => {
+      asked = args
+      return answers(0, '[]')()
+    })
+    expect(asked.slice(1)).toEqual(['--format', 'json', '.'])
+  })
+
   it('lists lint errors and ignores warnings', () => {
     const report = [
       {
@@ -169,6 +180,54 @@ describe('authoring changelog', () => {
     expect(checkChangelog(root, changes(CHANGELOG), diff(6)).status).toBe('fail')
     write(CHANGELOG, entry('- **New.**', TAG, '  - One more thing.'))
     expect(checkChangelog(root, changes(CHANGELOG), diff(7)).status).toBe('fail')
+  })
+})
+
+describe('authoring changelog: which entries must be tagged', () => {
+  const CHANGELOG = 'docs/authoring/CHANGELOG.md'
+  const changes = (...files) => ({ base: 'abc', files, untracked: [] })
+  const log = (...body) => ['# Log', '', '## 2027-01-01', '', ...body, ''].join('\n')
+
+  it('keeps a flush-left tag line with the entry above it', () => {
+    write(CHANGELOG, log('- **New.**', TAG.trim()))
+    const exec = answers(0, '@@ -4,0 +5,2 @@\n+- **New.**\n')
+    expect(checkChangelog(root, changes(CHANGELOG), exec).status).toBe('pass')
+  })
+
+  it('wants a new entry, not only an edit to an old one', () => {
+    write(CHANGELOG, log('- **Old.**', '  Fixed typo.', TAG))
+    const exec = answers(0, '@@ -6 +6 @@\n-  Fixd typo.\n+  Fixed typo.\n')
+    const result = checkChangelog(root, changes(CHANGELOG, 'docs/authoring/python.md'), exec)
+    expect(result.status).toBe('fail')
+  })
+
+  it('lets a typo fix in an old untagged entry through, first line included', () => {
+    write(CHANGELOG, log('- **Old.**', '  Fixed typo.'))
+    for (const diff of [
+      '@@ -6 +6 @@\n-  Fixd typo.\n+  Fixed typo.\n',
+      '@@ -5 +5 @@\n-- **Odl.**\n+- **Old.**\n',
+    ]) {
+      expect(checkChangelog(root, changes(CHANGELOG), answers(0, diff)).status).toBe('pass')
+    }
+  })
+
+  it('still checks a new entry added beside an edited old first line', () => {
+    write(CHANGELOG, log('- **New.**', '', '- **Old.**'))
+    const exec = answers(0, '@@ -5 +5,3 @@\n-- **Odl.**\n+- **New.**\n+\n+- **Old.**\n')
+    const result = checkChangelog(root, changes(CHANGELOG), exec)
+    expect(result.details).toHaveLength(1)
+    expect(result.details[0]).toContain('**New.**')
+  })
+})
+
+describe('run as a command', () => {
+  it('still runs when started through a junction or symlink', () => {
+    const real = path.resolve(root, 'real', 'preflight.mjs')
+    const linked = path.resolve(root, 'link', 'preflight.mjs')
+    const realpath = (file) => (file === linked ? real : file)
+    expect(isMain(linked, pathToFileURL(real).href, realpath)).toBe(true)
+    expect(isMain(path.resolve(root, 'other.mjs'), pathToFileURL(real).href, realpath)).toBe(false)
+    expect(isMain(undefined, pathToFileURL(real).href, realpath)).toBe(false)
   })
 })
 

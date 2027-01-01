@@ -2,7 +2,7 @@
 // Each row is pass, FAIL or COULD NOT CHECK, and anything but a pass on every row exits 1. A check
 // only passes on positive evidence from its tool, so a crash never reads as a pass. Read only.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
@@ -101,8 +101,8 @@ export function checkPrettier(root, files, exec = run) {
 }
 
 export function checkLint(root, exec = run) {
-  const dirs = ['src', 'cli', 'scripts'].filter((dir) => existsSync(path.join(root, dir)))
-  const result = tool(root, 'eslint/bin/eslint.js', ['--format', 'json', ...dirs], exec)
+  // The whole tree, as CI does; eslint.config.js says what to ignore.
+  const result = tool(root, 'eslint/bin/eslint.js', ['--format', 'json', '.'], exec)
   if (!result) return unknown(`eslint ${NOT_INSTALLED}`)
   if (result.code !== 0 && result.code !== 1) return crashed(result)
   let report
@@ -153,8 +153,10 @@ function entries(text) {
   const out = []
   let open = null
   text.split(/\r?\n/).forEach((line, index) => {
-    if (/^(- |#)/.test(line)) open = null
-    if (line.startsWith('- ')) {
+    // A tag line written flush left still belongs to the entry above it.
+    const starts = line.startsWith('- ') && !line.startsWith('- Affects:')
+    if (starts || line.startsWith('#')) open = null
+    if (starts) {
       open = { start: index + 1, end: index + 1, lines: [] }
       out.push(open)
     }
@@ -173,11 +175,18 @@ function endsWithTag(entry) {
   return /^- Affects: .+ · Existing lessons: .+ · Resolves: .+$/.test(tag)
 }
 
-// Line numbers added or changed, from `git diff -U0`.
-function addedLines(diff) {
-  const added = new Set()
-  for (const [, start, count = '1'] of diff.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
-    for (let i = 0; i < Number(count); i++) added.add(Number(start) + i)
+// The entries this branch added, from `git diff -U0`. An added first line that only replaces a removed
+// one is an edit to an old entry, not a new entry.
+function newEntries(all, diff) {
+  const added = []
+  for (const hunk of diff.split(/^(?=@@ )/m)) {
+    const header = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(hunk)
+    if (!header) continue
+    const from = Number(header[1])
+    const to = from + Number(header[2] ?? 1)
+    const inside = all.filter((entry) => entry.start >= from && entry.start < to)
+    const replaced = hunk.match(/^-- (?!Affects:)/gm)?.length ?? 0
+    added.push(...inside.slice(0, Math.max(0, inside.length - replaced)))
   }
   return added
 }
@@ -191,17 +200,13 @@ export function checkChangelog(root, { base, files, untracked }, exec = run) {
   const file = path.join(root, CHANGELOG)
   if (!existsSync(file)) return fail([`${CHANGELOG} is missing`])
   const all = entries(readFileSync(file, 'utf8'))
-  let touched = all
+  let fresh = all
   if (!untracked.includes(CHANGELOG)) {
     const result = exec('git', ['diff', '-U0', base, '--', CHANGELOG], root)
     if (result.code !== 0) return crashed(result)
-    const added = addedLines(result.stdout)
-    touched = all.filter((entry) => {
-      for (let n = entry.start; n <= entry.end; n++) if (added.has(n)) return true
-      return false
-    })
+    fresh = newEntries(all, result.stdout)
   }
-  const untagged = touched.filter((entry) => !endsWithTag(entry))
+  const untagged = fresh.filter((entry) => !endsWithTag(entry))
   if (untagged.length) {
     return fail(
       untagged.map(
@@ -210,7 +215,7 @@ export function checkChangelog(root, { base, files, untracked }, exec = run) {
       )
     )
   }
-  if (triggers.length && !touched.length) {
+  if (triggers.length && !fresh.length) {
     return fail([`${CHANGELOG} changed but has no new entry, and these changed:`, ...triggers])
   }
   return pass()
@@ -266,7 +271,12 @@ export function formatTable(rows) {
 
 export const exitCode = (rows) => (rows.every((row) => row.status === 'pass') ? 0 : 1)
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Node gives import.meta.url as the real path; argv[1] may come through a junction or symlink.
+export function isMain(argv1, url, realpath = realpathSync) {
+  return Boolean(argv1) && realpath(path.resolve(argv1)) === fileURLToPath(url)
+}
+
+if (isMain(process.argv[1], import.meta.url)) {
   const rows = preflight(process.argv[2])
   console.log(formatTable(rows))
   process.exitCode = exitCode(rows)
