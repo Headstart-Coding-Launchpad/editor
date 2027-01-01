@@ -27,6 +27,7 @@ export function RecordingPartBar({ at, length, onSlide, onDrop }) {
       className="recording-part-bar"
       onPointerDown={(event) => {
         if (event.button || fingerRef.current != null) return
+        event.preventDefault() // Keeps focus on the range: its blur would let go.
         fingerRef.current = event.pointerId
         event.currentTarget.setPointerCapture?.(event.pointerId)
         follow(event)
@@ -63,7 +64,10 @@ export function RecordingPartBar({ at, length, onSlide, onDrop }) {
 /** The speeds to choose from, in a row under the controls (never over the video), in sight. */
 export function RecordingPartSpeeds({ rates, rate, onPick }) {
   const rowRef = useRef(null)
-  useEffect(() => rowRef.current.scrollIntoView?.({ block: 'nearest' }), [])
+  // A block body: newer Chrome returns a Promise here, which React would call as a cleanup.
+  useEffect(() => {
+    rowRef.current.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   return (
     <div ref={rowRef} className="recording-part-speeds" role="group" aria-label="Video speed">
       {rates.map((each) => (

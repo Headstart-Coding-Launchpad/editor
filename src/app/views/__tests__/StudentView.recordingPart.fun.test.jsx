@@ -624,6 +624,20 @@ describe('solo: move about in the part, and change its speed', { timeout: 20000 
     expect(onlyPlayer().setPlaybackRate).toHaveBeenCalledWith(2)
   })
 
+  it('closes the speed row where scrollIntoView returns a promise, as new Chrome does', async () => {
+    const before = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = () => Promise.resolve()
+    try {
+      const { user, card, player } = await play()
+      act(() => player.send(1))
+      await user.click(within(card).getByRole('button', { name: 'Speed 1x' }))
+      await user.click(within(card).getByRole('button', { name: '1.25x' }))
+      expect(within(card).queryByRole('group', { name: 'Video speed' })).toBeNull()
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
+  })
+
   it('offers only the speeds this video has, and no button when it has one', async () => {
     const { user, card, player } = await play()
     player.rates = [1, 1.5, 2]

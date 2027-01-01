@@ -109,7 +109,6 @@ export default function RecordingPartPlayer(props) {
     const place = placeRef?.current
     const at = place?.key === placeKey ? place.time : endingRef.current ? pause : start
     setTime(at)
-    const wanted = rateRef.current
     setRate(1)
     // A part already finished this visit comes back to its card.
     if (!two || phaseRef.current !== 'ended') setPhase('ready')
@@ -147,7 +146,8 @@ export default function RecordingPartPlayer(props) {
               setView('big')
             }
             if (data === PLAYING) {
-              if (!played && wanted !== 1) ask(playerRef, 'setPlaybackRate', wanted)
+              if (!played && rateRef.current !== 1)
+                ask(playerRef, 'setPlaybackRate', rateRef.current)
               played = true
               const can = ask(playerRef, 'getAvailablePlaybackRates') ?? []
               setRates(SPEEDS.filter((speed) => can.includes(speed)))
@@ -266,7 +266,9 @@ export default function RecordingPartPlayer(props) {
   }
   /** The bar is moving: the video follows, short of the end so that it can't finish the part. */
   function slide(seconds) {
-    const at = Math.min(Math.max(from, to - 1), from + Math.max(0, seconds))
+    // Already in the last second: a move forward must not take it back.
+    const cap = Math.max(from, to - 1, Math.min(time, to - 0.1))
+    const at = Math.min(cap, from + Math.max(0, seconds))
     seekRef.current = { at, held: true }
     setTime(at)
     ask(playerRef, 'seekTo', at, false)
