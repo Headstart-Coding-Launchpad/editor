@@ -5,6 +5,7 @@ import {
   finish,
   followClass,
   forReport,
+  linkLost,
   newClassRecording,
   recordNow,
   yourGo,
@@ -108,4 +109,14 @@ it('takes every child’s name out of what the presentation window reads', () =>
   expect(filmed.shownResponses.r).toMatchObject({ text: 'Hi', showName: false })
   expect(filmed.students.a.currentCode).toBe('x')
   expect(withoutNames(null)).toBeNull()
+})
+
+it('counts nothing after the link to OBS dropped, unless OBS is heard still recording', () => {
+  const dropped = linkLost(newClassRecording(SEEN, 100_000), 160_000)
+  const onward = followClass(dropped, { taskId: 2 }, 200_000)
+  expect(partsOf(finish(onward, 500_000))).toMatchObject({ 1: { end: 60 }, 2: { end: 60 } })
+  expect(finish(onward, 500_000).unsure).toBe(true)
+
+  const back = classObsSaid(onward, 'on', 300_000, asked)
+  expect(partsOf(finish(back, 500_000))[2].end).toBe(400)
 })

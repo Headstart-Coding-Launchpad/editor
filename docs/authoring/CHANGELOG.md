@@ -46,6 +46,10 @@ Entries written before 2026-09-29 are not tagged.
   panel also stays on the task, read-only, while the child is in Play (to be confirmed in real Studio). See
   [roblox.md](roblox.md#teacher-tools).
   - Affects: roblox · Existing lessons: no changes needed · Resolves: none
+- **Session reports: `recording` marks in the class sandbox have `taskId: null`.** They used to carry the
+  task the class had left. `files[].unsure` is now also `true` when OBS closed and the file's end is not
+  known. See [session-reports.md](session-reports.md#recording).
+- Affects: session reports · Existing lessons: no changes needed · Resolves: none
 
 ## 2026-12-31
 

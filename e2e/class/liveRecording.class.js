@@ -27,6 +27,7 @@ const LESSON = {
     python(1, 'Say hello', 'Hello'),
     python(2, 'Say goodbye', 'Goodbye'),
     { id: 3, taskType: 'information', title: 'Well done', explainer: 'That is all for today.' },
+    { ...python(4, 'Say it louder', 'HELLO'), priority: 'optional' },
   ],
 }
 const TURNS = {
@@ -39,6 +40,9 @@ const TURNS = {
 /** OBS with no password, kept here so that a reload finds it as it was. */
 async function pretendObs(context, obs) {
   let socket = null
+  let filmed = 0 // ms in the file before the last pause
+  let since = null // when it last went on
+  const length = () => filmed + (since ? Date.now() - since : 0)
   const event = (eventType, eventData) =>
     socket?.send(JSON.stringify({ op: 5, d: { eventType, eventData } }))
   await context.addInitScript(() => localStorage.setItem('headstart_obs_password', ''))
@@ -52,7 +56,7 @@ async function pretendObs(context, obs) {
       const responseData = {
         outputActive: obs.output !== 'STOPPED',
         outputPaused: obs.output === 'PAUSED',
-        outputDuration: 0, // real OBS always says; without it a pause reads as pressed in OBS
+        outputDuration: length(), // without it a pause reads as pressed in OBS
         currentProgramSceneName: obs.scene,
       }
       const answer = { requestType: d.requestType, requestId: d.requestId, responseData }
@@ -60,6 +64,8 @@ async function pretendObs(context, obs) {
       if (!TURNS[d.requestType]) return undefined
       obs.asked.push(d.requestType)
       obs.output = TURNS[d.requestType]
+      filmed = d.requestType === 'StartRecord' ? 0 : length()
+      since = ['STARTED', 'RESUMED'].includes(obs.output) ? Date.now() : null
       return event('RecordStateChanged', { outputState: `OBS_WEBSOCKET_OUTPUT_${obs.output}` })
     })
     tell(0, {})
@@ -187,8 +193,24 @@ test('one press a task: only him explaining and showing how it is done', async (
   // A reload picks it up, and End Session stops it and keeps the times.
   await page.reload()
   await says('explaining')
-  await tutor.endSession()
+  await page.waitForTimeout(20_000) // what makes a task filmed
+  await tutor.endSession({ leaveReport: true })
   await expect.poll(() => obs.output).toBe('STOPPED')
+
+  // The report says what was not filmed, before anything else: he never got to the last two.
+  const line = page.getByTestId('filmed-line')
+  await expect(line).toContainText('Not filmed: task')
+  await expect(line).toContainText('Say it louder | slide 3 Well done')
+  await expect(line).not.toContainText('may be wrong')
+  await expect(line).toBeInViewport({ ratio: 1 })
+  const row = (title) => page.getByRole('cell', { name: title })
+  await expect(row('Say goodbye').getByText('Filmed', { exact: true })).toBeVisible()
+  await expect(row('Say it louder').getByText('Not filmed')).toBeVisible()
+  await shot(page, '9-report')
+  await row('Say it louder').scrollIntoViewIfNeeded()
+  await shot(page, '9-report-tasks')
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+
   expect(obs.asked.filter((what) => what === 'StartRecord')).toHaveLength(1)
   const [report] = await readReports(LESSON.id)
   const { files } = report.recording

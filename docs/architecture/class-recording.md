@@ -2,7 +2,8 @@
 
 The tutor's screen records a live class with OBS, so each task can be cut into the explanation and
 "how it's done" (Ryan OK'd the sketch on 31 December 2026). This is step 1: it films the right parts and
-keeps the times. **Not built:** the words, the cutting and the after-class screen (step 2).
+keeps the times, and the session report says what was not filmed. **Not built:** the words, the cutting and
+the after-class screen (step 2).
 
 Tutors only, and only in a browser where OBS has been linked (the recording strip,
 [recording.md](../authoring/recording.md)). Everywhere else nothing shows and nothing runs. Children's
@@ -63,6 +64,35 @@ Take out the `pauses` to turn a time into a place in the file. A task's `recordi
 (its first kept mark), `pause` (its first `demo`) and `end`.
 `src/app/recording/__tests__/classRecording.test.js` does exactly this.
 
+A task the class came back to is two or more separate stretches, with other tasks between them in the
+file. Its `start` and `end` as above would take those in, so put its stretches together in the cut video
+first (or keep only one). Leave out a task that was not filmed (below): it gets no `recordingPart`. Marks
+with `taskId` null are the class sandbox: filmed, but for no task.
+
+## What was not filmed
+
+The session report opens with a yellow line, "Not filmed: task 4, 6 … | slide 5 …", and Task Summary has
+**Filmed** or **Not filmed** under each task's name. When nothing is missing the line is a plain grey
+"Every task was filmed".
+
+**The skip rule.** A task's filmed time is its `explain` and `demo` marks, less OBS's pauses, added up over
+every visit and every file. A task the children do needs 20 seconds, an information slide 5. **Your go**
+alone does not count.
+
+- **Every task of the lesson counts, reached or not**, so an optional task the class skipped is "Not
+  filmed": a child doing the lesson alone has no video for it. What only solo children or only a class get
+  (`taskMode`, and the Badge Summary slide) does not count and has no mark.
+- **The class sandbox** counts for no task.
+- **Slides** are only in the line. The report keeps no list of them, so they come from the lesson as it is
+  now: on an old report, a slide added since shows as not filmed.
+- **Without the lesson** (deleted, or Admin still loading it) the line has names but no numbers, leaves out
+  the slides, and counts only the tasks the class went to: any other may be one only solo children get.
+- **If OBS closed or the link dropped** and its file cannot be vouched for (`unsure`), the line adds that it
+  may be wrong: check the video. A link that came back with OBS still recording as expected is fine.
+- Nothing shows for a class that was not recorded, or in the "In progress" report while it is recording.
+
+It is worked out when the report is opened. Nothing more is stored.
+
 ## Code
 
 | File | What it does |
@@ -70,6 +100,8 @@ Take out the `pauses` to turn a time into a place in the file. A task's `recordi
 | `src/app/recording/classRecording.js` | Pure: what each press and each change in the class does to the marks, what is wrong, the report |
 | `src/app/recording/useClassRecorder.js` | Runs it for `TeacherView`: the OBS link, the browser's list, keeping OBS in step |
 | `src/app/recording/ClassRecordingBar.jsx` | The status and buttons in the top row, and the line or banner under it |
+| `src/app/recording/filmedTasks.js` | Pure: which tasks and slides were filmed, from a report and its lesson |
+| `src/app/recording/FilmedLine.jsx` | The report's line, and the mark under a task's name (`TeacherReportModal`) |
 | `src/app/recording/namesOff.js` | The class without names, for the presentation window |
 | `src/app/deck/classRecorderDeck.js` | The two deck keys ([stream-deck.md](stream-deck.md)) |
 
