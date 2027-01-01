@@ -11,7 +11,7 @@
       "inlineStyles": 0
     },
     "app/hooks/useSession.js": {
-      "lines": 2733,
+      "lines": 2735,
       "suppressions": 0,
       "inlineStyles": 0
     },
@@ -31,7 +31,7 @@
       "inlineStyles": 12
     },
     "app/views/TeacherView.jsx": {
-      "lines": 1844,
+      "lines": 1845,
       "suppressions": 6,
       "inlineStyles": 4
     },
@@ -52,7 +52,7 @@
     }
   },
   "totals": {
-    "lines": 232050,
+    "lines": 232195,
     "suppressions": 166,
     "inlineStyles": 1041
   }
