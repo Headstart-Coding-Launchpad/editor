@@ -69,6 +69,7 @@ describe('which tasks', () => {
       ],
       slides: [{ number: 4, title: 'Slide 5' }],
       unsure: false,
+      hasLesson: true,
     })
   })
 
@@ -77,12 +78,31 @@ describe('which tasks', () => {
     expect(tasks).toEqual([{ number: null, title: 'Task 9' }])
   })
 
-  it('without the lesson, knows only the slides the class went to', () => {
+  it('leaves out what only a class gets, which needs no video, but counts it in the numbers', () => {
+    const live = {
+      tasks: [
+        { id: 1, taskMode: 'live' },
+        info(2, { taskMode: 'live' }),
+        { id: 3 },
+        info(4, { informationType: 'badges' }),
+      ],
+    }
+    expect(filmedTasks(reportOf([file([])], [1, 3]), live)).toMatchObject({
+      byTask: { 3: false },
+      tasks: [{ number: 3, title: 'Task 3' }],
+      slides: [],
+    })
+  })
+
+  it('without the lesson, says nothing of tasks the class never went to, or of slides', () => {
     const taskTimeline = [1, 2, 5].map((taskId) => ({ taskId, startedAt: 1 }))
-    const marks = [mark(0, 1, 'explain'), mark(5, 2, 'explain')]
-    const { slides, tasks } = filmedTasks(reportOf([file(marks)], [2, 4], { taskTimeline }), null)
-    expect(slides).toEqual([{ number: null, title: undefined }]) // slide 5
-    expect(tasks).toEqual([{ number: null, title: 'Task 4' }])
+    const marks = [mark(0, 1, 'explain'), mark(5, 4, 'theirGo')]
+    const report = reportOf([file(marks)], [2, 3, 4], { taskTimeline })
+    expect(filmedTasks(report, null)).toMatchObject({
+      byTask: { 2: false, 4: false },
+      tasks: [{ title: 'Task 2' }, { title: 'Task 4' }],
+      slides: [],
+    })
   })
 })
 

@@ -6,7 +6,8 @@ import { followObs } from './recording'
 // { id, startedAt, stoppedAt, obsAhead, pauses: [{ at, until }], marks: [{ at, taskId, is }] },
 // kept in recordingStore.js like a solo recording. `pauses` is what OBS did, `marks` what the class
 // was doing, from each `at` to the next. The rest is what decides the next mark: `taskId`, `live`,
-// `childWork`, `wrongScene`, `byHand` (he paused it) and `base` (explain, theirGo or demo).
+// `childWork`, `wrongScene`, `byHand` (he paused it) and `base` (explain, theirGo or demo). In the
+// class `sandbox` a mark is for no task. `lost`: OBS has not been heard from since the link dropped.
 
 export const storeOf = (sessionKey) => `class ${sessionKey}`
 export const isClassScene = (name) => name?.trim().toLowerCase() === 'class'
@@ -25,9 +26,10 @@ function whatNow({ wrongScene, childWork, byHand, base }) {
 
 const mark = (rec, at) => {
   const is = whatNow(rec)
+  const taskId = rec.sandbox ? null : rec.taskId
   const last = rec.marks.at(-1)
-  if (last?.is === is && last.taskId === rec.taskId) return rec
-  return { ...rec, marks: [...rec.marks, { at, taskId: rec.taskId, is }] }
+  if (last?.is === is && last.taskId === taskId) return rec
+  return { ...rec, marks: [...rec.marks, { at, taskId, is }] }
 }
 
 export const newClassRecording = (seen, now) =>
@@ -48,6 +50,7 @@ export const newClassRecording = (seen, now) =>
 /** The parts of the class that decide what is recorded. */
 export const classNow = (session) => ({
   taskId: session.currentTaskId ?? null,
+  sandbox: session.state === 'sandbox',
   live: !!session.teacherLive?.active && session.teacherLive.source === 'teacher',
   childWork:
     (!!session.teacherLive?.active && session.teacherLive.source === 'student') ||
@@ -73,14 +76,21 @@ export const recordNow = (rec, now) =>
 /** OBS said what it is doing. `asked`: LaunchPad had it do that, so it is not his doing in OBS. */
 export function classObsSaid(rec, output, now, { lengthMs, asked }) {
   if (output === 'off') return finish(rec, now)
-  const next = followObs(rec, output, now, lengthMs)
+  const next = followObs(rec.lost ? { ...rec, lost: false } : rec, output, now, lengthMs)
   if (asked) return next
   if (output === 'paused' && RECORDS[doing(rec)]) return pauseByHand(next, now)
   if (output === 'on' && ['paused', 'theirGo'].includes(doing(rec))) return recordNow(next, now)
   return next
 }
 
-export const finish = (rec, now) => ({ ...followObs(rec, 'on', now), stoppedAt: now })
+/** The link dropped: OBS may have closed, and its file ended, at any time since. */
+export const linkLost = (rec) => ({ ...rec, lost: true })
+
+export const finish = (rec, now) => ({
+  ...followObs(rec, 'on', now),
+  stoppedAt: now,
+  ...(rec.lost && { unsure: true }),
+})
 
 /** Why nothing can be recorded, as [before the class, during it], or null. */
 export function whyNot({ state: { linked, busy, saved, output }, wrongScene }) {

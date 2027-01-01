@@ -1,4 +1,4 @@
-import { filterTasksByMode, flattenTasks } from '../../shared/taskUtils'
+import { filterTasksByMode, flattenTasks, getEffectiveTaskMode } from '../../shared/taskUtils'
 import { RECORDS } from './classRecording'
 import { unpaused } from './recording'
 
@@ -21,10 +21,10 @@ function filmedMs(files) {
 
 /**
  * Which of the class's tasks were filmed (docs/architecture/class-recording.md), or null when it
- * was not recorded or still is: { byTask: { taskId: filmed or not }, tasks, slides, unsure }.
- * `tasks` and `slides` are what was not filmed, as { number, title }. The report has every task's
- * name but not its number, and of the slides only the ids of those the class went to: the rest
- * comes from the lesson, when there is one.
+ * was not recorded or still is: { byTask: { taskId: filmed or not }, tasks, slides, unsure,
+ * hasLesson }. `tasks` and `slides` are what was not filmed, as { number, title }. What only a
+ * class or only solo children get is left out. The report cannot tell those, nor the slides or
+ * any number: that comes from the lesson. Without it, only the tasks the class went to count.
  */
 export function filmedTasks(report, lesson) {
   const files = report?.recording?.files ?? []
@@ -32,24 +32,30 @@ export function filmedTasks(report, lesson) {
   const ms = filmedMs(files)
   const isFilmed = (id, least) => (ms[id] ?? 0) >= least
 
-  const inLesson = flattenTasks(lesson?.tasks)
+  const hasLesson = !!lesson?.tasks
   const inClass = flattenTasks(filterTasksByMode(lesson?.tasks, 'live'))
   const numberOf = (id) => inClass.findIndex((task) => String(task.id) === String(id)) + 1 || null
-  const soloOnly = (id) => !numberOf(id) && inLesson.some((task) => String(task.id) === String(id))
   const named = (id, title) => ({ number: numberOf(id), title })
+  const needsVideo = (task) => getEffectiveTaskMode(task) === 'both'
+  const noVideo = new Set(
+    flattenTasks(lesson?.tasks).flatMap((task) => (needsVideo(task) ? [] : String(task.id)))
+  )
+  const visits = [...(report.taskTimeline ?? []), ...files.flatMap((file) => file.marks)]
+  const wentTo = new Set(visits.map(({ taskId }) => String(taskId)))
+  const counts = (id) => (hasLesson ? !noVideo.has(id) : wentTo.has(id))
 
-  const summary = (report.taskSummary ?? []).filter((task) => !soloOnly(task.taskId))
+  const summary = (report.taskSummary ?? []).filter((task) => counts(String(task.taskId)))
   const byTask = Object.fromEntries(
     summary.map(({ taskId }) => [taskId, isFilmed(taskId, TASK_MS)])
   )
-  const wentTo = new Set((report.taskTimeline ?? []).map(({ taskId }) => String(taskId)))
-  const slides = lesson
-    ? inClass.filter((task) => task.taskType === 'information')
-    : [...wentTo].filter((id) => !(id in byTask)).map((id) => ({ id }))
+  const slides = inClass.filter((task) => task.taskType === 'information' && needsVideo(task))
   return {
     byTask,
     tasks: summary.filter((t) => !byTask[t.taskId]).map((t) => named(t.taskId, t.title)),
-    slides: slides.filter((t) => !isFilmed(t.id, SLIDE_MS)).map((t) => named(t.id, t.title)),
+    slides: slides
+      .filter((t) => !isFilmed(t.id, SLIDE_MS))
+      .map((t) => named(t.id, t.title || 'Untitled')),
     unsure: files.some((file) => file.unsure),
+    hasLesson,
   }
 }

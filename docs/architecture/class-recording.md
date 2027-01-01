@@ -66,7 +66,8 @@ Take out the `pauses` to turn a time into a place in the file. A task's `recordi
 
 A task the class came back to is two or more separate stretches, with other tasks between them in the
 file. Its `start` and `end` as above would take those in, so put its stretches together in the cut video
-first (or keep only one). Leave out a task that was not filmed (below): it gets no `recordingPart`.
+first (or keep only one). Leave out a task that was not filmed (below): it gets no `recordingPart`. Marks
+with `taskId` null are the class sandbox: filmed, but for no task.
 
 ## What was not filmed
 
@@ -79,13 +80,15 @@ every visit and every file. A task the children do needs 20 seconds, an informat
 alone does not count.
 
 - **Every task of the lesson counts, reached or not**, so an optional task the class skipped is "Not
-  filmed": a child doing the lesson alone has no video for it. Tasks only solo children get do not count
-  and have no mark.
+  filmed": a child doing the lesson alone has no video for it. What only solo children or only a class get
+  (`taskMode`, and the Badge Summary slide) does not count and has no mark.
+- **The class sandbox** counts for no task.
 - **Slides** are only in the line. The report keeps no list of them, so they come from the lesson as it is
   now: on an old report, a slide added since shows as not filmed.
-- **Without the lesson** (deleted, or Admin still loading it) the line has names but no numbers, and only
-  counts the slides the class went to ("1 slide").
-- **If the link to OBS dropped** (`unsure`), the line adds that it may be wrong: check the video.
+- **Without the lesson** (deleted, or Admin still loading it) the line has names but no numbers, leaves out
+  the slides, and counts only the tasks the class went to: any other may be one only solo children get.
+- **If OBS closed or the link dropped** and its file cannot be vouched for (`unsure`), the line adds that it
+  may be wrong: check the video. A link that came back with OBS still recording as expected is fine.
 - Nothing shows for a class that was not recorded, or in the "In progress" report while it is recording.
 
 It is worked out when the report is opened. Nothing more is stored.

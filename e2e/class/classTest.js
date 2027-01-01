@@ -156,8 +156,10 @@ class Tutor extends Person {
     await expect(this.studentRow(name)).toHaveCount(0)
   }
 
-  /** Ends the session and closes the report, leaving Restart Session ready. */
-  /** `leaveReport`: the report stays open, for a flow that looks at it. */
+  /**
+   * Ends the session and closes the report, leaving Restart Session ready. With `leaveReport` the
+   * report stays open, for a flow that looks at it.
+   */
   async endSession({ leaveReport = false } = {}) {
     await this.page.getByRole('button', { name: 'End Session' }).click()
     await this.page

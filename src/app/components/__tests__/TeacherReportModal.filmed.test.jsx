@@ -60,8 +60,19 @@ describe('the session report of a class recorded with OBS', () => {
 
   it('gives names with no numbers when the lesson is not loaded', () => {
     const { line } = open(PARTLY, {})
-    expect(line).toHaveTextContent('Not filmed: Ask a name · Count to ten')
-    expect(line).not.toHaveTextContent('task')
+    expect(line).toHaveTextContent('Not filmed: Ask a name')
+    expect(line).not.toHaveTextContent(/task|Count to ten/) // never reached: it may be solo only
+  })
+
+  it('puts each number by its own name when a task has none', () => {
+    const tasks = lesson.tasks.filter((task) => task.id !== 20) // taken out since
+    const { line } = open(PARTLY, { lesson: { ...lesson, tasks } })
+    expect(line).toHaveTextContent('Not filmed: Ask a name · task 3 Count to ten | slide 2')
+  })
+
+  it('only speaks for the tasks it knows of when the lesson is not loaded', () => {
+    const { line } = open(recordingOf([{ at: 0, taskId: 10, is: 'explain' }]), {})
+    expect(line).toHaveTextContent('Every task the class went to was filmed')
   })
 
   it('warns that it may be wrong when the link to OBS dropped', () => {
