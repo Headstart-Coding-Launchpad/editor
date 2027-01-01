@@ -118,9 +118,10 @@ describe('selectScratchInitialProject with a cross-lesson carry', () => {
     ).toEqual({ starter: true })
   })
 
-  it('leaves behind what the child did in the earlier lesson', () => {
+  it('leaves behind what the child did, and where the stage stood, in the earlier lesson', () => {
     const did = { taskId: 2, actions: [{ type: 'sprite_added' }] }
-    const scratchState = { a: {}, __meta__: { addedSprites: [], did } }
+    const stage = { taskId: 2, removedSprites: ['cat'] } // ids repeat between lessons
+    const scratchState = { a: {}, __meta__: { addedSprites: [], did, stage } }
     const crossLesson = { state: 'found', work: { kind: 'blocks', scratchState } }
     expect(
       selectScratchInitialProject({ task, taskId: 2, readSavedCode: () => null, crossLesson })

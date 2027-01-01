@@ -14,7 +14,7 @@ import {
 import { evaluateScratchWorkWithoutRun, verifyScratchTask } from './checkVerification.js'
 import { evaluateScratchCheckCase } from './checkCases.js'
 import { SCRATCH_CHECK_CATALOG } from './checks.js'
-import { starterBlocksOf, withoutShownVariables } from './madeVariables.js'
+import { starterBlocksOf, withoutRunState } from './madeVariables.js'
 import { parseScratchSandboxStarter } from './sandboxStarter.js'
 import {
   identityFromStored,
@@ -326,7 +326,7 @@ export default defineModule({
     },
   },
   storage: recordStorage({ workKey: 'state' }),
-  wire: jsonWire({ submission: withoutShownVariables }),
+  wire: jsonWire({ submission: withoutRunState }),
   // Generic work slot (useStudentCodeState): the Blockly workspace states, owned by the Scratch
   // workspace (selectScratchInitialProject loads them; handleScratchCheck reports checks). Restored
   // blocks are pushed to it; the slot holds what it last reported (null until then).

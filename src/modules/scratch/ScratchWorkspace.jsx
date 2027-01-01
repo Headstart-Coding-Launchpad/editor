@@ -2929,7 +2929,7 @@ export default function ScratchWorkspace({
       if (BlocklyRef.current) {
         workspaceStates = {}
         // What the child added is work too: the tutor's copy (and later lessons) keep it.
-        if (childDone().length && pendingSyncRef.current) emitWorkspaceState()
+        if (pendingSyncRef.current) emitWorkspaceState()
         const meta = lastEmittedStateRef.current?.__meta__
         if (meta) workspaceStates.__meta__ = meta
         addShownVariables(workspaceStates) // this run's, not the last save's

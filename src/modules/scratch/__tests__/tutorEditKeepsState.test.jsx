@@ -2,6 +2,7 @@
 // and later lessons start from: neither may drop what `__meta__` holds. Real workspace.
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import scratch from '../definition.js'
 import ScratchWorkspace from '../ScratchWorkspace.jsx'
 
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -100,4 +101,48 @@ describe("a child's Run reports what they added", () => {
     const meta = report.mock.calls.at(-1)[1].workspaceStates.__meta__
     expect(meta?.addedSprites?.map((s) => s.id)).toEqual(['dog'])
   }, 60000)
+})
+
+describe('a Run report and the attempt it logs', () => {
+  it('sends the current stage even when a save is still waiting', async () => {
+    const report = vi.fn()
+    const r = render(
+      <ScratchWorkspace
+        task={{ ...task, check: { type: 'run_attempted' } }}
+        initialStates={childWork}
+        onStateChange={vi.fn()}
+        onCheckResult={report}
+        runtimeKey="k2"
+      />
+    )
+    await ready(r.container)
+    const crosses = r.getAllByTitle('Remove sprite')
+    fireEvent.click(crosses[crosses.length - 2]) // Cow
+    fireEvent.click(r.getByText('Remove', { selector: 'button' }))
+    fireEvent.click(r.getAllByLabelText('Run')[0])
+    await waitFor(() => expect(report).toHaveBeenCalled())
+    const meta = report.mock.calls.at(-1)[1].workspaceStates.__meta__
+    expect(meta.stage.removedSprites).toEqual(['b', 'c'])
+  }, 60000)
+
+  it('is the same attempt when only run-time state differs, keeping what was added', () => {
+    const work = (x, score) => ({
+      a: { blocks: 1 },
+      __meta__: {
+        addedSprites: [dog],
+        variableValues: { score },
+        shownVariables: { taskId: 't1', at: x, values: { score } },
+        stage: { taskId: 't1', sprites: { a: { x } }, backdropName: `${x}`, removedSprites: ['b'] },
+      },
+    })
+    const sent = scratch.wire.submission(work(1, 1))
+    expect(sent).toEqual(scratch.wire.submission(work(2, 2)))
+    expect(sent.__meta__).toEqual({
+      addedSprites: [dog],
+      stage: { taskId: 't1', removedSprites: ['b'] },
+    })
+    const moved = { a: {}, __meta__: { stage: { taskId: 't1', sprites: { a: { x: 5 } } } } }
+    expect(scratch.wire.submission(moved)).toEqual({ a: {} })
+    expect(scratch.wire.submission(null)).toBeNull()
+  })
 })

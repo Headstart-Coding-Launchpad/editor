@@ -48,12 +48,19 @@ export const sentVariables = (task, created, values) => ({
   })),
 })
 
-/** Work as an attempt logs it: the shown values carry a time, so the same blocks would differ. */
-export function withoutShownVariables(states) {
-  if (!states?.__meta__?.shownVariables) return states
+/**
+ * Work as an attempt logs it: what a Run changes (values, where the sprites stand, the backdrop)
+ * is left out, so the same work is the same attempt. Added and removed things stay.
+ */
+export function withoutRunState(states) {
+  if (!states?.__meta__) return states
   const { __meta__, ...blocks } = states
   const meta = { ...__meta__ }
   delete meta.shownVariables
+  delete meta.variableValues
+  delete meta.stage
+  const { taskId, removedSprites } = __meta__.stage ?? {}
+  if (removedSprites?.length) meta.stage = { taskId, removedSprites }
   return Object.keys(meta).length ? { ...states, __meta__: meta } : blocks
 }
 
