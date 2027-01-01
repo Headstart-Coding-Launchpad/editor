@@ -111,7 +111,7 @@ export function followObs(rec, output, now, lengthMs) {
 }
 
 /** `ms` with every pause before it taken out. */
-const unpaused = (rec, ms) =>
+export const unpaused = (rec, ms) =>
   (rec.pauses ?? []).reduce(
     (at, p) => at - Math.max(0, Math.min(ms, p.until ?? Infinity) - p.at),
     ms

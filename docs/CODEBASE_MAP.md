@@ -168,6 +168,7 @@ Docs: `docs/authoring/recording.md`; for a live class `docs/architecture/class-r
 | `recording.js` | Pure: `newRecording` (waiting, `startedAt: null`), `startRecording`, `currentTask`, `reachTask`, `markYourGo`, `stepLine` / `scriptLine`, `followObs` / `isPaused` / `inFileTime` (paused time taken out), `restartTask` / `lastRestart` / `cutSpans` (the bad takes), `stopRecording`, `taskStarts` (going back, passing through), `cuttingFile` (the `rec-cut` input), `copyList`, `clockSince` |
 | `useClassRecorder.js`, `classRecording.js` | A live class recorded with OBS, for `TeacherView`: the hook (null unless OBS is linked), and the pure part (`newClassRecording`, `followClass`, `yourGo`, `pauseByHand`, `recordNow`, `classObsSaid`, `trouble`, `forReport`) |
 | `ClassRecordingBar.jsx` | `ClassRecordingControls` in `TeacherSessionControls`, `ClassRecordingLine` in `TeacherTimers` |
+| `filmedTasks.js`, `FilmedLine.jsx` | What a class's recording missed, for `TeacherReportModal`: `filmedTasks(report, lesson)` (pure), `FilmedLine` at the top and `FilmedMark` under each task's name |
 | `namesOff.js` | `useNamesOff`: the session without children's names, for the presentation window while anything is recorded |
 | `recordingStore.js` | localStorage list per lesson shared by the strip and the frame (`useRecordings`, `readRecordings`, `writeRecordings`, `updateRecording`), the Pause between tasks choice, and the tab's own recording in sessionStorage; `useAnyRecording` (any lesson, any tab still open: the strip's `holdRecording` lock) |
 

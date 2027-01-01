@@ -421,15 +421,16 @@ teacher's clock, like `startedAt`. Added 2026-10-09.
 ## recording
 
 A live class recorded with OBS: the times to cut it by. Never a name or a file path. All times are ms on
-the tutor's computer. Added 2026-12-31. How to cut by it: [class-recording.md](../architecture/class-recording.md).
+the tutor's computer. Added 2026-12-31. How to cut by it, and what counts as filmed (20 seconds of a task, 5
+of a slide): [class-recording.md](../architecture/class-recording.md).
 
 | Path | Meaning |
 |---|---|
 | `recording.files[]` | One per OBS file, oldest first. More than one if it was stopped and started again. |
 | `files[].startedAt`, `files[].stoppedAt` | When the file began and ended. Match the file by its start time. |
 | `files[].pauses[]` | `{ at, until }`: when OBS was paused, so not in the file. |
-| `files[].marks[]` | `{ at, taskId, is }`, each lasting until the next: `explain`, `theirGo`, `demo` (how it's done), `paused`, `childWork` or `wrongScene`. Keep only `explain` and `demo`. |
-| `files[].unsure` | `true` when the link to OBS dropped, so the pauses may be wrong. Check by eye. |
+| `files[].marks[]` | `{ at, taskId, is }`, each lasting until the next: `explain`, `theirGo`, `demo` (how it's done), `paused`, `childWork` or `wrongScene`. Keep only `explain` and `demo`. `taskId` is null in the class sandbox. |
+| `files[].unsure` | `true` when the link to OBS dropped, so the pauses or the end may be wrong. Check by eye. |
 
 ## Typing
 

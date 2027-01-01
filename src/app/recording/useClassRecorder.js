@@ -10,6 +10,7 @@ import {
   followClass,
   forReport,
   isClassScene,
+  linkLost,
   newClassRecording,
   pauseByHand,
   recordNow,
@@ -121,6 +122,9 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
   }, [saved, sessionKey])
 
   useEffect(() => (id ? holdRecording(id) : undefined), [id])
+  useEffect(() => {
+    if (id && !linked) change(linkLost)
+  }, [id, linked, change])
 
   const stop = useCallback(() => {
     dropped.current = true
@@ -131,16 +135,16 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
     obs.stop()
   }, [obs, going, change])
 
-  const { taskId, live, childWork } = seen ?? {}
+  const { taskId, sandbox, live, childWork } = seen ?? {}
   // Ended from here or anywhere else, even with OBS still starting.
   const over = session?.state === 'ended' || (!!id && session?.state === 'waiting')
   useEffect(() => {
     if (over) stop()
     else if (id && taskId !== undefined) {
-      const now = { taskId, live, childWork, ...(linked && { wrongScene }) }
+      const now = { taskId, sandbox, live, childWork, ...(linked && { wrongScene }) }
       change((r, at) => followClass(r, now, at))
     }
-  }, [over, id, taskId, live, childWork, linked, wrongScene, stop, change])
+  }, [over, id, taskId, sandbox, live, childWork, linked, wrongScene, stop, change])
 
   // OBS does what the class needs; if it will not, it is asked again only when that changes.
   const sync = useCallback(async () => {

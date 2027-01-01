@@ -201,6 +201,26 @@ describe('recording a live class', () => {
   })
 })
 
+it('goes on filming in the class sandbox, but for no task', async () => {
+  await startClass()
+  setSession({ state: 'sandbox' })
+  await says('explaining')
+  setSession({ state: 'active' })
+  await click('Your go ▶')
+  setSession({ state: 'sandbox' })
+  setSession({ state: 'active' })
+  await says('Their go')
+  expect(obs.sent).toEqual(['StartRecord', 'PauseRecord'])
+  expect(marks()).toEqual([
+    '1 explain',
+    'null explain',
+    '1 explain',
+    '1 theirGo',
+    'null theirGo',
+    '1 theirGo',
+  ])
+})
+
 describe('nothing is left filming', () => {
   it('End Session while OBS is starting stops it once it starts', async () => {
     obs.hold = true
@@ -340,6 +360,36 @@ describe('when OBS is not right, the class goes on', () => {
     act(() => obs.output('STOPPED'))
     await says('Not recording')
     expect(anyRecording).toBe(false)
+  })
+
+  const unsure = () => recorder.report().files[0].unsure
+
+  it('is unsure of the file when OBS closed and never came back before End Session', async () => {
+    await startClass()
+    expect(unsure()).toBeUndefined()
+    obs.closed = true
+    act(() => obs.drop())
+    setSession({ currentTaskId: 2 })
+    await click('End Session')
+    expect(unsure()).toBe(true)
+  })
+
+  it('is unsure of the file when OBS came back no longer recording', async () => {
+    await startClass()
+    act(() => obs.drop())
+    obs.state = 'STOPPED'
+    await click('Try again')
+    await says('Not recording')
+    expect(unsure()).toBe(true)
+  })
+
+  it('is sure of it when the link came back and OBS had gone on', async () => {
+    await startClass()
+    act(() => obs.drop())
+    await click('Try again')
+    await says('explaining')
+    await click('End Session')
+    expect(unsure()).toBeUndefined()
   })
 
   it('never says it is paused when OBS would not pause', async () => {
