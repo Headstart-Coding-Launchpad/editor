@@ -171,6 +171,8 @@ export function useClassRecorder({ sessionKey, session, lesson, startSession }) 
     dropped.current = false
     setStarting(true)
     if (!obs.get().linked) await obs.relink()
+    // Only before it records: a scene he picks during it stands, and pauses it.
+    if (!dropped.current && !isClassScene(obs.get().scene)) await obs.toScene('Class')
     const { linked: is, output: does, scene } = obs.get()
     if (!dropped.current && is && does === 'off' && isClassScene(scene)) {
       asked.current = true

@@ -156,7 +156,7 @@ function Waiting({ rec, change, width, obs, state, onCancel }) {
     setStarting(true)
     const recording = await obs.start(
       (ours) => change((r) => ({ ...r, obs: ours, obsStopped: false })),
-      { title: rec.lessonTitle, ours: rec.obs }
+      { title: rec.lessonTitle, ours: rec.obs, scene: 'Recording' }
     )
     setStarting(false)
     if (recording) begin(recording.aheadMs)

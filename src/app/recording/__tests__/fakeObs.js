@@ -26,6 +26,9 @@ export function fakeObs() {
     cannotPause: false, // its quality is "Same as stream": it says yes and goes on
     lengthMs: 0, // how much it has recorded, when asked
     scene: 'Class', // what it films
+    scenes: ['Desktop', 'Class'], // the scenes it has
+    switched: [], // the scenes it was asked to film
+    silent: [], // requests it never answers
     settings: { name: '%CCYY own', folder: 'C:/Videos' },
     used: null, // its settings as it started its last recording
     mute: false, // says nothing on connecting until hello()
@@ -81,6 +84,23 @@ export function fakeObs() {
         )
       if (requestType === 'GetCurrentProgramScene')
         return reply({ result: true }, { currentProgramSceneName: obs.scene })
+      if (obs.silent.includes(requestType)) return
+      if (requestType === 'GetSceneList')
+        return reply(
+          { result: true },
+          {
+            currentProgramSceneName: obs.scene,
+            scenes: obs.scenes.map((sceneName, sceneIndex) => ({ sceneIndex, sceneName })),
+          }
+        )
+      if (requestType === 'SetCurrentProgramScene') {
+        const { sceneName } = d.requestData
+        obs.switched.push(sceneName)
+        if (obs.cannot.includes(requestType) || !obs.scenes.includes(sceneName))
+          return reply({ result: false, code: 600 })
+        reply({ result: true })
+        return obs.toScene(sceneName)
+      }
       if (SETTINGS[requestType]) {
         if (obs.cannot.includes(requestType)) return reply({ result: false, code: 204 })
         // Like the real one: the folder cannot change while it records.
