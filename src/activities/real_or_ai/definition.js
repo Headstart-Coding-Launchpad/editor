@@ -206,8 +206,9 @@ export default defineActivity({
           const graded = states.map((state) => gradeItem(task, item, state.items?.[item.id]))
           return {
             itemId: item.id,
-            tell: item.tell,
-            reliable: item.reliable,
+            // Optional on an item, and Firestore refuses a whole report over one `undefined`.
+            ...(item.tell === undefined ? {} : { tell: item.tell }),
+            ...(item.reliable === undefined ? {} : { reliable: item.reliable }),
             revealed: graded.filter((g) => g.done).length,
             rightPick: graded.filter((g) => g.correct).length,
           }

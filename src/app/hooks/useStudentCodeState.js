@@ -94,7 +94,7 @@ import { missingRecordRunFields, recordRun } from './runRecord'
 import { useVariablesPanel } from './useVariablesPanel'
 import { useStudentBadgeSignals } from './useStudentBadgeSignals'
 import { useStudentTypingStats } from './useStudentTypingStats'
-import { runErrorFor, runErrorName } from '../../badges/signals'
+import { runErrorFor, runErrorName, signalKey } from '../../badges/signals'
 import { listTileHighlights } from '../../shared/tutorTileHighlights.js'
 import { getPredictRunLock } from '../../shared/variablesPanel/variablesPanel.js'
 import { combineRunLocks, getRunCountLock } from '../../shared/runCounts.js'
@@ -363,7 +363,14 @@ export function useStudentCodeState({
   function logAttempt(anonymousId, taskId, fields = {}) {
     const placements =
       fields?.auto || fields?.placements !== undefined ? null : codeArrangeAttemptPlacements(taskId)
-    return logSessionAttempt?.(anonymousId, taskId, placements ? { ...fields, placements } : fields)
+    // Whichever path logs it (Run, tests, Submit, Scratch, Arcade): a task the tutor edited is
+    // never the child's unaided work.
+    const assisted = teacherAssistedTaskIdsRef.current.has(taskId)
+    return logSessionAttempt?.(anonymousId, taskId, {
+      ...fields,
+      ...(placements ? { placements } : {}),
+      ...(assisted ? { teacherAssisted: true } : {}),
+    })
   }
 
   function codeArrangeAttemptPlacements(taskId) {
@@ -2036,11 +2043,21 @@ export function useStudentCodeState({
     !!effectiveIdentity?.anonymousId &&
     onClassTask
 
+  // The session keeps which tasks a tutor edited, so a reloaded tab still logs them as assisted.
+  useEffect(() => {
+    const edited = myStudentData?.teacherEditedTasks
+    if (!edited) return
+    for (const { id } of flattenTasks(lesson?.tasks ?? [])) {
+      if (edited[signalKey(id)]) teacherAssistedTaskIdsRef.current.add(id)
+    }
+  }, [myStudentData?.teacherEditedTasks, lesson])
+
   // Apply teacher-committed work when teacher finishes a live edit. The code and files branches
   // run once per edit (this effect also re-runs as the Scratch screen becomes ready, and must not
   // apply a Scratch edit's blocks to a later task of another module). Known limit: a late edit
   // lands on whatever task/screen this device is on (no target; one would change the data model).
   const seenEditAtRef = useRef(null)
+  const sandboxEditAtRef = useRef(null)
   useEffect(() => {
     const editAt = myStudentData?.teacherEditAppliedAt
     if (!editAt) return
@@ -2050,6 +2067,17 @@ export function useStudentCodeState({
     // Modules without workSlot.teacherEdit (filesystem, desktop) never apply teacher edits.
     const slotDefinition = workSlotDefinition(lesson?.type)
     if (!slotDefinition?.workSlot.teacherEdit) return
+    // An edit made during this task (not one left from an earlier task): its pass is assisted.
+    // One made in the personal sandbox changed the sandbox, not the task.
+    if (inPersonalSandboxRef.current) sandboxEditAtRef.current = editAt
+    if (
+      phase === 'lesson' &&
+      onClassTask &&
+      sandboxEditAtRef.current !== editAt &&
+      editAt >= (session?.currentTaskStartedAt ?? 0)
+    ) {
+      teacherAssistedTaskIdsRef.current.add(currentTaskId)
+    }
     const actorId = effectiveIdentity?.anonymousId
     const fresh = seenEditAtRef.current !== editAt
     // Code and files: one seen in a tutor sandbox never goes over task work, reload or not.

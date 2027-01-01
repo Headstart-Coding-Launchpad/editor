@@ -267,6 +267,10 @@ export default function StudentModal({
   const [teacherScratchState, setTeacherScratchState] = useState(null)
   const [declinedNotice, setDeclinedNotice] = useState(false)
   const pushDebounceRef = useRef(null)
+  // What Done would send if the tutor changed nothing, and whether an earlier edit of theirs
+  // was on this task (requestTeacherEdit clears it, so this is read before asking).
+  const editStartRef = useRef(null)
+  const editedBeforeRef = useRef(false)
   const latestScratchRef = useRef(null) // updated at once; the state above waits for a render
   const editRequestedForRef = useRef(null)
   useEffect(() => () => clearTimeout(pushDebounceRef.current), [])
@@ -294,6 +298,16 @@ export default function StudentModal({
         if (teacherEditor?.surface === 'blocks') {
           setTeacherScratchState(parseScratchState(initialCode))
         }
+        const design = student.currentArcadeDesign ?? null
+        editStartRef.current = JSON.stringify(
+          teacherEditor?.surface === 'blocks'
+            ? { code: JSON.stringify(parseScratchState(initialCode)) }
+            : teacherEditor?.surface === 'files'
+              ? { files }
+              : teacherEditor?.design
+                ? { code: initialCode, arcadeDesign: design }
+                : { code: initialCode }
+        )
         setTeacherEditState('editing')
         setDeclinedNotice(false)
         onPushTeacherLiveCode?.(
@@ -414,9 +428,19 @@ export default function StudentModal({
 
   function handleStartEdit() {
     editRequestedForRef.current = student.anonymousId
+    editedBeforeRef.current = !!student.teacherEditAppliedAt
     onRequestTeacherEdit?.(student.anonymousId)
     setTeacherEditState('requesting')
     setDeclinedNotice(false)
+  }
+
+  // A commit marks the child's work as tutor-helped: an untouched editor is a cancel instead.
+  function commitEdit(edit) {
+    if (!editedBeforeRef.current && JSON.stringify(edit) === editStartRef.current) {
+      onCancelTeacherEdit?.(student.anonymousId)
+    } else {
+      onCommitTeacherEdit?.(student.anonymousId, edit)
+    }
   }
 
   function handleCommitEdit() {
@@ -425,20 +449,17 @@ export default function StudentModal({
       // The workspace may still hold its last move back: ask it to report that first.
       flushPendingWork()
       const latest = latestScratchRef.current ?? teacherScratchState
-      onCommitTeacherEdit?.(student.anonymousId, { code: JSON.stringify(latest) })
+      commitEdit({ code: JSON.stringify(latest) })
       latestScratchRef.current = null
       setTeacherScratchState(null)
     } else if (teacherEditor?.surface === 'files') {
-      onCommitTeacherEdit?.(student.anonymousId, { files: teacherFiles })
+      commitEdit({ files: teacherFiles })
       setTeacherFiles([])
     } else if (teacherEditor?.design) {
-      onCommitTeacherEdit?.(student.anonymousId, {
-        code: teacherCode,
-        arcadeDesign: teacherArcadeDesign,
-      })
+      commitEdit({ code: teacherCode, arcadeDesign: teacherArcadeDesign })
       setTeacherArcadeDesign(null)
     } else {
-      onCommitTeacherEdit?.(student.anonymousId, { code: teacherCode })
+      commitEdit({ code: teacherCode })
     }
     setTeacherEditState('idle')
     setTeacherCode('')

@@ -218,6 +218,32 @@ describe('the session', () => {
     await assertFails(ref(as.student, session).update(check('someone-else')))
   })
 
+  // Panel 1.4, "point at a line": both fields fit the rules already live, so no new ones.
+  it('lets the tutor point at a line, and only that child’s panel answer', async () => {
+    const pointer = {
+      id: 'mjuolvk0',
+      file: 'Pad › PadScript',
+      line: 5,
+      text: '',
+      above: 'pad.Touched:Connect(function(hit)',
+      gap: 1,
+      taskId: '3',
+      at: Date.now(),
+    }
+    const point = { teacherPointer: pointer, studentPointer: null }
+    await assertSucceeds(ref(tutor('sam'), me).update(point))
+    await assertFails(ref(tutor('jo'), me).update(point))
+    const answer = { studentPointer: { to: pointer.id, state: 'shown', line: 5, at: now } }
+    await assertSucceeds(ref(as.student, me).update(answer))
+    const other = `${session}/students/someone-else`
+    await assertFails(ref(as.student, other).update(answer))
+    await assertFails(ref(as.student, other).update({ teacherPointer: pointer }))
+    await assertSucceeds(ref(as.student, `${me}/studentPointer`).remove())
+    await assertSucceeds(
+      ref(tutor('sam'), me).update({ teacherPointer: null, studentPointer: null })
+    )
+  })
+
   it('refuses the wrong shapes', async () => {
     for (const [field, bad] of [
       ['client', 'web'],

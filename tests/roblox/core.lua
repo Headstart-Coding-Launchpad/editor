@@ -14,6 +14,9 @@ for name, source in pairs(DATA.sources) do
 	local line, look = core.typo(source)
 	eq("no typo in " .. name, line and line .. look, nil)
 end
+for _, case in ipairs(POINTERS) do
+	eq("pointer: " .. case[1], core.findLine(case[2], core.trimmedLines(case[3]), case[4]), case[5])
+end
 local line, look = core.typo(PLUGIN)
 eq("no typo in the plugin itself", line and line .. look, nil)
 -- cut the plugin's own lines: every one must be told somewhere, and nothing may hang

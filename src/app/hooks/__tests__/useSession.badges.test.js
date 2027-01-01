@@ -193,8 +193,8 @@ describe('badge decisions', () => {
 })
 
 describe('session lifetime', () => {
-  it('createSession clears badges, badge settings, signals and the sandbox archive', async () => {
-    const { result } = renderSession(null)
+  it('createSession clears badges, sounds off, signals and the sandbox archive', async () => {
+    const { result } = renderSession({ badgeSettings: { autoAward: false, soundsOff: true } })
     await act(async () => {
       await result.current.createSession()
     })
@@ -205,6 +205,31 @@ describe('session lifetime', () => {
       sandboxEnteredAt: null,
     })
     expect(firebaseMocks.remove).toHaveBeenCalledWith({ path: `sessionArchive/${LESSON}` })
+  })
+
+  it('Auto-award stays on for a restart and for the tutor’s next lesson in this tab', async () => {
+    const first = renderSession({ state: 'active', badgeSettings: { autoAward: true } })
+    await act(async () => {
+      await first.result.current.createSession()
+      await first.result.current.endSession()
+    })
+    expect(setCallsTo(`sessions/${LESSON}`)[0][1].badgeSettings).toEqual({ autoAward: true })
+
+    const kept = async (key) => {
+      const { result } = renderHook(() => useSession(key))
+      await act(async () => {
+        await result.current.createSession()
+      })
+      return setCallsTo(`sessions/${key}`).at(-1)[1].badgeSettings
+    }
+    expect(await kept('lesson-2')).toEqual({ autoAward: true })
+    // Another tutor on the same computer keeps their own.
+    expect(await kept('lesson-2~joe')).toBeNull()
+
+    await act(async () => {
+      await first.result.current.setBadgeSettings({ autoAward: false })
+    })
+    expect(await kept('lesson-3')).toBeNull()
   })
 
   it('endSession keeps badges and signals', async () => {

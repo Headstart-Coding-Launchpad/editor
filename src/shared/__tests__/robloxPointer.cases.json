@@ -1,0 +1,51 @@
+{
+  "cases": [
+    ["found where it was", { "line": 2, "text": "  b()" }, "a()\n  b()\nc()", 2, 2],
+    [
+      "found by its words when it moved down",
+      { "line": 2, "text": "b()" },
+      "a()\nx()\n\n\tb()\nc()",
+      2,
+      4
+    ],
+    [
+      "the nearest of two the same",
+      { "line": 6, "text": "end" },
+      "a()\nend\nb()\nc()\nd()\ne()\nend",
+      6,
+      7
+    ],
+    [
+      "nearest to where it was last seen",
+      { "line": 6, "text": "end" },
+      "a()\nend\nb()\nc()\nd()\ne()\nend",
+      3,
+      2
+    ],
+    ["gone once its words change", { "line": 2, "text": "b = 1" }, "a()\nb = 2", 2, null],
+    ["Windows line ends do not matter", { "line": 2, "text": "b()" }, "a()\r\nb()\r\n", 2, 2],
+    [
+      "a blank line, by the line above",
+      { "line": 2, "text": "", "above": "a()", "gap": 1 },
+      "x()\na()\n\nb()",
+      2,
+      3
+    ],
+    [
+      "a blank line two under",
+      { "line": 3, "text": " ", "above": "a()", "gap": 2 },
+      "a()\n\n\nb()",
+      3,
+      3
+    ],
+    [
+      "a blank line that was typed on",
+      { "line": 2, "text": "", "above": "a()", "gap": 1 },
+      "a()\nnew()\nb()",
+      2,
+      null
+    ],
+    ["a blank first line", { "line": 1, "text": "" }, "\na()", 1, 1],
+    ["a line past the end", { "line": 9, "text": "" }, "a()", 9, null]
+  ]
+}

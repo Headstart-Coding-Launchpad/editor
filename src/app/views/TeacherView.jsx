@@ -100,6 +100,7 @@ import { useClassRecorder } from '../recording/useClassRecorder'
 import { describeShareError } from '../sharedWorkspacePayload'
 import { useSandboxArchiveSnapshots } from '../hooks/useSandboxArchiveSnapshots'
 import { useBadgeAutoAward, useBadgeSuggestions } from '../hooks/useBadgeSuggestions'
+import { useBadgesAfterEnd } from '../hooks/useBadgesAfterEnd'
 import { useBadgeCatalogue } from '../hooks/useBadgeCatalogue'
 import { firstViewKey } from '../../shared/motion'
 import { usePeerHelp } from '../hooks/usePeerHelp'
@@ -216,6 +217,9 @@ function previewKeyOwnedElsewhere(event) {
   }
   return !!document.querySelector(OPEN_LAYERS)
 }
+
+const studentsOf = (session) =>
+  Object.entries(session?.students ?? {}).map(([id, s]) => ({ ...s, anonymousId: id }))
 
 export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   // The Realtime Database key of this tutor's live class (src/shared/sessionKey.js); the lesson
@@ -350,15 +354,23 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   const { topics } = useTopicLibrary(isComposedLesson(lesson) ? null : lesson?.type, !!lesson)
   // Live badge suggestions, recomputed from the session (never stored), and the tutor's
   // auto-award toggle. The suggestions panel and card counts read `badgeSuggestions`.
-  const badgeSuggestions = useBadgeSuggestions({
+  // Those still waiting at End Session stay in the panel (useBadgesAfterEnd).
+  const badgeClass = useBadgesAfterEnd({
+    lessonId,
     session: webSession,
     lesson,
-    topics,
     peerHelp: peerHelp.allPeerHelp,
+  })
+  const badgeSuggestions = useBadgeSuggestions({
+    session: badgeClass.session,
+    lesson: badgeClass.lesson,
+    topics,
+    peerHelp: badgeClass.peerHelp,
   })
   useBadgeAutoAward({
     suggestions: badgeSuggestions.suggestions,
     settings: session?.badgeSettings,
+    sessionKey: session?.createdAt,
     decideBadge,
   })
   // The Admin badge catalogue (manual-only badges), read once: it resolves catalogue badge ids.
@@ -795,6 +807,26 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     }
   }
 
+  // The ended class's report and named rows, with any badge awarded since (useBadgesAfterEnd).
+  const lateFor = (report) =>
+    badgeClass.late?.report.sessionId === report.sessionId ? badgeClass.late : null
+  function withLateBadges(report) {
+    const late = lateFor(report)
+    if (!late) return report
+    const { students, taskSummary, badgeSummary } = late.report
+    return { ...report, students, taskSummary, badgeSummary }
+  }
+  function endedBadgeRows(report) {
+    const late = lateFor(report)
+    if (!late) return lastNamedBadgeRows
+    return buildNamedBadgeRows({
+      session: late.session,
+      lesson: late.lesson,
+      rosterNames,
+      catalogueBadges,
+    })
+  }
+
   async function endSessionShareLinks() {
     const candidates = exportableTasks(lesson, session, hasExporter)
     if (!candidates.length || !user?.uid) return []
@@ -820,7 +852,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     if (session?.startedAt) {
       const sessionArchive = await readSessionArchive({ endedAt: Date.now() }).catch(() => null)
       const peerHelpLog = await peerHelp.readPeerHelpForReport().catch(() => null)
-      report = buildSessionReport(sessionReportInputs(sessionArchive, peerHelpLog))
+      const reportInputs = sessionReportInputs(sessionArchive, peerHelpLog)
+      report = buildSessionReport(reportInputs)
+      badgeClass.hold({ ...reportInputs, livePeerHelp: peerHelp.allPeerHelp })
       // A share link per student for parents (request #77), made from the live work before
       // endSession wipes it. A failure or a slow write never stops the session ending.
       const shareLinks = await withTimeout(
@@ -1012,9 +1046,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       ? (taskCodeStages[teacherActiveStageIndex] ?? null)
       : null
   const isInformationTask = task?.taskType === 'information'
-  const students = session
-    ? Object.entries(session.students ?? {}).map(([id, s]) => ({ ...s, anonymousId: id }))
-    : []
+  const students = studentsOf(session)
   const joiningStudents = useMemo(
     () => listJoiningStudents(session?.joiningStudents),
     [session?.joiningStudents]
@@ -1479,7 +1511,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               badgeSuggestions.suggestions.length > 0) && (
               <BadgeSuggestionsPanel
                 suggestions={badgeSuggestions.suggestions}
-                students={students}
+                students={studentsOf(badgeClass.session)}
                 settings={session.badgeSettings ?? null}
                 onDecideBadge={decideBadge}
                 onSetBadgeSettings={setBadgeSettings}
@@ -1617,6 +1649,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
             onOpenRoster={() => setShowMatchDialog(true)}
             classControls={classControls}
             onHelpSeen={roblox.helpSeen}
+            onPointAt={roblox.pointAt}
             {...(roblox.onTask ? NOT_ON_ROBLOX_TASK : null)}
           />
         </aside>
@@ -1683,8 +1716,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
       {goHomeReport && (
         <AfterClassFeedbackModal
-          report={goHomeReport}
-          namedBadgeRows={lastNamedBadgeRows}
+          report={withLateBadges(goHomeReport)}
+          namedBadgeRows={endedBadgeRows(goHomeReport)}
           lesson={lesson}
           tasks={(goHomeReport.taskSummary ?? []).map((x) => ({
             taskId: x.taskId,
@@ -1699,8 +1732,8 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
 
       {lastReport && (
         <TeacherReportModal
-          report={lastReport}
-          namedBadgeRows={lastNamedBadgeRows}
+          report={withLateBadges(lastReport)}
+          namedBadgeRows={endedBadgeRows(lastReport)}
           lesson={lesson}
           onClose={() => {
             setLastReport(null)

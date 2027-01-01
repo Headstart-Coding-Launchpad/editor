@@ -24,7 +24,8 @@ The tutor can award a student's top suggested badge in one tap from the one-stud
 
 A **real pass** is a passing check with none of these before it: teacher help, a teacher override
 or move-on, complete code shown / previewed / reset to, the complete stage revealed, or a large
-paste on that task. Every rule uses real passes only, and each badge is suggested at most once per
+paste on that task. Teacher help is any tutor edit made during the task (answers, code, files or blocks);
+copying a classmate's shared work counts as a paste of any size. Every rule uses real passes only, and each badge is suggested at most once per
 student per lesson.
 
 | Badge | id | Suggested when | Auto-award |
@@ -34,8 +35,8 @@ student per lesson.
 | 🔍 Code Detective | `code_detective` | Right **first time** on a `Quiz: What Is the Error?` or `Quiz: Fix a Common Bug` task | ✅ |
 | 🔓 Challenge Solver | `challenge_solver` | A real pass on a `Challenge (Open-Ended)` task with no support stage revealed before it | ✅ |
 | 🎯 Quiz Master | `quiz_master` | In a quiz group, at least `quizMasterThreshold` right first time (see [Quiz groups](#quiz-groups)) | ✅ |
-| 🔧 Code Fixer | `code_fixer` | A real console error, then a real pass with different code (not on a `Debug Code Task`); or, in a sandbox, an error then an error-free run with different code | – |
-| 🔨 Persistence | `persistence` | On a code or Code Arrange task, at least `persistenceMinFails` **different** failed submissions, then a real pass | – |
+| 🔧 Code Fixer | `code_fixer` | A real console error, then a real pass with different code (not on a `Debug Code Task`); or, in a sandbox, an error then an error-free run with different code | ✅ tasks only |
+| 🔨 Persistence | `persistence` | On a code or Code Arrange task, at least `persistenceMinFails` **different** failed submissions, then a real pass | ✅ |
 | 📚 Resourceful Coder | `resourceful_coder` | Opened a Topic Library topic themselves (not one the tutor sent), in a task or a sandbox | – |
 | ⌨️ Keyboard Wizard | `keyboard_wizard` | Used a listed shortcut (Ctrl/Cmd+Enter, undo/redo, Ctrl+/, Tab / Shift+Tab in the editor, Delete, Ctrl+F, Ctrl+S, a Desktop app shortcut) | – |
 | 🚀 Ready to Code | `ready_to_code` | On a code task, a real edit within `readyToCodeSeconds` of the task opening | – |
@@ -47,15 +48,18 @@ student per lesson.
 | 📖 Word Smith | `word_smith` | Right **first time** on every vocab task they have tried (a graded quiz tagged `Quiz: Vocabulary Check` or `Quiz: Vocabulary Match`, any quiz type), and at least `wordSmithMinTasks` of them (see [Vocab tasks](#vocab-tasks)) | – |
 | 🤩 Emoji Artist | `emoji_artist` | Ran Python or HTML code with an emoji they added in a string, or in HTML text or an attribute (comments, and emoji the task's code already had, don't count), in a task or a sandbox; typed, pasted or picked all count | – |
 | 🏗️ Station Builder | `station_builder` | Made a real pass on a Space station activity task (see [Activity badges](#activity-badges)) | ✅ |
-| 🏋️ AI Trainer | `ai_trainer` | Got a Classifier pad ready (every thing has its drawings) and then made a real pass | – |
+| 🏋️ AI Trainer | `ai_trainer` | Got a Classifier pad ready (every thing has its drawings) and then made a real pass | ✅ |
 | 🖱️ Steady Hand | `steady_hand` | A real pass on a Mouse skills task with no misses (a miss is a gesture that was not the answer: wrong target, wrong drop, wrong kind of gesture) | ✅ |
 | 🔭 Prediction Pro | `prediction_pro` | Right **first time** on a `Quiz: What Do You Expect the Code to Do` task | ✅ |
-| 💯 Perfect Round | `perfect_round` | A real pass on a Classifier (live round), Next Word or Real or AI task where every try in the round was right; bonus tries are not counted | – |
+| 💯 Perfect Round | `perfect_round` | A real pass on a Classifier (live round), Next Word or Real or AI task where every try in the round was right; bonus tries are not counted | ✅ |
 | 🧐 Real Spotter | `real_spotter` | Finished a Real or AI round with every pair right, on the first attempt at the task | ✅ |
 | 🎭 AI Fooler | `ai_fooler` | A real pass on a Classifier task where the pad got a try wrong and the student then taught it that drawing (before the round ended) | – |
 | 🔤 Keyboard Ace | `keyboard_ace` | A real pass on a Keyboard skills task in a typing mode (type text, type code, falling words) with every item at 100% accuracy; speed is never counted | ✅ |
 | 📜 Storyteller | `storyteller` | A real pass on a Next Word task where the student wrote words of their own and the AI added at least 5 words from them | – |
-| 🧠 Problem Solver · 🧪 Experimenter · 💡 Creative Coder · 😂 Comedy Coder · 🧘 Focused Coder · 🧭 Project Explorer · 📈 Knowledge Builder · 🙋 Great Question · 🏹 Sharp Shooter · ✍️ Word Wizard · 🎨 Design Master · 🦸 Independent Coder · 🌡️ Honest Check-in · 🦁 Brave Coder · 🌱 Growing Coder · 🔁 Comeback Coder · 🎤 Show and Tell · 💬 Great Answer · 🧑‍🏫 Code Teacher · 🕵️ Teacher Trap · 🧹 Tidy Coder · 🔦 Edge Explorer · 🏁 Finisher · 🧷 Careful Checker · 🦉 Recap Hero · 💭 Understanding the Explainer | `problem_solver`, `experimenter`, `creative_coder`, `comedy_coder`, `focused_coder`, `project_explorer`, `knowledge_builder`, `great_question`, `sharp_shooter`, `word_wizard`, `design_master`, `independent_coder`, `honest_check_in`, `brave_coder`, `growing_coder`, `comeback_coder`, `show_and_tell`, `great_answer`, `code_teacher`, `teacher_trap`, `tidy_coder`, `edge_explorer`, `finisher`, `careful_checker`, `recap_hero`, `understanding_the_explainer` | Tutor-only: never suggested | – |
+| 🌡️ Honest Check-in | `honest_check_in` | Rated 4 or lower out of 10 on a confidence check, then a real pass on the next checked code or Arrange task (the last rating before the pass counts; see [below](#finisher-recap-hero-and-honest-check-in)) | ✅ |
+| 🏁 Finisher | `finisher` | Did every task in the lesson themselves, optional ones included (see [below](#finisher-recap-hero-and-honest-check-in)) | ✅ |
+| 🦉 Recap Hero | `recap_hero` | Right **first time** on every core question of a recap (see [below](#finisher-recap-hero-and-honest-check-in)) | ✅ |
+| 🧠 Problem Solver · 🧪 Experimenter · 💡 Creative Coder · 😂 Comedy Coder · 🧘 Focused Coder · 🧭 Project Explorer · 📈 Knowledge Builder · 🙋 Great Question · 🏹 Sharp Shooter · ✍️ Word Wizard · 🎨 Design Master · 🦸 Independent Coder · 🦁 Brave Coder · 🌱 Growing Coder · 🔁 Comeback Coder · 🎤 Show and Tell · 💬 Great Answer · 🧑‍🏫 Code Teacher · 🕵️ Teacher Trap · 🧹 Tidy Coder · 🔦 Edge Explorer · 🧷 Careful Checker · 💭 Understanding the Explainer | `problem_solver`, `experimenter`, `creative_coder`, `comedy_coder`, `focused_coder`, `project_explorer`, `knowledge_builder`, `great_question`, `sharp_shooter`, `word_wizard`, `design_master`, `independent_coder`, `brave_coder`, `growing_coder`, `comeback_coder`, `show_and_tell`, `great_answer`, `code_teacher`, `teacher_trap`, `tidy_coder`, `edge_explorer`, `careful_checker`, `understanding_the_explainer` | Tutor-only: never suggested | – |
 
 No badge is for being first. Every student who does the thing earns it (their earliest task that
 qualifies, once per lesson), and a tutor's dismissal only affects that student.
@@ -64,8 +68,24 @@ qualifies, once per lesson), and a tutor's dismissal only affects that student.
 pressed Start), so it is never auto-awarded. It is judged against the session's latest Start.
 
 Tutor-only badges have no rule yet; a rule can be added to the same definition later without
-changing the id. 🌡️ Honest Check-in (`honest_check_in`) may later gain a suggestion rule the tutor
-confirms (a student who said they weren't sure, then made a real pass); for now it is awarded by hand.
+changing the id.
+
+### Finisher, Recap Hero and Honest Check-in
+
+These read what the class already records; nothing extra is asked of the student or the lesson.
+
+- 🏁 **Finisher.** A task with no check that you edited for the student doesn’t count, and while the class is on a task with no check the badge is only suggested: Auto-award gives it once you move on or end the session. Every task except information tasks needs a real pass. A poll, rating or open
+  answer with no check counts once answered. A code task with no check (Make It Your Own) counts
+  once the student has made a real edit on it and pasted nothing large on it (at any time); a task
+  with tests needs a passing test run. An unchecked Electronics task records no edits, so a
+  lesson with one can't earn Finisher unless the task has `badgeHints: { suppress: [finisher] }`,
+  which leaves it out. The lesson needs at least 3 counted tasks.
+- 🦉 **Recap Hero.** A recap is a task group with an `informationType: recap` slide whose heading or
+  title says "recap" (a recap slide used for new teaching is not one). Its questions are the graded
+  quizzes and Arrange tasks after that slide in the same group; `priority: optional` ones don't
+  count. It needs at least 2, all right first time.
+- 🌡️ **Honest Check-in.** The rating must come before the pass. The class can read a badge's reason,
+  so it never says the rating.
 
 ### Vocab tasks
 
@@ -131,8 +151,8 @@ The pattern comes from `taskActivity` (see [Task activity patterns](#task-activi
 | `Quiz: What Is the Error?`, `Quiz: Fix a Common Bug` | 🔍 Code Detective |
 | Any Arrange task (`code_arrange`), by format rather than pattern | 🧩 Code Arranger |
 | `Code Task, Challenge (Open-Ended)` | 🔓 Challenge Solver |
-| Any checked code or Code Arrange task | 🔨 Persistence, 🔧 Code Fixer, 🚀 Ready to Code |
-| Graded quizzes in a group | 🎯 Quiz Master |
+| Any checked code or Code Arrange task | 🌡️ Honest Check-in (after a confidence check), 🔨 Persistence, 🔧 Code Fixer, 🚀 Ready to Code |
+| Graded quizzes in a group | 🎯 Quiz Master, 🦉 Recap Hero (after a recap slide) |
 | `Quiz: Vocabulary Check`, `Quiz: Vocabulary Match` | 📖 Word Smith |
 | `Quiz: What Do You Expect the Code to Do` | 🔭 Prediction Pro |
 | Activity tasks (by activity, not `taskActivity`) | see [Activity badges](#activity-badges) |
@@ -156,6 +176,7 @@ Pattern badges need a `check` on the task: attempts are only recorded for checke
 | 🗺️ Side Quester | ✅ | ✅ | – | ✅ | ❌ not yet | – | – | – | – |
 | 🤩 Emoji Artist | ✅ strings | ✅ strings | ❌ not yet | ✅ text and attributes | ❌ no code | – | – | ✅ strings | – |
 | 🔭 Prediction Pro | – | – | – | – | – | – | – | – | ✅ |
+| 🏁 Finisher, 🦉 Recap Hero, 🌡️ Honest Check-in | any lesson with the tasks they read | | | | | | | | |
 | 🏗️ 🏋️ 🖱️ 💯 🧐 🎭 🔤 📜 Activity badges | – | – | – | – | – | – | – | – | [Activity tasks](#activity-badges) |
 
 "–" means the badge has no signal there. The live signals (console errors, topic opens, shortcuts,

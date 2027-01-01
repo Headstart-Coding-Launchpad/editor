@@ -300,6 +300,100 @@ describe('a Roblox class on the tutor’s page', () => {
     expect(within(card).getByRole('textbox', { name: 'Hint for Priya' })).toBeVisible()
   })
 
+  // The Fun moment: the tutor taps the very line, and it lands on the child's own panel; the tutor
+  // sees it arrive, sees them look, and sees them put it right.
+  it('points a child at a line, follows it when it moves, and says when they change it', () => {
+    const onPointAt = vi.fn()
+    const pad = ['local pad = script.Parent', '', 'pad.Touched:Connect(f)', 'pad.Walkspeed = 40']
+    const coding = {
+      ...priya,
+      panelVersion: '1.4',
+      currentFiles: { 'Pad › PadScript': pad.join('\n') },
+      currentActiveFile: 'Pad › PadScript',
+    }
+    const view = (student) => (
+      <StudentGrid
+        students={[student]}
+        lesson={lesson}
+        session={{ ...session }}
+        {...handlers()}
+        onPointAt={onPointAt}
+      />
+    )
+    const { rerender } = render(view(coding))
+    fireEvent.mouseEnter(rowOf('Priya'))
+    fireEvent.click(within(rowOf('Priya')).getAllByRole('button', { name: /Open Priya/ })[0])
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Click any line to point Priya at it.')
+    fireEvent.click(within(card).getByRole('button', { name: 'Point at line 4' }))
+    expect(onPointAt).toHaveBeenCalledWith('p', {
+      id: expect.any(String),
+      file: 'Pad › PadScript',
+      line: 4,
+      text: 'pad.Walkspeed = 40',
+      taskId: '1',
+      at: expect.any(Number),
+    })
+
+    const teacherPointer = onPointAt.mock.calls[0][1]
+
+    // Words selected somewhere else must not swallow a press; a drag over the code is still a copy.
+    const elsewhere = document.body.appendChild(document.createElement('p'))
+    elsewhere.textContent = 'selected'
+    window.getSelection().selectAllChildren(elsewhere)
+    onPointAt.mockClear()
+    const here = within(card).getByRole('button', { name: 'Point at line 3' })
+    fireEvent.click(here, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(1)
+    const row = here.parentElement
+    fireEvent.click(row.lastChild, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(2)
+    window.getSelection().selectAllChildren(row.lastChild)
+    fireEvent.click(row.lastChild, { detail: 1 })
+    expect(onPointAt).toHaveBeenCalledTimes(2)
+    window.getSelection().removeAllRanges()
+    elsewhere.remove()
+
+    const status = () => within(card).getByRole('status')
+    const pointed = () => within(card).queryByTestId('pointed-line')
+    const sent = { ...coding, teacherPointer }
+    rerender(view(sent))
+    expect(status()).toHaveTextContent(/Line 4 · Sent \d\d:\d\d/)
+    expect(pointed()).toHaveTextContent('pad.Walkspeed = 40')
+    const told = (state, line = 4) => ({
+      ...sent,
+      studentPointer: { to: teacherPointer.id, state, line, at: 5 },
+    })
+    rerender(view(told('shown')))
+    expect(status()).toHaveTextContent(/Line 4 ✓ On their panel \d\d:\d\d/)
+
+    // They add a line above it: the mark goes down with the words.
+    const moved = { 'Pad › PadScript': ['-- my pad', ...pad].join('\n') }
+    rerender(view({ ...told('seen'), currentFiles: moved }))
+    expect(status()).toHaveTextContent(/Line 5 · Seen it/)
+    expect(pointed()).toHaveAttribute('data-line', '5')
+    fireEvent.click(within(card).getByRole('button', { name: 'Stop pointing' }))
+    expect(onPointAt).toHaveBeenLastCalledWith('p', null)
+
+    const fixed = { 'Pad › PadScript': pad.join('\n').replace('Walkspeed', 'WalkSpeed') }
+    rerender(view({ ...told('changed'), currentFiles: fixed }))
+    expect(status()).toHaveTextContent('They changed line 4')
+    expect(pointed()).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Stop pointing' })).toBeNull()
+  })
+
+  it('still shows a 1.3 panel’s scripts, but cannot point at a line there', () => {
+    const files = { currentFiles: { PadScript: 'print(1)' } }
+    render(
+      grid([{ ...stuck, ...files, panelVersion: '1.3' }], { ...handlers(), onPointAt: vi.fn() })
+    )
+    fireEvent.click(within(rowOf('Priya')).getByRole('button', { name: 'Help Priya' }))
+    const card = screen.getByRole('dialog', { name: 'Priya' })
+    expect(card).toHaveTextContent('Old panel: it can’t show the line you point at.')
+    expect(within(card).getByRole('tabpanel')).toHaveTextContent('print(1)')
+    expect(within(card).queryByRole('button', { name: /Point at/ })).toBeNull()
+  })
+
   it('counts who says done in the task list, and has no Sandbox button without a sandbox', () => {
     const students = [leo, stuck, sam]
     render(

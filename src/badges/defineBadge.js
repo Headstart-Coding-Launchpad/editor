@@ -11,6 +11,7 @@
 //     rule: realPassOnPattern('debug_code_task'),   // ./rules.js; omit for tutor-only
 //     reasonText: ({ taskTitle }) => `Fixed the bug in “${taskTitle}”`,
 //     autoAwardable: true,              // eligible for the tutor's auto-award toggle
+//     autoAwardContexts: ['task'],      // optional: only suggestions from these contexts are
 //     examples: [                       // run for every badge by one generic test
 //       { name, timelines, lesson?, decisions?, options?, expect: [['alex', 't3']] },
 //     ],
@@ -78,6 +79,7 @@ export function defineBadge(def) {
     rule,
     reasonText: def.reasonText ?? null,
     autoAwardable: !!def.autoAwardable,
+    autoAwardContexts: def.autoAwardContexts ? Object.freeze([...def.autoAwardContexts]) : null,
     tutorOnly: !rule,
     examples: Object.freeze(
       (def.examples ?? []).map((example, i) => normaliseExample(id, example, i))

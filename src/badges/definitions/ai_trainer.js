@@ -17,7 +17,7 @@ export default defineBadge({
     qualifies: (result) => Number.isFinite(result.readyAt),
   }),
   reasonText: ({ taskTitle }) => `Got the pad ready in “${taskTitle}”`,
-  autoAwardable: false,
+  autoAwardable: true,
   examples: [
     {
       name: 'every student whose pad got ready earns it',

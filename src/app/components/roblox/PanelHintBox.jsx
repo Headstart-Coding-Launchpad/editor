@@ -1,7 +1,6 @@
 import { useState } from 'react'
+import { formatCanSeeTime as clock } from '../student-modal/studentCanSee.js'
 
-const clock = (at) =>
-  new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 const isFor = (hint, taskId) => !!hint?.text && String(hint.taskId) === String(taskId)
 
 // The tutor's written hint to a child in the Studio panel (teacherHint, as on the website). The

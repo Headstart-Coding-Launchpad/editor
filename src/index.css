@@ -3409,6 +3409,45 @@ header:has(> [data-top-bar-controls] > .teacher-session-controls) {
   user-select: none;
 }
 
+/* A script line the tutor can point a child at (roblox/PanelScripts.jsx). The button stays in
+   sight when a long line scrolls sideways; on touch the whole row is the target. */
+.point-row {
+  cursor: pointer;
+}
+.point-row:hover,
+.point-row:focus-within {
+  background: #f0eafa;
+}
+.point-row--on,
+.point-row--on:hover {
+  background: #dbeafe;
+  box-shadow: inset 4px 0 0 #2563eb;
+}
+.point-row--on::before {
+  color: #1e3a8a;
+  font-weight: 700;
+}
+.point-row__here {
+  position: sticky;
+  right: 8px;
+  float: right;
+  height: 1.6em;
+  margin-left: 12px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--colour-primary);
+  color: #ffffff;
+  font: 700 0.85em/1.6 var(--font-body);
+  cursor: pointer;
+  opacity: 0;
+  user-select: none;
+}
+.point-row:hover .point-row__here,
+.point-row__here:focus-visible {
+  opacity: 1;
+}
+
 /* Click-the-line quiz (src/app/components/quiz/CodeLinesQuiz.jsx): numbered rows to tap, 44px
    tall at least; picked = purple outline + "picked", then green right / amber wrong after Check.
    The words in each row's tag mean colour is never the only cue. */
