@@ -14,6 +14,7 @@ import {
   studentSourcedTeacherLive,
   taskKey,
 } from '../../../test/studentCodeStateHarness'
+import { getLessonModule } from '../../../modules/registry'
 import {
   arcadeDesign,
   arcadeLesson,
@@ -503,6 +504,22 @@ describe('teacherLive payload (this student is the Go Live source)', () => {
 })
 
 // ── Share snapshot ────────────────────────────────────────────────────────────
+
+describe('a shown web page', () => {
+  it("marks each Run, which is when viewers' previews rebuild", async () => {
+    const runtime = getLessonModule('html').runtime
+    vi.spyOn(runtime, 'waitForPreviewText').mockResolvedValue('')
+    const h = renderStudentCodeState({
+      lesson: htmlLesson(),
+      currentTaskId: 't1',
+      session: liveSession(),
+    })
+    await actAsync(() => h.result.current.handleRun())
+    expect(h.writers.updateTeacherLive).toHaveBeenCalledWith(
+      expect.objectContaining({ ranAt: expect.any(Number) })
+    )
+  })
+})
 
 describe('buildShareSnapshot', () => {
   const NOW = 1_700_000_000_000

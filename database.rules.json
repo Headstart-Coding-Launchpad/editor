@@ -199,9 +199,40 @@
 
         // "Show to class" / Go Live for All (source 'student'): the shown child keeps their own
         // broadcast up to date. Only while a tutor has it running for them; they can't start or
-        // stop it, hand it to someone else, or turn "keep coding" into a take-over (mode).
+        // stop it, hand it to someone else, turn "keep coding" into a take-over (mode) or point it at a task other than the class's.
         "teacherLive": {
-          ".write": "auth != null && data.child('active').val() === true && data.child('source').val() === 'student' && data.child('sourceStudentId').val() === auth.uid && newData.child('active').val() === true && newData.child('source').val() === 'student' && newData.child('sourceStudentId').val() === auth.uid && newData.child('mode').val() === data.child('mode').val() && !newData.child('layout').exists() && !newData.child('publisher').exists() && (newData.child('sourceStudentName').val() === data.child('sourceStudentName').val() || newData.child('sourceStudentName').val() === data.parent().child('students').child(auth.uid).child('displayName').val())"
+          ".write": "auth != null && data.child('active').val() === true && data.child('source').val() === 'student' && data.child('sourceStudentId').val() === auth.uid && newData.child('active').val() === true && newData.child('source').val() === 'student' && newData.child('sourceStudentId').val() === auth.uid && newData.child('mode').val() === data.child('mode').val() && !newData.child('layout').exists() && !newData.child('publisher').exists() && !newData.child('answer').exists() && (newData.child('taskId').val() === data.child('taskId').val() || newData.child('taskId').val() === data.parent().child('currentTaskId').val()) && (newData.child('sourceStudentName').val() === data.child('sourceStudentName').val() || newData.child('sourceStudentName').val() === data.parent().child('students').child(auth.uid).child('displayName').val())",
+          // Size caps on what a child can put here (tutors are not limited).
+          "code": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 500000"
+          },
+          "output": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 200000"
+          },
+          "files": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString()",
+            "$file": {
+              ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 200000"
+            }
+          },
+          "pythonSlowMo": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString()",
+            "json": {
+              ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 400000"
+            },
+            "$key": {
+              ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 1000"
+            }
+          },
+          "lessonType": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 40"
+          },
+          "$field": {
+            ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 100000",
+            "$sub": {
+              ".validate": "auth.token.role === 'teacher' || auth.token.role === 'admin' || !newData.isString() || newData.val().length <= 100000"
+            }
+          }
         },
 
         // The Studio panel's class code for this class (robloxCodes above). Teachers/admins only.

@@ -135,9 +135,11 @@ export function usePythonSlowMo({ task, cs, code, readOnly = false, live = undef
 
   // ── Go Live: the presenter's recording and step ──
   const publishedRef = useRef(null)
+  // False while no broadcast is ours to publish; a restarted one needs the recording again.
+  const canPublish =
+    !isViewer && typeof cs.canPublishTeacherLive === 'function' && cs.canPublishTeacherLive()
   useEffect(() => {
     if (isViewer) return
-    const canPublish = typeof cs.canPublishTeacherLive === 'function' && cs.canPublishTeacherLive()
     const send = (payload) => {
       try {
         Promise.resolve(cs.updateTeacherLiveFn?.(payload)).catch(() => {})
@@ -170,7 +172,7 @@ export function usePythonSlowMo({ task, cs, code, readOnly = false, live = undef
       send(buildLiveSlowMoStep(playback))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isViewer, own, playback.position, playback.mode, playback.speed])
+  }, [isViewer, canPublish, own, playback.position, playback.mode, playback.speed])
 
   // ── A Go Live viewer ──
   const liveState = useMemo(() => (isViewer ? readLiveSlowMo(live) : null), [isViewer, live])

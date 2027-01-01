@@ -351,6 +351,28 @@ describe('work shown to the class', () => {
     await assertFails(ref(as.student, path).update({ sourceStudentName: 'Teacher' }))
   })
 
+  it('only lets the child follow the class task, and never sets an answer', async () => {
+    await testEnv.withSecurityRulesDisabled((ctx) =>
+      ref(ctx, `sessions/${LESSON}/currentTaskId`).set(3)
+    )
+    await assertFails(ref(as.student, path).update({ taskId: 9 }))
+    await assertSucceeds(ref(as.student, path).update({ taskId: 3, lessonType: 'html' }))
+    await assertFails(ref(as.student, path).update({ answer: 'x' }))
+  })
+
+  it('caps what the child can write', async () => {
+    const big = (n) => 'x'.repeat(n + 1)
+    await assertFails(ref(as.student, path).update({ code: big(500000) }))
+    await assertFails(ref(as.student, path).update({ output: big(200000) }))
+    await assertFails(ref(as.student, path).update({ files: { a: big(200000) } }))
+    await assertFails(ref(as.student, path).update({ files: big(10) }))
+    await assertFails(ref(as.student, path).update({ lessonType: big(40) }))
+    await assertFails(ref(as.student, path).update({ checkSuggestion: big(100000) }))
+    await assertFails(ref(as.student, path).update({ selection: { file: big(100000) } }))
+    await assertFails(ref(as.student, path).update({ 'pythonSlowMo/json': big(400000) }))
+    await assertSucceeds(ref(as.teacher, path).update({ code: big(500000) }))
+  })
+
   it('does not let a child start one', async () => {
     await testEnv.withSecurityRulesDisabled((ctx) => ref(ctx, path).remove())
     await assertFails(ref(as.student, path).set(live))

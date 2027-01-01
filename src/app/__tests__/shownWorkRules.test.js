@@ -10,6 +10,7 @@ const rules = JSON.parse(
 
 const snapshot = (value, up = null) => ({
   val: () => value ?? null,
+  isString: () => typeof value === 'string',
   exists: () => value != null,
   child: (key) => snapshot(value?.[key], snapshot(value, up)),
   parent: () => up,
@@ -20,14 +21,18 @@ const live = { active: true, source: 'student', sourceStudentId: 'kid', sourceSt
 function childMayWrite(before, after, uid = 'kid') {
   const expression = rules.sessions.$lessonId.teacherLive?.['.write']
   if (!expression) return false // the session-level rule is teachers only
-  const session = snapshot({ teacherLive: before, students: { kid: { displayName: 'Sammy' } } })
+  const session = snapshot({
+    teacherLive: before,
+    currentTaskId: 3,
+    students: { kid: { displayName: 'Sammy' } },
+  })
   const evaluate = new Function('auth', 'data', 'newData', `return ${expression}`)
-  return evaluate({ uid }, session.child('teacherLive'), snapshot(after))
+  return evaluate({ uid, token: {} }, session.child('teacherLive'), snapshot(after))
 }
 
 describe('teacherLive rule: a child whose work is shown to the class', () => {
   it('lets that child update their shown work, in either mode', () => {
-    expect(childMayWrite(live, { ...live, code: 'print(2)', taskId: 2 })).toBe(true)
+    expect(childMayWrite(live, { ...live, code: 'print(2)', taskId: 3 })).toBe(true)
     const panel = { ...live, mode: 'panel' }
     expect(childMayWrite(panel, { ...panel, code: 'x' })).toBe(true)
     // Renamed by the tutor while shown.
@@ -50,8 +55,37 @@ describe('teacherLive rule: a child whose work is shown to the class', () => {
       { mode: 'panel' },
       { layout: 'stage' },
       { publisher: 'dashboard' },
+      { taskId: 9 },
+      { answer: 'x' },
     ]) {
       expect(childMayWrite(live, { ...live, ...change })).toBe(false)
+    }
+  })
+})
+
+describe('teacherLive size caps', () => {
+  const allows = (node, value, role) => {
+    const expression = node?.['.validate']
+    if (!expression) return true
+    const evaluate = new Function('auth', 'newData', `return ${expression}`)
+    return evaluate({ token: { role } }, snapshot(value))
+  }
+
+  it('limits what a child can write, not a tutor', () => {
+    const node = rules.sessions.$lessonId.teacherLive
+    for (const [child, max] of [
+      [node.code, 500000],
+      [node.output, 200000],
+      [node.files?.$file, 200000],
+      [node.pythonSlowMo?.json, 400000],
+      [node.lessonType, 40],
+      [node.$field, 100000],
+      [node.$field?.$sub, 100000],
+    ]) {
+      expect(child?.['.validate']).toBeTruthy()
+      expect(allows(child, 'x'.repeat(max))).toBe(true)
+      expect(allows(child, 'x'.repeat(max + 1))).toBe(false)
+      expect(allows(child, 'x'.repeat(max + 1), 'teacher')).toBe(true)
     }
   })
 })

@@ -1095,6 +1095,7 @@ export function useStudentCodeState({
     sessionRef,
     lessonRef,
     currentTaskIdRef,
+    inPersonalSandboxRef,
     codeRef,
     turtleResultRef,
     stageResultRef,
@@ -2390,6 +2391,7 @@ export function useStudentCodeState({
       const nowFiles = newestFiles() // edited while the preview loaded
       if (canPublishTeacherLive()) {
         publishTeacherLive({
+          ranAt: Date.now(), // viewers rebuild a shown child's preview on this
           runStatus: 'success',
           checkPassed: passed ?? false,
           checkAttempted: !sandboxed && !alreadySolved && !!task?.check,
@@ -3950,6 +3952,7 @@ export function useStudentCodeState({
       publishTeacherLive({
         code: isFiles ? undefined : code,
         files: filesMap,
+        ...(isFiles ? { ranAt: Date.now() } : {}),
         output: isFiles ? undefined : '',
         runStatus: 'submitted',
         checkPassed: passed,

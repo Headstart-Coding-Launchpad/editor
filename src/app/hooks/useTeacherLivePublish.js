@@ -20,6 +20,7 @@ export function useTeacherLivePublish({
   sessionRef,
   lessonRef,
   currentTaskIdRef,
+  inPersonalSandboxRef = null,
   // codeRef / filesRef / activeFileRef: what a lesson type without a module definition (none
   // today) publishes.
   codeRef,
@@ -84,6 +85,8 @@ export function useTeacherLivePublish({
       return s?.teacherLive?.source !== 'student' && s?.teacherLive?.publisher !== 'dashboard'
     }
     if (s.teacherLive.sourceStudentId !== identityRef.current?.anonymousId) return false
+    // A shown child's personal sandbox is theirs alone.
+    if (inPersonalSandboxRef?.current) return false
     // Quiz and activity tasks are teacher-only broadcasts: a student's answers are never
     // pushed to the class, even if a broadcast of their earlier code task is still running.
     return allowsStudentBroadcast(findTaskById(lessonRef.current?.tasks, currentTaskIdRef.current))
@@ -177,7 +180,15 @@ export function useTeacherLivePublish({
     updateTeacherLive({ outputCollapsed: collapsed })
   }
 
-  // Rebuild the teacher-live preview src when the teacher's live state updates
+  // A tutor's broadcast rebuilds viewers' previews on each publish; a shown child's only when
+  // they Run (ranAt) or change task, never on their typing.
+  const live = session?.teacherLive
+  const previewKey =
+    live?.source === 'student'
+      ? `${live.active}|${live.sourceStudentId}|${live.taskId}|${!!live.files}|${live.ranAt ?? 0}`
+      : live?.updatedAt
+
+  // Rebuild the teacher-live preview src when the broadcast's preview changes
   useEffect(() => {
     // In a composed lesson the viewer can be on a different workspace from the
     // broadcast task. Resolve the preview module from the live task itself,
@@ -213,12 +224,7 @@ export function useTeacherLivePublish({
       )
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    teacherPresentation,
-    lesson?.type,
-    session?.teacherLive?.updatedAt,
-    JSON.stringify(iframeStorageAssets ?? []),
-  ])
+  }, [teacherPresentation, lesson?.type, previewKey, JSON.stringify(iframeStorageAssets ?? [])])
 
   // Publish the current payload whenever any tracked value changes
   useEffect(() => {
