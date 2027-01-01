@@ -30,3 +30,26 @@ describe('slow-mo in a broadcast that restarts', () => {
     expect(recordings()).toBe(2)
   })
 })
+
+describe('slow-mo cleared while publishing is blocked', () => {
+  it('sends the clear once publishing is allowed again', async () => {
+    let allowed = true
+    const send = vi.fn()
+    const task = { id: 1, slowMo: { enabled: true } }
+    const cs = {
+      handleRun: async ({ onResult }) => onResult({ slowMo: recording }),
+      canPublishTeacherLive: () => allowed,
+      updateTeacherLiveFn: send,
+    }
+    const { result, rerender } = renderHook(({ code }) => usePythonSlowMo({ task, code, cs }), {
+      initialProps: { code: 'x = 1' },
+    })
+    await act(async () => result.current.slowMo())
+    allowed = false // the child opens their personal sandbox, which has other code
+    rerender({ code: 'y = 2' })
+    send.mockClear()
+    allowed = true
+    rerender({ code: 'y = 2' })
+    expect(send).toHaveBeenCalledWith({ pythonSlowMo: null })
+  })
+})

@@ -3,6 +3,7 @@ import { resolveAssetsPath } from '../../shared/assetPaths'
 import { findTaskById, flattenTasks } from '../../shared/taskUtils'
 import { allowsStudentBroadcast } from '../../activities/registry.pure.js'
 import { toTeacherLiveFiles } from '../studentLiveDisplay'
+import { fitTeacherLive } from '../teacherLiveCaps'
 import { getLessonModule } from '../../modules/registry'
 import { getEffectiveLessonForTask } from '../../shared/composedLesson'
 import { getModuleDefinition } from '../../modules/definitions.js'
@@ -35,6 +36,8 @@ export function useTeacherLivePublish({
   filesRef,
   activeFileRef,
   outputRef,
+  // The work slot ({ moduleType, taskId, value }): which task the loaded work belongs to.
+  workRef = null,
   runStatusRef,
   // Generic work slot (every module since plan step 4.5): readWorkValue(moduleType) returns
   // that module's latest work (or its default when the slot holds another module's work). The
@@ -129,7 +132,7 @@ export function useTeacherLivePublish({
         : definition.wire.toCode(stored.work)
     const sourceStudentId = teacherPresentation ? null : identityRef.current?.anonymousId
     const sourceStudentName = teacherPresentation ? null : identityRef.current?.displayName
-    return {
+    const payload = {
       active: true,
       source: teacherPresentation ? 'teacher' : 'student',
       ...(teacherPresentation ? { publisher: 'presentation' } : {}),
@@ -160,10 +163,22 @@ export function useTeacherLivePublish({
       ...(extraPayloadRef?.current?.() ?? {}),
       ...extra,
     }
+    return teacherPresentation ? payload : fitTeacherLive(payload)
+  }
+
+  // False between a shown child's task changing and that task's work loading, when a publish
+  // would put the old task's work under the new task.
+  function workLoaded() {
+    const loaded = workRef?.current
+    const taskId = currentTaskIdRef.current
+    if (teacherPresentation || !loaded?.moduleType || loaded.taskId === taskId) return true
+    if (sessionRef.current?.state === 'sandbox') return true
+    // An information task loads no work.
+    return findTaskById(lessonRef.current?.tasks, taskId)?.taskType === 'information'
   }
 
   function publishTeacherLive(extra = {}) {
-    if (!canPublishTeacherLive()) return
+    if (!canPublishTeacherLive() || !workLoaded()) return
     updateTeacherLive(currentTeacherLivePayload(extra))
   }
 
@@ -228,8 +243,15 @@ export function useTeacherLivePublish({
 
   // Publish the current payload whenever any tracked value changes
   useEffect(() => {
-    if (!canPublishTeacherLive()) return
-    updateTeacherLive(currentTeacherLivePayload())
+    if (!canPublishTeacherLive() || !workLoaded()) return
+    // A shown child's first publish of a task's web files (or over the tutor's seed, which may
+    // be out of date) is marked like a Run, so viewers' previews rebuild from it.
+    const shown = sessionRef.current.teacherLive
+    const payload = currentTeacherLivePayload()
+    const fresh = !shown.ranAt || shown.taskId !== payload.taskId
+    if (!teacherPresentation && fresh && Object.keys(payload.files ?? {}).length > 0)
+      payload.ranAt = Date.now()
+    updateTeacherLive(payload)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     teacherPresentation,
@@ -247,6 +269,8 @@ export function useTeacherLivePublish({
     checkSuggestion,
     workValue,
     variablesPanelState,
+    workRef?.current?.taskId,
+    !session?.teacherLive?.ranAt,
   ])
 
   // The reference channel only follows work of modules that offer a teacher-live reference

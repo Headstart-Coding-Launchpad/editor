@@ -1102,7 +1102,7 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       updatedAt: Date.now(),
       ...payload,
       ...(payload.files != null ? { files: encodeFileKeys(payload.files) } : {}),
-    })
+    }).catch((err) => console.warn('Live broadcast write refused:', err))
   }
 
   // Presentation View's code as a soft, read-only support reference — a

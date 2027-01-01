@@ -8,7 +8,7 @@ import { getLessonModule } from '../../../modules/registry'
 const ref = (current) => ({ current })
 const lesson = { type: 'html', tasks: [{ id: 't1' }] }
 
-function render({ live, identity = null, inPersonalSandbox = false }) {
+function render({ live, identity = null, inPersonalSandbox = false, workRef, output = '' }) {
   const updateTeacherLive = vi.fn()
   const props = (teacherLive) => ({
     teacherPresentation: false,
@@ -20,9 +20,13 @@ function render({ live, identity = null, inPersonalSandbox = false }) {
     codeRef: ref(''),
     filesRef: ref([]),
     activeFileRef: ref(''),
-    outputRef: ref(''),
+    outputRef: ref(output),
+    workRef,
     runStatusRef: ref(null),
-    readWorkValue: () => null,
+    readWorkValue: () => ({
+      files: [{ name: 'index.html', content: '<p>2</p>' }],
+      activeFile: 'index.html',
+    }),
     editorSelectionRef: ref(null),
     editorActivityRef: ref(null),
     lesson,
@@ -30,6 +34,7 @@ function render({ live, identity = null, inPersonalSandbox = false }) {
     identity,
     currentTaskId: 't1',
     files: [],
+    code: workRef?.current.value,
     updateTeacherLive,
   })
   const hook = renderHook((p) => useTeacherLivePublish(p), { initialProps: props(live) })
@@ -77,5 +82,45 @@ describe("viewers' web preview of a shown child", () => {
     const h = render({ live: tutor })
     h.change({ ...tutor, updatedAt: 2 })
     expect(build).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('what a shown child sends', () => {
+  const identity = { anonymousId: 'kid', displayName: 'Sam' }
+  const work = (taskId) => ref({ moduleType: 'html', taskId, value: null })
+
+  it("waits for the new task's work before publishing the new task", () => {
+    const workRef = work('t0')
+    const h = render({ live: { ...shown, taskId: 't0' }, identity, workRef })
+    h.result.current.publishTeacherLive()
+    expect(h.updateTeacherLive).not.toHaveBeenCalled()
+    workRef.current = { moduleType: 'html', taskId: 't1', value: null }
+    h.change({ ...shown, taskId: 't0' })
+    expect(h.updateTeacherLive).toHaveBeenLastCalledWith(
+      expect.objectContaining({ taskId: 't1', ranAt: expect.any(Number) })
+    )
+  })
+
+  it('marks the first publish over a seeded broadcast, so previews rebuild', () => {
+    const h = render({ live: shown, identity, workRef: work('t1') })
+    expect(h.updateTeacherLive).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ranAt: expect.any(Number) })
+    )
+  })
+
+  it('trims or omits fields over the database caps', () => {
+    const h = render({ live: shown, identity, output: 'a' + 'b'.repeat(200000) })
+    h.result.current.publishTeacherLive({
+      code: 'x'.repeat(500001),
+      files: { a: 'x'.repeat(200001) },
+      answer: 'x'.repeat(100001),
+      variablesPanel: { v: 'x'.repeat(100001) },
+    })
+    const sent = h.updateTeacherLive.mock.lastCall[0]
+    expect(sent.output).toBe('b'.repeat(200000))
+    expect(sent.files.a).toHaveLength(200000)
+    expect(sent).not.toHaveProperty('code')
+    expect(sent).not.toHaveProperty('answer')
+    expect(sent).not.toHaveProperty('variablesPanel')
   })
 })

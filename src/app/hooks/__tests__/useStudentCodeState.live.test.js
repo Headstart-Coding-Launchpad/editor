@@ -415,6 +415,8 @@ describe('teacherLive payload (this student is the Go Live source)', () => {
       code: '',
       files: { 'index.html': '<p>start</p>', 'style.css': 'p {}' },
       activeFile: 'index.html',
+      // The first web files over the tutor's seed rebuild viewers' previews.
+      ranAt: expect.any(Number),
     })
   })
 

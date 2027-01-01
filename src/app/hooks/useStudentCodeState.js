@@ -1090,6 +1090,7 @@ export function useStudentCodeState({
     publishTeacherLive,
     publishOutputCollapsed,
   } = useTeacherLivePublish({
+    workRef,
     teacherPresentation,
     identityRef,
     sessionRef,

@@ -1120,6 +1120,15 @@ describe('useSession', () => {
   })
 
   describe('updateTeacherLive', () => {
+    it('does not throw when the database refuses the write', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      firebaseMocks.update.mockRejectedValueOnce(new Error('PERMISSION_DENIED'))
+      const { result } = renderHook(() => useSession('html-2-1'))
+      await act(() => result.current.updateTeacherLive({ output: 'hi' }))
+      expect(warn).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
     it('encodes dotted file keys before writing via update', async () => {
       const { result } = renderHook(() => useSession('html-2-1'))
       await act(async () => {

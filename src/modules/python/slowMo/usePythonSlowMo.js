@@ -147,12 +147,14 @@ export function usePythonSlowMo({ task, cs, code, readOnly = false, live = undef
         // A failed broadcast write never breaks the student's own playback.
       }
     }
-    if (!own) {
-      if (publishedRef.current && canPublish) send({ pythonSlowMo: null })
-      publishedRef.current = null
+    // While publishing is blocked, publishedRef stays set (true: send the recording again), so
+    // the clear still goes out once it is allowed.
+    if (!canPublish) {
+      if (publishedRef.current) publishedRef.current = true
       return
     }
-    if (!canPublish) {
+    if (!own) {
+      if (publishedRef.current) send({ pythonSlowMo: null })
       publishedRef.current = null
       return
     }
