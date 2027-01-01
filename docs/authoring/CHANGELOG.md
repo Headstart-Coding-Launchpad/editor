@@ -39,6 +39,11 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2027-01-01
 
+- **Scratch: letter and number keys.** `when key pressed` and `key pressed?` now offer `a` to `z` and
+  `0` to `9` as well as space, the arrows and `any`. A real keyboard is needed. See
+  [scratch.md](scratch.md#keys).
+- Affects: scratch · Existing lessons: no changes needed · Resolves: none
+
 - **Session reports: `recording` marks in the class sandbox have `taskId: null`.** They used to carry the
   task the class had left. `files[].unsure` is now also `true` when OBS closed and the file's end is not
   known. See [session-reports.md](session-reports.md#recording).

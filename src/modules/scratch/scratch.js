@@ -1040,6 +1040,7 @@ const KEY_OPTIONS = [
   ['left arrow', 'left arrow'],
   ['right arrow', 'right arrow'],
   ['any', 'any'],
+  ...[...'abcdefghijklmnopqrstuvwxyz0123456789'].map((key) => [key, key]),
 ]
 
 function blockStatement(type, message0, args0, colour) {
