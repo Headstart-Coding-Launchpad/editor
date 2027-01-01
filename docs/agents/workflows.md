@@ -32,7 +32,8 @@ The Admin Portal footer shows `LaunchPad vMAJOR.MINOR.BUILD · <commit> · built
 
 - **BUILD** is the commit count on `main` (`git rev-list --count HEAD`), computed at build time by `scripts/build-info.mjs`. It goes up on every merge with no manual step. CI and deploy check out with `fetch-depth: 0` so the count is real; a shallow clone shows `MAJOR.MINOR` only.
 - **MAJOR.MINOR** comes from `package.json` and is bumped by hand for milestones (a new module, a batch of notable features): `npm version minor --no-git-tag-version` (or `major`) on the feature branch.
-- A MAJOR.MINOR bump must add a matching entry at the top of `RELEASE_NOTES` in `src/admin/releaseNotes.js`; `AppVersionFooter.test.jsx` fails otherwise. Admins read these notes from the footer's "What's new" toggle.
+- A MAJOR.MINOR bump must add a matching entry at the top of `RELEASE_NOTES` in `src/admin/releaseNotes.js`; `AppVersionFooter.test.jsx` fails otherwise. The What's new page lists these milestones.
+- Each release adds a "latest" entry at the top of `src/admin/whatsNew/latest.md` (`## version|when`, then one `New|what|must do` or `Fixed|what` line per change, plain English for tutors, no children's or family names). Admins read it from the footer's "What's new" link.
 - Optionally tag milestone merges on `main` (`git tag v1.1`) for easy diffs between releases.
 
 ## PR Review Comments

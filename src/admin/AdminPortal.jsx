@@ -17,6 +17,7 @@ const SharedAssetsPanel = lazy(() => import('./SharedAssetsPanel'))
 const SharedWorkPanel = lazy(() => import('./SharedWorkPanel'))
 const SoloPanel = lazy(() => import('./SoloPanel'))
 const TopicLibraryPanel = lazy(() => import('./TopicLibraryPanel'))
+const WhatsNewPage = lazy(() => import('./whatsNew/WhatsNewPage'))
 
 const TABS = [
   { id: 'lessons', label: 'Lessons' },
@@ -36,7 +37,8 @@ export default function AdminPortal() {
   const { user } = useAuth()
   const { tab, subtab } = useParams()
   const navigate = useNavigate()
-  const activeTab = TABS.some((t) => t.id === tab) ? tab : 'lessons'
+  // 'whats-new' has no tab: the version footer links to it.
+  const activeTab = tab === 'whats-new' || TABS.some((t) => t.id === tab) ? tab : 'lessons'
 
   // The shared Admin listeners (adminSnapshots.js) follow the app's auth state from here on, for
   // the life of the page: any sign-out or a different user drops their cache.
@@ -105,6 +107,7 @@ export default function AdminPortal() {
           {activeTab === 'badges' && <BadgesPanel />}
           {activeTab === 'shared-work' && <SharedWorkPanel />}
           {activeTab === 'accounts' && <AccountManagement />}
+          {activeTab === 'whats-new' && <WhatsNewPage />}
           {activeTab === 'feedback' && (
             <FeedbackPanel subtab={subtab} onSubtabChange={handleSubtabChange} />
           )}
