@@ -144,7 +144,11 @@ local services = { HttpService = http, Workspace = workspace,
 	RunService = { IsEdit = function() return true end, IsRunning = function() return false end, IsStudio = function() return true end, IsRunMode = function() return false end },
 	StudioTestService = { EditModeActive = true },
 	StudioService = { ActiveScript = nil },
-	ScriptEditorService = { GetEditorSource = function(_, s) return s.Draft or s.Source end },
+	ScriptEditorService = { GetEditorSource = function(_, s) return s.Draft or s.Source end,
+		OpenScriptDocumentAsync = function(_, s) task.wait(0.1) if NO_OPEN then error("not allowed") end OPENED = s return true end,
+		FindScriptDocument = function(_, s) return {
+			GetLine = function(_, line) return string.split(s.Draft or s.Source, "\n")[line] end,
+			RequestSetSelectionAsync = function(_, ...) CURSOR = table.concat({ ... }, ",") return true end } end },
 	TweenService = { Create = function() return { Play = function() end, Cancel = function() end, Completed = signal() } end },
 	TextService = { GetTextSize = function() return Vector2.new(100, 20) end },
 	ChangeHistoryService = { TryBeginRecording = function() return "r" end, FinishRecording = function() end } }

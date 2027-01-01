@@ -614,6 +614,8 @@ export function useSession(lessonId, { enabled = true, keepPresenter = false } =
       updates[`students/${anonymousId}/lastRunError`] = null
       updates[`students/${anonymousId}/studentHint`] = null
       updates[`students/${anonymousId}/teacherHint`] = null
+      updates[`students/${anonymousId}/teacherPointer`] = null
+      updates[`students/${anonymousId}/studentPointer`] = null
       updates[`students/${anonymousId}/hintOffer`] = null
       updates[`students/${anonymousId}/currentOutput`] = ''
       updates[`students/${anonymousId}/currentCode`] = ''

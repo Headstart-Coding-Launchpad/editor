@@ -1660,6 +1660,8 @@ describe('useSession', () => {
         lastRunError: null,
         studentHint: null,
         teacherHint: null,
+        teacherPointer: null,
+        studentPointer: null,
         hintOffer: null,
         currentOutput: '',
         currentCode: '',
