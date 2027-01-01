@@ -1711,7 +1711,8 @@ describe('StudentView', () => {
       }
       mocks.useSession.mockReturnValue(mkLiveSession({}, { recordStudentPaste }))
       render(<StudentView lessonId="python-1-1" />)
-      await waitFor(() => expect(screen.getByLabelText('code')).toBeInTheDocument())
+      // The starter code lands after the editor does: read it only once it is there.
+      await waitFor(() => expect(screen.getByLabelText('code').value).not.toBe(''))
       fix.before = screen.getByLabelText('code').value.split('\n')[0]
       await user.click(screen.getByRole('button', { name: 'Use it' }))
       expect(recordStudentPaste).toHaveBeenCalledWith('student-1', 1, { chars: 5 })
