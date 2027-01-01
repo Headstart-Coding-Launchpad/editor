@@ -958,6 +958,8 @@ export default function StudentView({
       cs.resetForTaskChange()
       updateTeacherLive({
         taskId,
+        // So a shown child's first publish of this task rebuilds viewers' previews.
+        ranAt: null,
         output: '',
         runStatus: null,
         checkPassed: false,

@@ -108,7 +108,7 @@ describe('what a shown child sends', () => {
     )
   })
 
-  it('trims or omits fields over the database caps', () => {
+  it('trims or clears fields over the database caps', () => {
     const h = render({ live: shown, identity, output: 'a' + 'b'.repeat(200000) })
     h.result.current.publishTeacherLive({
       code: 'x'.repeat(500001),
@@ -119,8 +119,7 @@ describe('what a shown child sends', () => {
     const sent = h.updateTeacherLive.mock.lastCall[0]
     expect(sent.output).toBe('b'.repeat(200000))
     expect(sent.files.a).toHaveLength(200000)
-    expect(sent).not.toHaveProperty('code')
-    expect(sent).not.toHaveProperty('answer')
-    expect(sent).not.toHaveProperty('variablesPanel')
+    // Cleared, so viewers are not left with an earlier value.
+    expect(sent).toMatchObject({ code: '', answer: null, variablesPanel: null })
   })
 })

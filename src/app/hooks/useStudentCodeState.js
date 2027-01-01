@@ -3951,10 +3951,8 @@ export function useStudentCodeState({
     setRunStatus('submitted')
     if (canPublishTeacherLive()) {
       publishTeacherLive({
-        code: isFiles ? undefined : code,
-        files: filesMap,
-        ...(isFiles ? { ranAt: Date.now() } : {}),
-        output: isFiles ? undefined : '',
+        // Only what this module has: the database refuses a write holding undefined.
+        ...(isFiles ? { files: filesMap, ranAt: Date.now() } : { code, output: '' }),
         runStatus: 'submitted',
         checkPassed: passed,
         checkAttempted: !alreadySolved && !!task?.check,

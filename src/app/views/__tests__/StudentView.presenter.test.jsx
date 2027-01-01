@@ -326,6 +326,16 @@ describe('Presentation window bar', () => {
     expect(hook.setTaskId).toHaveBeenCalledWith(4)
   })
 
+  // So a shown child's first publish of the new task counts as fresh and previews rebuild.
+  it("Next clears the broadcast's ranAt along with its task", async () => {
+    const hook = presenterSession()
+    await renderPresenter(hook)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Next' })))
+    expect(hook.updateTeacherLive).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 3, ranAt: null })
+    )
+  })
+
   it('Next steps onto an optional task while skipping is off', async () => {
     const hook = presenterSession()
     await renderPresenter(hook)

@@ -1,5 +1,6 @@
 // A shown child's broadcast is refused whole when one field is over the size caps in
-// database.rules.json (teacherLive), so long text is cut and other oversize fields left out.
+// database.rules.json (teacherLive), so long text is cut and other oversize fields sent empty: teacherLive is a merge, so leaving one
+// out would keep an earlier value (maybe another task's) on viewers' screens.
 const MAX_TEXT = 100000
 const MAX_FILE = 200000
 const MAX_OUTPUT = 200000
@@ -20,12 +21,12 @@ export function fitTeacherLive(payload) {
         ])
       )
     } else if (key === 'code') {
-      if (!over(value, MAX_CODE)) fitted[key] = value
-    } else if (
-      !over(value, MAX_TEXT) &&
-      !(value && typeof value === 'object' && Object.values(value).some((v) => over(v, MAX_TEXT)))
-    ) {
-      fitted[key] = value
+      fitted[key] = over(value, MAX_CODE) ? '' : value
+    } else {
+      const tooBig =
+        over(value, MAX_TEXT) ||
+        (value && typeof value === 'object' && Object.values(value).some((v) => over(v, MAX_TEXT)))
+      fitted[key] = tooBig ? null : value
     }
   }
   return fitted

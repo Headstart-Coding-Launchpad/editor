@@ -94,6 +94,12 @@ export async function runWithRuntime(ctx) {
   // shown, mirrored, judged or recorded.
   const startedInTutorSandbox = refs.phaseRef.current === 'sandbox'
   const outlivedSandbox = () => startedInTutorSandbox && refs.phaseRef.current !== 'sandbox'
+  // Every mid-run broadcast goes through here: a run the class has moved on from must not put its
+  // output under the new task.
+  const publishRun = (extra) => {
+    if (stillOnTask() && canPublishTeacherLive())
+      updateTeacherLive(currentTeacherLivePayload(extra))
+  }
 
   if (refs.outputRafIdRef.current !== null) {
     cancelAnimationFrame(refs.outputRafIdRef.current)
@@ -116,7 +122,7 @@ export async function runWithRuntime(ctx) {
   // always reaches the teacher instead of waiting for the run to end.
   const outputMirror = createThrottledMirrorWriter({
     write: (raw) => {
-      if (canPublishTeacherLive()) updateTeacherLive(currentTeacherLivePayload({ output: raw }))
+      publishRun({ output: raw })
       if (isWatchedNow()) writers.writeStudentOutput(actor.anonymousId, raw)
     },
   })
@@ -141,8 +147,7 @@ export async function runWithRuntime(ctx) {
   refs.submitInputEchoRef.current = (value) => {
     appendLocalOutput(value + '\n')
     outputMirror.markWritten()
-    if (canPublishTeacherLive())
-      updateTeacherLive(currentTeacherLivePayload({ output: outputBuffer.raw }))
+    publishRun({ output: outputBuffer.raw })
     // One update: the echoed line lands in the output at the same moment
     // the prompt row disappears, so the teacher never sees the typed text
     // vanish (or linger) while the echo waits on the throttle.
@@ -172,7 +177,7 @@ export async function runWithRuntime(ctx) {
     const now = Date.now()
     if (now - refs.lastRuntimeCodeWriteRef.current >= 200) {
       refs.lastRuntimeCodeWriteRef.current = now
-      if (canPublishTeacherLive()) updateTeacherLive(currentTeacherLivePayload({ code: pending }))
+      publishRun({ code: pending })
       if (isWatched) writers.writeStudentCode(actor.anonymousId, pending)
     }
   }
@@ -221,8 +226,7 @@ export async function runWithRuntime(ctx) {
         // Bundle any output still waiting on the throttle (usually the
         // prompt text itself) with the prompt row appearing.
         outputMirror.markWritten()
-        if (canPublishTeacherLive())
-          updateTeacherLive(currentTeacherLivePayload({ output: outputBuffer.raw }))
+        publishRun({ output: outputBuffer.raw })
         writers.writeStudentInputState(actor.anonymousId, {
           prompt,
           value: '',
@@ -292,8 +296,7 @@ export async function runWithRuntime(ctx) {
     if (runResult.liveCode)
       saveRunRecord(currentTaskId, latestRuntimeCode, { output: outputBuffer.raw })
     const shown = ctx.newestCode?.() ?? latestRuntimeCode
-    if (canPublishTeacherLive())
-      updateTeacherLive(currentTeacherLivePayload({ code: shown, output: outputBuffer.raw }))
+    publishRun({ code: shown, output: outputBuffer.raw })
     if (isWatchedNow()) {
       writers.writeStudentCode(actor.anonymousId, shown)
       writers.writeStudentOutput(actor.anonymousId, outputBuffer.raw)

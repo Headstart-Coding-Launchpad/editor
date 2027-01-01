@@ -505,6 +505,52 @@ describe('teacherLive payload (this student is the Go Live source)', () => {
   })
 })
 
+describe('what a shown child publishes after Submit and Run', () => {
+  const shownLive = () => makeSession({ teacherLive: studentSourcedTeacherLive() })
+
+  // The database refuses a whole update() that holds an undefined value.
+  it.each([
+    ['python', pythonLesson],
+    ['html', htmlLesson],
+  ])('%s: Submit sends no undefined fields', async (type, lesson) => {
+    const h = renderStudentCodeState({
+      lesson: lesson(),
+      currentTaskId: 't1',
+      session: shownLive(),
+    })
+    await actAsync(() => h.result.current.handleSubmit())
+    const sent = h.writers.updateTeacherLive.mock.calls.map(([payload]) => payload)
+    expect(sent.some((p) => p.runStatus === 'submitted')).toBe(true)
+    expect(sent.flatMap((p) => Object.keys(p).filter((key) => p[key] === undefined))).toEqual([])
+  })
+
+  it('a run stopped by the class changing task sends none of its output after it', async () => {
+    let callbacks, finish, run
+    mockModuleRun('python', (cb) => {
+      callbacks = cb
+      return new Promise((resolve) => (finish = resolve))
+    })
+    const h = renderStudentCodeState({
+      lesson: pythonLesson(),
+      currentTaskId: 't1',
+      session: shownLive(),
+    })
+    await actAsync(async () => {
+      run = h.result.current.handleRun()
+    })
+    // As the student screen does it: the reset stops the run, then the new task arrives.
+    actSync(() => h.result.current.resetForTaskChange())
+    h.update({ currentTaskId: 't2' })
+    await actAsync(async () => {
+      callbacks.onOutput('old\n')
+      finish({ status: 'stopped' })
+      await run
+    })
+    const sent = h.writers.updateTeacherLive.mock.calls.map(([payload]) => payload)
+    expect(sent.filter((p) => p.taskId === 't2' && p.output === 'old\n')).toEqual([])
+  })
+})
+
 // ── Share snapshot ────────────────────────────────────────────────────────────
 
 describe('a shown web page', () => {
