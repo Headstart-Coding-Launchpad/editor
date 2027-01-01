@@ -52,7 +52,8 @@ Referenced from `AGENTS.md`. Use this as a navigation index: search headings or 
 | `FeedbackPanel.jsx` | Firestore `platformFeedback` real-time list, newest 30 with Load more, and the unlimited lesson `feedback` collection group (ordering it would need an index), both through `adminSnapshots.js`; displays date, teacher email, lesson/task context, and feedback text |
 | `SharedAssetsPanel.jsx` | `lessonTypeAssets` Firestore CRUD: per-type Firebase Storage file upload/delete and Scratch default sprite/backdrop library editors (`DefaultSpritesEditor`, `DefaultBackdropsEditor`) |
 | `BadgesPanel.jsx` | Badges tab: the built-in registry badges read-only (emoji, title, blurb, exact rule, rule-backed / tutor-only, auto-awardable) and the Firestore `badgeCatalogue` editor (add, edit, archive, restore) via `src/badges/catalogueService.js`; save runs `validateCatalogueBadge` (no registry-id collision, emoji unique across every badge, archived included) |
-| `AppVersionFooter.jsx` | Admin Portal footer showing `LaunchPad vMAJOR.MINOR.BUILD · commit · built date` (from `shared/appVersion.js`) with a Copy button; clicking the label toggles the "What's new" list from `releaseNotes.js` |
+| `AppVersionFooter.jsx` | Admin Portal footer showing `LaunchPad vMAJOR.MINOR.BUILD · commit · built date` (from `shared/appVersion.js`) with a Copy button, and a "What's new" link to `/admin/whats-new` |
+| `whatsNew/WhatsNewPage.jsx` | The What's new page (no tab; lazy, so its notes load only when opened): renders `latest.md` (`## version\|when`, then `New or Fixed\|what\|must do`) and `history.md` (`## date\|title`, then `name\|what\|you need to`) via `parseNotes.js`, with an "Only show things I need to do" filter and the `releaseNotes.js` milestones |
 | `releaseNotes.js` | `RELEASE_NOTES`: milestone release notes, newest first; the newest entry must match MAJOR.MINOR in `package.json` (enforced by `AppVersionFooter.test.jsx`) |
 
 ---

@@ -1,5 +1,6 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import AppVersionFooter from '../AppVersionFooter.jsx'
 import { RELEASE_NOTES } from '../releaseNotes'
@@ -13,17 +14,13 @@ const INFO = {
 }
 
 describe('AppVersionFooter', () => {
-  it('shows the version label and toggles the release notes', () => {
-    render(<AppVersionFooter buildInfo={INFO} />)
-    const toggle = screen.getByRole('button', {
-      name: 'LaunchPad v1.0.985 · 7a69ce2 · built 29 Sep 2026',
-    })
-    expect(screen.queryByRole('region', { name: "What's new" })).not.toBeInTheDocument()
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('region', { name: "What's new" })).toBeInTheDocument()
-    expect(screen.getByText(RELEASE_NOTES[0].title)).toBeInTheDocument()
+  it("shows the version label and links to the What's new page", () => {
+    render(<AppVersionFooter buildInfo={INFO} />, { wrapper: MemoryRouter })
+    expect(screen.getByText('LaunchPad v1.0.985 · 7a69ce2 · built 29 Sep 2026')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: "What's new" })).toHaveAttribute(
+      'href',
+      '/admin/whats-new'
+    )
   })
 })
 

@@ -1,9 +1,8 @@
 import React, { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { formatAppVersion, getAppBuildInfo } from '../shared/appVersion'
-import { RELEASE_NOTES } from './releaseNotes'
 
 export default function AppVersionFooter({ buildInfo = getAppBuildInfo() }) {
-  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const label = formatAppVersion(buildInfo)
 
@@ -19,35 +18,11 @@ export default function AppVersionFooter({ buildInfo = getAppBuildInfo() }) {
 
   return (
     <footer style={s.footer}>
-      {open && (
-        <section style={s.notes} aria-label="What's new">
-          <h2 style={s.notesTitle}>What's new</h2>
-          {RELEASE_NOTES.map((release) => (
-            <div key={release.version} style={s.release}>
-              <div style={s.releaseHead}>
-                <strong>v{release.version}</strong>
-                <span>{release.title}</span>
-                <span style={s.releaseDate}>{release.date}</span>
-              </div>
-              <ul style={s.list}>
-                {release.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
-      )}
       <div style={s.bar}>
-        <button
-          type="button"
-          style={s.versionBtn}
-          aria-expanded={open}
-          title="Show what's new"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {label}
-        </button>
+        <Link to="/admin/whats-new" style={s.link}>
+          What's new
+        </Link>
+        <span>{label}</span>
         <button type="button" style={s.copyBtn} onClick={handleCopy}>
           {copied ? 'Copied' : 'Copy'}
         </button>
@@ -74,14 +49,7 @@ const s = {
     alignItems: 'center',
     gap: 8,
   },
-  versionBtn: {
-    background: 'none',
-    border: 'none',
-    padding: 0,
-    color: 'inherit',
-    font: 'inherit',
-    cursor: 'pointer',
-  },
+  link: { color: 'var(--colour-primary)', fontWeight: 600 },
   copyBtn: {
     background: 'none',
     border: '1px solid #e5e7eb',
@@ -91,18 +59,4 @@ const s = {
     font: 'inherit',
     cursor: 'pointer',
   },
-  notes: {
-    maxWidth: 1100,
-    margin: '0 auto 8px',
-    color: '#374151',
-  },
-  notesTitle: {
-    fontFamily: 'var(--font-title)',
-    fontSize: '0.95rem',
-    margin: '4px 0 8px',
-  },
-  release: { marginBottom: 8 },
-  releaseHead: { display: 'flex', gap: 6, alignItems: 'baseline' },
-  releaseDate: { color: '#9ca3af', marginLeft: 'auto' },
-  list: { margin: '4px 0 0', paddingLeft: 20, lineHeight: 1.5 },
 }

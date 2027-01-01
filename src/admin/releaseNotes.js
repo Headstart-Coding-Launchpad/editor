@@ -1,4 +1,4 @@
-// Milestone release notes shown from the Admin Portal version footer, newest first.
+// Milestone release notes, newest first, listed on the Admin What's new page.
 // When you bump MAJOR.MINOR in package.json, add an entry here with the same version;
 // releaseNotes.test.js fails if the newest entry doesn't match package.json.
 export const RELEASE_NOTES = [
