@@ -74,51 +74,22 @@
 // Ryan OK 31 Dec 2026 ('Yes merge variables' +101, 'Yes merge loading' +44): integrate/31-dec, 226603 -> 226748, ScratchWorkspace.jsx 5120 -> 5161, useStudentCodeState.js 4208 -> 4211, StudentModal.jsx 2575 -> 2579.
 // Ryan OK 31 Dec 2026 ('yes merge deck', asked as about 1,400): feature/stream-deck, 226748 -> 228105, StudentView.jsx 2506 -> 2446, TeacherView.jsx 1782 -> 1750.
 // Ryan OK 31 Dec 2026 ('Yes Roblox live', asked as +1,608): feature/roblox-step1, 228105 -> 229713, TeacherView.jsx 1750 -> 1812, StudentView.jsx 2446 -> 2452; 3 exhaustive-deps suppressions and 1 inline style.
+// Ryan OK 31 Dec 2026 ('Yes roblox two live', asked as +246): feature/roblox-step2, 229713 -> 229959.
+// Ryan OK 31 Dec 2026 ('Yes panel live', asked as +87): feature/roblox-step3, 229959 -> 230046.
+// Ryan OK 31 Dec 2026 ('Yes recording live', asked as +615): feature/live-recording, 230046 -> 230661.
+// Ryan OK 31 Dec 2026 ('yes merge arcade', asked as +4): fix/arcade-watched-restore, 230661 -> 230665.
+// Ryan OK 31 Dec 2026 ('yes checks live', asked as +682): feature/roblox-checks, 230665 -> 231347.
+// Ryan OK 1 Jan 2027 ('Yes merge filmed report', asked as +155): feature/filmed-report, 231347 -> 231502.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import { describeBreach, sizeBreaches, snapshot } from '../../../scripts/size-ratchet.mjs'
 
 const SRC = path.resolve(__dirname, '..', '..')
 const BASELINE = path.join(__dirname, 'sizeRatchet.baseline.json')
-const TOP = 10
-
-function walk(dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) {
-      if (e.name !== '__tests__' && e.name !== 'test') walk(p, out)
-    } else if (/\.(js|jsx|ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name)) out.push(p)
-  }
-  return out
-}
-
-function measure(file) {
-  const text = fs.readFileSync(file, 'utf8')
-  return {
-    lines: text.split('\n').length,
-    suppressions: (text.match(/eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck/g) || [])
-      .length,
-    inlineStyles: (text.match(/style=\{\{/g) || []).length,
-  }
-}
-
-function snapshot() {
-  const all = walk(SRC).map((f) => ({
-    file: path.relative(SRC, f).split(path.sep).join('/'),
-    ...measure(f),
-  }))
-  const totals = { lines: 0, suppressions: 0, inlineStyles: 0 }
-  for (const m of all) for (const k of Object.keys(totals)) totals[k] += m[k]
-  const files = {}
-  ;[...all]
-    .sort((a, b) => b.lines - a.lines)
-    .slice(0, TOP)
-    .forEach(({ file, ...m }) => (files[file] = m))
-  return { files, totals, all }
-}
 
 describe('size ratchet', () => {
-  const snap = snapshot()
+  const snap = snapshot(SRC)
   if (process.env.UPDATE_SIZE_RATCHET) {
     fs.writeFileSync(
       BASELINE,
@@ -126,25 +97,21 @@ describe('size ratchet', () => {
     )
   }
   const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
-  const byFile = Object.fromEntries(snap.all.map((m) => [m.file, m]))
+  const breaches = sizeBreaches(snap, base)
+  const over = (rule, file) =>
+    breaches.filter((b) => b.rule === rule && (!file || b.file === file)).map(describeBreach)
 
-  for (const [file, b] of Object.entries(base.files)) {
+  for (const file of Object.keys(base.files)) {
     it(`${file} does not grow`, () => {
-      const now = byFile[file] || { lines: 0, suppressions: 0, inlineStyles: 0 }
-      expect(now.lines).toBeLessThanOrEqual(b.lines)
-      expect(now.suppressions).toBeLessThanOrEqual(b.suppressions)
-      expect(now.inlineStyles).toBeLessThanOrEqual(b.inlineStyles)
+      expect(over('file', file)).toEqual([])
     })
   }
 
   it('no other file grows past the smallest tracked file', () => {
-    const limit = Math.min(...Object.values(base.files).map((f) => f.lines))
-    const over = snap.all.filter((m) => !base.files[m.file] && m.lines > limit).map((m) => m.file)
-    expect(over).toEqual([])
+    expect(over('untracked')).toEqual([])
   })
 
   it('project totals do not grow', () => {
-    for (const k of Object.keys(base.totals))
-      expect(snap.totals[k]).toBeLessThanOrEqual(base.totals[k])
+    expect(over('total')).toEqual([])
   })
 })

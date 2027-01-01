@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, renderHook } from '@testing-library/react'
+import { useTaskRecording } from '../../../app/components/RecordingPartPlayer'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentView from '../../../app/views/StudentView'
@@ -110,6 +111,20 @@ beforeEach(() => {
   }
 })
 
+// A recorded lesson's ending waits for a pass, and a Roblox check never passes on the website.
+it('offers the end of a recorded Roblox task without waiting for its check', () => {
+  const task = {
+    id: 1,
+    check: { type: 'script_no_error', script: 'PadScript' },
+    recordingPart: { start: 1, middle: 5, end: 9 },
+  }
+  const options = { task, recordingUrl: 'https://youtu.be/abcdefghijk', cs: {}, runWord: 'Run' }
+  const player = (moduleCaps) =>
+    renderHook(() => useTaskRecording({ ...options, moduleCaps })).result.current.props
+  expect(player({ studioPanel: true, noRunSignal: true })).toMatchObject({ noRun: true })
+  expect(player({ noRunSignal: true })).toMatchObject({ hasCheck: true, noRun: false })
+})
+
 describe('a Roblox lesson on the website', () => {
   it('shows a child the whole task, and nothing to run, edit or reset', async () => {
     const user = userEvent.setup()
@@ -158,7 +173,9 @@ describe('a Roblox lesson on the website', () => {
     )
     expect(screen.getByText('What the student sees, in Roblox Studio')).toBeVisible()
     expect(screen.getByText('WalkSpeed has a capital W.')).toBeVisible()
-    expect(screen.getByText(/ask them to share their screen/)).toBeVisible()
+    expect(
+      screen.getByText(/Open a student who is in the panel to see their scripts/)
+    ).toBeVisible()
     expect(screen.queryByText(/Read-only/)).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
   })

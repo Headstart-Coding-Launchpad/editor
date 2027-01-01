@@ -292,7 +292,7 @@ describe('consumers read the derived values (no hand-written lists left)', () =>
     // Both validators get the carry-through rule from the shared core.
     ['src/shared/lessonValidation.js', 'CARRY_THROUGH_FIELDS'],
     ['cli/validate.mjs', 'validateLessonCore'],
-    ['src/app/components/InformationTask.jsx', "getModuleLabel(type, 'lessonIntro')"],
+    ['src/shared/composedLesson.js', "getModuleLabel(type, 'lessonIntro')"],
     ['src/builder/components/LessonMetaPanel.jsx', "getModuleLabel(type, 'builderMeta')"],
     ['src/builder/printLesson.js', "getModuleLabel(type, 'print')"],
     ['src/app/components/SupportStagePanel.jsx', "getModuleLabel(lessonType, 'stageReference')"],

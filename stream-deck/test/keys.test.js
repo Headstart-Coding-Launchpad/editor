@@ -35,9 +35,9 @@ describe('the keys', () => {
     // prettier-ignore
     expect(rows(APPROVED)).toEqual([
       ['task', 'rec-time'], ['done', 'rec-task'], ['needs-you', 'rec-line'],
-      ['badges', 'rec-take'], [null, 'rec-obs'],
+      ['badges', 'rec-take'], ['class-rec', 'rec-obs'],
       ['countdown', 'rec-stop'], ['nudge', null], ['go-live', 'rec-restart'],
-      ['award', null], [null, 'rec-your-go'],
+      ['award', null], ['class-rec-next', 'rec-your-go'],
       ['back-task', 'rec-pause'], [null, null], [null, null],
       ['not-now', 'rec-back-line'], ['next-task', 'rec-next-line'],
     ])

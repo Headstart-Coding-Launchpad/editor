@@ -18,7 +18,7 @@ New lessons are composed lessons: each code task selects one of the workspace ty
 | Filesystem | Navigate, create, rename, move, and delete files and folders in a virtual file manager |
 | Desktop | A windowed desktop shell (icons, taskbar, draggable/resizable windows) hosting File Manager (with a Recycle Bin, search, and sort), Text Editor, Image Viewer, Paint, and a simulated Browser with a search engine |
 | Electronics | Build and test breadboard-style circuits with guided checks |
-| Roblox Studio | Follow steps to build in Roblox Studio, on the website or in the LaunchPad panel in Studio (joined with a 4-letter class code); nothing runs on the website. The tutor sees ticks, stuck, "says done" and quiz answers live |
+| Roblox Studio | Follow steps to build in Roblox Studio, on the website or in the LaunchPad panel in Studio (joined with a 4-letter class code); nothing runs on the website. The panel checks the child's scripts and parts ("Check my work") and shows steps, hints, multiple-choice and short-answer quizzes, text slides, the lesson's introduction, a child's new badge and the class's coding moments. The tutor sees their scripts, check results, ticks, stuck, "says done" and quiz answers live, and can send a written hint or award a badge |
 
 ---
 
@@ -421,6 +421,9 @@ Student screens are made for 9-year-olds: big buttons, few words, fixed choices 
 - **Version footer**: the bottom of every Admin tab shows `LaunchPad vMAJOR.MINOR.BUILD · commit · built date` (BUILD rises on every merge to `main`), with a Copy button for bug reports; clicking the version opens "What's new" milestone release notes
 
 ---
+
+### Recording a live class
+- Tutors only, in a browser where OBS is linked: the class is recorded from **Start Session** to **End Session**. **Your go** pauses it; Go Live or the next task starts it again. It pauses by itself while a child's work is on the presentation, and no child's name shows there or on the Stream Deck while it records. The top row says when it is not recording and why; OBS never holds up the class. The times go in the session report. See `docs/architecture/class-recording.md`
 
 ### Recording mode
 - **● Record lesson** in the Admin Portal's lesson preview (teachers and admins only): the lesson becomes exactly a child's solo view, on a clean start with nothing saved, under a strip of fixed height that is cropped off in OBS. The strip shows the task's `script` a line at a time (what to say, what comes next, the code to type), the recording time, Pause, Your go, Restart task and Stop, with keys that work while typing. With OBS linked it starts, pauses (by itself between tasks) and stops OBS and names the file. Afterwards: each task's start time with Download for cutting, Copy list and Delete. See `docs/authoring/recording.md`

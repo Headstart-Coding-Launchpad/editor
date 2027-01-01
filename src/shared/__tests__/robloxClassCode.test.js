@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CLASS_CODE_PATTERN,
   PANEL_SILENT_MS,
+  isOldPanel,
   randomClassCode,
   withPanelPresence,
 } from '../roblox/classCode.js'
@@ -15,6 +16,18 @@ describe('the class code', () => {
     for (const bad of ['KMT', 'KMTRS', 'KMTA', 'KMTQ', 'KMTY', 'kmtr', 'KM1R']) {
       expect(bad).not.toMatch(CLASS_CODE_PATTERN)
     }
+  })
+})
+
+describe('an old panel', () => {
+  it('is one below the version the website needs, number by number, or with none', () => {
+    const old = (panelVersion, oldest) => isOldPanel({ client: 'studio', panelVersion }, oldest)
+    expect(old('1.0')).toBe(true)
+    expect(old(undefined)).toBe(true)
+    expect(old('1.9', '1.10')).toBe(true)
+    expect(old('1.10', '1.9')).toBe(false)
+    expect(old('1.1.0', '1.1')).toBe(false)
+    expect(isOldPanel({ displayName: 'Leo' })).toBe(false)
   })
 })
 

@@ -14,6 +14,8 @@ export const KEYS = [
   { id: 'go-live', page: 'class', name: 'Go Live' },
   { id: 'back-task', page: 'class', name: 'Back task' },
   { id: 'next-task', page: 'class', name: 'Next task' },
+  { id: 'class-rec', page: 'class', name: 'Class recording: pause, record' },
+  { id: 'class-rec-next', page: 'class', name: 'Class recording: start, your go' },
   { id: 'rec-time', page: 'recording', name: 'Recording: time' },
   { id: 'rec-task', page: 'recording', name: 'Recording: task' },
   { id: 'rec-line', page: 'recording', name: 'Recording: line' },
@@ -29,13 +31,14 @@ export const KEYS = [
 
 /**
  * Ryan's layout, approved 31 Dec 2026, row by row, as his two profiles: the class keys, and the
- * matching recording keys in the same positions. null: empty, or his own keys (Meet mute).
+ * matching recording keys in the same positions. null: empty, or his own keys (Meet mute). The two
+ * class recording keys (sketch 2, same day) fill the class profile's empty places.
  */
 // prettier-ignore
 export const APPROVED = {
   class: [
-    'task', 'done', 'needs-you', 'badges', null,
-    'countdown', 'nudge', 'go-live', 'award', null,
+    'task', 'done', 'needs-you', 'badges', 'class-rec',
+    'countdown', 'nudge', 'go-live', 'award', 'class-rec-next',
     'back-task', null, null, 'not-now', 'next-task',
   ],
   recording: [

@@ -7,7 +7,7 @@ const GREEN_MS = 1000 // Next line has only just become Next task: a double pres
 const closed = (rec) => (rec.pauses ?? []).filter((p) => p.until != null)
 
 // The file's clock: from `since` (server time) while it runs, `ms` long while it is paused.
-function clockOf(rec, offset) {
+export function clockOf(rec, offset) {
   if (!rec.startedAt) return { state: 'off' }
   const from = closed(rec).reduce((at, p) => at + p.until - p.at, rec.startedAt)
   if (!isPaused(rec)) return { state: 'on', since: from + offset }

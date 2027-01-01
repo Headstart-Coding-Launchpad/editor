@@ -587,6 +587,11 @@ export function useStudentCodeState({
     } else {
       persistence.saveWork(moduleType, actorId, currentTaskId, stored, meta)
     }
+    // Arcade: a watching tutor gets it here; on Sprites or Tilemaps no code editor echoes it.
+    const id = sessionRef.current?.activeStudentView
+    if (workSlot.remoteResetPersists && !teacherPresentation && id === identity?.anonymousId && id)
+      writeStudentCode(id, definition.wire.toCode(stored))
+    mirrorDesignIfWatched(moduleType, value)
   }
 
   function interactionFor(moduleType) {
@@ -1930,11 +1935,10 @@ export function useStudentCodeState({
       )
       if (showsComplete && held) heldCompleteTaskRef.current = currentTaskId
       // Only a module whose extras have no other save on reset (Arcade's design) persists the
-      // reset and, while watched, mirrors the extras; everyone else's record is left until the
+      // reset (mirrored too, while watched); everyone else's record is left until the
       // next edit or snapshot.
       if (slotDefinition.workSlot.remoteResetPersists) {
         persistRestoredWork(lesson.type, restored)
-        mirrorDesignIfWatched(lesson.type, restored)
       }
       clearRunFor(lesson.type)
       forgetMark()

@@ -16,7 +16,7 @@ function OpenClass({ uid, sessionKey, ...input }) {
   const tabRef = useRef(null)
   const [deck] = useState(() => createClassDeck({ show: (keys) => tabRef.current?.show(keys) }))
   const [tab, serverTimeOffset] = useDeckTab(uid, deck.run)
-  const recording = useAnyRecording()
+  const recording = useAnyRecording() || !!input.recorder?.rec
   const presentation = useRef(null)
   const [windowOpen, setWindowOpen] = useState(false)
   useEffect(() => {

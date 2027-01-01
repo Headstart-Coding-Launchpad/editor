@@ -750,6 +750,7 @@ export function buildSessionReport({
   // peerHelp/{lessonId}, read once by the teacher (src/app/hooks/usePeerHelp.js).
   peerHelp = null,
   appVersion = null, // the tutor tab's app version (R1 health beacon)
+  recording = null, // when OBS recorded the class (src/app/recording/classRecording.js)
 }) {
   const tasks = flattenTasks(lesson?.tasks ?? []).filter(isReportableTask)
   const studentsSnapshot = session?.students ?? {}
@@ -1088,6 +1089,7 @@ export function buildSessionReport({
     ...(Object.keys(shortcutSummary).length > 0 ? { shortcutSummary } : {}),
     ...(polls.length > 0 ? { polls } : {}),
     ...(peerHelpAudit.length > 0 ? { peerHelp: peerHelpAudit } : {}),
+    ...(recording ? { recording } : {}),
   })
 }
 

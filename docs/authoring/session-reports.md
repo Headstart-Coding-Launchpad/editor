@@ -62,6 +62,7 @@ each student's `tasks[]`, even when nobody attempted it.
 | `students[]` | One entry per student who took part ([Students](#students)). | Always | 2026-07-13 |
 | `taskSummary[]` | One entry per reportable task, in lesson order ([Task summary](#tasksummary)). | Always | 2026-07-13 |
 | `taskTimeline[]` | When the class moved onto each task, oldest first, information tasks included ([taskTimeline](#tasktimeline)). | Omitted when not recorded (sessions before 2026-10-09) | 2026-10-09 |
+| `recording` | When the class was recorded with OBS and what was filmed ([recording](#recording)). | Omitted when it was not recorded | 2026-12-31 |
 | `quizGroups[]` | First-try quiz results per quiz group ([quizGroups](#quizgroups)). | Omitted when the lesson has no quiz group | 2026-09-30 |
 | `teacherSandbox` | The class's teacher-sandbox visits, flagged as a possible lesson gap ([teacherSandbox](#teachersandbox)). | Omitted when the class never went into the sandbox | 2026-09-30 |
 | `badgeSummary` | Per-badge counts ([badgeSummary](#badgesummary)). | Omitted when no badge was suggested or awarded | 2026-09-30 |
@@ -416,6 +417,20 @@ teacher's clock, like `startedAt`. Added 2026-10-09.
   composed lesson's sandbox module, which silently switches task, adds no entry.
 - `timeOnTaskMs` / `avgTimeOnTaskMs` still measure from the *latest* time the class moved onto a
   task (`taskStartTimes`), not from the timeline.
+
+## recording
+
+A live class recorded with OBS: the times to cut it by. Never a name or a file path. All times are ms on
+the tutor's computer. Added 2026-12-31. How to cut by it, and what counts as filmed (20 seconds of a task, 5
+of a slide): [class-recording.md](../architecture/class-recording.md).
+
+| Path | Meaning |
+|---|---|
+| `recording.files[]` | One per OBS file, oldest first. More than one if it was stopped and started again. |
+| `files[].startedAt`, `files[].stoppedAt` | When the file began and ended. Match the file by its start time. |
+| `files[].pauses[]` | `{ at, until }`: when OBS was paused, so not in the file. |
+| `files[].marks[]` | `{ at, taskId, is }`, each lasting until the next: `explain`, `theirGo`, `demo` (how it's done), `paused`, `childWork` or `wrongScene`. Keep only `explain` and `demo`. `taskId` is null in the class sandbox. |
+| `files[].unsure` | `true` when the link to OBS dropped, so the pauses or the end may be wrong. Check by eye. |
 
 ## Typing
 

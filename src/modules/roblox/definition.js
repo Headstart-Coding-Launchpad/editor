@@ -1,6 +1,7 @@
 // Node-safe half of the Roblox Studio module (see ../defineModule.js). UI lives in index.js.
 //
-// The child works in Roblox Studio, so this module has no editor, Run, check or sandbox: the
+// The child works in Roblox Studio, so this module has no editor, Run or sandbox (a `check` is
+// judged by the panel in Studio, ./checks.js): the
 // website shows the steps (StepsCard), as the LaunchPad panel in Studio does, and the work slot
 // is always an empty string. The panel's copy of the lesson and the lesson-level rules are in
 // src/shared/roblox/. Authoring: docs/authoring/roblox.md.
@@ -14,6 +15,7 @@ import {
   recordStorage,
 } from '../moduleContract.js'
 import { codeStagesField } from '../../shared/taskFields.js'
+import { validateRobloxChecks } from './checks.js'
 import { isHttpsUrl } from '../../shared/quizPictureOptions.js'
 
 const MAX_STEPS = 6
@@ -59,11 +61,7 @@ function validateTask(task, { n, errors, warnings }) {
   if (task.image != null && !isHttpsUrl(task.image)) {
     errors.push(`Task ${n} image must be an https URL (lessons assets upload gives one)`)
   }
-  if (task.check != null) {
-    errors.push(
-      `Task ${n} has a check, but Roblox tasks are not checked yet (the child says when it is done) — remove it`
-    )
-  }
+  validateRobloxChecks(task, n, errors, warnings)
   const explainer = String(task.explainer ?? '').trim()
   if (explainer.includes('\n') || explainer.length > MAX_EXPLAINER) {
     warnings.push(
@@ -217,7 +215,9 @@ export default defineModule({
   },
   storage: recordStorage({ workKey: 'code' }),
   wire: codeStringWire(),
-  checking: { trigger: 'run', buildContext: codeCheckContext },
+  // The checks look at the child's place, which only the Studio panel can see: a child on the
+  // website is never marked, nor logged as not having passed.
+  checking: { trigger: 'run', buildContext: codeCheckContext, evaluateWithoutRun: () => null },
   workSlot: codeWorkSlot({ taskReset: false, teacherEdit: false }),
 
   validateTask,

@@ -37,6 +37,13 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2027-01-01
+
+- **Session reports: `recording` marks in the class sandbox have `taskId: null`.** They used to carry the
+  task the class had left. `files[].unsure` is now also `true` when OBS closed and the file's end is not
+  known. See [session-reports.md](session-reports.md#recording).
+- Affects: session reports · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-31
 
 - **Three more badges find themselves, and seven more can be auto-awarded.** 🏁 Finisher (every task,
@@ -47,6 +54,20 @@ Entries written before 2026-09-29 are not tagged.
   slide in the same group, with "recap" in the slide's heading. See
   [badges.md](badges.md#finisher-recap-hero-and-honest-check-in).
   - Affects: all · Existing lessons: no changes needed · Resolves: none
+- **Session reports: new field `recording`.** When a tutor records a live class with OBS, the report
+  keeps the times to cut it by: `files[]`, each with `startedAt`, `stoppedAt`, `pauses[]` and `marks[]`
+  (`{ at, taskId, is }`: `explain`, `demo`, `theirGo`, `paused`, `childWork`, `wrongScene`). No names.
+  See [session-reports.md](session-reports.md#recording).
+  - Affects: session reports · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: checks.** A Roblox task can now have a `check`: a line in a script (and whether it is
+  inside, after or before another), a script with no typo, an object that is there, was created, resized
+  or moved, or a property such as colour, material or anchored. A child in the Studio panel presses
+  **Check my work** and gets your `hint`, or "Correct!"; typos are found by themselves. A check that
+  already passes on the starter is an error (except beside `script_no_error`: typos cannot be read there).
+  Children need the new panel file (1.3) from
+  launchpadcoding.com/roblox/LaunchPad.lua; until then, and on the website, nothing is checked. The tutor
+  sees each panel child's scripts live. See [roblox.md](roblox.md#checks).
+  - Affects: roblox · Existing lessons: no changes needed; add a `check` where a task has one clear result · Resolves: none
 - **Roblox lessons: new task type `moduleType: roblox`.** The child builds in Roblox Studio and
   LaunchPad shows the task: `steps` (1 to 6 `{ text, code?, image? }`), `checkIt`, a `stuck` list of
   hints, an optional `image`, and a one-line `explainer`. The website shows it all as a card, so a
@@ -55,6 +76,22 @@ Entries written before 2026-09-29 are not tagged.
   with `children` and checked against a list of allowed classes and properties. No checks yet. See
   [roblox.md](roblox.md).
   - Affects: roblox (new), quiz_multiple_choice, quiz_short_answer, cli · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: more in the Studio panel.** Multiple-choice quizzes answer on one tap and say
+  "Correct!" or "Not quite right, try again."; short-answer quizzes work, with **Submit Answer**; text
+  slides show their words (never pictures, so do not let the words depend on one); **Stuck? See a hint**
+  opens `stuck` as on the website, and **✋ Help** replaces "I'm stuck". Tutors can send a written hint
+  to a child in the panel. Slide words now count towards the panel's 100,000 characters. Children with
+  the first panel need the new file from launchpadcoding.com/roblox/LaunchPad.lua. See
+  [roblox.md](roblox.md#what-the-studio-panel-shows).
+  - Affects: roblox, information, quiz_multiple_choice, quiz_short_answer · Existing lessons: no changes needed · Resolves: none
+- **Roblox lessons: the opening slide, badges and the website's look in the Studio panel.** The
+  introduction (`informationType: introduction`) and coding moments (`informationType: badges`) slides
+  now show in the panel instead of "Eyes on your tutor", so open and close a Roblox lesson as any
+  other. **Bold**, inline `code`, lists and code colours show as on the website; a recap's
+  `leftContent` is its purple card. Tutors can award badges to children in the panel. Children need the
+  new file (panel 1.2) from launchpadcoding.com/roblox/LaunchPad.lua. See
+  [roblox.md](roblox.md#what-the-studio-panel-shows).
+  - Affects: roblox, information · Existing lessons: no changes needed · Resolves: none
 - **Roblox starter: more properties.** `SurfaceGui` takes `sizingMode`, `canvasSize: [w, h]` and
   `pixelsPerStud`; `SpawnLocation` takes `duration`; `Part` and `SpawnLocation` take `topSurface` and
   `bottomSurface`. A starter with its own spawn now removes the new place's default spawn pad. The

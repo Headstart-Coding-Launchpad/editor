@@ -1,7 +1,7 @@
 # LaunchPad panel: Studio checklist
 
 For `public/roblox/LaunchPad.lua`. The data it shares with the website is in
-`docs/architecture/roblox-panel.md`; how to install it is in [install.html](install.html). Run this
+`docs/architecture/roblox-panel.md`; how to install it is in [install.html](../../public/roblox/install.html). Run this
 in real Studio before children use it, with the website rules deployed and a tutor page open on a
 Roblox lesson.
 
@@ -19,8 +19,24 @@ Roblox lesson.
 - [ ] In a new Baseplate, a start with its own spawn leaves one spawn pad; Undo brings the default back.
 - [ ] The sign's canvas size, the spawn's Duration and smooth surfaces are set on what was built.
 - [ ] ••• then Build the start again: one folder, and Undo brings the old one back.
-- [ ] Ticks, I've done it, Not finished yet, I'm stuck, I'm on it and I'm OK now all show on both sides.
-- [ ] Quiz: the choice shows to the tutor before Lock it in; after it, "Locked in" and the mark.
+- [ ] Ticks, I've done it, Not finished yet, ✋ Help, I'm on it and Helped all show on both sides.
+- [ ] Multiple choice: one tap says "Checking…", then the mark. After a miss another tap works; after
+      "Correct!" none does.
+- [ ] Short answer: Enter makes a new line; the tutor sees the words about 2 seconds after typing stops;
+      Submit Answer; after a miss, changing the words brings the button back.
+- [ ] A hint arriving while the child types in a short answer leaves the cursor where it was.
+- [ ] A written hint tops the task within a few seconds and the tutor's window says "On their panel
+      since"; Got it puts it away on both sides.
+- [ ] Stuck? See a hint opens and shuts. A text slide shows its words.
+- [ ] The introduction slide shows the lesson's title, level and description.
+- [ ] The tutor awards a badge (the child's window, then Select for two): within a few seconds the
+      "Coding moment" card slides in under the top bar, stays about 3 seconds and goes. Typing in a
+      short answer carries on. Leave and join again: it does not come back.
+- [ ] ••• then 🎖️ Coding moments lists it; when the tutor revokes it, it goes.
+- [ ] The coding moments slide shows the child's own, then the class by badge with names; an award made
+      while it is up appears.
+- [ ] Set PANEL_VERSION to 1.1 in a copy: the "panel is old" screen shows after Join, its address can be
+      selected and copied, and Carry on for now goes to the lesson.
 - [ ] Tutor moves task, Pauses, unpauses: the panel follows within a few seconds.
 - [ ] Press Play and Stop: nothing from LaunchPad runs or errors inside Play, and the panel carries on.
 - [ ] Wi-Fi off, tick a step, Wi-Fi on: banner shows, then the tick arrives.
@@ -28,7 +44,25 @@ Roblox lesson.
 - [ ] Tutor removes the child: Join screen, and the row does not come back.
 - [ ] End Session: "Class finished".
 
+## Check my work and scripts (1.3)
+
+- [ ] A task with a `check` says **Check my work**, not "I've done it"; press it before typing: the hint,
+      amber, above the card. Change the script: the card goes blue.
+- [ ] Leave a bracket off: "Line 5 has a typo…", with the right line. Put it right: "Correct!", the typed
+      step ticks itself, and the button says ✓ Done.
+- [ ] A script with unsaved edits is read as it is on screen, not as it was.
+- [ ] Object checks: add a part, resize one with the handles, move one, change its colour, tick Anchored.
+- [ ] Studio asks for no new permission; the script editor does not stutter while typing.
+- [ ] The tutor's window shows the script about 2 s after typing stops, and follows the open tab. Open a
+      script outside the lesson's folder: the tutor sees only "another script".
+- [ ] A new task, then back: still "Correct!". Rejoin: the same.
+
 ## Look
 
 - [ ] At 1366 x 768 the big button is visible without scrolling on a three-step task.
+- [ ] The top bar fits "✋ Help requested" at the panel's narrowest; ✋, 💡, ✅, ▸ and ▾ are drawn.
+- [ ] Titles are in Montserrat and words in Quicksand (not Roblox's usual font); bold is purple, inline
+      code has a pale purple back and code boxes are coloured. No `<b>` or `<font` shows as text.
+- [ ] A card's purple title bar sits flat on its white part, with round outer corners.
+- [ ] Long bullets wrap under their own words, not under the dot.
 - [ ] Long steps and code wrap; nothing is cut off; Studio's dark theme looks fine.

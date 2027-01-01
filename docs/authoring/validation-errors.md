@@ -658,13 +658,25 @@ Any task; see [lesson-schema.md](lesson-schema.md#common-task-fields).
 | `Task … step … image must be an https URL (lessons assets upload gives one)` / `Task … image must be an https URL (lessons assets upload gives one)` | The picture is a file name or an http link. | Upload it and use the URL. |
 | `Task … checkIt must be text (what the child sees when it works)` | `checkIt` is not text, or is empty. | Write one line, or remove it. |
 | `Task … stuck must be a list of short texts` | `stuck` is one string, or a hint is empty. | Write a list, even for one hint. |
-| `Task … has a check, but Roblox tasks are not checked yet (the child says when it is done) — remove it` | Checks come in a later step. | Remove `check`. |
+| `Task … check is an empty list — add a check, or remove it` | `check: []`. | Add a check or delete the line. |
+| `Task … check … has type "…", which is not one of: …` | A check type of another module, or a typo. | Use a type from [roblox.md](roblox.md#checks). |
+| `Task … check … (…) needs …` | A field that check cannot do without. | Add it. |
+| `Task … check … (…) has …, which it does not take (it takes: …, hint)` | A field of another check type, or a typo. | Rename or remove it. |
+| `Task … check … (…) … must be …` | A value of the wrong kind; `line`, `inside`, `after` and `before` are one line of Lua each. | Write it as the message says. |
+| `Task … check … has no hint — the child is only told “Not quite, try again!”` (warning) | A check without its own hint. | Add a `hint` that says what to look at. |
+| `Task … check … looks in a script, but the lesson has no studio.starter to put it in` | A script check needs a script to look in. | Add the script to `studio.starter`. |
+| `Task … check … looks for "…", which is not …in the starter — fine if a step has the child make it` (warning) | A name the starter does not have. | Check the spelling, or leave it if the child makes it. |
+| `Task … check … looks at "…", which cannot be checked on a … (what can: …)` | A property that class does not have, or that is not on the list. | Use one from the list; `color`, not `colour`. |
+| `Task … check … value must be …` | `value` is not what that property holds. | Write it as in the starter. |
+| `Task … check … has an axis, but … has none` / `Task … check … needs axis (x, y or z) with atLeast or atMost` | `axis` only goes with size, position and rotation, and those need it for `atLeast` and `atMost`. | Remove or add `axis`. |
+| `Task … check … asks for a change, but the starter does not say what … was — add the object and its … to studio.starter, or give a value` | Nothing to compare the child's object with. | Give the starter object that property, or the check a `value`. |
+| `Task … check already passes on the starter, before the child does anything` | The child would pass by pressing the button. | Check for something they add or change. |
 | `Task … explainer is more than one line — the Studio panel shows it as one line above the steps` (warning) | The explainer has line breaks or is over 140 characters. | Say it in one line; move the rest into steps or an information slide. |
 | `Task … has …, which Roblox tasks do not use yet — it is ignored` / `Task … step … has …, which Roblox tasks do not use yet — it is ignored` (warning) | A field planned for later (`target`, `complete`, `copyCode`, a step's `tick` …), or a typo in a step. | Leave it or fix the name. |
 | `Task … works on the website only — in the Studio panel the child is told to watch the tutor's screen (the panel shows Roblox tasks, and multiple-choice or short-answer quizzes without picture options)` (warning) | Children on the website do the task as normal; a child on the panel cannot. | Fine if you show it on the shared screen; else use a quiz the panel can show. |
 | `Task … question has a picture, which the Studio panel cannot show — its alt text is shown instead` (warning) | A quiz's explainer has an image. | Write alt text that works alone. |
 | `The lesson has studio but no Roblox tasks — it is ignored` (warning) | `studio` on a lesson with no `moduleType: roblox` task. | Remove `studio`, or set the module type. |
-| `The lesson is too big for the Studio panel (… characters, the most is …) — shorten the starter scripts` | The panel's copy of the lesson is over the limit. | Shorten the starter scripts. |
+| `The lesson is too big for the Studio panel (… characters, the most is …) — shorten the starter scripts or the slides` | The panel's copy of the lesson is over the limit. | Shorten the starter scripts, or the words on the slides. |
 | `studio must be an object with folder and starter` / `studio.folder is required (the folder the panel builds, e.g. Speed Pads)` | `studio` has the wrong shape. | Write `studio: { folder: …, starter: […] }`. |
 
 Starter messages begin with where the problem is, such as `studio.starter SpeedPad/PadScript`:

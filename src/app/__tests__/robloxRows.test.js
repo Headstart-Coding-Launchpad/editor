@@ -15,16 +15,23 @@ const lesson = {
       ],
       check: { type: 'answer_equals', value: 'a' },
     },
-    { id: 2, taskType: 'information', title: 'Watch' },
+    { id: 2, taskType: 'information', title: 'Watch', explainer: 'A property is a fact.' },
     {
       id: 3,
       moduleType: 'roblox',
       title: 'Speed',
       steps: [{ text: 'Open' }, { text: 'Type' }, { text: 'Play' }],
     },
+    {
+      id: 4,
+      taskType: 'quiz',
+      quizType: 'short_answer',
+      title: 'Prove it',
+      check: { type: 'answer_contains', value: 'fast' },
+    },
   ],
 }
-const [quiz, info, studio] = lesson.tasks
+const [quiz, info, studio, short] = lesson.tasks
 const panel = (over) => ({ anonymousId: 'm', client: 'studio', online: true, ...over })
 const web = (over) => ({ anonymousId: 'l', online: true, ...over })
 const online = { status: 'online', presence: 'online', stuck: null }
@@ -69,6 +76,48 @@ describe('robloxRow on a Roblox task', () => {
   })
 })
 
+describe('robloxRow on a Roblox task with a check', () => {
+  const task = { ...studio, check: { type: 'script_no_error', script: 'PadScript' } }
+  const child = (over) => panel({ panelVersion: '1.3', ...over })
+  const at = (over, status) => row(child(over), task, { status, presence: 'online', stuck: null })
+
+  it('says how the check went, as on the website', () => {
+    expect(at({}, 'online')).toMatchObject({ stub: '0/3 steps', words: { text: '' } })
+    expect(at({ checkPassed: false }, 'failed')).toMatchObject({ words: { text: 'Not yet' } })
+    const typo = 'Line 5 has a typo. Look for a missing bracket or quote.'
+    expect(at({ checkPassed: false, lastRunError: typo }, 'error')).toMatchObject({
+      words: { text: 'Typo', title: typo },
+    })
+    const panelSteps = { 3: { ticks: [true, true, false], doneAt: 5 } }
+    const passed = { state: { status: 'finished' }, stub: '2/3 steps', words: { text: 'Passed' } }
+    expect(at({ checkPassed: true, panelSteps }, 'finished')).toMatchObject(passed)
+    // Back on the task later: the check fields are gone, the pass is not.
+    expect(at({ panelSteps }, 'online')).toMatchObject(passed)
+    expect(at({ needsHelp: true }, 'help')).toMatchObject({ note: 'Stuck at step 1 of 3' })
+  })
+
+  it('keeps Says done for an older panel, which cannot check', () => {
+    const panelSteps = { 3: { ticks: [true, true, true], doneAt: 5 } }
+    expect(at({ panelVersion: '1.2', panelSteps }, 'online').words.text).toBe('Says done')
+  })
+
+  it('counts who passed in the task list', () => {
+    const students = [child({ panelSteps: { 3: { ticks: [true], doneAt: 5 } } }), web()]
+    expect(robloxTaskLine(lesson, task, students, true)).toBe('1 passed · 2 here')
+    expect(robloxTaskLine(lesson, task, students, false)).toBe('1 passed')
+  })
+
+  it('does not count an older panel’s “I’ve done it” as passed', () => {
+    const panelSteps = { 3: { ticks: [true], doneAt: 5 } }
+    const older = child({ panelVersion: '1.2', panelSteps })
+    const students = [child({ panelSteps }), older]
+    expect(robloxTaskLine(lesson, task, students, true)).toBe('1 passed · 1 says done · 2 here')
+    expect(robloxTaskLine(lesson, task, students, false)).toBe('1 passed · 1 says done')
+    expect(robloxTaskLine(lesson, task, [older], false)).toBe('1 says done')
+    expect(robloxTaskLine(lesson, task, [web()], false)).toBe(null)
+  })
+})
+
 describe('robloxRow on a quiz', () => {
   const answered = (over) => ({ currentAnswer: 'a', lastRunStatus: 'submitted', ...over })
 
@@ -92,8 +141,22 @@ describe('robloxRow on a quiz', () => {
     })
     expect(row(panel(answered()), quiz, { status: 'failed' })).toMatchObject({
       state: { status: 'online' },
-      words: { text: 'Locked in' },
+      words: { text: 'Submitted' },
     })
+  })
+
+  it('shows a short answer as it is typed, and again as it is changed after a miss', () => {
+    const currentDraft = { taskId: 4, text: 'how fast you wa', at: 1 }
+    const typing = { stub: 'how fast you wa', words: { text: 'not submitted' } }
+    expect(row(panel({ currentDraft }), short)).toMatchObject(typing)
+    const missed = panel(answered({ currentAnswer: 'jump', checkPassed: false, currentDraft }))
+    expect(row(missed, short, { status: 'failed' })).toMatchObject({
+      ...typing,
+      state: { status: 'online' },
+    })
+    expect(row(panel({ currentDraft, needsHelp: true }), short, { status: 'help' }).mark).toBe(
+      'not submitted'
+    )
   })
 })
 
@@ -155,6 +218,17 @@ describe('gradePanelWork', () => {
     const earlier = [null, { k1: { submission: 'a', loggedAt: 3, passed: true } }]
     expect(gradePanelWork(lesson, session(locked('a'), earlier), 0)).toEqual({})
     expect(gradePanelWork(lesson, session(locked('a')), 0)).toEqual({})
+  })
+
+  it('marks a short answer, and a second try at the same question', () => {
+    const logs = { 4: { k1: { submission: 'jump', loggedAt: 3, passed: false } } }
+    logs[4].k2 = { submission: 'how fast', loggedAt: 9 }
+    const again = { ...session(locked('how fast'), logs), currentTaskId: 4 }
+    expect(gradePanelWork(lesson, again, 'NOW')).toEqual({
+      'students/m/checkPassed': true,
+      'attemptLog/m/4/k2/passed': true,
+      'attemptLog/m/4/k2/passedAt': 'NOW',
+    })
   })
 
   it('leaves marked work, website students and other tasks alone', () => {

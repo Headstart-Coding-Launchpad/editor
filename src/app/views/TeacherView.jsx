@@ -96,6 +96,7 @@ import ControlHighlightDropdown from '../components/student-modal/ControlHighlig
 import { highlightScopeForTask } from '../../shared/controlHighlight'
 import OpenedShare from './teacher/OpenedShare'
 import DeckLink from '../deck/DeckLink'
+import { useClassRecorder } from '../recording/useClassRecorder'
 import { describeShareError } from '../sharedWorkspacePayload'
 import { useSandboxArchiveSnapshots } from '../hooks/useSandboxArchiveSnapshots'
 import { useBadgeAutoAward, useBadgeSuggestions } from '../hooks/useBadgeSuggestions'
@@ -348,6 +349,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     uid: user?.uid,
     serverTimeOffset,
   })
+  const recorder = useClassRecorder({ sessionKey, session, lesson, startSession }) // null: no OBS linked
   const [lessonLoading, setLessonLoading] = useState(true)
   const { topics } = useTopicLibrary(isComposedLesson(lesson) ? null : lesson?.type, !!lesson)
   // Live badge suggestions, recomputed from the session (never stored), and the tutor's
@@ -371,8 +373,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     sessionKey: session?.createdAt,
     decideBadge,
   })
-  // The Admin badge catalogue (manual-only badges), read once: the picker, cards, Badge Summary
-  // wall and report resolve catalogue badge ids through it.
+  // The Admin badge catalogue (manual-only badges), read once: it resolves catalogue badge ids.
   const catalogueBadges = useBadgeCatalogue(!!user)
   // Class roster (Ryan, 2026-10-14): the session's class (a fork's own class, else the tutor's
   // pick for this session), its roster, the tutor's hand-made matches, and the tutor-side saver
@@ -388,8 +389,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     () => activeRosterMatches(session?.rosterMatches, roster),
     [session?.rosterMatches, roster]
   )
-  // Tutor-only badge export with names (src/badges/namedBadgeExport.js): roster name per matched
-  // student. Built in this browser and only downloaded; the saved report stays anonymous.
+  // Tutor-only badge export with names (namedBadgeExport.js): downloaded, never in the report.
   const rosterNames = useMemo(() => {
     const byId = new Map((roster ?? []).map((entry) => [entry.id, entry.displayName]))
     return Object.fromEntries(
@@ -408,8 +408,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     classId: sessionClass.classId,
     matches: rosterMatches,
   })
-  // Typing history (src/shared/typingHistory.js): saves matched students' keyboard scores to
-  // their roster entry and pushes their last / best scores back to them.
+  // Typing history (typingHistory.js): matched students' keyboard scores, saved and pushed back.
   const typingEntriesByStudent = useTypingHistory({
     session,
     lesson,
@@ -440,8 +439,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     }),
     [session?.badges, session?.students, catalogueBadges, badgeSuggestions.suggestions.length]
   )
-  // The suggestions panel's open state lives here so the grid's 🏅 Suggestions button can open
-  // and focus it (bumping badgePanelFocus).
+  // Open state lives here so the grid's 🏅 Suggestions button can open and focus the panel.
   const [badgePanelOpen, setBadgePanelOpen] = useState(false)
   const [badgePanelFocus, setBadgePanelFocus] = useState(0)
   const [badgeAnnounceOff, setBadgeAnnounceOff] = useState(() => new Set())
@@ -477,8 +475,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
     // Read once per opening; readSessionArchive changes identity every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveReportOpen])
-  // The teacher's own read-only look at an approved share — same gallery students get,
-  // opened from TeacherSessionControls' "Shared work" dropdown.
+  // The teacher's read-only look at an approved share ("Shared work" in the top row).
   const [openTeacherShare, setOpenTeacherShare] = useState(null)
   const [teacherShareError, setTeacherShareError] = useState(null)
   const [leftCollapsed, setLeftCollapsed] = useState(() => window.innerWidth < 860)
@@ -806,6 +803,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
       topics,
       catalogueBadges,
       appVersion: APP_VERSION,
+      recording: recorder?.report(),
     }
   }
 
@@ -845,9 +843,9 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
   }
 
   async function handleEndSession(goHome) {
-    // The teacher-sandbox archive is read before the report is built, and the report is saved
-    // before endSession wipes the live data. A failed archive read leaves the sandbox out rather
-    // than losing the report.
+    recorder?.stop()
+    // The report is saved before endSession wipes the live data. A failed archive read leaves the
+    // sandbox out rather than losing the report.
     let report = null
     // Read before endSession wipes the names; kept only in this tab's state.
     const badgeRows = session?.startedAt ? namedBadgeRows() : []
@@ -1313,10 +1311,10 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
               onReportProblem={() => setShowProblemModal(true)}
               onOpenEditLesson={() => setShowEditLessonModal(true)}
               onStartSession={startSession}
+              recorder={recorder}
               onEndSession={() => setShowEndModal(true)}
               onRestartSession={restartSession}
-              // Only admins can open the Admin Portal, so only they get the button (HSC Audit,
-              // Visual Review 28).
+              // Only admins can open the Admin Portal, so only they get the button.
               onReturnToAdmin={role === 'admin' ? () => navigate('/admin') : null}
               onUpdateVideoCallLink={updateVideoCallLink}
               onBroadcastVideoCallLink={broadcastVideoCallLink}
@@ -1398,6 +1396,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
         task={currentTask}
         tasks={visibleTasks}
         serverTimeOffset={serverTimeOffset}
+        recorder={recorder}
       />
 
       <div
@@ -1790,6 +1789,7 @@ export default function TeacherView({ lessonId, sessionKey: sessionKeyProp }) {
         students={students}
         suggestions={badgeSuggestions.suggestions}
         announceOff={badgeAnnounceOff}
+        recorder={recorder}
         actions={{
           moveTo: handleTaskChange,
           decideBadge,

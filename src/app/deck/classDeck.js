@@ -2,6 +2,7 @@ import { resolveBadge, suggestionDecision } from '../../badges/badgeDisplay'
 import { MINUTE_MS, isClassCountdown } from '../../shared/classCountdown'
 import { findSkippedMustSeeTask } from '../../shared/mustSee'
 import { classCounts, classPlace, taskClock, whoNeedsYou } from './classFigures'
+import { recorderKeys, recorderPresses } from './classRecorderDeck'
 import { FAILED, NOT_NOW, TITLE_MAX, done, no } from './deckData'
 import { clip, firstNames } from './firstNames'
 
@@ -130,7 +131,8 @@ export function createClassDeck({ show }) {
       }),
       live: liveState(),
       ...(asking && { asking: 'mustSee' }),
-      rec: { state: input.recording ? 'on' : 'off' },
+      rec: { state: input.recording ? 'on' : 'off' }, // names off, whatever is being recorded
+      ...recorderKeys(input),
     }
   }
   const refresh = () => show(summary())
@@ -264,6 +266,7 @@ export function createClassDeck({ show }) {
         return done('NUDGED')
       },
     ],
+    ...recorderPresses(() => input),
   ])
 
   return {

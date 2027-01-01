@@ -23,7 +23,9 @@ export function fakeObs() {
     hold: false, // takes a request but does not act on it
     refuse: null, // StartRecord fails with this comment
     cannot: [], // setting requests this OBS version does not know
+    cannotPause: false, // its quality is "Same as stream": it says yes and goes on
     lengthMs: 0, // how much it has recorded, when asked
+    scene: 'Class', // what it films
     settings: { name: '%CCYY own', folder: 'C:/Videos' },
     used: null, // its settings as it started its last recording
     mute: false, // says nothing on connecting until hello()
@@ -34,6 +36,10 @@ export function fakeObs() {
       const eventData = { outputState: `OBS_WEBSOCKET_OUTPUT_${state}` }
       if (state === 'STOPPED') eventData.outputPath = outputPath
       live()?.tell(5, { eventType: 'RecordStateChanged', eventData })
+    },
+    toScene(sceneName) {
+      obs.scene = sceneName
+      live()?.tell(5, { eventType: 'CurrentProgramSceneChanged', eventData: { sceneName } })
     },
     drop: () => live().shut(1006),
   }
@@ -73,6 +79,8 @@ export function fakeObs() {
             outputDuration: obs.lengthMs,
           }
         )
+      if (requestType === 'GetCurrentProgramScene')
+        return reply({ result: true }, { currentProgramSceneName: obs.scene })
       if (SETTINGS[requestType]) {
         if (obs.cannot.includes(requestType)) return reply({ result: false, code: 204 })
         // Like the real one: the folder cannot change while it records.
@@ -89,6 +97,7 @@ export function fakeObs() {
         reply({ result: true })
         return obs.output('STARTED')
       }
+      if (requestType === 'PauseRecord' && obs.cannotPause) return reply({ result: true })
       if (requestType === 'PauseRecord' || requestType === 'ResumeRecord') {
         reply({ result: true })
         return obs.output(requestType === 'PauseRecord' ? 'PAUSED' : 'RESUMED')

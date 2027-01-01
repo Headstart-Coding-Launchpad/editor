@@ -9,7 +9,8 @@ const THEIRS_KEY = 'headstart_obs_put_back' // OBS's own file name and folder, u
 const WAIT_MS = 5000
 const ASK_MS = 2000 // a setting that OBS does not answer about is left alone
 const FIRST_LINK_MS = 30000 // Chrome may first ask to allow local network access
-const OUTPUTS = 1 << 6 // the only events asked for: recording started, stopped, paused
+const OUTPUTS = 1 << 6 // events asked for: recording started, stopped, paused
+const SCENES = 1 << 2 // and, for a live class, which scene it films
 const OUTPUT = { STARTED: 'on', RESUMED: 'on', PAUSED: 'paused', STOPPED: 'off' }
 
 const NO_ANSWER =
@@ -43,8 +44,11 @@ async function sha(text) {
   return btoa(String.fromCharCode(...new Uint8Array(hash)))
 }
 
-/** `state`: saved (a password is kept), linked, busy, output ('on' | 'paused' | 'off'), problem, note. */
-export function createObs() {
+/**
+ * `state`: saved (a password is kept), linked, busy, output ('on' | 'paused' | 'off'), problem, note
+ * and, only with `watchScene`, the name of the scene OBS films.
+ */
+export function createObs({ watchScene = false } = {}) {
   let password = localStorage.getItem(PASSWORD_KEY)
   let state = {
     saved: password != null,
@@ -53,6 +57,7 @@ export function createObs() {
     output: 'off',
     problem: null,
     note: null,
+    scene: null,
   }
   let socket = null
   let onFile = null
@@ -182,7 +187,9 @@ export function createObs() {
       if (!requestStatus.result) claim?.(false)
       claim = null
     }
-    if (!requestStatus.result) {
+    if (requestType === 'GetCurrentProgramScene') {
+      set({ scene: responseData?.currentProgramSceneName ?? null })
+    } else if (!requestStatus.result) {
       set({ problem: `OBS said no: ${requestStatus.comment || `error ${requestStatus.code}`}.` })
     } else if (requestType === 'GetRecordStatus') {
       localStorage.setItem(PASSWORD_KEY, password)
@@ -202,13 +209,20 @@ export function createObs() {
         const { op, d } = JSON.parse(data)
         if (ws !== socket) return
         if (op === 0) {
-          const identify = { rpcVersion: 1, eventSubscriptions: OUTPUTS }
+          const identify = {
+            rpcVersion: 1,
+            eventSubscriptions: watchScene ? OUTPUTS | SCENES : OUTPUTS,
+          }
           if (d.authentication) {
             const secret = await sha(password + d.authentication.salt)
             identify.authentication = await sha(secret + d.authentication.challenge)
           }
           if (ws === socket) send(1, identify)
-        } else if (op === 2) request('GetRecordStatus')
+        } else if (op === 2) {
+          if (watchScene) request('GetCurrentProgramScene') // first, so it is known once linked
+          request('GetRecordStatus')
+        } else if (op === 5 && d.eventType === 'CurrentProgramSceneChanged')
+          set({ scene: d.eventData.sceneName })
         else if (op === 5 && d.eventType === 'RecordStateChanged') heard(d)
         else if (op === 7) answered(d)
       }

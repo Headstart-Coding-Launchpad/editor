@@ -6,8 +6,7 @@ the classroom: every key calls the function a button on screen calls.
 
 **Built so far:** LaunchPad's side (`src/app/deck/`), the linking screen, the database rules (**not
 live yet**), the plugin (`stream-deck/`, **not yet tried on a real deck**) and a pretend deck for
-testing. **Not built:** recording a live class. A Mute key for Meet is not ours: two keys are left free
-for his own.
+testing. A Mute key for Meet is not ours: two keys are left free for his own.
 
 ## How it fits together
 
@@ -30,7 +29,7 @@ tutor view / recording strip  --summary-->  decks/{tutorUid}/tabs/{tabId}  -->  
 First names only, "Maya 2" for a second Maya; the rules refuse a second word. A name is on `needs`
 and `badge` and nowhere else, and never:
 
-- while a lesson is being recorded in any tab of this browser (the count stays). The strip holds a
+- while a lesson or a class is being recorded in any tab of this browser (the count stays). The strip holds a
   browser lock while it is open, so a window closed without Stop gives the names back after a minute or
   two (a reload is back well before that). **OBS may still be recording then:** LaunchPad cannot tell
 - when `decks/{tutorUid}/names` is `false`
@@ -44,7 +43,7 @@ and `badge` and nowhere else, and never:
 |-------|-------|-----------|
 | `kind`, `usedAt` | `class` | `recording` |
 | `task` | `{ number, of, startedAt?, endsAt? }` (times when the task has minutes) | `{ number, of, kind }` |
-| `rec` | `{ state }`, `off` or `on` (a lesson is being recorded) | `{ state, since }`, or `{ state: 'paused', ms }` |
+| `rec` | `{ state }`, `off` or `on` (a lesson is being recorded). With OBS linked, the class's own, as beside, and `obs`, `canPause` ([below](#recording-the-class)) | `{ state, since }`, or `{ state: 'paused', ms }` |
 | `last` | the answer to the last press: `{ id, ok, say }` | same |
 
 Class only: `state`, `next` and `back` (task numbers, left out when there is nowhere to go),
@@ -52,6 +51,13 @@ Class only: `state`, `next` and `back` (task numbers, left out when there is now
 `{ ref, title, name }`, `countdownEndsAt`, `live` (`off`, `on`, `child`, `noWindow`), `asking`
 (`mustSee`). Recording only: `line`, `then` (`line`, `task`, `end`: what the big key does), `take`,
 `cuts`, `canPause`, `busy`, `obs`. Every time is server time, so the deck runs its own clocks.
+
+### Recording the class
+
+Only with OBS linked ([class-recording.md](class-recording.md)). `obs` is `on`, or `problem` (CHECK
+OBS). Paused, `rec` says why without a new field: with `since` he paused it himself (the key flashes after
+two minutes), without it is their go, and with `canPause` false a child's work is up and no press starts
+it.
 
 ## The commands (`commands/{id}`)
 
@@ -68,7 +74,7 @@ get there within 3 seconds of the finger.
 | `countdown.start` (2 minutes), `countdown.add` (1 minute), `countdown.clear` | | Class countdown |
 | `live.start`, `live.stop` | | the presentation window's Go Live and Stop Live |
 | `nudge` | | Nudge students who are away |
-| `rec.start`, `rec.pause`, `rec.resume`, `rec.stop`, `go` | | the recording strip's buttons |
+| `rec.start`, `rec.pause`, `rec.resume`, `rec.stop`, `go` | | the recording strip's buttons; in a class (no `rec.stop`) Start Session or Record, Pause, Record again or Record demo, Your go |
 | `line.next`, `line.back` | `task:line` | the strip's Next line and back |
 | `task.next` (recording) | `task:line` | the filmed lesson's own Next |
 | `restart` | task number | Restart task |
@@ -141,9 +147,12 @@ is never packaged.
 
    | | | | | |
    |---|---|---|---|---|
-   | Task | Done | Needs you | Badges | |
-   | Countdown | Nudge | Go Live | Award badge | |
+   | Task | Done | Needs you | Badges | Class recording: pause, record |
+   | Countdown | Nudge | Go Live | Award badge | Class recording: start, your go |
    | Back task | *his own* | *his own* | Badge: not now | Next task |
+
+   The two class recording keys came later (version 1.1, 31 December 2026): Ryan approved the keys, not
+   their places. The second is always the next press: START class, YOUR GO, GO LIVE, or RECORD.
 
    Recording (each name starts "Recording:"):
 

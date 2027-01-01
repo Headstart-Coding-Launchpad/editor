@@ -99,3 +99,12 @@ it('without browser locks counts every recording not stopped', async () => {
   await wait(600_000)
   expect(result.current).toBe(true)
 })
+
+it('a class recording keeps them off until it is stopped, strip or no strip', async () => {
+  writeRecordings('class abc', [{ id: 1, startedAt: Date.now(), stoppedAt: null }])
+  const { result } = renderHook(useAnyRecording)
+  await wait(10 * 60 * 1000)
+  expect(result.current).toBe(true)
+  act(() => updateRecording('class abc', 1, (r, now) => ({ ...r, stoppedAt: now })))
+  expect(result.current).toBe(false)
+})

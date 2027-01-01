@@ -88,6 +88,8 @@ Commands:
 - `npm run test:class` for the pretend class: a tutor and two students in real Chromium on the local Firebase emulators (needs Java 21; see "The pretend class" in `docs/TESTING.md`).
 - Never run tests through raw `node` or `vite` commands.
 
+Before a full suite run, `npm run preflight` (or `npm run preflight -- <worktree path>`) checks formatting, lint, docs, the size limit and the authoring changelog in one table. It compares with the last fetched `origin/main`, needs `npm ci` in that worktree, and only reports: it never changes the size baseline. The changelog row spots an authoring change from a list of files in `scripts/preflight.mjs`, so a pass there does not prove no entry is needed.
+
 Before handing work back:
 
 - `npx prettier --check <changed files>` (fix with `npx prettier --write <changed files>`).

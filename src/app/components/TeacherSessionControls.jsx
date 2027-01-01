@@ -4,6 +4,7 @@ import ClassToolsMenu from './ClassToolsMenu'
 import DropdownMenu from './student-modal/DropdownMenu'
 import { useExtraClassToolsOn } from '../../shared/extraClassToolsSetting'
 import ClassHealthChip from './ClassHealthChip'
+import { ClassRecordingControls } from '../recording/ClassRecordingBar'
 
 // The teacher view's top row (calm teacher view; Class tools, Ryan OK 3 Dec 2026): one
 // fixed-height row of Class health, Present, Class tools (Countdown, Rate, Poll with extra class
@@ -54,6 +55,7 @@ export default function TeacherSessionControls({
   goLiveControl = null,
   onOpenStudent, // the Class health chip's Open (student id), while the session runs
   classCode = null, // a Roblox lesson's code (ClassCodeChip)
+  recorder = null, // records the class with OBS (useClassRecorder)
 }) {
   const [showExtraTools] = useExtraClassToolsOn()
   const state = session?.state
@@ -154,8 +156,17 @@ export default function TeacherSessionControls({
   )
 
   return (
-    <div className="teacher-session-controls" data-testid="teacher-top-row">
+    <div
+      className={`teacher-session-controls${recorder ? ' teacher-session-controls--rec' : ''}`}
+      data-testid="teacher-top-row"
+    >
       {classCode}
+      {recorder && (
+        <ClassRecordingControls
+          recorder={recorder}
+          onGoLive={goLiveDisabledReason ? undefined : onGoLive}
+        />
+      )}
       {isRunning && onOpenStudent && (
         <ClassHealthChip {...{ session, serverTimeOffset, onOpenStudent }} />
       )}
@@ -273,7 +284,10 @@ export default function TeacherSessionControls({
       {goLiveControl}
 
       {state === 'waiting' && (
-        <button className="btn-primary teacher-session-controls__action" onClick={onStartSession}>
+        <button
+          className="btn-primary teacher-session-controls__action teacher-top-row__start"
+          onClick={recorder?.startClass ?? onStartSession}
+        >
           Start Session
         </button>
       )}

@@ -10,6 +10,7 @@ import { getEffectiveLessonForTask } from '../../shared/composedLesson'
 import { TopicLibraryDialog } from '../../shared/TopicLibraryView'
 import { MarkdownRenderer } from '../../shared/markdown'
 import BadgeAwardDialog from './badges/BadgeAwardDialog'
+import { listMyMoments } from '../../badges/celebration'
 import DropdownMenu from './student-modal/DropdownMenu'
 import JoiningStudentsList from './JoiningStudentsList'
 import ShareRequestsBanner from './ShareRequestsBanner'
@@ -38,21 +39,19 @@ import {
   sameOutputSummary,
   summariseRowStates,
 } from '../studentList.js'
-import { isPanelStudent } from '../../shared/roblox/classCode'
+import { canSeeBadges, isPanelStudent } from '../../shared/roblox/classCode'
 import { robloxRow } from '../robloxRows.js'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import { SentToast, useSentNotes } from './TutorSentToast'
 import { studentHealthProblem } from '../../shared/studentHealth'
 
-// What the LaunchPad panel in Roblox Studio cannot show, left off its children's rows.
+// What a child in the Roblox Studio panel cannot be sent from their row. A hint goes from their window.
 const NOT_IN_PANEL = {
   onThumbsUp: null,
   onNudge: null,
-  onAwardBadge: null,
   onSendHint: null,
   onSendMessage: null,
   onRequestFullscreen: null,
-  selectMode: false,
 }
 
 export default function StudentGrid({
@@ -201,14 +200,16 @@ export default function StudentGrid({
   // The header's ⋯ menu: occasional class actions, kept off the always-visible line.
   const showNudgeItem = !!onNudgeAway && (sessionLive || awayCount > 0)
   const showSuggestionsItem = !!onOpenBadgeSuggestions && (sessionLive || suggestionCount > 0)
-  const selectable = students.filter((st) => !isPanelStudent(st))
+  const selectable = students.filter(canSeeBadges)
   const showSelectItem = !!onDecideBadge && selectable.length > 0
   const showItMenuItem = !!onShowIt
   const showItNow = getShowIt(session)
   const showItReason = showItDisabledReason(students.length)
-  const overShowItMax = selectedStudents.length > SHOW_IT_MAX
+  // A panel child's build is in Studio, not here to show.
+  const showItPicks = selectedStudents.filter((st) => !isPanelStudent(st))
+  const overShowItMax = showItPicks.length > SHOW_IT_MAX
   // A picked child who said "not today" blocks Show it until they're unpicked (#302).
-  const showItOptedOut = optedOutOf(selectedStudents)
+  const showItOptedOut = optedOutOf(showItPicks)
   const showReferenceItem = topics?.length > 0
   const showRosterItem = !!onOpenRoster
   const unmatchedCount = rosterStatus?.unmatchedIds?.length ?? 0
@@ -737,7 +738,7 @@ export default function StudentGrid({
           sent={sent.marks[id] ?? null}
           onRename={onRename}
           onRemove={onRemove}
-          onAwardBadge={onDecideBadge ? setAwardFor : null}
+          onAwardBadge={onDecideBadge && canSeeBadges(student) ? setAwardFor : null}
           onSendHint={onSendHint ? (st) => setCompose({ kind: 'hint', student: st }) : null}
           onSendMessage={
             onSendMessage ? (st) => setCompose({ kind: 'message', student: st }) : null
@@ -745,7 +746,7 @@ export default function StudentGrid({
           onRequestFullscreen={onRequestFullscreenStudent}
           onOpenSideQuest={handleOpenSideQuest}
           onOpenRoster={onOpenRoster}
-          selectMode={selectMode}
+          selectMode={selectMode && canSeeBadges(student)}
           selected={selectedIds.has(id)}
           onToggleSelect={toggleSelected}
           highlighted={highlightedIds.has(id)}
@@ -946,9 +947,7 @@ export default function StudentGrid({
                   type="button"
                   className="btn-secondary"
                   style={s.selectBtn}
-                  disabled={
-                    selectedStudents.length === 0 || overShowItMax || showItOptedOut.length > 0
-                  }
+                  disabled={showItPicks.length === 0 || overShowItMax || showItOptedOut.length > 0}
                   title={
                     overShowItMax
                       ? `Pick up to ${SHOW_IT_MAX} students`
@@ -957,7 +956,7 @@ export default function StudentGrid({
                         : 'Show these builds side by side on the big screen and on every student screen, names hidden'
                   }
                   onClick={() => {
-                    Promise.resolve(onShowIt(selectedStudents.map((st) => st.anonymousId)))
+                    Promise.resolve(onShowIt(showItPicks.map((st) => st.anonymousId)))
                       .catch((err) => console.warn('Could not start Show it:', err))
                       .finally(exitSelectMode)
                   }}
@@ -1117,6 +1116,9 @@ export default function StudentGrid({
           task={isSessionSandbox ? null : currentTask}
           lesson={lesson}
           row={robloxRows[expandedStudentId]}
+          onSendHint={sendHint}
+          badges={listMyMoments(session?.badges, expandedStudentId, catalogueBadges)}
+          onAwardBadge={onDecideBadge ? setAwardFor : null}
           onHelpSeen={onHelpSeen}
           onDismissHelp={() => onDismissHelp?.(expandedStudentId)}
           onClose={handleClose}

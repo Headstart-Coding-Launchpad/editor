@@ -2,9 +2,13 @@
 -- Join today's class with a 4-letter code, then follow the steps beside your game.
 --
 -- The data it shares with the website: docs/architecture/roblox-panel.md.
--- What it sends: the first name you type, your ticks, "I've done it", "I'm stuck" and quiz
--- answers, under its own throwaway sign-in. It never sends your Roblox name, your scripts or
--- anything else about your place or PC. It never runs code it gets from the internet.
+-- What it sends: the first name you type, your ticks, "I've done it", "Help", your quiz answers
+-- (as you type them), that your tutor's hint is on screen, and, while the class is on a Roblox task,
+-- the scripts inside the lesson's folder, which of them is open, and whether "Check my work" passed;
+-- all under its own throwaway sign-in. It reads the badges your tutor gives, and the class's names
+-- only for the class's own badge slide. It never sends your Roblox name, a script outside that
+-- folder (not even its name) or anything else about your place or PC. It never runs code it gets
+-- from the internet, nor yours: "Check my work" only reads.
 --
 -- One file, in five parts: core (no side effects), net, studio, ui, main.
 
@@ -24,13 +28,17 @@ end
 -- The public web settings the live site already ships in its JavaScript.
 local API_KEY = "AIzaSyBvOjjYfxBFHW1Bh5omSbwnXo-NJHpqnFI"
 local DATABASE = "https://headstartcoding-repl-default-rtdb.europe-west1.firebasedatabase.app"
-local PANEL_VERSION = "1.0"
+-- Raise with every change children should get; the website asks for at least MIN_PANEL_VERSION.
+local PANEL_VERSION = "1.3"
 
 local HEARTBEAT = 15 -- seconds
+local DRAFT_QUIET = 1.5 -- after the last key, the tutor sees what is typed so far
+local SCRIPT_WAIT = 6 -- and, for scripts, at least this often while the child types on
 local POLL_STREAMING = 20 -- how often to ask anyway while the live stream works
 local POLL_ALONE = 3 -- how often to ask when it does not
 local FULL_READ = 60
 local STREAM_RETRY = 30
+local AWARD_SHOWN = 3.1 -- how long a new badge's card stays up, as on the website
 local STREAM_RENEW = 45 * 60 -- a stream carries a sign-in that lasts an hour
 
 -- Written as JSON null (a Lua table cannot hold nil).
@@ -45,6 +53,8 @@ local core = {}
 
 core.CODE_LETTERS = "BCDFGHJKLMNPRSTVWXZ"
 core.NAME_MAX = 30
+core.DRAFT_MAX = 1000
+core.ANSWER_MAX = 5000
 
 function core.normalizeCode(text)
 	local code = string.gsub(string.upper(tostring(text or "")), "[%s%-]", "")
@@ -59,16 +69,17 @@ function core.normalizeCode(text)
 	return code
 end
 
-function core.cleanName(text)
-	local name = string.gsub(tostring(text or ""), "%c", " ")
-	name = string.gsub(name, "%s+", " ")
-	name = string.match(name, "^%s*(.-)%s*$")
-	-- At most 30 characters as the database counts them, never cutting one in half.
+function core.trim(text)
+	return string.match(tostring(text or ""), "^%s*(.-)%s*$")
+end
+
+-- At most `max` characters as the database counts them, never cutting one in half.
+function core.cut(text, max)
 	local out, used = {}, 0
 	local ok = pcall(function()
-		for _, point in utf8.codes(name) do
+		for _, point in utf8.codes(text) do
 			local size = point > 0xFFFF and 2 or 1
-			if used + size > core.NAME_MAX then
+			if used + size > max then
 				break
 			end
 			used = used + size
@@ -79,6 +90,30 @@ function core.cleanName(text)
 		return ""
 	end
 	return table.concat(out)
+end
+
+function core.cleanName(text)
+	local name = string.gsub(tostring(text or ""), "%c", " ")
+	name = string.gsub(name, "%s+", " ")
+	return core.cut(core.trim(name), core.NAME_MAX)
+end
+
+-- True when version "1.9" is older than "1.10".
+function core.older(version, than)
+	local has, needs = {}, {}
+	for number in string.gmatch(tostring(version or ""), "%d+") do
+		table.insert(has, tonumber(number))
+	end
+	for number in string.gmatch(tostring(than or ""), "%d+") do
+		table.insert(needs, tonumber(number))
+	end
+	for i = 1, #needs do
+		local mine = has[i] or 0
+		if mine ~= needs[i] then
+			return mine < needs[i]
+		end
+	end
+	return false
 end
 
 local function str(value)
@@ -136,7 +171,10 @@ function core.folderName(lesson)
 	return name
 end
 
--- Which screen the class is on: "build", "ready", "waiting", "eyes", "studio" or "choice".
+-- The tasks shown as the website sends them, besides "studio".
+core.SHOWN = { choice = true, answer = true, slide = true, intro = true, moments = true }
+
+-- Which screen the class is on: "build", "ready", "waiting", "eyes", "studio" or one of core.SHOWN.
 function core.screen(lesson, live, built)
 	if type(live) ~= "table" or type(lesson) ~= "table" then
 		return "eyes"
@@ -161,10 +199,214 @@ function core.screen(lesson, live, built)
 		end
 		return "studio"
 	end
-	if task.screen == "choice" then
-		return "choice"
+	if core.SHOWN[task.screen] then
+		return task.screen
 	end
-	return "eyes" -- "watch", "answer" (not in Step 1) and anything newer
+	return "eyes" -- "watch", and anything newer
+end
+
+-- How the child's answer to this question stands: "open" (nothing sent), "sent" (not marked yet),
+-- "right" or "wrong", and the answer. The tutor's page writes the mark.
+function core.quizState(node)
+	if type(node) ~= "table" or node.lastRunStatus ~= "submitted" or node.currentAnswer == nil then
+		return "open", nil
+	end
+	local answer = tostring(node.currentAnswer)
+	if node.checkPassed == nil then
+		return "sent", answer
+	end
+	return node.checkPassed == true and "right" or "wrong", answer
+end
+
+-- The tutor's written hint for the task the class is on, or nil.
+function core.tutorHint(node, live)
+	local hint = type(node) == "table" and node.teacherHint
+	if type(hint) ~= "table" or not str(hint.text) or hint.text == "" or type(live) ~= "table" then
+		return nil
+	end
+	return tostring(hint.taskId) == tostring(live.taskId) and hint or nil
+end
+
+-- Lesson words into Roblox rich text ------------------------------------------------------
+
+local SAFE = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" }
+
+function core.escape(text)
+	return (string.gsub(tostring(text), "[&<>\"']", SAFE))
+end
+
+local MARKS = {
+	b = { '<font color="#6222cc"><b>', "</b></font>" },
+	c = {
+		'<font face="RobotoMono" size="17" color="#4e1aa3"><mark color="#f0eafa" transparency="0">',
+		"</mark></font>",
+	},
+}
+local WHITE_MARKS = { b = { "<b>", "</b>" }, c = { '<font face="RobotoMono">', "</font>" } }
+
+-- The website marks bold with <b> and code with <c>. Any other tag is dropped.
+function core.rich(text, white)
+	return (string.gsub(text, "<(/?)([^<>]*)>", function(close, mark)
+		local pair = (white and WHITE_MARKS or MARKS)[mark]
+		return pair and pair[close == "" and 1 or 2] or ""
+	end))
+end
+
+-- A block's lines: { rich, mark } with mark "•" or "2." for a list item. Plain lines side by side
+-- stay one paragraph.
+function core.lines(block)
+	local rich = str(block.rich) or core.escape(block.text or "")
+	local parts = {}
+	for line in string.gmatch(rich, "[^\n]+") do
+		local mark, rest = string.match(line, "^(•) (.+)$")
+		if not mark then
+			mark, rest = string.match(line, "^(%d+%.) (.+)$")
+		end
+		local before = parts[#parts]
+		if mark then
+			table.insert(parts, { mark = mark, rich = rest })
+		elseif before and not before.mark then
+			before.rich = before.rich .. "\n" .. line
+		else
+			table.insert(parts, { rich = line })
+		end
+	end
+	return parts
+end
+
+local LITERALS = { ["true"] = true, ["false"] = true, ["nil"] = true }
+local KEYWORDS = {}
+local WORDS_OF_LUA = "and break continue do else elseif end for function if in local not or repeat return then until while"
+for word in string.gmatch(WORDS_OF_LUA, "%a+") do
+	KEYWORDS[word] = true
+end
+
+-- Lua code in the website's code colours (.hljs in src/index.css).
+function core.paint(code)
+	code = string.gsub(tostring(code), "\t", "    ")
+	local out, at, before = {}, 1, ""
+	local function put(words, colour, bold)
+		local safe = core.escape(words)
+		if bold then
+			safe = "<b>" .. safe .. "</b>"
+		end
+		table.insert(out, colour and '<font color="' .. colour .. '">' .. safe .. "</font>" or safe)
+		before = string.match(words, "(%S)%s*$") or before
+		at = at + #words
+	end
+	while at <= #code do
+		local comment = string.match(code, "^%-%-%[%[.-%]%]", at) or string.match(code, "^%-%-[^\n]*", at)
+		local quoted = string.match(code, '^"[^"\n]*"', at)
+			or string.match(code, "^'[^'\n]*'", at)
+			or string.match(code, "^`[^`\n]*`", at)
+		local number = string.match(code, "^%d[%w%.]*", at)
+		-- A minus is part of the number only where nothing is being taken away.
+		if not number and (before == "" or string.find("=,({[", before, 1, true)) then
+			number = string.match(code, "^%-%d[%w%.]*", at)
+		end
+		local word = string.match(code, "^[%a_][%w_]*", at)
+		if comment then
+			put(comment, "#9ca3af")
+		elseif quoted then
+			put(quoted, "#059669")
+		elseif number then
+			put(number, "#0284c7")
+		elseif word and KEYWORDS[word] then
+			put(word, "#7c3aed", true)
+		elseif word and LITERALS[word] then
+			put(word, "#7c3aed")
+		elseif word then
+			put(word, string.find(code, "^%s*%(", at + #word) and "#2563eb" or nil)
+		else
+			put(string.match(code, "^[^%w_\"'`%-]+", at) or string.sub(code, at, at))
+		end
+	end
+	return table.concat(out)
+end
+
+-- Badges ("coding moments"): sessions/{key}/badges is { [child] = { [badge] = decision } } --------
+
+-- Everything awarded (to one child, or to anyone), oldest first. `key` is one award: a badge taken
+-- back and given again is a new one.
+function core.awards(badges, child)
+	local awards = {}
+	for student, held in pairs(list(badges)) do
+		if child == nil or student == child then
+			for id, decision in pairs(list(held)) do
+				if type(decision) == "table" and decision.status == "awarded" then
+					local at = tonumber(decision.decidedAt) or 0
+					local key = student .. "/" .. id .. "/" .. tostring(decision.decidedAt)
+					table.insert(awards, { key = key, student = student, id = id, at = at, decision = decision })
+				end
+			end
+		end
+	end
+	table.sort(awards, function(a, b)
+		if a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.key < b.key
+	end)
+	return awards
+end
+
+-- How an award looks, from the lesson's list or (an Admin badge) from the award itself, and its
+-- place in that list.
+function core.badge(lesson, award)
+	local found, rank = nil, math.huge
+	for index, badge in ipairs(list(lesson.badges)) do
+		if type(badge) == "table" and badge.id == award.id then
+			found, rank = badge, index
+			break
+		end
+	end
+	found = found or list(award.decision.badge)
+	local looks = {
+		key = award.key,
+		emoji = str(found.emoji) or "🏅",
+		title = str(found.title) or award.id,
+		blurb = str(found.blurb) or "",
+	}
+	return looks, rank
+end
+
+function core.moments(lesson, badges, child)
+	local moments = {}
+	for _, award in ipairs(core.awards(badges, child)) do
+		table.insert(moments, (core.badge(lesson, award)))
+	end
+	return moments
+end
+
+-- The class wall: { emoji, title, names } per badge, in the tutor's picker order. Never by child.
+-- An award whose name is not known yet is left out.
+function core.wall(lesson, badges, names)
+	local rows, byId = {}, {}
+	for _, award in ipairs(core.awards(badges)) do
+		local name = names[award.student]
+		if name then
+			local row = byId[award.id]
+			if not row then
+				local badge, rank = core.badge(lesson, award)
+				row = { id = award.id, rank = rank, emoji = badge.emoji, title = badge.title, names = {} }
+				byId[award.id] = row
+				table.insert(rows, row)
+			end
+			if not table.find(row.names, name) then
+				table.insert(row.names, name)
+			end
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		return a.id < b.id
+	end)
+	for _, row in ipairs(rows) do
+		row.id, row.rank = nil, nil
+	end
+	return rows
 end
 
 function core.optionText(task, id)
@@ -287,6 +529,708 @@ function core.plan(nodes, depth, count)
 		end
 	end
 	return out
+end
+
+-- Reading the child's Lua: never run, only read ---------------------------------------------
+
+local CLOSERS = { ['"'] = true, ["'"] = true, ["`"] = true }
+local LONG_SYMBOLS = { "...", "..=", "//=", "..", "==", "~=", "<=", ">=", "//", "::", "->", "+=", "-=", "*=", "/=", "%=", "^=" }
+
+-- The words, numbers, texts and symbols of a script, each with its line. Comments and spaces are
+-- left out. `open`: a text with no closing quote. In a line to look for, <any> and <number> are wild.
+function core.tokens(source)
+	source = string.gsub(tostring(source or ""), "\r\n?", "\n")
+	local tokens, at, line = {}, 1, 1
+	local function add(kind, words, raw, open)
+		table.insert(tokens, { kind = kind, text = words, line = line, open = open })
+		return raw
+	end
+	while at <= #source do
+		local char = string.sub(source, at, at)
+		local comment = string.sub(source, at, at + 1) == "--"
+		local start = comment and at + 2 or at
+		local level = string.match(source, "^%[(=*)%[", start)
+		local raw
+		if level then
+			local _, stop = string.find(source, "]" .. level .. "]", start, true)
+			raw = string.sub(source, at, stop or #source)
+			if not comment then
+				add("long", raw, raw, not stop)
+			end
+		elseif comment then
+			raw = string.match(source, "^[^\n]*", at)
+		elseif CLOSERS[char] then
+			local stop, open = at + 1, true
+			while stop <= #source do
+				local now = string.sub(source, stop, stop)
+				if now == "\\" then
+					stop = stop + 1
+				elseif now == "\n" then
+					break
+				elseif now == char then
+					open = false
+					break
+				end
+				stop = stop + 1
+			end
+			raw = string.sub(source, at, open and stop - 1 or stop)
+			add("text", string.sub(raw, 2, open and -1 or -2), raw, open)
+		else
+			raw = string.match(source, "^%s+", at)
+			local wild = string.match(source, "^<any>", at) or string.match(source, "^<number>", at)
+			local word = string.match(source, "^[%a_][%w_]*", at)
+			local number = string.match(source, "^%.?%d[%w_%.]*", at)
+			if wild then
+				raw = add("wild", wild, wild)
+			elseif word then
+				raw = add("word", word, word)
+			elseif number then
+				raw = add("number", number, number)
+			elseif not raw then
+				raw = char
+				for _, symbol in ipairs(LONG_SYMBOLS) do
+					if string.sub(source, at, at + #symbol - 1) == symbol then
+						raw = symbol
+						break
+					end
+				end
+				add("symbol", raw, raw)
+			end
+		end
+		local _, breaks = string.gsub(raw, "\n", "")
+		line = line + breaks
+		at = at + math.max(#raw, 1)
+	end
+	return tokens
+end
+
+local BEFORE_VALUE = { ["return"] = true, ["and"] = true, ["or"] = true, ["not"] = true, ["in"] = true }
+local OPENS = { ["function"] = true, ["do"] = true, ["then"] = true, ["repeat"] = true }
+local SHUTS = { ["end"] = true, ["until"] = true, ["elseif"] = true }
+
+-- `if a then b else c` used as a value has no `end`.
+local function isValueIf(before)
+	if not before then
+		return false
+	elseif before.kind == "symbol" then
+		return not string.find(")]};", before.text, 1, true)
+	end
+	return before.kind == "word" and BEFORE_VALUE[before.text] == true
+end
+
+-- The lines with something on them, { tokens }, and the blocks, { open, close } as places in that
+-- list: luaLines in src/shared/roblox/luaLines.js, held to the same cases.
+function core.luaLines(source)
+	local tokens = core.tokens(source)
+	local lines, blocks, open = {}, {}, {}
+	local number, values = nil, { ["then"] = 0, ["else"] = 0 }
+	local function start()
+		local block = { open = #lines }
+		table.insert(blocks, block)
+		table.insert(open, block)
+	end
+	local function shut()
+		local block = table.remove(open)
+		if block then
+			block.close = #lines
+		end
+	end
+	for index, token in ipairs(tokens) do
+		if token.line ~= number then
+			number = token.line
+			table.insert(lines, {})
+		end
+		table.insert(lines[#lines], token)
+		local word = token.kind == "word" and token.text
+		if word == "if" and isValueIf(tokens[index - 1]) then
+			values["then"] = values["then"] + 1
+			values["else"] = values["else"] + 1
+		elseif (word == "then" or word == "else") and values[word] > 0 then
+			values[word] = values[word] - 1
+		elseif word == "else" then
+			shut()
+			start()
+		elseif OPENS[word] then
+			start()
+		elseif SHUTS[word] then
+			shut()
+		end
+	end
+	for _, block in ipairs(blocks) do
+		block.close = block.close or #lines + 1
+	end
+	for _, found in ipairs(lines) do
+		while #found > 0 and found[#found].kind == "symbol" and found[#found].text == ";" do
+			table.remove(found)
+		end
+	end
+	return lines, blocks
+end
+
+local function matches(wanted, tokens, w, t)
+	local want, token = wanted[w], tokens[t]
+	if not want then
+		return token == nil
+	elseif not token then
+		return false
+	elseif want.kind == "wild" and want.text == "<any>" then
+		return matches(wanted, tokens, w + 1, t + 1) or matches(wanted, tokens, w, t + 1)
+	elseif want.kind == "wild" then
+		if token.kind == "symbol" and token.text == "-" then
+			t = t + 1
+		end
+		return tokens[t] ~= nil and tokens[t].kind == "number" and matches(wanted, tokens, w + 1, t + 1)
+	end
+	local same = want.kind == token.kind and want.text == token.text
+	local anyText = want.kind == "text" and want.text == "<any>" and token.kind == "text"
+	return (same or anyText) and matches(wanted, tokens, w + 1, t + 1)
+end
+
+-- Whether the script has the line wanted.line, and where asked: `inside` the block that line opens,
+-- `after` that line (and its `end`), `before` that line. Spacing, quote style and comments do not matter.
+function core.hasLine(source, wanted)
+	local lines, blocks = core.luaLines(source)
+	local function find(words)
+		if words == nil then
+			return nil
+		end
+		local want, places = core.tokens(words), {}
+		for place, tokens in ipairs(lines) do
+			if #want > 0 and matches(want, tokens, 1, 1) then
+				table.insert(places, place)
+			end
+		end
+		return places
+	end
+	local function any(places, test)
+		if not places then
+			return true
+		end
+		for _, from in ipairs(places) do
+			if test(from) then
+				return true
+			end
+		end
+		return false
+	end
+	local insides, afters, befores = find(wanted.inside), find(wanted.after), find(wanted.before)
+	return any(find(wanted.line) or {}, function(place)
+		return any(insides, function(from)
+			return any(blocks, function(block)
+				return block.open == from and place > from and place < block.close
+			end)
+		end) and any(afters, function(from)
+			local last = from
+			for _, block in ipairs(blocks) do
+				if block.open == from then
+					last = math.max(last, block.close)
+				end
+			end
+			return place > last
+		end) and any(befores, function(from)
+			return place < from
+		end)
+	end)
+end
+
+local BRACKET = "Look for a missing bracket or quote."
+local EXTRA_BRACKET = "Look for an extra bracket."
+local LETTERS = "Check each word and symbol."
+local STOPS = { ["end"] = true, ["else"] = true, ["elseif"] = true, ["until"] = true }
+local JOINS, SETS = {}, {}
+for symbol in string.gmatch("+ - * / // % ^ .. < <= > >= == ~= and or", "%S+") do
+	JOINS[symbol] = true
+end
+for symbol in string.gmatch("+= -= *= /= //= %= ^= ..=", "%S+") do
+	SETS[symbol] = true
+end
+
+-- The first typo: its line and what to look for, or nil when the script reads as Lua. It reads
+-- the script and never runs it. Anything it does not know (types, attributes) counts as fine:
+-- better to miss a typo than to tell a child about one that is not there.
+function core.typo(source)
+	local tokens, at = core.tokens(source), 1
+	local block, expression, body
+
+	local function fail(line, look)
+		error({ line = line, look = look }, 0)
+	end
+	local function unsure()
+		error("unsure", 0)
+	end
+	-- Where something is missing: the end of the line before, when the next word starts a new one.
+	local function here()
+		local token, before = tokens[at], tokens[at - 1]
+		if before and (not token or token.line > before.line) then
+			return before.line
+		end
+		return token and token.line or 1
+	end
+	local function peek(words, ahead)
+		local token = tokens[at + (ahead or 0)]
+		return token ~= nil and token.text == words and (token.kind == "symbol" or token.kind == "word")
+	end
+	local function take(words)
+		if peek(words) then
+			at = at + 1
+			return true
+		end
+		return false
+	end
+	local function wrong()
+		local token = tokens[at]
+		if token and token.open then
+			fail(token.line, BRACKET)
+		elseif token and token.kind == "symbol" and string.find(")]}", token.text, 1, true) then
+			fail(token.line, EXTRA_BRACKET)
+		end
+		fail(here(), LETTERS)
+	end
+	local function need(words, look)
+		if not take(words) then
+			local token = tokens[at]
+			fail(token and token.open and token.line or here(), look or BRACKET)
+		end
+	end
+	local function needEnd(line, words)
+		if not take("end") then
+			fail(line, "Look for a missing end after " .. words .. ".")
+		end
+	end
+	local function isName(ahead)
+		local token = tokens[at + (ahead or 0)]
+		return token ~= nil and token.kind == "word" and not KEYWORDS[token.text] and LITERALS[token.text] == nil
+	end
+	local function name()
+		if not isName() then
+			wrong()
+		end
+		at = at + 1
+	end
+	local function noType()
+		if peek(":") or peek("::") or peek("<") then
+			unsure()
+		end
+	end
+	local function expressions()
+		repeat
+			expression()
+		until not take(",")
+	end
+	local function fields()
+		while not peek("}") do
+			if not tokens[at] then
+				fail(here(), BRACKET)
+			elseif take("[") then
+				expression()
+				need("]")
+				need("=", LETTERS)
+			elseif isName() and peek("=", 1) then
+				at = at + 2
+			end
+			expression()
+			if not (take(",") or take(";")) and not peek("}") then
+				fail(here(), "Look for a missing comma or bracket.")
+			end
+		end
+		at = at + 1
+	end
+	-- A closed text; nil when the next thing is not a text at all.
+	local function words()
+		local token = tokens[at]
+		if not token or (token.kind ~= "text" and token.kind ~= "long") then
+			return nil
+		elseif token.open then
+			fail(token.line, BRACKET)
+		end
+		at = at + 1
+		return true
+	end
+	local function call()
+		if words() then
+			return true
+		elseif take("{") then
+			fields()
+			return true
+		elseif take("(") then
+			if not take(")") then
+				expressions()
+				need(")")
+			end
+			return true
+		end
+		return false
+	end
+	-- A name with what follows it: "call", "place" (it can be given a value) or "value".
+	local function chain()
+		local kind = "place"
+		if take("(") then
+			expression()
+			need(")")
+			kind = "value"
+		else
+			name()
+		end
+		while true do
+			if take(".") then
+				name()
+				kind = "place"
+			elseif take("[") then
+				expression()
+				need("]")
+				kind = "place"
+			elseif take(":") then
+				name()
+				if not call() then
+					fail(here(), BRACKET)
+				end
+				kind = "call"
+			elseif peek("::") then
+				unsure()
+			elseif call() then
+				kind = "call"
+			else
+				return kind
+			end
+		end
+	end
+	local function value()
+		local token = tokens[at]
+		if not token then
+			fail(here(), LETTERS)
+		elseif token.kind == "number" or token.kind == "wild" or LITERALS[token.text] then
+			at = at + 1
+		elseif words() then
+			return
+		elseif take("...") then
+			return
+		elseif take("{") then
+			fields()
+		elseif take("function") then
+			body(token.line)
+		elseif take("if") then
+			expression()
+			need("then", "Look for a missing then.")
+			expression()
+			while take("elseif") do
+				expression()
+				need("then", "Look for a missing then.")
+				expression()
+			end
+			need("else", LETTERS)
+			expression()
+		else
+			chain()
+		end
+	end
+	function expression()
+		while take("not") or take("-") or take("#") do
+		end
+		value()
+		if peek("::") then
+			unsure()
+		end
+		local token = tokens[at]
+		if token and (token.kind == "symbol" or token.kind == "word") and JOINS[token.text] then
+			at = at + 1
+			expression()
+		end
+	end
+	function body(line)
+		noType()
+		need("(")
+		if not take(")") then
+			repeat
+				if not take("...") then
+					name()
+				end
+				noType()
+			until not take(",")
+			need(")")
+		end
+		noType()
+		block()
+		needEnd(line, "function")
+	end
+	local function statement()
+		local token = tokens[at]
+		local line = token.line
+		if take("if") then
+			repeat
+				expression()
+				need("then", "Look for a missing then.")
+				block()
+			until not take("elseif")
+			if take("else") then
+				block()
+			end
+			needEnd(line, "if")
+		elseif take("while") then
+			expression()
+			need("do", "Look for a missing do.")
+			block()
+			needEnd(line, "while")
+		elseif take("do") then
+			block()
+			needEnd(line, "do")
+		elseif take("for") then
+			name()
+			noType()
+			if take("=") then
+				expressions()
+			else
+				while take(",") do
+					name()
+					noType()
+				end
+				need("in", LETTERS)
+				expressions()
+			end
+			need("do", "Look for a missing do.")
+			block()
+			needEnd(line, "for")
+		elseif take("repeat") then
+			block()
+			need("until", "Look for a missing until.")
+			expression()
+		elseif take("function") then
+			repeat
+				name()
+			until not take(".")
+			if take(":") then
+				name()
+			end
+			body(line)
+		elseif take("local") then
+			if take("function") then
+				name()
+				body(line)
+				return
+			end
+			repeat
+				name()
+				noType()
+			until not take(",")
+			if take("=") then
+				expressions()
+			end
+		elseif take("break") then
+			return
+		elseif peek("continue") and not (peek("=", 1) or peek(".", 1) or peek("(", 1)) then
+			at = at + 1
+		elseif peek("@") or ((peek("type") or peek("export")) and isName(1)) then
+			unsure()
+		else
+			local kind = chain()
+			local set = tokens[at]
+			if set and set.kind == "symbol" and SETS[set.text] and kind == "place" then
+				at = at + 1
+				expression()
+			elseif peek("=") or peek(",") then
+				while take(",") do
+					chain()
+				end
+				need("=", LETTERS)
+				if kind ~= "place" then
+					fail(line, LETTERS)
+				end
+				expressions()
+			elseif kind ~= "call" then
+				wrong()
+			end
+		end
+	end
+	function block()
+		while tokens[at] and not (tokens[at].kind == "word" and STOPS[tokens[at].text]) do
+			if take("return") then
+				local after = tokens[at]
+				if after and not peek(";") and not (after.kind == "word" and STOPS[after.text]) then
+					expressions()
+				end
+				take(";")
+				return
+			elseif not take(";") then
+				statement()
+			end
+		end
+	end
+
+	local ok, problem = pcall(function()
+		block()
+		local extra = tokens[at]
+		if extra then
+			fail(extra.line, STOPS[extra.text] and "Look for an extra " .. extra.text .. "." or LETTERS)
+		end
+	end)
+	if ok or type(problem) ~= "table" then
+		return nil
+	end
+	return problem.line, problem.look
+end
+
+-- "Check my work" ----------------------------------------------------------------------------
+
+-- What a check can look for (src/modules/roblox/checks.js builds them). `things` is the child's
+-- place as plain tables, { class, name, parent, source?, get(property) }.
+local LOOKS = { line = true, syntax = true, object = true, property = true }
+
+function core.canCheck(task)
+	for _, check in ipairs(list(task and task.checks)) do
+		if type(check) == "table" and LOOKS[check.kind] then
+			return true
+		end
+	end
+	return false
+end
+
+function core.isThing(check, thing)
+	return (check.class == nil or check.class == thing.class)
+		and (check.name == nil or check.name == thing.name)
+		and (check.parent == nil or check.parent == thing.parent)
+end
+
+local function near(a, b, within)
+	if type(a) == "table" then
+		for i, part in ipairs(a) do
+			if type(b) ~= "table" or type(b[i]) ~= "number" or math.abs(part - b[i]) > within then
+				return false
+			end
+		end
+		return true
+	elseif type(a) == "number" and type(b) == "number" then
+		return math.abs(a - b) <= within
+	end
+	return a == b
+end
+
+local function propertyHolds(check, thing)
+	local allowed = core.ALLOWED[thing.class]
+	if not allowed or not allowed[check.property] then
+		return false
+	end
+	local function part(value)
+		return check.axis and type(value) == "table" and value[check.axis] or value
+	end
+	local value = part(thing.get(check.property))
+	local within = tonumber(check.within) or 0
+	if value == nil or (check.is ~= nil and not near(value, part(check.is), within)) then
+		return false
+	end
+	for _, old in ipairs(list(check["not"])) do
+		if near(value, part(old), within) then
+			return false
+		end
+	end
+	local least, most = tonumber(check.atLeast), tonumber(check.atMost)
+	if (least or most) and type(value) ~= "number" then
+		return false
+	end
+	return (not least or value >= least) and (not most or value <= most)
+end
+
+function core.holds(check, things)
+	if type(check) ~= "table" or not LOOKS[check.kind] then
+		return true -- from a newer website
+	end
+	local found = 0
+	for _, thing in ipairs(things) do
+		if core.isThing(check, thing) then
+			found = found + 1
+			if check.kind == "line" and thing.source and core.hasLine(thing.source, check) then
+				return true
+			elseif check.kind == "syntax" and thing.source then
+				return true -- a typo has already been told
+			elseif check.kind == "property" and propertyHolds(check, thing) then
+				return true
+			end
+		end
+	end
+	return check.kind == "object" and found > (tonumber(check.more) or 0)
+end
+
+-- { passed, hint, typo }: a typo in a script being checked comes first, then the hint of the first
+-- check that fails and has one, as on the website.
+function core.check(checks, things)
+	local scripts, seen = {}, {}
+	for _, check in ipairs(checks) do
+		for _, thing in ipairs(things) do
+			local reads = check.kind == "line" or check.kind == "syntax"
+			if reads and thing.source and not seen[thing] and core.isThing(check, thing) then
+				seen[thing] = true
+				table.insert(scripts, thing)
+			end
+		end
+	end
+	for _, thing in ipairs(scripts) do
+		local line, look = core.typo(thing.source)
+		if line then
+			local where = #scripts > 1 and thing.name .. ", line " or "Line "
+			return { passed = false, typo = true, hint = where .. line .. " has a typo. " .. look }
+		end
+	end
+	local passed, hint = true, nil
+	for _, check in ipairs(checks) do
+		if not core.holds(check, things) then
+			passed = false
+			hint = hint or str(check.hint)
+		end
+	end
+	return { passed = passed, hint = not passed and (hint or "Not quite, try again!") or nil }
+end
+
+-- What the checks can see, as one text: another text means the child has changed something.
+function core.sight(checks, things)
+	local parts = {}
+	for _, thing in ipairs(things) do
+		table.insert(parts, thing.class .. "\0" .. thing.name .. "\0" .. tostring(thing.parent) .. "\0" .. (thing.source or ""))
+		for _, check in ipairs(checks) do
+			local allowed = core.ALLOWED[thing.class]
+			if check.kind == "property" and allowed and allowed[check.property] then
+				local value = thing.get(check.property)
+				table.insert(parts, type(value) == "table" and table.concat(value, ",") or tostring(value))
+			end
+		end
+	end
+	return table.concat(parts, "\1")
+end
+
+-- A hint's `code` in the panel's own marks, everything else as it is written.
+function core.hintWords(hint)
+	return (string.gsub(string.gsub(core.escape(hint), "%*%*(.-)%*%*", "<b>%1</b>"), "`([^`\n]+)`", "<c>%1</c>"))
+end
+
+-- The child's scripts for the tutor ------------------------------------------------------------
+
+core.SCRIPT_MAX = 20000 -- characters of one script
+core.SCRIPTS_MAX = 60000 -- and of all of them
+core.SCRIPT_COUNT = 12
+core.ANOTHER = "another script" -- open, but not in the lesson's folder: its name is not sent
+
+-- `scripts` is { { name, source } }. Returns currentFiles, as the website sends a child's files, or
+-- nil when there are none, and the name each script got.
+function core.files(scripts)
+	local files, names, left, count = {}, {}, core.SCRIPTS_MAX, 0
+	for index, script in ipairs(scripts) do
+		if count == core.SCRIPT_COUNT then
+			break
+		end
+		local base = core.cut(string.gsub(script.name, "[%c#%$/%[%]]", "-"), 80)
+		base = base ~= "" and base or "script" -- the database has no empty keys
+		local name, try = base, 1
+		while files[string.gsub(name, "%.", "__dot__")] do
+			try = try + 1
+			name = base .. " (" .. try .. ")"
+		end
+		local words = core.cut(script.source, math.min(core.SCRIPT_MAX, left))
+		left = left - #words
+		if #words < #script.source then
+			words = words .. "\n-- (the rest is too long to show)"
+		end
+		files[string.gsub(name, "%.", "__dot__")] = words
+		names[index] = name
+		count = count + 1
+	end
+	return count > 0 and files or nil, names
 end
 
 ----------------------------------------------------------------------------------------------
@@ -570,23 +1514,143 @@ function studio.build(lesson, rebuild)
 	return true
 end
 
+-- What the child sees in the editor, which .Source can be behind.
+local function sourceOf(item)
+	local ok, words = pcall(function()
+		return game:GetService("ScriptEditorService"):GetEditorSource(item)
+	end)
+	if ok and type(words) == "string" then
+		return words
+	end
+	ok, words = pcall(function()
+		return item.Source
+	end)
+	return ok and words or ""
+end
+
+-- The scripts in the lesson's folder, and the name of the open one: core.ANOTHER for one that is
+-- not there.
+function studio.scripts(name)
+	local folder = name and workspace:FindFirstChild(name)
+	local scripts, active = {}, nil
+	pcall(function()
+		active = game:GetService("StudioService").ActiveScript
+	end)
+	for _, item in ipairs(folder and folder:GetDescendants() or {}) do
+		if item:IsA("LuaSourceContainer") then
+			local path, parent = item.Name, item.Parent
+			while parent and parent ~= folder do
+				path = parent.Name .. " › " .. path
+				parent = parent.Parent
+			end
+			table.insert(scripts, { name = path, source = sourceOf(item), open = item == active })
+		end
+	end
+	return scripts, active ~= nil
+end
+
+local PLACES = { "Workspace", "ServerScriptService", "StarterGui", "StarterPlayer", "StarterPack", "ReplicatedStorage", "ServerStorage", "Lighting" }
+
+local function fromValue(value)
+	local kind = typeof(value)
+	if kind == "Vector3" then
+		return { value.X, value.Y, value.Z }
+	elseif kind == "Vector2" then
+		return { value.X, value.Y }
+	elseif kind == "Color3" then
+		return { value.R * 255, value.G * 255, value.B * 255 }
+	elseif kind == "UDim2" then
+		return { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset }
+	elseif kind == "CFrame" then
+		return { value:GetComponents() }
+	elseif kind == "EnumItem" then
+		return value.Name
+	end
+	return value
+end
+
+-- What the checks are about, from the whole place, for core.check. Nothing here is sent.
+function studio.things(checks)
+	local things = {}
+	for _, place in ipairs(PLACES) do
+		for _, item in ipairs(game:GetService(place):GetDescendants()) do
+			local parent = item.Parent
+			local thing = { class = item.ClassName, name = item.Name, parent = parent and parent.Name }
+			local wanted = false
+			for _, check in ipairs(checks) do
+				wanted = wanted or core.isThing(check, thing)
+			end
+			-- The new place's own floor is nobody's work.
+			if wanted and not (parent == workspace and item.Name == "Baseplate") then
+				if item:IsA("LuaSourceContainer") then
+					thing.source = sourceOf(item)
+				end
+				function thing.get(property)
+					local ok, value = pcall(function()
+						return fromValue(item[property])
+					end)
+					if ok then
+						return value
+					end
+					return nil
+				end
+				table.insert(things, thing)
+			end
+		end
+	end
+	return things
+end
+
 ----------------------------------------------------------------------------------------------
 -- ui: draws a plain description of the screen
 ----------------------------------------------------------------------------------------------
 
 local ui = {}
 
+-- The website's colours and fonts (src/index.css). RobotoMono stands in for JetBrains Mono, which
+-- Roblox does not have. A Roblox TextSize is a line's height: about 5/4 of the website's px.
 local PURPLE = Color3.fromRGB(98, 34, 204)
-local DEEP = Color3.fromRGB(75, 27, 158)
+local DEEP = Color3.fromRGB(78, 26, 163)
 local ORANGE = Color3.fromRGB(180, 83, 9)
-local GREEN = Color3.fromRGB(26, 115, 68)
-local INK = Color3.fromRGB(26, 24, 48)
-local GREY = Color3.fromRGB(105, 102, 128)
-local PALE = Color3.fromRGB(233, 225, 251)
+local GREEN = Color3.fromRGB(22, 101, 52)
+local INK = Color3.fromRGB(58, 59, 60)
+local STRONG = Color3.fromRGB(55, 65, 81)
+local GREY = Color3.fromRGB(107, 114, 128)
 local WHITE = Color3.fromRGB(255, 255, 255)
-local CARD = Color3.fromRGB(255, 244, 214)
-local CODE_BACK = Color3.fromRGB(32, 35, 49)
-local CODE_INK = Color3.fromRGB(134, 239, 172)
+local PAGE = Color3.fromRGB(246, 245, 248)
+local EDGE = Color3.fromRGB(230, 224, 240)
+local EDGE_STRONG = Color3.fromRGB(205, 189, 236)
+local CREAM = Color3.fromRGB(255, 244, 214)
+local CODE_BACK = Color3.fromRGB(250, 250, 250)
+local CODE_EDGE = Color3.fromRGB(229, 231, 235)
+local RED = Color3.fromRGB(220, 38, 38)
+local BROWN = Color3.fromRGB(146, 64, 14)
+
+local function family(name, weight)
+	return Font.new("rbxasset://fonts/families/" .. name .. ".json", weight)
+end
+local BODY = family("Quicksand", Enum.FontWeight.Medium)
+local BOLD = family("Quicksand", Enum.FontWeight.Bold)
+local TITLE = family("Montserrat", Enum.FontWeight.Bold)
+local CODE = family("RobotoMono", Enum.FontWeight.Regular)
+
+local WORDS = 19 -- the size of ordinary words
+local SPACED = 1.2 -- and the room between their lines
+
+local COLOURS = { purple = PURPLE, deep = DEEP, grey = GREY, green = GREEN, white = WHITE, strong = STRONG }
+
+-- The website's own colours (quizStyles.js, CheckFeedbackBanner.jsx): back, strong, words.
+local OPTION = {
+	{ Color3.fromRGB(219, 234, 254), Color3.fromRGB(37, 99, 235), Color3.fromRGB(30, 58, 138) },
+	{ Color3.fromRGB(237, 233, 254), Color3.fromRGB(124, 58, 237), Color3.fromRGB(76, 29, 149) },
+	{ Color3.fromRGB(207, 250, 254), Color3.fromRGB(8, 145, 178), Color3.fromRGB(22, 78, 99) },
+	{ Color3.fromRGB(252, 231, 243), Color3.fromRGB(219, 39, 119), Color3.fromRGB(131, 24, 67) },
+}
+-- back, edge, words
+local PASS = { Color3.fromRGB(220, 252, 231), Color3.fromRGB(187, 247, 208), Color3.fromRGB(22, 101, 52) }
+local FAIL = { Color3.fromRGB(255, 251, 235), Color3.fromRGB(253, 230, 138), BROWN }
+local TUTOR = { Color3.fromRGB(239, 246, 255), Color3.fromRGB(191, 219, 254), Color3.fromRGB(30, 58, 138) }
+local NOTE = { CREAM, Color3.fromRGB(253, 230, 138), BROWN }
 
 local HEADER, BANNER = 44, 26
 
@@ -603,8 +1667,12 @@ local function corner(item, radius)
 	new("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, item)
 end
 
-local function outline(item, colour)
-	new("UIStroke", { Color = colour, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, item)
+local function outline(item, colour, thickness)
+	new("UIStroke", {
+		Color = colour,
+		Thickness = thickness or 1.5,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, item)
 end
 
 local function pad(item, x, y)
@@ -626,8 +1694,9 @@ local function label(parent, text, props)
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Font = Enum.Font.SourceSans,
-		TextSize = 17,
+		FontFace = BODY,
+		TextSize = WORDS,
+		LineHeight = SPACED,
 		TextColor3 = INK,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -651,23 +1720,35 @@ local function box(parent, height, props)
 	return new("Frame", base, parent)
 end
 
+-- As tall as what is put in it.
+local function stack(parent, gap, props)
+	local frame = box(parent, 0, props)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	column(frame, gap)
+	return frame
+end
+
 local function button(parent, item, act)
 	local styles = {
-		primary = { ORANGE, WHITE, item.tall and 72 or 56, item.tall and 26 or 22 },
-		secondary = { WHITE, PURPLE, 38, 17 },
+		primary = { ORANGE, WHITE, item.tall and 72 or 52, item.tall and 26 or 21 },
+		secondary = { WHITE, PURPLE, 38, 18 },
+		done = { PASS[1], PASS[3], 52, 21 },
 	}
 	local style = styles[item.style or "secondary"]
 	local b = new("TextButton", {
 		BackgroundColor3 = style[1],
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, style[3]),
-		Font = Enum.Font.SourceSansBold,
+		FontFace = BOLD,
 		TextSize = style[4],
 		TextColor3 = style[2],
 		Text = item.text,
 	}, parent)
 	corner(b)
-	if item.style ~= "primary" then
+	if item.style == "done" then
+		b.AutoButtonColor = false
+		return b, style[3]
+	elseif item.style ~= "primary" then
 		outline(b, PURPLE)
 	end
 	b.Activated:Connect(function()
@@ -678,15 +1759,20 @@ end
 
 local DRAW = {}
 
+-- A holder per item keeps them in order.
+local function drawItems(parent, items, act, io)
+	for index, item in ipairs(items) do
+		local holder = box(parent, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = index })
+		DRAW[item.kind](holder, item, act, io)
+	end
+end
+
 function DRAW.text(parent, item)
 	label(parent, item.text, {
-		TextSize = item.size or 17,
-		Font = item.bold and Enum.Font.SourceSansBold or Enum.Font.SourceSans,
-		TextColor3 = item.colour == "purple" and PURPLE
-			or item.colour == "grey" and GREY
-			or item.colour == "green" and GREEN
-			or item.colour == "white" and WHITE
-			or INK,
+		TextSize = item.size or WORDS,
+		FontFace = item.title and TITLE or item.bold and BOLD or BODY,
+		LineHeight = item.title and 1.1 or SPACED,
+		TextColor3 = COLOURS[item.colour] or INK,
 		TextXAlignment = item.centre and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
 	})
 end
@@ -695,28 +1781,321 @@ function DRAW.gap(parent, item)
 	box(parent, item.height)
 end
 
-local function codeBox(parent, text)
-	local code = label(parent, text, {
+local function codeBox(parent, text, order)
+	local code = label(parent, core.paint(text), {
 		BackgroundTransparency = 0,
 		BackgroundColor3 = CODE_BACK,
-		TextColor3 = CODE_INK,
-		Font = Enum.Font.Code,
-		TextSize = 14,
+		FontFace = CODE,
+		TextSize = 17,
+		RichText = true,
+		LayoutOrder = order,
 	})
-	corner(code, 6)
-	pad(code, 8, 8)
+	corner(code)
+	outline(code, CODE_EDGE)
+	pad(code, 12, 10)
 end
 
-function DRAW.code(parent, item)
-	codeBox(parent, item.text)
+-- The lesson's own words: headings, paragraphs, hanging bullets and numbers, and code boxes.
+-- `white` is for the purple cards: centred, with every colour left out.
+function DRAW.blocks(parent, item)
+	local white = item.white
+	column(parent, 9)
+	local order = 0
+	local function words(holder, rich, bold, props)
+		local base = {
+			RichText = true,
+			TextColor3 = white and WHITE or bold and DEEP or INK,
+			FontFace = (white or bold) and TITLE or BODY,
+			TextSize = bold and (white and 23 or 21) or WORDS,
+			LineHeight = bold and 1.1 or SPACED,
+			TextXAlignment = white and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
+			LayoutOrder = order,
+		}
+		for key, value in pairs(props or {}) do
+			base[key] = value
+		end
+		label(holder, core.rich(rich, white), base)
+	end
+	for _, block in ipairs(item.blocks) do
+		if block.code then
+			order = order + 1
+			codeBox(parent, tostring(block.code), order)
+		else
+			for _, part in ipairs(core.lines(block)) do
+				order = order + 1
+				if part.mark and not white then
+					local row = box(parent, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order })
+					local room = part.mark == "•" and 16 or 26
+					label(row, part.mark, { Size = UDim2.fromOffset(room, 23), AutomaticSize = Enum.AutomaticSize.None })
+					words(row, part.rich, false, {
+						Position = UDim2.fromOffset(room, 0),
+						Size = UDim2.new(1, -room, 0, 0),
+					})
+				else
+					words(parent, (part.mark and part.mark .. " " or "") .. part.rich, block.bold == true)
+				end
+			end
+		end
+	end
 end
 
-function DRAW.progress(parent, item)
-	local back = box(parent, 6, { BackgroundTransparency = 0, BackgroundColor3 = PALE })
-	corner(back, 3)
-	local fill = box(back, 6, { BackgroundTransparency = 0, BackgroundColor3 = PURPLE })
-	fill.Size = UDim2.new(item.part, 0, 1, 0)
-	corner(fill, 3)
+-- The website's card: a purple title bar over white, or white alone. The white starts with square
+-- corners, so it sits flat under the bar.
+function DRAW.card(parent, item, act, io)
+	local titled = item.title ~= nil and item.title ~= ""
+	local card = stack(parent, 0, { BackgroundTransparency = 0, BackgroundColor3 = titled and PURPLE or WHITE })
+	corner(card)
+	outline(card, titled and #item.items == 0 and PURPLE or EDGE)
+	if titled then
+		local bar = label(card, item.title, { FontFace = TITLE, LineHeight = 1.1, TextColor3 = WHITE, LayoutOrder = 1 })
+		pad(bar, 12, 10)
+	end
+	if #item.items == 0 then
+		return
+	end
+	local white = box(card, 0, {
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = WHITE,
+		LayoutOrder = 2,
+	})
+	corner(white)
+	if titled then
+		box(white, 8, { BackgroundTransparency = 0, BackgroundColor3 = WHITE })
+	end
+	local inside = stack(white, 10)
+	pad(inside, 12, 12)
+	drawItems(inside, item.items, act, io)
+end
+
+-- A recap's purple side.
+function DRAW.hero(parent, item, act, io)
+	local card = stack(parent, 6, { BackgroundTransparency = 0, BackgroundColor3 = PURPLE })
+	corner(card)
+	pad(card, 12, 18)
+	drawItems(card, item.items, act, io)
+end
+
+-- The lesson's introduction (InformationTask.jsx): its title, what kind it is, what it is about.
+function DRAW.intro(parent, item)
+	local card = stack(parent, 14, { BackgroundTransparency = 0, BackgroundColor3 = PURPLE })
+	corner(card)
+	pad(card, 18, 26)
+	label(card, item.heading, {
+		FontFace = TITLE,
+		TextSize = 36,
+		LineHeight = 1,
+		TextColor3 = WHITE,
+		LayoutOrder = 1,
+	})
+	if #item.meta > 0 then
+		local pills = box(card, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 })
+		local layout = new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, pills)
+		pcall(function()
+			layout.Wraps = true
+		end)
+		for index, words in ipairs(item.meta) do
+			local pill = label(pills, words, {
+				Size = UDim2.new(),
+				AutomaticSize = Enum.AutomaticSize.XY,
+				FontFace = BOLD,
+				TextSize = 16,
+				LineHeight = 1,
+				TextColor3 = WHITE,
+				TextWrapped = false,
+				LayoutOrder = index,
+			})
+			corner(pill, 14)
+			outline(pill, Color3.fromRGB(164, 128, 226), 1)
+			pad(pill, 11, 5)
+		end
+	end
+	if item.description then
+		label(card, item.description, {
+			TextSize = 21,
+			TextColor3 = Color3.fromRGB(239, 233, 250),
+			LayoutOrder = 3,
+		})
+	end
+end
+
+-- The child's own coding moments, two in a row (BadgeStickerSheet.jsx).
+function DRAW.stickers(parent, item)
+	column(parent, 10)
+	for first = 1, #item.moments, 2 do
+		local row = box(parent, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = first })
+		local layout = new("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}, row)
+		pcall(function()
+			layout.ItemLineAlignment = Enum.ItemLineAlignment.Stretch
+		end)
+		for index = first, math.min(first + 1, #item.moments) do
+			local badge = item.moments[index]
+			local sticker = stack(row, 2, {
+				Size = UDim2.new(0.5, -5, 0, 0),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = WHITE,
+				LayoutOrder = index,
+			})
+			corner(sticker, 14)
+			outline(sticker, EDGE)
+			pad(sticker, 8, 10)
+			local centre = Enum.TextXAlignment.Center
+			label(sticker, badge.emoji, { TextSize = 38, LineHeight = 1, TextXAlignment = centre, LayoutOrder = 1 })
+			label(sticker, badge.title, {
+				FontFace = TITLE,
+				TextSize = 17,
+				LineHeight = 1,
+				TextColor3 = STRONG,
+				TextXAlignment = centre,
+				LayoutOrder = 2,
+			})
+			if badge.blurb ~= "" then
+				label(sticker, badge.blurb, { TextSize = 16, LineHeight = 1.1, TextXAlignment = centre, LayoutOrder = 3 })
+			end
+		end
+	end
+end
+
+-- The class wall: a card per badge with the names of everyone who earned it. No counts.
+function DRAW.wall(parent, item)
+	column(parent, 8)
+	for index, row in ipairs(item.rows) do
+		local card = box(parent, 0, {
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = WHITE,
+			LayoutOrder = index,
+		})
+		corner(card)
+		outline(card, EDGE)
+		pad(card, 12, 9)
+		label(card, row.emoji, {
+			Size = UDim2.fromOffset(30, 30),
+			AutomaticSize = Enum.AutomaticSize.None,
+			TextSize = 28,
+			LineHeight = 1,
+		})
+		local words = stack(card, 1, { Position = UDim2.fromOffset(40, 2), Size = UDim2.new(1, -40, 0, 0) })
+		label(words, row.title, { FontFace = BOLD, TextColor3 = STRONG, LayoutOrder = 1 })
+		label(words, table.concat(row.names, ", "), { LayoutOrder = 2 })
+	end
+end
+
+-- A coloured box that grows with what is put in it.
+local function notice(parent, colours)
+	local card = stack(parent, 6, { BackgroundTransparency = 0, BackgroundColor3 = colours[1] })
+	corner(card)
+	outline(card, colours[2])
+	pad(card, 12, 10)
+	return card
+end
+
+-- Something the panel has to say: "That code isn't today's."
+function DRAW.message(parent, item)
+	label(notice(parent, NOTE), item.text, { FontFace = BOLD, TextColor3 = BROWN })
+end
+
+-- A round symbol with words beside it.
+local function symbolRow(parent, symbol, words, colour, size, order, rich)
+	local row = box(parent, 24, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order })
+	local circle = new("TextLabel", {
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = colour,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = 15,
+		TextColor3 = WHITE,
+		Text = symbol,
+	}, row)
+	corner(circle, 11)
+	label(row, words, {
+		Position = UDim2.fromOffset(32, 0),
+		Size = UDim2.new(1, -32, 0, 0),
+		FontFace = BOLD,
+		TextSize = size,
+		TextColor3 = colour,
+		RichText = rich == true,
+	})
+end
+
+-- The website's check card: green, amber, or a gentle blue once the child has changed something.
+function DRAW.mark(parent, item)
+	local colours = item.right and PASS or item.settled and TUTOR or FAIL
+	local words = item.right and "Correct!" or item.rich and core.rich(item.rich) or "Not quite right, try again."
+	symbolRow(notice(parent, colours), item.right and "✓" or "!", words, colours[3], WORDS, 1, item.rich ~= nil)
+end
+
+function DRAW.tutorHint(parent, item, act)
+	local card = notice(parent, TUTOR)
+	symbolRow(card, "💡", "Hint from your tutor", TUTOR[3], 17, 1)
+	label(card, item.text, { TextSize = 20, TextColor3 = TUTOR[3], LayoutOrder = 2 })
+	local got = new("TextButton", {
+		Size = UDim2.fromOffset(76, 32),
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = 17,
+		TextColor3 = TUTOR[3],
+		Text = "Got it",
+		LayoutOrder = 3,
+	}, card)
+	corner(got)
+	outline(got, TUTOR[3])
+	got.Activated:Connect(function()
+		act("gotIt")
+	end)
+end
+
+-- "Stuck? See a hint": the lesson's own hints, shut until pressed.
+function DRAW.stuck(parent, item, act)
+	column(parent, 6)
+	box(parent, 1, { BackgroundTransparency = 0, BackgroundColor3 = EDGE, LayoutOrder = 1 })
+	local open = new("TextButton", {
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = 18,
+		TextColor3 = PURPLE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = (item.open and "▾" or "▸") .. "  Stuck? See a hint",
+		LayoutOrder = 2,
+	}, parent)
+	open.Activated:Connect(function()
+		act("hints")
+	end)
+	if item.open then
+		local hints = box(parent, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 3 })
+		DRAW.blocks(hints, { blocks = { { text = "• " .. table.concat(item.hints, "\n• ") } } })
+	end
+end
+
+-- An address to copy: it can be selected, not changed.
+function DRAW.address(parent, item)
+	local field = new("TextBox", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Color3.fromRGB(255, 247, 237),
+		BorderSizePixel = 0,
+		FontFace = CODE,
+		TextSize = 17,
+		TextColor3 = INK,
+		TextWrapped = true,
+		TextEditable = false,
+		ClearTextOnFocus = false,
+		Text = item.text,
+	}, parent)
+	corner(field)
+	outline(field, ORANGE)
+	pad(field, 10, 14)
 end
 
 function DRAW.step(parent, item, act)
@@ -725,77 +2104,149 @@ function DRAW.step(parent, item, act)
 		Size = UDim2.fromOffset(26, 26),
 		BackgroundColor3 = item.ticked and GREEN or WHITE,
 		BorderSizePixel = 0,
-		Font = Enum.Font.SourceSansBold,
+		FontFace = BOLD,
 		TextSize = 22,
 		TextColor3 = WHITE,
 		Text = item.ticked and "✓" or "",
 	}, row)
 	corner(tick, 6)
 	outline(tick, item.ticked and GREEN or GREY)
-	local words = box(row, 0, { AutomaticSize = Enum.AutomaticSize.Y })
-	words.Position = UDim2.fromOffset(36, 0)
-	words.Size = UDim2.new(1, -36, 0, 0)
-	column(words, 6)
+	local words = stack(row, 6, { Position = UDim2.fromOffset(36, 1), Size = UDim2.new(1, -36, 0, 0) })
 	label(words, item.text, { TextColor3 = item.ticked and GREY or INK, LayoutOrder = 1 })
 	if item.code then
-		local holder = box(words, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 2 })
-		codeBox(holder, item.code)
+		codeBox(words, item.code, 2)
 	end
 	tick.Activated:Connect(function()
 		act("tick", item.index)
 	end)
 end
 
+-- The website's answer card: coloured by its place, filled when it is the child's answer.
 function DRAW.option(parent, item, act)
+	local colour = OPTION[(item.index - 1) % #OPTION + 1]
 	local b = new("TextButton", {
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 42),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = item.selected and PALE or Color3.fromRGB(245, 241, 253),
+		AutoButtonColor = not item.locked,
+		BackgroundColor3 = item.selected and colour[2] or colour[1],
 		BorderSizePixel = 0,
-		Font = Enum.Font.Code,
-		TextSize = 15,
-		TextColor3 = INK,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = item.text,
+		Text = "",
 	}, parent)
 	corner(b)
-	pad(b, 12, 10)
-	outline(b, item.selected and PURPLE or Color3.fromRGB(200, 190, 232))
-	b.Activated:Connect(function()
-		act("choose", item.id)
-	end)
-end
-
-function DRAW.card(parent, item)
-	local card = box(parent, 0, {
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 0,
-		BackgroundColor3 = CARD,
+	outline(b, colour[2])
+	local letter = new("TextLabel", {
+		Position = UDim2.fromOffset(9, 9),
+		Size = UDim2.fromOffset(24, 24),
+		BackgroundColor3 = item.selected and WHITE or colour[2],
+		BackgroundTransparency = item.selected and 0.78 or 0,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = 17,
+		TextColor3 = WHITE,
+		Text = string.upper(tostring(item.id)),
+	}, b)
+	corner(letter, 5)
+	local words = label(b, item.text, {
+		Position = UDim2.fromOffset(43, 0),
+		Size = UDim2.new(1, -53, 0, 42),
+		FontFace = CODE,
+		TextSize = 17,
+		TextColor3 = item.selected and WHITE or colour[3],
+		TextYAlignment = Enum.TextYAlignment.Center,
 	})
-	corner(card)
-	pad(card, 12, 10)
-	column(card, 4)
-	label(card, item.title, { Font = Enum.Font.SourceSansBold, TextSize = 19, TextColor3 = ORANGE })
-	for _, line in ipairs(item.lines) do
-		label(card, line)
+	pad(words, 0, 10)
+	if not item.locked then
+		b.Activated:Connect(function()
+			act("choose", item.id)
+		end)
 	end
 end
 
-function DRAW.input(parent, item, _, inputs)
+-- The website's short answer: the box, then "Submit Answer" while there is something new to send.
+function DRAW.answer(parent, item, act, io)
+	column(parent, 10)
 	local field = new("TextBox", {
-		Size = UDim2.new(1, 0, 0, item.big and 52 or 40),
-		BackgroundColor3 = WHITE,
+		Size = UDim2.new(1, 0, 0, item.locked and 44 or 90),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = item.locked and PAGE or WHITE,
 		BorderSizePixel = 0,
-		Font = item.big and Enum.Font.Code or Enum.Font.SourceSans,
-		TextSize = item.big and 28 or 19,
+		FontFace = BODY,
+		TextSize = WORDS,
 		TextColor3 = INK,
+		PlaceholderColor3 = GREY,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		MultiLine = true,
 		ClearTextOnFocus = false,
-		PlaceholderText = item.placeholder or "",
-		Text = inputs[item.key] or "",
+		TextEditable = not item.locked,
+		PlaceholderText = "Type your answer here…",
+		Text = item.locked and item.sent or io.inputs.answer or "",
+		LayoutOrder = 1,
 	}, parent)
 	corner(field)
-	outline(field, GREY)
+	pad(field, 12, 11)
+	outline(field, item.locked and EDGE or EDGE_STRONG)
+	if item.locked then
+		return
+	end
+	local submit = new("TextButton", {
+		Size = UDim2.fromOffset(150, 42),
+		BackgroundColor3 = ORANGE,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = WORDS,
+		TextColor3 = WHITE,
+		Text = "Submit Answer",
+		LayoutOrder = 2,
+	}, parent)
+	corner(submit)
+	local function refresh()
+		local words = core.trim(field.Text)
+		submit.Visible = words ~= item.sent
+		submit.BackgroundTransparency = words == "" and 0.5 or 0
+	end
+	refresh()
+	field:GetPropertyChangedSignal("Text"):Connect(function()
+		io.inputs.answer = field.Text
+		refresh()
+		io.typed()
+	end)
+	io.fields.answer = field
+	submit.Activated:Connect(function()
+		act("submit")
+	end)
+end
+
+-- "Got it!" goes once the answer has been marked wrong, as on the website.
+function DRAW.sent(parent, item)
+	local words = (item.wrong and "" or "✅ <b>Got it!</b> ") .. "Your answer: <b>" .. core.escape(item.text) .. "</b>"
+	local strip = label(parent, words, {
+		BackgroundTransparency = 0,
+		BackgroundColor3 = PASS[1],
+		TextColor3 = PASS[3],
+		RichText = true,
+	})
+	corner(strip)
+	outline(strip, Color3.fromRGB(22, 163, 74))
+	pad(strip, 12, 9)
+end
+
+function DRAW.input(parent, item, _, io)
+	local field = new("TextBox", {
+		Size = UDim2.new(1, 0, 0, item.big and 52 or 42),
+		BackgroundColor3 = WHITE,
+		BorderSizePixel = 0,
+		FontFace = item.big and CODE or BODY,
+		TextSize = item.big and 28 or 20,
+		TextColor3 = INK,
+		PlaceholderColor3 = GREY,
+		ClearTextOnFocus = false,
+		PlaceholderText = item.placeholder or "",
+		Text = io.inputs[item.key] or "",
+	}, parent)
+	corner(field)
+	outline(field, EDGE_STRONG)
 	field:GetPropertyChangedSignal("Text"):Connect(function()
 		if item.big then
 			local upper = string.upper(field.Text)
@@ -804,15 +2255,16 @@ function DRAW.input(parent, item, _, inputs)
 				return
 			end
 		end
-		inputs[item.key] = field.Text
+		io.inputs[item.key] = field.Text
 	end)
+	io.fields[item.key] = field
 end
 
 function DRAW.button(parent, item, act)
 	button(parent, item, act)
 end
 
-function DRAW.badge(parent, item)
+function DRAW.symbol(parent, item)
 	local holder = box(parent, 70)
 	local circle = new("TextLabel", {
 		Size = UDim2.fromOffset(70, 70),
@@ -820,7 +2272,7 @@ function DRAW.badge(parent, item)
 		Position = UDim2.fromScale(0.5, 0),
 		BackgroundColor3 = item.dark and DEEP or GREEN,
 		BorderSizePixel = 0,
-		Font = Enum.Font.SourceSansBold,
+		FontFace = BOLD,
 		TextSize = item.dark and 44 or 48,
 		TextColor3 = WHITE,
 		Text = item.symbol,
@@ -831,11 +2283,134 @@ function DRAW.badge(parent, item)
 	end
 end
 
-function ui.create(widget, act)
+local TextService = game:GetService("TextService")
+local TweenService = game:GetService("TweenService")
+
+-- The top bar: LaunchPad, the website's Help button, the name (what fits of it) and •••.
+local function drawHeader(root, view, act)
+	local header = box(root, HEADER, { BackgroundTransparency = 0, BackgroundColor3 = PURPLE })
+	label(header, "LaunchPad", {
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(0, 92, 1, 0),
+		AutomaticSize = Enum.AutomaticSize.None,
+		FontFace = TITLE,
+		TextWrapped = false,
+		TextColor3 = WHITE,
+	})
+	local right = 8
+	if view.menu then
+		local more = new("TextButton", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -right, 0.5, 0),
+			Size = UDim2.fromOffset(38, 28),
+			BackgroundColor3 = DEEP,
+			BorderSizePixel = 0,
+			FontFace = BOLD,
+			TextSize = 22,
+			TextColor3 = WHITE,
+			Text = "•••",
+		}, header)
+		corner(more, 6)
+		more.Activated:Connect(function()
+			act("menu")
+		end)
+		right = right + 38 + 6
+	end
+	if not view.name then
+		return
+	end
+	local name = label(header, view.name, {
+		AnchorPoint = Vector2.new(1, 0),
+		AutomaticSize = Enum.AutomaticSize.None,
+		FontFace = BOLD,
+		TextSize = 17,
+		TextColor3 = WHITE,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = false,
+	})
+	local asked = view.help == "asked"
+	local helpWidth = asked and 120 or 66
+	local help = new("TextButton", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(helpWidth, 28),
+		AutoButtonColor = not asked,
+		BackgroundColor3 = asked and RED or PURPLE,
+		BorderSizePixel = 0,
+		FontFace = BOLD,
+		TextSize = asked and 14 or 16,
+		TextColor3 = WHITE,
+		Text = asked and "✋ Help requested" or "✋ Help",
+	}, header)
+	corner(help, 6)
+	outline(help, asked and RED or Color3.fromRGB(190, 160, 240))
+	if not asked then
+		help.Activated:Connect(function()
+			act("help")
+		end)
+	end
+	-- Measured in a slightly wider font: this must not wait for Quicksand to load.
+	local wanted = TextService:GetTextSize(view.name, 17, Enum.Font.GothamBold, Vector2.new(1000, 30)).X + 4
+	local function fit()
+		local room = header.AbsoluteSize.X - 104 - helpWidth - 8 - 6 - right
+		-- No room for even the start of it: the button takes its place.
+		local width = room < 24 and 0 or math.min(wanted, room)
+		name.Visible = width > 0
+		name.Position = UDim2.new(1, -right, 0, 0)
+		name.Size = UDim2.new(0, width, 1, 0)
+		help.Position = UDim2.new(1, -(right + (width > 0 and width + 6 or 0)), 0.5, 0)
+	end
+	fit()
+	header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+end
+
+-- "Coding moment": the child's new badge, over the top of the screen for a few seconds
+-- (BadgeCelebration.jsx). It only slides in the first time it is drawn.
+local function drawAward(root, badge, fresh)
+	local at = UDim2.new(0, 10, 0, HEADER + 8)
+	local layer = box(root, 0, {
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = fresh and UDim2.new(0, 10, 0, HEADER - 24) or at,
+		Size = UDim2.new(1, -20, 0, 0),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = WHITE,
+		ZIndex = 10,
+	})
+	corner(layer, 14)
+	outline(layer, EDGE_STRONG, 2)
+	pad(layer, 14, 10)
+	label(layer, badge.emoji, {
+		Size = UDim2.fromOffset(46, 50),
+		AutomaticSize = Enum.AutomaticSize.None,
+		TextSize = 42,
+		LineHeight = 1,
+	})
+	local words = stack(layer, 2, { Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -56, 0, 0) })
+	label(words, "CODING MOMENT", {
+		FontFace = BOLD,
+		TextSize = 13,
+		LineHeight = 1,
+		TextColor3 = PURPLE,
+		LayoutOrder = 1,
+	})
+	label(words, badge.title, { FontFace = TITLE, LineHeight = 1, TextColor3 = STRONG, LayoutOrder = 2 })
+	if badge.blurb ~= "" then
+		label(words, badge.blurb, { TextSize = 16, LineHeight = 1.1, LayoutOrder = 3 })
+	end
+	if fresh then
+		TweenService:Create(layer, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Position = at }):Play()
+	end
+end
+
+-- `typed` is told when the child changes the short answer.
+function ui.create(widget, act, typed)
 	local inputs = {}
-	local root = box(widget, 0, { BackgroundTransparency = 0, BackgroundColor3 = WHITE })
+	local io = { inputs = inputs, fields = {}, typed = typed }
+	pcall(function()
+		widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	end)
+	local root = box(widget, 0, { BackgroundTransparency = 0, BackgroundColor3 = PAGE })
 	root.Size = UDim2.fromScale(1, 1)
-	local last, lastScreen, scroll = nil, nil, nil
+	local last, lastScreen, lastTask, lastAward, scroll = nil, nil, nil, nil, nil
 
 	local function draw(view)
 		local signature = HttpService:JSONEncode(view)
@@ -843,47 +2418,20 @@ function ui.create(widget, act)
 			return
 		end
 		last = signature
-		local position = scroll and view.screen == lastScreen and scroll.CanvasPosition
-		lastScreen = view.screen
+		local same = view.screen == lastScreen and view.task == lastTask
+		local position = scroll and same and scroll.CanvasPosition
+		-- A hint arriving must not stop the child typing: note where they are in which box.
+		local typing, cursor = nil, nil
+		for key, field in pairs(io.fields) do
+			if same and field:IsFocused() then
+				typing, cursor = key, field.CursorPosition
+			end
+		end
+		io.fields = {}
+		lastScreen, lastTask = view.screen, view.task
 		root:ClearAllChildren()
-		root.BackgroundColor3 = view.dark and DEEP or WHITE
-
-		local header = box(root, HEADER, { BackgroundTransparency = 0, BackgroundColor3 = PURPLE })
-		label(header, "LaunchPad", {
-			Position = UDim2.fromOffset(14, 0),
-			Size = UDim2.new(0, 120, 1, 0),
-			AutomaticSize = Enum.AutomaticSize.None,
-			Font = Enum.Font.SourceSansBold,
-			TextSize = 21,
-			TextColor3 = WHITE,
-		})
-		if view.name then
-			label(header, view.name, {
-				Position = UDim2.fromOffset(136, 0),
-				Size = UDim2.new(1, view.menu and -192 or -148, 1, 0),
-				AutomaticSize = Enum.AutomaticSize.None,
-				TextColor3 = WHITE,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				TextXAlignment = Enum.TextXAlignment.Right,
-			})
-		end
-		if view.menu then
-			local more = new("TextButton", {
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -8, 0.5, 0),
-				Size = UDim2.fromOffset(38, 28),
-				BackgroundColor3 = DEEP,
-				BorderSizePixel = 0,
-				Font = Enum.Font.SourceSansBold,
-				TextSize = 22,
-				TextColor3 = WHITE,
-				Text = "•••",
-			}, header)
-			corner(more, 6)
-			more.Activated:Connect(function()
-				act("menu")
-			end)
-		end
+		root.BackgroundColor3 = view.dark and DEEP or PAGE
+		drawHeader(root, view, act)
 
 		local top = HEADER
 		if view.banner then
@@ -892,8 +2440,8 @@ function ui.create(widget, act)
 				Size = UDim2.new(1, 0, 0, BANNER),
 				AutomaticSize = Enum.AutomaticSize.None,
 				BackgroundTransparency = 0,
-				BackgroundColor3 = CARD,
-				TextSize = 15,
+				BackgroundColor3 = CREAM,
+				TextSize = 16,
 				TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			banner.ZIndex = 2
@@ -903,7 +2451,7 @@ function ui.create(widget, act)
 		local footerHeight = 0
 		if view.footer then
 			local footer = box(root, 0, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1) })
-			pad(footer, 14, 8)
+			pad(footer, 10, 8)
 			column(footer, 8)
 			footerHeight = 8
 			for index, item in ipairs(view.footer) do
@@ -916,7 +2464,7 @@ function ui.create(widget, act)
 						LayoutOrder = index,
 						Size = UDim2.new(1, 0, 0, 18),
 						AutomaticSize = Enum.AutomaticSize.None,
-						TextSize = 14,
+						TextSize = 15,
 						TextColor3 = GREY,
 						TextXAlignment = Enum.TextXAlignment.Center,
 					})
@@ -933,19 +2481,24 @@ function ui.create(widget, act)
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ScrollBarThickness = 8,
+			ScrollBarImageColor3 = EDGE_STRONG,
 			CanvasSize = UDim2.new(),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 		}, root)
-		pad(scroll, 14, 14)
+		pad(scroll, 10, 10)
 		column(scroll, 10)
-		for index, item in ipairs(view.body) do
-			-- A holder per item keeps them in order.
-			local holder = box(scroll, 0, { AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = index })
-			DRAW[item.kind](holder, item, act, inputs)
+		drawItems(scroll, view.body, act, io)
+		if view.award then
+			drawAward(root, view.award, view.award.key ~= lastAward)
+			lastAward = view.award.key
 		end
 		if position then
 			scroll.CanvasPosition = position
+		end
+		if typing and io.fields[typing] then
+			io.fields[typing]:CaptureFocus()
+			io.fields[typing].CursorPosition = cursor
 		end
 	end
 
@@ -958,6 +2511,8 @@ end
 
 local NAME_SETTING = "LaunchPadName"
 local CODE_SETTING = "LaunchPadCode"
+local HINT_SETTING = "LaunchPadHintGone" -- the "at" of the hint they pressed Got it on
+local NOT_SENT = "That didn't send. Try again."
 
 local toolbar = plugin:CreateToolbar("LaunchPad")
 local toolbarButton = toolbar:CreateButton("LaunchPad", "Open your LaunchPad lesson", "", "LaunchPad")
@@ -1000,68 +2555,122 @@ local function pressable(words, action, options)
 	return item
 end
 
+-- A white card, with a purple title bar when it has a title.
+local function card(title, items)
+	return { kind = "card", title = title, items = items }
+end
+
 local function joinView()
 	local body = {
 		text("Today's class code", { bold = true }),
 		{ kind = "input", key = "code", big = true, placeholder = "ABCD" },
 		text("Your first name", { bold = true }),
 		{ kind = "input", key = "name" },
-		{ kind = "gap", height = 8 },
+		{ kind = "gap", height = 4 },
 		pressable(busy and "Joining..." or "Join", "join", { style = "primary" }),
-		text("A new code each class.", { size = 15, colour = "grey", centre = true }),
+		text("A new code each class.", { size = 17, colour = "grey", centre = true }),
 	}
+	local view = { screen = "join", body = { card("Join today's class", body) } }
 	if message then
-		table.insert(body, 1, { kind = "card", title = message, lines = {} })
+		table.insert(view.body, 1, { kind = "message", text = message })
 	end
-	return { screen = "join", body = body }
+	return view
 end
 
-local function stuckCard(body, task)
-	if not class.node.needsHelp then
-		return
-	end
-	local lines = { "Keep trying while you wait." }
-	for _, hint in ipairs((task and type(task.stuck) == "table") and task.stuck or {}) do
-		table.insert(lines, "• " .. tostring(hint))
-	end
-	local title = class.node.helpSeenAt and "Your tutor is on it." or "Your tutor knows."
-	table.insert(body, { kind = "card", title = title, lines = lines })
+-- This class asks for a newer panel, and the child has not pressed "Carry on for now".
+local function needsNewPanel(c)
+	return not c.carryOn and core.older(PANEL_VERSION, c.lesson.minPanelVersion)
 end
 
-local function stuckButton()
-	if class.node.needsHelp then
-		return pressable("I'm OK now", "ok")
+local function screenOf(c)
+	return core.screen(c.lesson, c.live, studio.built(core.folderName(c.lesson)))
+end
+
+-- The tutor's hint, when it is on this child's screen: not on "Eyes on your tutor", before Start
+-- or once they have pressed Got it.
+local function hintShowing(c)
+	local hint = core.tutorHint(c.node, c.live)
+	if not hint or c.hintGone == tostring(hint.at) or c.live.state ~= "active" then
+		return nil
 	end
-	return pressable("I'm stuck", "stuck")
+	if screenOf(c) == "eyes" or needsNewPanel(c) then
+		return nil
+	end
+	return hint
 end
 
-local function heading(body, task, index, total)
-	table.insert(body, text(string.upper(tostring(task.label or "")), { size = 14, bold = true, colour = "purple" }))
-	table.insert(body, text(tostring(task.title or ""), { size = 22, bold = true }))
-	table.insert(body, { kind = "progress", part = index / math.max(total, 1) })
+-- An answer that landed just as the class moved on says nothing about the new question.
+local function quizState(c)
+	local id = tostring(c.live.taskId)
+	if c.sending and c.sending.task == id then
+		return "sending", c.sending.answer
+	end
+	if c.answeredTask ~= id then
+		return "open", nil
+	end
+	return core.quizState(c.node)
 end
 
-local function studioView(view, task, index, total)
+local function count(body, task)
+	local words = string.upper(tostring(task.label or ""))
+	table.insert(body, text(words, { size = 13, title = true, colour = "purple" }))
+end
+
+-- The words above a task's work. A tutor's page from before 1.2 sends only the plain ones.
+local function wordsOf(task, plain)
+	local blocks = type(task.blocks) == "table" and task.blocks or nil
+	if not blocks then
+		blocks = {}
+		if plain and plain ~= task.title then
+			table.insert(blocks, { text = tostring(plain) })
+		end
+		if task.code then
+			table.insert(blocks, { code = tostring(task.code) })
+		end
+	end
+	return #blocks > 0 and { { kind = "blocks", blocks = blocks } } or {}
+end
+
+-- "Check my work" on this task: the last result, or a pass from before (they left, or the class
+-- came back to the task).
+local function checkState(c, task)
+	if c.check and c.check.task == tostring(task.id) then
+		return c.check
+	end
+	local record = core.stepsRecord(c.node.panelSteps, task.id)
+	return record and record.doneAt and { passed = true } or nil
+end
+
+local function studioView(view, task)
 	local body = view.body
 	local record = core.stepsRecord(class.node.panelSteps, task.id)
-	if record and record.doneAt then
+	local checkable = core.canCheck(task)
+	local check = checkable and checkState(class, task) or nil
+	if not checkable and record and record.doneAt then
 		view.screen = "done"
-		stuckCard(body, task)
-		table.insert(body, { kind = "badge", symbol = "✓" })
-		table.insert(body, text("Nice one, " .. class.name .. "!", { size = 24, bold = true, centre = true }))
-		table.insert(body, text("Show your tutor, or wait here for the next task.", { centre = true }))
-		view.footer = { pressable("Not finished yet", "notDone"), stuckButton() }
+		table.insert(
+			body,
+			card(nil, {
+				{ kind = "gap", height = 4 },
+				{ kind = "symbol", symbol = "✓" },
+				text("Nice one, " .. class.name .. "!", { size = 25, title = true, colour = "deep", centre = true }),
+				text("Show your tutor, or wait here for the next task.", { centre = true }),
+			})
+		)
+		view.footer = { pressable("Not finished yet", "notDone") }
 		return
 	end
-	stuckCard(body, task)
-	heading(body, task, index, total)
-	if task.explainer then
-		table.insert(body, text(tostring(task.explainer)))
+	count(body, task)
+	-- The tutor's own hint goes over a result, as on the website.
+	if check and not hintShowing(class) then
+		local rich = check.hint and core.hintWords(check.hint) or nil
+		table.insert(body, { kind = "mark", right = check.passed, rich = rich, settled = check.settled })
 	end
+	local items = wordsOf(task, task.explainer)
 	local steps = type(task.steps) == "table" and task.steps or {}
 	local ticks = core.ticks(record, #steps)
 	for i, step in ipairs(steps) do
-		table.insert(body, {
+		table.insert(items, {
 			kind = "step",
 			index = i,
 			text = tostring(step.text or ""),
@@ -1069,106 +2678,245 @@ local function studioView(view, task, index, total)
 			ticked = ticks[i],
 		})
 	end
-	table.insert(body, text("Tap a box when you have done it.", { size = 15, colour = "grey" }))
 	if task.checkIt then
-		table.insert(body, text("Check it: " .. tostring(task.checkIt), { bold = true }))
+		table.insert(items, text("Check it: " .. tostring(task.checkIt), { bold = true }))
 	end
-	view.footer = {
-		pressable("I've done it", "done", { style = "primary", tall = true }),
-		stuckButton(),
-		{ kind = "note", text = "Your tutor moves the class on." },
-	}
+	if type(task.stuck) == "table" and #task.stuck > 0 then
+		local hints = {}
+		for _, hint in ipairs(task.stuck) do
+			table.insert(hints, tostring(hint))
+		end
+		table.insert(items, { kind = "stuck", open = class.hintsOpen == true, hints = hints })
+	end
+	table.insert(body, card(tostring(task.title or ""), items))
+	if check and check.passed then
+		view.footer = { pressable("✓ Done", nil, { style = "done" }) }
+	elseif checkable then
+		view.footer = { pressable("Check my work", "check", { style = "primary" }) }
+	else
+		view.footer = { pressable("I've done it", "done", { style = "primary", tall = true }) }
+	end
 end
 
-local function choiceView(view, task, index, total)
+local function question(body, task)
+	count(body, task)
+	table.insert(body, card(tostring(task.title or ""), wordsOf(task, task.question)))
+end
+
+local function choiceView(view, task)
 	local body = view.body
-	stuckCard(body, task)
-	heading(body, task, index, total)
-	table.insert(body, text(tostring(task.question or ""), { size = 20, bold = true }))
-	if task.code then
-		table.insert(body, { kind = "code", text = tostring(task.code) })
-	end
-	local node = class.node
-	local locked = node.lastRunStatus == "submitted" and node.currentAnswer
-	local chosen = locked or class.chosen
-	for _, option in ipairs(type(task.options) == "table" and task.options or {}) do
+	question(body, task)
+	local state, answer = quizState(class)
+	for index, option in ipairs(type(task.options) == "table" and task.options or {}) do
 		table.insert(body, {
 			kind = "option",
+			index = index,
 			id = option.id,
 			text = tostring(option.text or ""),
-			selected = chosen == option.id,
+			selected = answer == tostring(option.id),
+			locked = state ~= "open" and state ~= "wrong",
 		})
 	end
-	if locked then
-		table.insert(body, text("Locked in. Watch for the next one!", { bold = true, colour = "green" }))
-		view.footer = { stuckButton() }
-	else
-		view.footer = {
-			pressable(busy and "Locking..." or "Lock it in", "lock", { style = "primary" }),
-			stuckButton(),
-		}
+	if state == "sending" or state == "sent" then
+		table.insert(body, text("Checking…", { colour = "grey", centre = true }))
+	elseif state ~= "open" then
+		table.insert(body, { kind = "mark", right = state == "right" })
 	end
 end
+
+local function answerView(view, task)
+	local body = view.body
+	question(body, task)
+	local state, answer = quizState(class)
+	table.insert(body, { kind = "answer", locked = state ~= "open" and state ~= "wrong", sent = answer })
+	if state == "sending" then
+		table.insert(body, text("Sending…", { colour = "grey", centre = true }))
+	elseif state ~= "open" then
+		table.insert(body, { kind = "sent", text = answer, wrong = state == "wrong" })
+	end
+	if state == "right" or state == "wrong" then
+		table.insert(body, { kind = "mark", right = state == "right" })
+	end
+end
+
+-- A recap's first blocks are its purple side; any other slide has its title on the card.
+local function slideView(view, task)
+	count(view.body, task)
+	local blocks = type(task.blocks) == "table" and task.blocks or {}
+	local hero = math.min(tonumber(task.hero) or 0, #blocks)
+	if hero > 0 then
+		local items = {}
+		-- The title's own emoji heads it.
+		local emoji = string.match(tostring(task.title or ""), "^([\128-\255]+) ")
+		if emoji and not string.find(tostring(blocks[1].text), emoji, 1, true) then
+			table.insert(items, text(emoji, { size = 34, centre = true }))
+		end
+		table.insert(items, { kind = "blocks", white = true, blocks = table.move(blocks, 1, hero, 1, {}) })
+		table.insert(view.body, { kind = "hero", items = items })
+	end
+	local rest = table.move(blocks, hero + 1, #blocks, 1, {})
+	local items = #rest > 0 and { { kind = "blocks", blocks = rest } } or {}
+	if hero == 0 or #items > 0 then
+		table.insert(view.body, card(hero == 0 and tostring(task.title or "") or nil, items))
+	end
+	if task.pictures then
+		view.footer = { { kind = "note", text = "Pictures are on the shared screen." } }
+	end
+end
+
+local function introView(view, task)
+	count(view.body, task)
+	local meta = {}
+	for _, words in ipairs(type(task.meta) == "table" and task.meta or {}) do
+		table.insert(meta, tostring(words))
+	end
+	table.insert(view.body, {
+		kind = "intro",
+		heading = tostring(task.heading or task.title or ""),
+		meta = meta,
+		description = str(task.description),
+	})
+end
+
+-- "Today's Coding Moments" (BadgeSummaryTask.jsx): the child's own, then the class's.
+local function momentsView(view, task)
+	local body = view.body
+	count(body, task)
+	table.insert(body, text(tostring(task.heading or task.title or ""), { size = 25, title = true, colour = "purple" }))
+	for _, item in ipairs(wordsOf(task)) do
+		table.insert(body, item)
+	end
+	local mine = core.moments(class.lesson, class.badges, class.uid)
+	if #mine > 0 then
+		table.insert(body, text("Your coding moments", { size = 18, title = true, colour = "strong" }))
+		table.insert(body, { kind = "stickers", moments = mine })
+		table.insert(body, text("The whole class", { size = 18, title = true, colour = "strong" }))
+	else
+		table.insert(
+			body,
+			text("Every coder's moments look different — here's what the class celebrated today.")
+		)
+	end
+	local rows = core.wall(class.lesson, class.badges, class.names)
+	if #rows > 0 then
+		table.insert(body, { kind = "wall", rows = rows })
+	else
+		table.insert(body, text("Coding moments will appear here as they're celebrated.", { colour = "grey" }))
+	end
+end
+
+local TASK_VIEWS = {
+	studio = studioView,
+	choice = choiceView,
+	answer = answerView,
+	slide = slideView,
+	intro = introView,
+	moments = momentsView,
+}
 
 local function classView()
 	local folder = core.folderName(class.lesson)
-	local screen = core.screen(class.lesson, class.live, studio.built(folder))
+	local screen = screenOf(class)
 	local view = { screen = screen, name = class.name, menu = true, body = {} }
+	view.help = class.node.needsHelp and "asked" or "ask"
+	view.task = tostring(class.live.taskId)
+	view.award = class.award
 	local body = view.body
 	if class.offline then
 		view.banner = "No internet. Trying again..."
 	elseif class.note then
 		view.banner = class.note
 	end
+	local welcome = "You're in, " .. class.name
+	local today = text("Today: " .. tostring(class.lesson.title or ""), { bold = true })
 
 	if overlay == "menu" then
 		view.screen = "menu"
+		if #core.moments(class.lesson, class.badges, class.uid) > 0 then
+			table.insert(body, pressable("🎖️ Coding moments", "moments"))
+		end
 		table.insert(body, pressable("Change my name", "askName"))
 		if folder then
 			table.insert(body, pressable("Build the start again", "askRebuild"))
 		end
 		table.insert(body, pressable("Leave class", "leave"))
 		table.insert(body, pressable("Back", "back"))
+	elseif overlay == "moments" then
+		view.screen = "myMoments"
+		table.insert(body, text("Your coding moments", { title = true, colour = "purple" }))
+		table.insert(body, { kind = "stickers", moments = core.moments(class.lesson, class.badges, class.uid) })
+		table.insert(body, pressable("Back", "back"))
 	elseif overlay == "name" then
 		view.screen = "rename"
-		table.insert(body, text("Your first name", { bold = true }))
-		table.insert(body, { kind = "input", key = "name" })
-		table.insert(body, pressable("Save", "saveName", { style = "primary" }))
-		table.insert(body, pressable("Back", "back"))
+		table.insert(
+			body,
+			card("Change my name", {
+				text("Your first name", { bold = true }),
+				{ kind = "input", key = "name" },
+				pressable("Save", "saveName", { style = "primary" }),
+				pressable("Back", "back"),
+			})
+		)
 	elseif overlay == "rebuild" then
 		view.screen = "rebuild"
-		table.insert(body, text("Start '" .. tostring(folder) .. "' again?", { size = 20, bold = true }))
-		table.insert(body, text("Your changes inside that folder go. Undo (Ctrl+Z) brings them back."))
-		table.insert(body, pressable("Yes, build it again", "rebuild", { style = "primary" }))
-		table.insert(body, pressable("Back", "back"))
+		table.insert(
+			body,
+			card("Start '" .. tostring(folder) .. "' again?", {
+				text("Your changes inside that folder go. Undo (Ctrl+Z) brings them back."),
+				pressable("Yes, build it again", "rebuild", { style = "primary" }),
+				pressable("Back", "back"),
+			})
+		)
+	elseif needsNewPanel(class) then
+		view.screen = "old"
+		table.insert(
+			body,
+			card("Your LaunchPad panel is old", {
+				text("Get the new one. Copy this into your web browser:"),
+				{ kind = "address", text = "launchpadcoding.com/roblox/LaunchPad.lua" },
+				text(
+					"Save it over the old file, then close Studio and open it again. Ask a grown-up or your tutor if you're not sure.",
+					{ size = 17, colour = "grey" }
+				),
+			})
+		)
+		view.footer = { pressable("Carry on for now", "carryOn") }
 	elseif screen == "eyes" then
 		view.dark, view.menu = true, false
 		table.insert(body, { kind = "gap", height = 50 })
-		table.insert(body, { kind = "badge", symbol = "👀", dark = true })
-		table.insert(body, text("Eyes on your tutor", { size = 28, bold = true, colour = "white", centre = true }))
+		table.insert(body, { kind = "symbol", symbol = "👀", dark = true })
+		table.insert(body, text("Eyes on your tutor", { size = 28, title = true, colour = "white", centre = true }))
 		table.insert(body, text("Watch the shared screen. Your work is safe.", { colour = "white", centre = true }))
 	elseif screen == "build" then
-		table.insert(body, text("You're in, " .. class.name, { size = 26, bold = true, colour = "green" }))
-		table.insert(body, text("Today: " .. tostring(class.lesson.title or ""), { size = 19, bold = true }))
-		table.insert(body, text("Open a new Baseplate, then press:"))
-		table.insert(body, pressable("Build the start", "build", { style = "primary", tall = true }))
 		table.insert(
 			body,
-			text("Adds the " .. folder .. " folder to this place. Nothing else is touched.", { size = 15, colour = "grey" })
+			card(welcome, {
+				today,
+				text("Open a new Baseplate, then press:"),
+				pressable("Build the start", "build", { style = "primary", tall = true }),
+				text(
+					"Adds the " .. folder .. " folder to this place. Nothing else is touched.",
+					{ size = 17, colour = "grey" }
+				),
+			})
 		)
 	elseif screen == "ready" or screen == "waiting" then
-		table.insert(body, text("You're in, " .. class.name, { size = 26, bold = true, colour = "green" }))
-		table.insert(body, text("Today: " .. tostring(class.lesson.title or ""), { size = 19, bold = true }))
 		table.insert(
 			body,
-			text(screen == "ready" and "The start is ready. Wait for your tutor." or "Wait for your tutor to start.")
+			card(welcome, {
+				today,
+				text(screen == "ready" and "The start is ready. Wait for your tutor." or "Wait for your tutor to start."),
+			})
 		)
 	else
-		local task, index, total = core.findTask(class.lesson, class.live.taskId)
-		if screen == "studio" then
-			studioView(view, task, index, total)
-		else
-			choiceView(view, task, index, total)
+		TASK_VIEWS[screen](view, (core.findTask(class.lesson, class.live.taskId)))
+	end
+	if overlay == nil then
+		local hint = hintShowing(class)
+		if hint then
+			table.insert(body, 1, { kind = "tutorHint", text = hint.text })
+		elseif not view.dark and class.node.needsHelp and class.node.helpSeenAt then
+			table.insert(body, 1, text("Your tutor is on it.", { bold = true, colour = "green" }))
 		end
 	end
 	return view
@@ -1191,7 +2939,7 @@ local function current(c)
 end
 
 local function closeStreams(c)
-	for _, key in ipairs({ "codeStream", "nodeStream" }) do
+	for _, key in ipairs({ "codeStream", "nodeStream", "badgeStream" }) do
 		if c[key] then
 			c[key].close()
 			c[key] = nil
@@ -1271,9 +3019,23 @@ local function removed(c)
 	end
 end
 
+-- An answer can save and its reply be lost: is the one we were unsure of on the node?
+local function landed(c, node)
+	local unsure = c.unsure
+	return unsure ~= nil
+		and unsure.task == tostring(c.live.taskId)
+		and node.lastRunStatus == "submitted"
+		and tostring(node.currentAnswer) == unsure.answer
+end
+
 local function readNode(c)
+	local writes = c.writes
 	local ok, node = net.request("GET", studentPath(c))
 	if not current(c) then
+		return
+	end
+	if writes ~= c.writes then
+		readNode(c) -- an answer was sent meanwhile, so this may be from before it
 		return
 	end
 	if not ok then
@@ -1287,6 +3049,18 @@ local function readNode(c)
 	for path, value in pairs(c.outbox) do
 		mirror(node, path, value)
 	end
+	if landed(c, node) then
+		c.answeredTask = c.unsure.task
+		c.attempts[c.unsure.task] = nil -- count the tries again
+		c.unsure = nil
+		if c.note == NOT_SENT then
+			c.note = nil
+		end
+	end
+	-- The tutor's page cleared the scripts (it does on every move): send them again.
+	if c.sent and c.sent.files and node.currentFiles == nil then
+		c.sent = nil
+	end
 	c.node = node
 	c.offline = false
 	render()
@@ -1298,7 +3072,7 @@ local function flush(c, beat)
 		c.again = true
 		return
 	end
-	if not beat and next(c.outbox) == nil then
+	if not beat and next(c.outbox) == nil and next(c.log) == nil then
 		return
 	end
 	c.flushing = true
@@ -1309,17 +3083,38 @@ local function flush(c, beat)
 		return
 	end
 	if current(c) and ok then
-		local sent, body = {}, {}
+		local sent, tries, body = {}, {}, {}
 		for path, value in pairs(c.outbox) do
 			sent[path] = value
 			body[path] = value
+		end
+		for path, value in pairs(c.log) do
+			tries[path] = value
 		end
 		if beat then
 			body.panelSeenAt = NOW
 			body.online = true
 		end
-		local wrote, problem = net.request("PATCH", studentPath(c), body)
+		-- With a try for the session report, one write on the session holds both.
+		local path = studentPath(c)
+		if next(tries) ~= nil then
+			path = "sessions/" .. c.sessionKey
+			local all = {}
+			for key, value in pairs(body) do
+				all["students/" .. c.uid .. "/" .. key] = value
+			end
+			for key, value in pairs(tries) do
+				all["attemptLog/" .. c.uid .. "/" .. key] = value
+			end
+			body = all
+		end
+		local wrote, problem = net.request("PATCH", path, body)
 		if wrote then
+			for key, value in pairs(tries) do
+				if c.log[key] == value then
+					c.log[key] = nil
+				end
+			end
 			for path, value in pairs(sent) do
 				if c.outbox[path] == value then
 					c.outbox[path] = nil
@@ -1349,17 +3144,104 @@ local function write(fields)
 	task.spawn(flush, c, false)
 end
 
+-- Shows the next new badge, unless it was taken back or the panel is shut.
+local function showAward(c)
+	while not c.award and #c.awards > 0 and widget.Enabled do
+		local award = table.remove(c.awards, 1)
+		for _, held in ipairs(core.awards(c.badges, c.uid)) do
+			if held.key == award.key then
+				c.award = (core.badge(c.lesson, award))
+			end
+		end
+		if c.award then
+			render()
+			task.delay(AWARD_SHOWN, function()
+				c.award = nil
+				if current(c) then
+					render()
+					showAward(c)
+				end
+			end)
+		end
+	end
+end
+
+-- The names on the class wall, only while that slide is up. "A coder" is the website's word for a
+-- child who has left.
+local function readNames(c)
+	for _, award in ipairs(core.awards(c.badges)) do
+		if screenOf(c) ~= "moments" then
+			return
+		end
+		if not c.names[award.student] then
+			local ok, name = net.request("GET", "sessions/" .. c.sessionKey .. "/students/" .. award.student .. "/displayName")
+			if not current(c) then
+				return
+			end
+			if ok then
+				c.names[award.student] = str(name) or "A coder"
+				render()
+			end
+		end
+	end
+end
+
+-- The tutor's awards. The ones there on joining are not news: they are only in the menu.
+local function readBadges(c)
+	if c.readingBadges then
+		c.badgesAgain = true
+		return
+	end
+	c.readingBadges = true
+	repeat
+		c.badgesAgain = false
+		local ok, badges = net.request("GET", "sessions/" .. c.sessionKey .. "/badges")
+		if ok and current(c) then
+			c.badges = type(badges) == "table" and badges or {}
+			local first = c.seenAwards == nil
+			c.seenAwards = c.seenAwards or {}
+			for _, award in ipairs(core.awards(c.badges, c.uid)) do
+				if not first and not c.seenAwards[award.key] and c.live.state ~= "waiting" then
+					table.insert(c.awards, award)
+				end
+				c.seenAwards[award.key] = true
+			end
+			render()
+			showAward(c)
+			readNames(c)
+		end
+	until not c.badgesAgain or not current(c)
+	c.readingBadges = false
+end
+
+local CLEARED = {
+	"currentDraft",
+	"studentHint",
+	"needsHelp",
+	"helpSeenAt",
+	"currentFiles",
+	"currentActiveFile",
+	"checkPassed",
+	"lastRunStatus",
+	"lastRunAt",
+	"lastRunError",
+}
+
 local function setLive(c, live)
 	local moved = not c.live or tostring(c.live.taskId) ~= tostring(live.taskId)
 	c.live = live
 	if moved then
-		c.chosen = nil
+		c.answeredTask, c.hintsOpen, c.typedAt, c.unsure = nil, false, nil, nil
+		c.check, c.sent = nil, nil
 		c.note = nil
+		c.names = {}
+		panel.inputs.answer = ""
 		-- The tutor's page clears these for the new task; a late write must not put them back.
-		for _, path in ipairs({ "currentAnswer", "currentDraft", "lastRunStatus", "needsHelp", "helpSeenAt" }) do
+		for _, path in ipairs(CLEARED) do
 			c.outbox[path] = nil
 		end
 		task.spawn(readNode, c)
+		task.spawn(readBadges, c)
 	end
 	render()
 end
@@ -1424,15 +3306,140 @@ local function openStreams(c)
 		end
 	end)
 	c.nodeStream = net.stream(studentPath(c), function(words)
-		-- The panel's own "still here" writes are not news.
-		if current(c) and not string.find(words, '"panelSeenAt"', 1, true) then
+		-- The panel's own "still here" and script writes are not news. The whole node, sent again when
+		-- the stream reconnects, holds both and may hold a hint: only it has the name.
+		local own = not string.find(words, '"displayName"', 1, true)
+			and (string.find(words, '"panelSeenAt"', 1, true) or string.find(words, '"currentFiles":{', 1, true))
+		if current(c) and not own then
 			task.spawn(readNode, c)
+		end
+	end)
+	-- Asked for last: if Studio has no room for a third, the badges still come with each poll.
+	c.badgeStream = net.stream("sessions/" .. c.sessionKey .. "/badges", function()
+		if current(c) then
+			task.spawn(readBadges, c)
 		end
 	end)
 end
 
+-- What is typed so far, for the tutor; nothing once it is the same as the answer sent.
+local function saveDraft(c)
+	local found = core.findTask(c.lesson, c.live.taskId)
+	local state, answer = quizState(c)
+	-- Saved during a Pause too: the tutor still wants the words.
+	if not found or found.screen ~= "answer" or (state ~= "open" and state ~= "wrong") then
+		c.typedAt = nil
+		return
+	end
+	local words = panel.inputs.answer or ""
+	local same = core.trim(words) == "" or core.trim(words) == answer
+	if same and not c.node.currentDraft then
+		c.typedAt = nil
+		return
+	end
+	write({
+		currentDraft = same and NULL or { taskId = found.id, text = core.cut(words, core.DRAFT_MAX), at = NOW },
+	})
+	c.typedAt = nil
+end
+
+local function checkHint(check)
+	return { text = check.hint, source = "check", failStreak = check.fails, taskId = check.task, at = NOW }
+end
+
+-- The scripts in the lesson's folder, for the tutor, while the class is on a Roblox task: when the
+-- child stops typing for a moment, or now and then while they type on. Which one is open goes at once.
+local function sendScripts(c)
+	local found = core.findTask(c.lesson, c.live.taskId)
+	if c.live.state ~= "active" or not found or found.screen ~= "studio" then
+		if c.sharing then
+			c.sharing, c.sent = false, nil
+			write({ currentFiles = NULL, currentActiveFile = NULL })
+		end
+		return
+	end
+	local scripts, isOpen = studio.scripts(core.folderName(c.lesson))
+	local parts = {}
+	for _, script in ipairs(scripts) do
+		table.insert(parts, script.name .. "\0" .. script.source)
+	end
+	local sight, now = table.concat(parts, "\1"), os.clock()
+	if sight ~= c.sight then
+		c.sight, c.changedAt = sight, now
+		c.firstChange = c.firstChange or now
+	end
+	local files, names = core.files(scripts)
+	local open = isOpen and core.ANOTHER or nil
+	for index, script in ipairs(scripts) do
+		if script.open and names[index] then
+			open = names[index]
+		end
+	end
+	local fields = {}
+	if not c.sent or c.sent.sight ~= sight then
+		local waited = now - (c.firstChange or now) >= SCRIPT_WAIT
+		if not c.sent or waited or now - c.changedAt >= DRAFT_QUIET then
+			fields.currentFiles = files or NULL
+		end
+	end
+	if not c.sent or c.sent.open ~= open then
+		fields.currentActiveFile = open or NULL
+	end
+	if next(fields) == nil then
+		return
+	end
+	local was = c.sent or {}
+	c.sent, c.sharing = { sight = was.sight, files = was.files, open = open }, true
+	if fields.currentFiles then
+		c.sent.sight, c.sent.files, c.firstChange = sight, files, nil
+	end
+	write(fields)
+end
+
+-- A card that says what is wrong turns blue once the child has changed something.
+local function settleCheck(c)
+	local check = c.check
+	local found = check and not check.passed and not check.settled and core.findTask(c.lesson, c.live.taskId)
+	if found and check.sight and core.canCheck(found) then
+		check.settled = core.sight(found.checks, studio.things(found.checks)) ~= check.sight
+	end
+end
+
+-- Tells the tutor what is on the child's screen (studentHint, as the website does): their own
+-- hint, or else what "Check my work" said. Takes it back once neither is.
+local function reportHint(c)
+	local hint = widget.Enabled and overlay == nil and hintShowing(c)
+	local said = c.node.studentHint
+	local check = c.check and not c.check.passed and c.check or nil
+	if not hint and check then
+		if type(said) ~= "table" or said.text ~= check.hint then
+			write({ studentHint = checkHint(check) })
+		end
+		return
+	end
+	if not hint then
+		if said then
+			write({ studentHint = NULL })
+		end
+		return
+	end
+	if type(said) == "table" and said.text == hint.text then
+		return
+	end
+	write({
+		studentHint = {
+			text = hint.text,
+			source = "override",
+			failStreak = check and check.fails or 0,
+			taskId = tostring(c.live.taskId),
+			at = NOW,
+		},
+	})
+end
+
 local function run(c)
 	openStreams(c)
+	task.spawn(readBadges, c)
 	local beat, poll, full = os.time(), os.time(), os.time()
 	while current(c) do
 		task.wait(1)
@@ -1454,14 +3461,23 @@ local function run(c)
 			full, poll = now, now
 			task.spawn(readClass, c, true)
 			task.spawn(readNode, c)
+			task.spawn(readBadges, c)
 		elseif now - poll >= ((streaming and not c.offline) and POLL_STREAMING or POLL_ALONE) then
 			poll = now
 			task.spawn(readClass, c, false)
 			task.spawn(readNode, c)
-			if next(c.outbox) ~= nil then
+			task.spawn(readBadges, c)
+			if next(c.outbox) ~= nil or next(c.log) ~= nil then
 				task.spawn(flush, c, false)
 			end
 		end
+		if c.typedAt and os.clock() - c.typedAt >= DRAFT_QUIET then
+			saveDraft(c)
+		end
+		sendScripts(c)
+		settleCheck(c)
+		reportHint(c)
+		showAward(c)
 		render() -- the child may have built, deleted or undone the start
 	end
 end
@@ -1494,7 +3510,14 @@ local function enter(code, name)
 		lesson = lesson,
 		live = data.live,
 		outbox = {},
+		log = {}, -- tries at a check, waiting to be sent
+		writes = 0, -- goes up as each quiz answer is sent
+		attempts = {}, -- tries per task, once counted
 		offline = false,
+		hintGone = plugin:GetSetting(HINT_SETTING),
+		badges = {}, -- the class's, as the tutor awards them
+		names = {}, -- of the children on the class wall
+		awards = {}, -- this child's new badges, waiting to be shown
 	}
 	local read, node = net.request("GET", studentPath(c))
 	if not read then
@@ -1517,6 +3540,19 @@ local function enter(code, name)
 	end
 	node.displayName = name
 	c.node = node
+	-- Back after closing Studio: the answer sent, or what was typed, is still theirs.
+	local state, answer = core.quizState(node)
+	local draft = type(node.currentDraft) == "table" and node.currentDraft or {}
+	if state ~= "open" then
+		c.answeredTask = tostring(c.live.taskId)
+	end
+	local said = type(node.studentHint) == "table" and node.studentHint or {}
+	if node.checkPassed == true then
+		c.check = { task = tostring(c.live.taskId), passed = true }
+	elseif said.source == "check" and tostring(said.taskId) == tostring(c.live.taskId) and str(said.text) then
+		c.check = { task = tostring(said.taskId), passed = false, hint = said.text, fails = tonumber(said.failStreak) or 1 }
+	end
+	panel.inputs.answer = tostring(draft.taskId) == tostring(c.live.taskId) and str(draft.text) or answer or ""
 	return c
 end
 
@@ -1586,81 +3622,222 @@ function ACTIONS.notDone()
 	setDone(NULL)
 end
 
-function ACTIONS.stuck()
-	write({ needsHelp = true, helpSeenAt = NULL })
+function ACTIONS.help()
+	if not class.node.needsHelp then
+		write({ needsHelp = true, helpSeenAt = NULL })
+	end
 end
 
-function ACTIONS.ok()
-	write({ needsHelp = NULL, helpSeenAt = NULL })
+function ACTIONS.hints()
+	class.hintsOpen = not class.hintsOpen
+end
+
+function ACTIONS.gotIt()
+	local hint = hintShowing(class)
+	if hint then
+		class.hintGone = tostring(hint.at)
+		plugin:SetSetting(HINT_SETTING, class.hintGone)
+		write({ studentHint = NULL })
+	end
+end
+
+function ACTIONS.carryOn()
+	class.carryOn = true
+end
+
+-- How many tries at this task the session has, or nil when it cannot be asked.
+local function countTries(c, id)
+	if not c.attempts[id] then
+		local path = "sessions/" .. c.sessionKey .. "/attemptLog/" .. c.uid .. "/" .. id
+		local listed, tries = net.request("GET", path, nil, "&shallow=true")
+		if not listed then
+			return nil
+		end
+		local count = 0
+		for _ in pairs(type(tries) == "table" and tries or {}) do
+			count = count + 1
+		end
+		c.attempts[id] = count
+	end
+	return c.attempts[id]
+end
+
+-- The try at a check, for the session report: what was said, never the script. Pressing again
+-- with nothing changed is another go at the same try, as on the website.
+local function logCheck(c, result)
+	while c.logging do
+		task.wait(0.1) -- one at a time, so two presses cannot take the same number
+	end
+	c.logging = true
+	local id = result.task
+	local last = c.lastTry
+	local entry = {
+		submission = "Checked in Roblox Studio",
+		passed = result.passed,
+		suggestion = result.hint or NULL,
+		error = result.typo and true or NULL,
+		retries = 0,
+		loggedAt = NOW,
+		passedAt = result.passed and NOW or NULL,
+	}
+	if last and last.task == id and last.sight == result.sight then
+		entry.attemptNumber, entry.retries = last.entry.attemptNumber, last.entry.retries + 1
+	else
+		-- A count that could not be read is not kept: it is asked for again next time.
+		local counted = countTries(c, id)
+		local number = (counted or (last and last.task == id and last.entry.attemptNumber) or 0) + 1
+		if counted then
+			c.attempts[id] = number
+		end
+		entry.attemptNumber = number
+		last = { path = id .. "/" .. string.format("p%04d-%s", number, HttpService:GenerateGUID(false)) }
+	end
+	c.lastTry = { task = id, sight = result.sight, path = last.path, entry = entry }
+	c.log[last.path] = entry
+	c.logging = false
+	flush(c, false)
+end
+
+function ACTIONS.check()
+	local c = class
+	local found = core.findTask(c.lesson, c.live.taskId)
+	local before = found and checkState(c, found)
+	if not found or not core.canCheck(found) or (before and before.passed) then
+		return
+	end
+	local things = studio.things(found.checks)
+	local result = core.check(found.checks, things)
+	result.hint = result.hint and core.cut(result.hint, 600) or nil
+	result.task, result.sight = tostring(found.id), core.sight(found.checks, things)
+	result.fails = result.passed and 0 or (before and before.fails or 0) + 1
+	-- A new result goes over the tutor's hint, as a Run does on the website.
+	local hint = hintShowing(c)
+	if hint then
+		c.hintGone = tostring(hint.at)
+		plugin:SetSetting(HINT_SETTING, c.hintGone)
+	end
+	c.check = result
+	local fields = {
+		checkPassed = result.passed,
+		lastRunStatus = result.typo and "error" or "success",
+		lastRunAt = NOW,
+		lastRunError = result.typo and result.hint or NULL,
+		studentHint = result.passed and NULL or checkHint(result),
+	}
+	if result.passed then
+		local steps = "panelSteps/" .. result.task
+		local ticks = core.ticks(core.stepsRecord(c.node.panelSteps, found.id), #list(found.steps))
+		for _, step in ipairs(list(found.checkedSteps)) do
+			if ticks[step] == false then
+				ticks[step] = true
+			end
+		end
+		fields[steps .. "/ticks"] = ticks
+		fields[steps .. "/doneAt"] = NOW
+	end
+	write(fields)
+	task.spawn(logCheck, c, result)
+end
+
+-- Sends an answer with its try for the session report, both or neither: the tutor's page marks the
+-- answer only once the try is there. True when sent, or when there is no longer anything to send.
+local function postAnswer(c, id, answer)
+	local exists, node = net.request("GET", studentPath(c))
+	local there = exists and type(node) == "table" and node.displayName ~= nil
+	if exists and not there and current(c) then
+		removed(c)
+	end
+	if not there then
+		return false
+	end
+	-- The last send got there after all: a second tap must not write over it, or over its mark.
+	if current(c) and landed(c, node) then
+		return true
+	end
+	local session = "sessions/" .. c.sessionKey
+	local log = "attemptLog/" .. c.uid .. "/" .. id
+	if not countTries(c, id) then
+		return false
+	end
+	-- Only if the class is still on this question.
+	if not current(c) or tostring(c.live.taskId) ~= id then
+		return true
+	end
+	local me = "students/" .. c.uid .. "/"
+	local number = c.attempts[id] + 1
+	local key = string.format("p%04d-%s", number, HttpService:GenerateGUID(false))
+	c.writes = c.writes + 1
+	local sent = net.request("PATCH", session, {
+		[me .. "currentAnswer"] = answer,
+		[me .. "currentDraft"] = NULL,
+		[me .. "lastRunStatus"] = "submitted",
+		[me .. "lastRunAt"] = NOW,
+		[me .. "checkPassed"] = NULL,
+		[log .. "/" .. key] = { submission = answer, attemptNumber = number, retries = 0, loggedAt = NOW },
+	})
+	c.writes = c.writes + 1
+	if not sent then
+		c.attempts[id] = nil -- it may have saved, so count again
+		if current(c) and tostring(c.live.taskId) == id then
+			c.unsure = { task = id, answer = tostring(answer) }
+		end
+		return false
+	end
+	c.unsure = nil
+	c.attempts[id] = number
+	if current(c) and tostring(c.live.taskId) == id then
+		c.answeredTask = id
+		local node = c.node
+		node.currentAnswer, node.lastRunStatus, node.checkPassed, node.currentDraft = answer, "submitted", nil, nil
+	end
+	return true
+end
+
+local function sendAnswer(answer)
+	local c = class
+	local id = tostring(c.live.taskId)
+	local sending = { task = id, answer = tostring(answer) }
+	c.sending = sending
+	c.typedAt, c.note, c.outbox.currentDraft = nil, nil, nil
+	task.spawn(function()
+		local ok, sent = pcall(postAnswer, c, id, answer)
+		if c.sending == sending then
+			c.sending = nil
+		end
+		if not current(c) then
+			return
+		end
+		if not (ok and sent) and tostring(c.live.taskId) == id then
+			c.note = NOT_SENT
+		end
+		render()
+		readNode(c) -- the mark may be in already
+	end)
 end
 
 function ACTIONS.choose(id)
-	local c = class
-	if c.node.lastRunStatus == "submitted" and c.node.currentAnswer then
-		return
+	local found = core.findTask(class.lesson, class.live.taskId)
+	local state, answer = quizState(class)
+	-- After a miss, a different one.
+	if (state == "open" or state == "wrong") and tostring(id) ~= answer and core.optionText(found, id) then
+		sendAnswer(id)
 	end
-	local found = core.findTask(c.lesson, c.live.taskId)
-	local words = found and core.optionText(found, id)
-	if not words then
-		return
-	end
-	c.chosen = id
-	write({ currentDraft = { taskId = found.id, text = words, at = NOW } })
 end
 
-function ACTIONS.lock()
-	local c = class
-	local found = core.findTask(c.lesson, c.live.taskId)
-	local answer = c.chosen
-	if not found or not answer then
-		c.note = "Tap an answer first."
-		return
+function ACTIONS.submit()
+	local words = core.cut(core.trim(panel.inputs.answer), core.ANSWER_MAX)
+	local state, answer = quizState(class)
+	if (state == "open" or state == "wrong") and words ~= "" and words ~= answer then
+		sendAnswer(words)
 	end
-	busy = true
-	render()
-	local exists, name = net.request("GET", studentPath(c) .. "/displayName")
-	local sent = false
-	if exists and name == nil then
-		busy = false
-		removed(c)
-		return
-	end
-	-- Only if the class is still on this question.
-	if exists and current(c) and tostring(c.live.taskId) == tostring(found.id) then
-		sent = net.request("PATCH", studentPath(c), {
-			currentAnswer = answer,
-			currentDraft = NULL,
-			lastRunStatus = "submitted",
-			lastRunAt = NOW,
-			checkPassed = NULL,
-		})
-	end
-	busy = false
-	if not current(c) then
-		return
-	end
-	if not sent then
-		c.note = "That didn't send. Press Lock it in again."
-		return
-	end
-	c.note = nil
-	c.outbox.currentDraft = nil
-	c.node.currentAnswer, c.node.lastRunStatus = answer, "submitted"
-	render()
-	-- One attempt for the session report. The tutor's page marks it.
-	local log = "sessions/" .. c.sessionKey .. "/attemptLog/" .. c.uid .. "/" .. tostring(found.id)
-	local listed, attempts = net.request("GET", log, nil, "&shallow=true")
-	local count = 0
-	if listed and type(attempts) == "table" then
-		for _ in pairs(attempts) do
-			count = count + 1
-		end
-	end
-	net.request("POST", log, { submission = answer, attemptNumber = count + 1, retries = 0, loggedAt = NOW })
 end
 
 function ACTIONS.menu()
 	overlay = overlay == nil and "menu" or nil
+end
+
+function ACTIONS.moments()
+	overlay = "moments"
 end
 
 function ACTIONS.back()
@@ -1693,7 +3870,7 @@ function ACTIONS.rebuild()
 end
 
 local function goOffline(c)
-	net.request("PATCH", studentPath(c), { online = NULL })
+	net.request("PATCH", studentPath(c), { online = NULL, studentHint = NULL })
 end
 
 function ACTIONS.leave()
@@ -1725,7 +3902,11 @@ end
 
 ---------------------------------------- start -----------------------------------------------
 
-panel = ui.create(widget, act)
+panel = ui.create(widget, act, function()
+	if class then
+		class.typedAt = os.clock()
+	end
+end)
 panel.inputs.name = savedName()
 panel.inputs.code = core.normalizeCode(plugin:GetSetting(CODE_SETTING)) or ""
 render()

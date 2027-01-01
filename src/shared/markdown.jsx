@@ -7,6 +7,7 @@ import hljsPython from 'highlight.js/lib/languages/python'
 import hljsXml from 'highlight.js/lib/languages/xml'
 import hljsCss from 'highlight.js/lib/languages/css'
 import hljsJs from 'highlight.js/lib/languages/javascript'
+import hljsLua from 'highlight.js/lib/languages/lua'
 import {
   expandTopicLinks,
   findRelatedTopicId,
@@ -32,6 +33,7 @@ hljs.registerLanguage('python', hljsPython)
 hljs.registerLanguage('xml', hljsXml)
 hljs.registerLanguage('css', hljsCss)
 hljs.registerLanguage('javascript', hljsJs)
+hljs.registerLanguage('lua', hljsLua) // Roblox scripts (PanelScripts.jsx)
 
 const INLINE_LANG_MAP = { python: 'python', html: 'xml', css: 'css', js: 'javascript' }
 const CODE_FONT_STYLE = {
