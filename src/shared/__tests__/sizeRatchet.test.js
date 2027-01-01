@@ -82,48 +82,13 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import { describeBreach, sizeBreaches, snapshot } from '../../../scripts/size-ratchet.mjs'
 
 const SRC = path.resolve(__dirname, '..', '..')
 const BASELINE = path.join(__dirname, 'sizeRatchet.baseline.json')
-const TOP = 10
-
-function walk(dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name)
-    if (e.isDirectory()) {
-      if (e.name !== '__tests__' && e.name !== 'test') walk(p, out)
-    } else if (/\.(js|jsx|ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name)) out.push(p)
-  }
-  return out
-}
-
-function measure(file) {
-  const text = fs.readFileSync(file, 'utf8')
-  return {
-    lines: text.split('\n').length,
-    suppressions: (text.match(/eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck/g) || [])
-      .length,
-    inlineStyles: (text.match(/style=\{\{/g) || []).length,
-  }
-}
-
-function snapshot() {
-  const all = walk(SRC).map((f) => ({
-    file: path.relative(SRC, f).split(path.sep).join('/'),
-    ...measure(f),
-  }))
-  const totals = { lines: 0, suppressions: 0, inlineStyles: 0 }
-  for (const m of all) for (const k of Object.keys(totals)) totals[k] += m[k]
-  const files = {}
-  ;[...all]
-    .sort((a, b) => b.lines - a.lines)
-    .slice(0, TOP)
-    .forEach(({ file, ...m }) => (files[file] = m))
-  return { files, totals, all }
-}
 
 describe('size ratchet', () => {
-  const snap = snapshot()
+  const snap = snapshot(SRC)
   if (process.env.UPDATE_SIZE_RATCHET) {
     fs.writeFileSync(
       BASELINE,
@@ -131,25 +96,21 @@ describe('size ratchet', () => {
     )
   }
   const base = JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
-  const byFile = Object.fromEntries(snap.all.map((m) => [m.file, m]))
+  const breaches = sizeBreaches(snap, base)
+  const over = (rule, file) =>
+    breaches.filter((b) => b.rule === rule && (!file || b.file === file)).map(describeBreach)
 
-  for (const [file, b] of Object.entries(base.files)) {
+  for (const file of Object.keys(base.files)) {
     it(`${file} does not grow`, () => {
-      const now = byFile[file] || { lines: 0, suppressions: 0, inlineStyles: 0 }
-      expect(now.lines).toBeLessThanOrEqual(b.lines)
-      expect(now.suppressions).toBeLessThanOrEqual(b.suppressions)
-      expect(now.inlineStyles).toBeLessThanOrEqual(b.inlineStyles)
+      expect(over('file', file)).toEqual([])
     })
   }
 
   it('no other file grows past the smallest tracked file', () => {
-    const limit = Math.min(...Object.values(base.files).map((f) => f.lines))
-    const over = snap.all.filter((m) => !base.files[m.file] && m.lines > limit).map((m) => m.file)
-    expect(over).toEqual([])
+    expect(over('untracked')).toEqual([])
   })
 
   it('project totals do not grow', () => {
-    for (const k of Object.keys(base.totals))
-      expect(snap.totals[k]).toBeLessThanOrEqual(base.totals[k])
+    expect(over('total')).toEqual([])
   })
 })
