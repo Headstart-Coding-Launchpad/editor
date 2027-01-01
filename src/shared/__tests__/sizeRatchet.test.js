@@ -82,6 +82,8 @@
 // Ryan OK 1 Jan 2027 ('Yes merge filmed report', asked as +155): feature/filmed-report, 231347 -> 231502.
 // Ryan OK 1 Jan 2027 ('yes merge badges', asked as +548): feature/auto-badges, 231502 -> 232050.
 // Ryan OK 1 Jan 2027 ('Yes merge pointing', asked as +145): feature/roblox-point, 232050 -> 232195.
+// Ryan OK 1 Jan 2027 ('Yes merge player / shown / keys / what's new / scenes / sprites', asked as +146, +78, +3,
+// +79, +15, +48 = +369): integrate/six-0101, 232195 -> 232564.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

@@ -1,3 +1,10 @@
+## 1.0.3073|1 January, 19:15
+New|Work you show to the class updates live, so classmates see the child keep typing. Not yet tried in a real class.
+New|The lesson video in solo play has a bar you can drag and a speed button. Not yet tried with real YouTube or an iPad.
+New|Scratch key blocks have letter and number keys. A tablet with no keyboard cannot press them.
+New|What's new is now this page, with dated notes for each update.
+New|Starting a class moves OBS to the Class scene, and a solo recording moves it to Recording. Not yet tried with real OBS.|Name your OBS scenes Class and Recording.
+Fixed|Editing a child's Scratch blocks no longer resets their sprites. Not yet tried in a real browser.
 ## 1.0.3047|1 January, 12:00
 New|You can point at a line in a Studio child's script, and their panel shows it. The panel also stays on the task while they are in Play. Not yet tried in real Roblox Studio.|Children need to download the new Studio panel (1.4).
 ## 1.0.3040|1 January, 11:30
