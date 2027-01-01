@@ -12908,9 +12908,12 @@ input.act-lt-binname {
   max-height: 100%;
 }
 
-/* The video keeps its 200px (and border) where half the row is less (744 wide): the card gives. */
+/* The video keeps its 200px (and border) where half the row is less (744 wide): the card gives.
+   The stage's height can be less than the player's with its speeds open: it then scrolls. */
 .recording-dock--beside > .recording-part {
   min-width: 202px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 /* The card across the top (Files, Desktop, and any task on a phone). */
@@ -13014,6 +13017,7 @@ input.act-lt-binname {
   box-shadow: var(--ui-shadow-soft);
   color: var(--colour-text);
   font-family: var(--font-body);
+  container: recording-part / inline-size;
 }
 
 .recording-part[hidden] {
@@ -13234,11 +13238,146 @@ input.act-lt-binname {
   font-variant-numeric: tabular-nums;
 }
 
-.recording-part-footer progress {
+/* The part's bar (RecordingPartControls.jsx): a 44px strip for a finger, the played line, and a
+   clear range input over it for its thumb. The line stops half a thumb (13px) short each side, so
+   the two agree. */
+.recording-part-bar {
+  position: relative;
   flex: 1;
   min-width: 0;
-  height: 6px;
-  accent-color: var(--colour-primary);
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.recording-part-bar progress {
+  position: absolute;
+  top: 17px;
+  left: 13px;
+  width: calc(100% - 26px);
+  height: 10px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ui-border);
+}
+
+.recording-part-bar progress::-webkit-progress-bar {
+  background: var(--ui-border);
+}
+
+.recording-part-bar progress::-webkit-progress-value {
+  background: var(--colour-primary);
+}
+
+.recording-part-bar progress::-moz-progress-bar {
+  background: var(--colour-primary);
+}
+
+/* As specific as the app's own rules for every input, so that it can undo them. */
+.recording-part .recording-part-footer .recording-part-bar input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  appearance: none;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  pointer-events: none;
+}
+
+.recording-part-bar input::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--colour-primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(40, 22, 78, 0.35);
+}
+
+.recording-part-bar input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--colour-primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(40, 22, 78, 0.35);
+}
+
+/* The focus ring goes round the thumb: round the strip it would lie over the video. */
+.recording-part-bar input:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px var(--colour-primary);
+}
+
+.recording-part-bar input:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px var(--colour-primary);
+}
+
+.recording-part-footer button.recording-part-speed {
+  width: auto;
+  min-width: 52px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0 10px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* Docked (or a phone): the bar has its own line, or it is too short to aim at. */
+@container recording-part (max-width: 440px) {
+  .recording-part-footer:has(.recording-part-bar) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 0 6px 6px 4px;
+  }
+
+  .recording-part-bar {
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  .recording-part-speed span {
+    display: none;
+  }
+}
+
+/* In the page's flow, under the controls: never over YouTube's player. */
+.recording-part-speeds {
+  display: flex;
+  gap: 6px;
+  padding: 2px 6px 8px;
+}
+
+.recording-part-speeds button {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--colour-primary);
+  font-size: 0.9rem;
+}
+
+.recording-part-speeds button[aria-pressed='true'] {
+  border-color: var(--colour-primary);
+  background: var(--colour-primary);
+  color: #fff;
 }
 
 .recording-part-pill {

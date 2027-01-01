@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import StudentView from '../StudentView'
@@ -69,6 +69,9 @@ class FakePlayer {
   seekTo = vi.fn((time) => {
     this.time = time
   })
+  rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+  getAvailablePlaybackRates = () => this.rates
+  setPlaybackRate = vi.fn((rate) => this.options.events.onPlaybackRateChange({ data: rate }))
   playVideo = vi.fn(() => this.send(1))
   pauseVideo = vi.fn(() => this.send(2))
   destroy = vi.fn(() => {
@@ -476,6 +479,177 @@ describe('solo: watch, have a go, then see how it is done', { timeout: 20000 }, 
       'recording-part-primary'
     )
     expect(card).not.toHaveTextContent(/Nice|works|🎉/)
+  })
+})
+
+// The part's own controls (sketch OK'd, ticket 2798): a bar to drag or tap, for this part
+// only, and a speed button whose choices open in a row under the controls.
+describe('solo: move about in the part, and change its speed', { timeout: 20000 }, () => {
+  beforeEach(() => {
+    localStorage.clear()
+    FakePlayer.all = []
+    window.YT = { Player: FakePlayer }
+  })
+  afterEach(() => {
+    cleanup()
+    delete window.YT
+  })
+
+  // Task 1's part is 60 to 102 (0:42), on a bar drawn 420px long from x = 100: 10px a second.
+  async function play() {
+    const user = openSolo()
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    const slider = within(card).getByRole('slider', { name: 'Place in this part' })
+    const bar = slider.parentElement
+    bar.querySelector('progress').getBoundingClientRect = () => ({ left: 100, width: 420 })
+    const touch = (type, clientX, pointerId = 1) =>
+      fireEvent[type](bar, { clientX, pointerId, button: 0 })
+    return { user, card, slider, touch, player: onlyPlayer() }
+  }
+
+  it('drags to a place in the part: the video follows, and loads it on letting go', async () => {
+    const { card, slider, touch, player } = await play()
+    touch('pointerDown', 200)
+    expect(player.seekTo).toHaveBeenLastCalledWith(70, false)
+    touch('pointerMove', 300)
+    expect(player.seekTo).toHaveBeenLastCalledWith(80, false)
+    // A second finger does not take the bar over.
+    touch('pointerMove', 500, 2)
+    touch('pointerUp', 500, 2)
+    expect(player.seekTo).toHaveBeenLastCalledWith(80, false)
+    // The video's own clock does not pull the bar away from the finger.
+    player.time = 65
+    await tick(300)
+    expect(card).toHaveTextContent('0:20 / 0:42')
+    touch('pointerUp', 300)
+    expect(player.seekTo).toHaveBeenLastCalledWith(80, true)
+    expect(slider).toHaveAttribute('aria-valuetext', '0:20 of 0:42')
+    touch('pointerMove', 400)
+    expect(player.seekTo).toHaveBeenLastCalledWith(80, true)
+    player.time = 83
+    await waitFor(() => expect(card).toHaveTextContent('0:23 / 0:42'))
+  })
+
+  it('goes to a tapped place, and waits there for a slow video', async () => {
+    const { card, touch, player } = await play()
+    player.seekTo.mockImplementation(() => {})
+    touch('pointerDown', 350)
+    touch('pointerUp', 350)
+    expect(player.seekTo).toHaveBeenLastCalledWith(85, true)
+    await tick(300)
+    expect(card).toHaveTextContent('0:25 / 0:42')
+  })
+
+  it('stays inside the part: a drag past the end stops just short, and does not finish it', async () => {
+    const { card, touch, player } = await play()
+    touch('pointerDown', 300)
+    touch('pointerMove', 9000)
+    expect(player.seekTo).toHaveBeenLastCalledWith(101, false)
+    // Still held there, the video plays on over the end.
+    player.time = 102.3
+    await tick(300)
+    act(() => player.send(0))
+    expect(within(card).queryByRole('button', { name: /Watch again/ })).toBeNull()
+    touch('pointerUp', 9000)
+    expect(player.seekTo).toHaveBeenLastCalledWith(101, true)
+    expect(within(card).queryByRole('button', { name: /Watch again/ })).toBeNull()
+    touch('pointerDown', 300)
+    touch('pointerMove', 0)
+    touch('pointerCancel', 0)
+    expect(player.seekTo).toHaveBeenLastCalledWith(60, true)
+    await tick(300)
+    // Played to the end, it still finishes.
+    player.time = 102.1
+    expect(await within(card).findByRole('button', { name: /Watch again/ })).toBeInTheDocument()
+  })
+
+  it('covers only the half now playing when the part has a pause', async () => {
+    openSolo(TWO_PART)
+    const card = await screen.findByRole('region', { name: HEADER })
+    await waitFor(() => onlyPlayer())
+    act(() => onlyPlayer().send(1))
+    const slider = within(card).getByRole('slider')
+    fireEvent.keyDown(slider, { key: 'End' })
+    fireEvent.keyUp(slider, { key: 'End' })
+    expect(onlyPlayer().seekTo).toHaveBeenLastCalledWith(99, true)
+    expect(card).not.toHaveTextContent('Your turn!')
+  })
+
+  it('moves with the keyboard, and with a screen reader', async () => {
+    const { user, slider, player } = await play()
+    slider.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(player.seekTo.mock.calls).toEqual([
+      [65, false],
+      [65, true],
+    ])
+    await user.keyboard('{ArrowLeft}')
+    expect(player.seekTo).toHaveBeenLastCalledWith(60, true)
+    await user.keyboard('{End}')
+    expect(player.seekTo).toHaveBeenLastCalledWith(101, true)
+    await user.keyboard('{Home}')
+    expect(player.seekTo).toHaveBeenLastCalledWith(60, true)
+    fireEvent.change(slider, { target: { value: '12' } })
+    expect(player.seekTo).toHaveBeenLastCalledWith(72, true)
+  })
+
+  it('changes the speed from a row under the controls, and keeps it for the next task', async () => {
+    const { user, card, player } = await play()
+    const speed = () => within(card).getByRole('button', { name: /^Speed/ })
+    expect(speed()).toHaveAccessibleName('Speed 1x')
+    expect(within(card).queryByRole('group', { name: 'Video speed' })).toBeNull()
+    await user.click(speed())
+    const row = within(card).getByRole('group', { name: 'Video speed' })
+    const choices = within(row).getAllByRole('button')
+    expect(choices.map((b) => b.textContent)).toEqual(['0.75x', '1x', '1.25x', '1.5x'])
+    expect(within(row).getByRole('button', { name: '1x' })).toHaveAttribute('aria-pressed', 'true')
+    expect(card.querySelector('.recording-part-video')).not.toContainElement(row)
+    expect(card.querySelector('.recording-part-footer').nextElementSibling).toBe(row)
+
+    await user.click(within(row).getByRole('button', { name: '1.25x' }))
+    expect(player.setPlaybackRate).toHaveBeenCalledWith(1.25)
+    expect(row).not.toBeInTheDocument()
+    expect(speed()).toHaveAccessibleName('Speed 1.25x')
+    expect(speed()).toHaveFocus()
+    // Changed in YouTube's own menu: the button says so.
+    act(() => player.options.events.onPlaybackRateChange({ data: 2 }))
+    expect(speed()).toHaveAccessibleName('Speed 2x')
+
+    await user.click(within(card).getByRole('button', { name: /Back to my task/ }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await waitFor(() => expect(onlyPlayer().options.playerVars.start).toBe(200))
+    act(() => onlyPlayer().send(1))
+    expect(onlyPlayer().setPlaybackRate).toHaveBeenCalledWith(2)
+  })
+
+  it('closes the speed row where scrollIntoView returns a promise, as new Chrome does', async () => {
+    const before = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = () => Promise.resolve()
+    try {
+      const { user, card, player } = await play()
+      act(() => player.send(1))
+      await user.click(within(card).getByRole('button', { name: 'Speed 1x' }))
+      await user.click(within(card).getByRole('button', { name: '1.25x' }))
+      expect(within(card).queryByRole('group', { name: 'Video speed' })).toBeNull()
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
+  })
+
+  it('offers only the speeds this video has, and no button when it has one', async () => {
+    const { user, card, player } = await play()
+    player.rates = [1, 1.5, 2]
+    act(() => player.send(1))
+    await user.click(within(card).getByRole('button', { name: 'Speed 1x' }))
+    const row = within(card).getByRole('group', { name: 'Video speed' })
+    const choices = within(row).getAllByRole('button')
+    expect(choices.map((b) => b.textContent)).toEqual(['1x', '1.5x'])
+    player.rates = [1]
+    act(() => player.send(1))
+    expect(within(card).queryByRole('button', { name: /^Speed/ })).toBeNull()
+    expect(within(card).queryByRole('group', { name: 'Video speed' })).toBeNull()
   })
 })
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatClock } from '../../shared/timeAgo'
 import { loadYouTubeIframeApi } from './youTubeIframeApi'
 import { getTaskRecording } from '../../shared/recordingPart'
+import { RecordingPartBar, RecordingPartSpeeds } from './RecordingPartControls'
 
 // The YouTube player states used here (YT.PlayerState).
 const ENDED = 0
@@ -9,6 +10,7 @@ const PLAYING = 1
 const PAUSED = 2
 const BUFFERING = 3
 const CLOCK_MS = 200
+const SPEEDS = [0.75, 1, 1.25, 1.5]
 
 // A call the player may not be ready for (still loading, or already gone).
 function ask(playerRef, method, ...args) {
@@ -36,10 +38,11 @@ function ask(playerRef, method, ...args) {
  * `placeRef` keeps the place for a remount (the task column folded and reopened, a tablet turned
  * round): `{ key, time, ending }`. `memoRef` keeps how it looked. `turnText` is the line under
  * Watch again. `noRun`: nothing here can be run or checked, so the ending is offered big.
+ * `rateRef` keeps the child's speed for the next task's player.
  */
 export default function RecordingPartPlayer(props) {
   const { videoId, part, placeRef, openedRef, goneRef, openedKey, turnText } = props
-  const { passed, hasCheck, noRun, onNext, memoRef } = props
+  const { passed, hasCheck, noRun, onNext, memoRef, rateRef } = props
   const { start, pause, end } = part
   const two = pause != null
   const placeKey = `${videoId}:${start}:${pause}:${end}`
@@ -76,6 +79,12 @@ export default function RecordingPartPlayer(props) {
   const phaseRef = useRef(phase)
   // Watch again: the clock still reads the end until YouTube has moved, which is not a new end.
   const rewindingRef = useRef(false)
+  // Where the child's bar has sent the video: `held` while it is moving, else waited for `until`.
+  const seekRef = useRef(null)
+  const [rate, setRate] = useState(1)
+  const [rates, setRates] = useState([]) // Those of ours this video can play at.
+  const [speedsOpen, setSpeedsOpen] = useState(false)
+  const speedRef = useRef(null)
 
   const setPhase = useCallback((next) => {
     phaseRef.current = next
@@ -87,6 +96,7 @@ export default function RecordingPartPlayer(props) {
   }, [])
   const finish = useCallback(() => {
     setPhase('ended')
+    setSpeedsOpen(false)
     if (two) goneRef?.current.set(openedKey, endingRef.current ? 'done' : 'go')
     setFresh(two && !endingRef.current)
     if (placeRef) placeRef.current = null
@@ -99,6 +109,7 @@ export default function RecordingPartPlayer(props) {
     const place = placeRef?.current
     const at = place?.key === placeKey ? place.time : endingRef.current ? pause : start
     setTime(at)
+    setRate(1)
     // A part already finished this visit comes back to its card.
     if (!two || phaseRef.current !== 'ended') setPhase('ready')
     loadYouTubeIframeApi().then((YT) => {
@@ -135,12 +146,16 @@ export default function RecordingPartPlayer(props) {
               setView('big')
             }
             if (data === PLAYING) {
+              if (!played && rateRef.current !== 1)
+                ask(playerRef, 'setPlaybackRate', rateRef.current)
               played = true
+              const can = ask(playerRef, 'getAvailablePlaybackRates') ?? []
+              setRates(SPEEDS.filter((speed) => can.includes(speed)))
               // Never on past the end by itself: only Watch again leaves 'ended'.
               if (now === 'ended') ask(playerRef, 'pauseVideo')
               else setPhase('playing')
             } else if (data === ENDED) {
-              if (now !== 'ended') finish()
+              if (now !== 'ended' && !seekRef.current?.held) finish()
             } else if (data === BUFFERING) {
               // The first tap took, on a slow connection: show it at once, so no second tap.
               if (now === 'ready') setPhase('playing')
@@ -151,6 +166,11 @@ export default function RecordingPartPlayer(props) {
                 setPhase('ready')
               } else if (data === PAUSED) setPhase('paused')
             }
+          },
+          onPlaybackRateChange: ({ data }) => {
+            if (cancelled) return
+            rateRef.current = data
+            setRate(data)
           },
           onError: () => !cancelled && setPhase('error'),
         },
@@ -181,6 +201,7 @@ export default function RecordingPartPlayer(props) {
     openedRef,
     openedKey,
     memoRef,
+    rateRef,
     attempt,
     setPhase,
     finish,
@@ -194,10 +215,16 @@ export default function RecordingPartPlayer(props) {
   // paused too: its own seek bar can leave the part.
   const started = phase === 'playing' || phase === 'paused'
   useEffect(() => {
+    seekRef.current = null
     if (!started) return undefined
     const timer = setInterval(() => {
       const now = ask(playerRef, 'getCurrentTime')
       if (typeof now !== 'number') return
+      const seek = seekRef.current
+      // Held at the end of the bar, the video plays on: back, never into the next part.
+      if (seek?.held) return now >= to && ask(playerRef, 'seekTo', seek.at, false)
+      if (seek && Math.abs(now - seek.at) > 1 && Date.now() < seek.until) return
+      seekRef.current = null
       if (now < to) rewindingRef.current = false
       else if (!rewindingRef.current) return finish()
       if (now < from - 1) ask(playerRef, 'seekTo', from, true)
@@ -236,6 +263,26 @@ export default function RecordingPartPlayer(props) {
     setTime(at)
     ask(playerRef, 'seekTo', at, true)
     ask(playerRef, 'playVideo')
+  }
+  /** The bar is moving: the video follows, short of the end so that it can't finish the part. */
+  function slide(seconds) {
+    // Already in the last second: a move forward must not take it back.
+    const cap = Math.max(from, to - 1, Math.min(time, to - 0.1))
+    const at = Math.min(cap, from + Math.max(0, seconds))
+    seekRef.current = { at, held: true }
+    setTime(at)
+    ask(playerRef, 'seekTo', at, false)
+  }
+  function drop() {
+    if (!seekRef.current?.held) return
+    const { at } = seekRef.current
+    seekRef.current = { at, until: Date.now() + 3000 }
+    ask(playerRef, 'seekTo', at, true)
+  }
+  function pickSpeed(speed) {
+    ask(playerRef, 'setPlaybackRate', speed)
+    setSpeedsOpen(false)
+    speedRef.current?.focus()
   }
   const playOrPause = () =>
     ask(playerRef, phaseRef.current === 'playing' ? 'pauseVideo' : 'playVideo')
@@ -394,13 +441,29 @@ export default function RecordingPartPlayer(props) {
           )}
           {started && (
             <>
-              <progress aria-hidden="true" max={to - from} value={time - from} />
+              <RecordingPartBar at={time - from} length={to - from} onSlide={slide} onDrop={drop} />
               <p>
                 {formatClock(time - from)} / {length}
               </p>
+              {rates.length > 1 && (
+                <button
+                  ref={speedRef}
+                  type="button"
+                  className="recording-part-speed"
+                  aria-label={`Speed ${rate}x`}
+                  aria-expanded={speedsOpen}
+                  onClick={() => setSpeedsOpen(!speedsOpen)}
+                >
+                  <span>Speed </span>
+                  {rate}x {speedsOpen ? '▴' : '▾'}
+                </button>
+              )}
             </>
           )}
         </footer>
+        {started && speedsOpen && rates.length > 1 && (
+          <RecordingPartSpeeds rates={rates} rate={rate} onPick={pickSpeed} />
+        )}
         {/* Docked and playing, the video needs the room: the steps wait. */}
         {two && (big || !started) && (
           <RecordingSteps at={done ? 4 : ending || passed ? 3 : phase === 'ended' ? 2 : 1} />
@@ -432,6 +495,7 @@ export function useTaskRecording(options) {
   const goneRef = useRef(new Map()) // Two parts: 'go' or 'done', by task.
   const openedRef = useRef(new Set()) // Tasks whose video has had its first, big, play.
   const memoRef = useRef(null) // How the player looked: view and phase, for a remount.
+  const rateRef = useRef(1) // The speed they chose, for the next task's player.
   const recording = off ? null : getTaskRecording(task, recordingUrl)
   if (!recording) return recording
   const press = task.interactionMode === 'submit' ? 'Submit' : runWord
@@ -449,6 +513,7 @@ export function useTaskRecording(options) {
       openedRef={openedRef}
       memoRef={memoRef}
       goneRef={goneRef}
+      rateRef={rateRef}
       openedKey={task.id}
       turnText={`Now it's your turn${useSideExplainer ? `. Press ${press}` : ''}!`}
       hasCheck={hasCheck}
