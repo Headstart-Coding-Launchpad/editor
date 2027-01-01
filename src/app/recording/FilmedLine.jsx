@@ -39,13 +39,20 @@ export function FilmedMark({ filmed }) {
   if (filmed === undefined) return null
   return (
     <div>
-      <span style={{ ...s.mark, ...(filmed ? s.yes : s.no) }}>
-        {filmed ? 'Filmed' : 'Not filmed'}
-      </span>
+      <span style={filmed ? s.yes : s.no}>{filmed ? 'Filmed' : 'Not filmed'}</span>
     </div>
   )
 }
 
+const mark = {
+  display: 'inline-block',
+  marginTop: 4,
+  padding: '2px 8px',
+  borderRadius: 12,
+  fontSize: '0.72rem',
+  fontWeight: 600,
+  whiteSpace: 'nowrap',
+}
 const s = {
   line: {
     flexShrink: 0,
@@ -59,15 +66,6 @@ const s = {
     fontWeight: 600,
   },
   calm: { flexShrink: 0, fontFamily: 'var(--font-body)', fontSize: '0.85rem', color: '#6b7280' },
-  mark: {
-    display: 'inline-block',
-    marginTop: 4,
-    padding: '2px 8px',
-    borderRadius: 12,
-    fontSize: '0.72rem',
-    fontWeight: 600,
-    whiteSpace: 'nowrap',
-  },
-  yes: { background: '#dcfce7', color: '#15803d' },
-  no: { background: 'var(--colour-warning-bg)', color: 'var(--colour-warning-text)' },
+  yes: { ...mark, background: '#dcfce7', color: '#15803d' },
+  no: { ...mark, background: 'var(--colour-warning-bg)', color: 'var(--colour-warning-text)' },
 }

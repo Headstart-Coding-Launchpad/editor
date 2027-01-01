@@ -37,6 +37,13 @@ touches without reading all of it:
 
 Entries written before 2026-09-29 are not tagged.
 
+## 2027-01-01
+
+- **Session reports: `recording` marks in the class sandbox have `taskId: null`.** They used to carry the
+  task the class had left. `files[].unsure` is now also `true` when OBS closed and the file's end is not
+  known. See [session-reports.md](session-reports.md#recording).
+- Affects: session reports · Existing lessons: no changes needed · Resolves: none
+
 ## 2026-12-31
 
 - **Session reports: new field `recording`.** When a tutor records a live class with OBS, the report
