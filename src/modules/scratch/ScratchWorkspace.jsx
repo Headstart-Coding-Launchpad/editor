@@ -3503,6 +3503,8 @@ export default function ScratchWorkspace({
         return
       const key = normalizeKey(event.key)
       if (!key) return
+      // Ctrl+S, Ctrl+C and the like belong to the browser and the block editor.
+      if ((event.ctrlKey || event.metaKey) && /^[a-z0-9]$/.test(key)) return
       if (document.activeElement === canvasRef.current && PAGE_NAVIGATION_KEYS.has(event.key)) {
         event.preventDefault()
       }

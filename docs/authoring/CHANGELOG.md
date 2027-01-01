@@ -39,6 +39,10 @@ Entries written before 2026-09-29 are not tagged.
 
 ## 2027-01-01
 
+- **Scratch: letter and number keys.** `when key pressed` and `key pressed?` now offer `a` to `z` and
+  `0` to `9` as well as space, the arrows and `any`. A real keyboard is needed. See
+  [scratch.md](scratch.md#keys).
+- Affects: scratch · Existing lessons: no changes needed · Resolves: none
 - **Roblox lessons: the tutor can point at a line.** In the window on a child in the Studio panel, a click on
   any line of their script shows it on that child's panel, with **Show me** to put their cursor there. Lessons
   need nothing for it, and a hint need not say "look at line 5". Children need the new panel file (1.4) from

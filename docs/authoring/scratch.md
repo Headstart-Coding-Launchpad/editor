@@ -1209,6 +1209,12 @@ Available opcodes for `toolbox` XML, `block_used`, `blocks_in_order`, `block_cou
 - `data_variable` · `data_setvariableto` · `data_changevariableby`
 - `data_showvariable` · `data_hidevariable`
 
+### Keys
+
+`event_whenkeypressed` and `sensing_keypressed` take a `KEY_OPTION` field: `space`, `up arrow`,
+`down arrow`, `left arrow`, `right arrow`, `any`, a letter `a` to `z` (lower case) or a number `0`
+to `9`. The stage has no on-screen keys, so children need a real keyboard.
+
 ---
 
 ## Adding or Changing Scratch Blocks

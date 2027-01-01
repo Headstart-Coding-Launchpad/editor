@@ -637,3 +637,51 @@ it("a key press runs an added sprite's script", { timeout: 40000 }, async () => 
   s.press(' ')
   await waitFor(() => expect(s.value('score')).toBe(5))
 })
+
+describe('letter and number keys', () => {
+  it('plays the keyboard band: D, S, P, 1 and key 3 pressed each do their own thing', async () => {
+    const band = [
+      [onKey('d'), change('score', 1)],
+      [onKey('s'), change('score', 10)],
+      [onKey('p'), change('score', 100)],
+      [onKey('1'), change('score', 1000)],
+      [
+        flag(),
+        block('control_forever', {
+          SUBSTACK: {
+            block: block('control_if', {
+              CONDITION: { block: block('sensing_keypressed', undefined, { KEY_OPTION: '3' }) },
+              SUBSTACK: { block: change('ticks', 1) },
+            }),
+          },
+        }),
+      ],
+    ]
+    const w = await open(band)
+    // Caps Lock or Shift still plays the note.
+    for (const key of ['D', 's', 'p', '1']) {
+      w.press(key)
+      await settle(100)
+    }
+    expect(w.value('score')).toBe(1111)
+    w.run()
+    await settle(100)
+    expect(w.value('ticks')).toBe(0)
+    fireEvent.keyDown(window, { key: '3' })
+    await settle(200)
+    fireEvent.keyUp(window, { key: '3' })
+    expect(w.value('ticks')).toBeGreaterThan(0)
+    w.stop()
+  }, 60000)
+
+  it('leaves browser shortcuts and typing alone', async () => {
+    const w = await open([[onKey('s'), change('score', 1)]])
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    fireEvent.keyDown(window, { key: 's', metaKey: true })
+    const field = document.body.appendChild(document.createElement('input'))
+    fireEvent.keyDown(field, { key: 's' })
+    field.remove()
+    await settle(200)
+    expect(w.value('score')).toBe(0)
+  }, 60000)
+})
